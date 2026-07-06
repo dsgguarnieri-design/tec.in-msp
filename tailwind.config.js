@@ -12,6 +12,18 @@ module.exports = {
   		colors: {
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
+  			obsidian: {
+  				DEFAULT: 'hsl(var(--obsidian))',
+  				light: 'hsl(var(--obsidian-light))',
+  			},
+  			glacier: 'hsl(var(--glacier))',
+  			signal: {
+  				DEFAULT: 'hsl(var(--signal))',
+  				glow: 'hsl(var(--signal-glow))',
+  			},
+  			'cyber-mint': 'hsl(var(--cyber-mint))',
+  			'tec-red': 'hsl(var(--tec-red))',
+  			'tec-blue': 'hsl(var(--tec-blue))',
   			card: {
   				DEFAULT: 'hsl(var(--card))',
   				foreground: 'hsl(var(--card-foreground))'
