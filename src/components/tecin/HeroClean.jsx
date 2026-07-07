@@ -5,7 +5,7 @@ const HERO_IMG = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f4
 
 export default function HeroClean() {
   return (
-    <section className="relative min-h-screen flex items-center overflow-hidden pt-40 sm:pt-44 lg:pt-48">
+    <section className="relative min-h-[90vh] flex items-center overflow-hidden pt-36 sm:pt-40 lg:pt-44">
       <div className="absolute inset-0 bg-gradient-to-br from-white via-white to-secondary/40" />
       <div className="absolute inset-0 grid-bg-light opacity-50" />
       <div
@@ -32,12 +32,12 @@ export default function HeroClean() {
             <span className="text-primary text-glow-orange">Seu backup também não.</span>
           </h1>
 
-          <p className="mt-5 text-lg text-foreground/60 max-w-xl leading-relaxed">
+          <p className="mt-4 text-base sm:text-lg text-foreground/60 max-w-xl leading-relaxed">
             Backup em nuvem corporativo, criptografado e recuperável em menos de 1 hora.
             Projetado para empresas que não podem parar.
           </p>
 
-          <div className="mt-8 flex flex-col sm:flex-row gap-3">
+          <div className="mt-7 flex flex-col sm:flex-row gap-3">
             <a
               href="#contato"
               className="liquid-fill relative inline-flex items-center gap-2 px-7 py-3.5 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors orange-pulse"
@@ -53,7 +53,7 @@ export default function HeroClean() {
             </a>
           </div>
 
-          <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-3 text-sm text-foreground/50">
+          <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-3 text-sm text-foreground/50">
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-primary" />
               <span>Criptografia AES-256</span>

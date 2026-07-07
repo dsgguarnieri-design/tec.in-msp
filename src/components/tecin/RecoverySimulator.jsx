@@ -22,11 +22,11 @@ export default function RecoverySimulator() {
   const sliderPct = (dataVolume / 50) * 100;
 
   return (
-    <section id="recuperacao" className="relative py-28 overflow-hidden bg-white">
+    <section id="recuperacao" className="relative py-16 overflow-hidden bg-white">
       <div className="absolute inset-0 grid-bg-light opacity-40" />
 
       <div className="relative z-10 max-w-7xl mx-auto px-6">
-        <div className="text-center max-w-2xl mx-auto mb-12">
+        <div className="text-center max-w-2xl mx-auto mb-8">
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-4">
             // SIMULAÇÃO DE RECUPERAÇÃO
           </div>
@@ -40,9 +40,9 @@ export default function RecoverySimulator() {
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-border p-8 sm:p-10 max-w-4xl mx-auto shadow-sm">
+        <div className="bg-white rounded-2xl border border-border p-6 sm:p-8 max-w-4xl mx-auto shadow-sm">
           {/* Slider control */}
-          <div className="mb-10">
+          <div className="mb-6">
             <div className="flex items-center justify-between mb-4">
               <label className="flex items-center gap-2 text-sm font-semibold text-foreground/60">
                 <HardDrive className="w-4 h-4 text-primary" />
@@ -127,7 +127,7 @@ export default function RecoverySimulator() {
           </div>
 
           {/* Stats summary */}
-          <div className="grid grid-cols-3 gap-4 mt-10 pt-8 border-t border-border">
+          <div className="grid grid-cols-3 gap-4 mt-6 pt-6 border-t border-border">
             <div className="text-center">
               <TrendingDown className="w-5 h-5 text-primary mx-auto mb-2" />
               <div className="font-mono-tech text-2xl font-bold text-foreground">

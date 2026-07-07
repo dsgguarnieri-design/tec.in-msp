@@ -9,7 +9,7 @@ const STATS = [
 
 export default function TrustBand() {
   return (
-    <section className="relative py-14 border-y border-border bg-white overflow-hidden">
+    <section className="relative py-10 border-y border-border bg-white overflow-hidden">
       <div className="absolute inset-0 grid-bg-light opacity-30" />
       <div className="relative z-10 max-w-7xl mx-auto px-6">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">

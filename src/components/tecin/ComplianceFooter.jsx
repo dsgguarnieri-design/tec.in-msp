@@ -19,12 +19,12 @@ const INFRA_LOCATIONS = [
 
 export default function ComplianceFooter() {
   return (
-    <section id="conformidade" className="relative py-28 overflow-hidden bg-secondary/30">
+    <section id="conformidade" className="relative py-16 overflow-hidden bg-secondary/30">
       <div className="absolute inset-0 grid-bg-light opacity-40" />
 
       <div className="relative z-10 max-w-7xl mx-auto px-6">
         {/* Compliance badges */}
-        <div className="text-center mb-20">
+        <div className="text-center mb-12">
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-4">
             // CONFORMIDADE & CONTINUIDADE
           </div>
@@ -35,7 +35,7 @@ export default function ComplianceFooter() {
             Infraestrutura em conformidade com os frameworks mais rigorosos do mundo.
           </p>
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-12 max-w-4xl mx-auto">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-8 max-w-4xl mx-auto">
             {COMPLIANCE.map((item) => (
               <div
                 key={item.label}
@@ -142,7 +142,7 @@ export default function ComplianceFooter() {
         </div>
 
         {/* Footer bar */}
-        <footer className="mt-20 pt-8 border-t border-border">
+        <footer className="mt-12 pt-6 border-t border-border">
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <img

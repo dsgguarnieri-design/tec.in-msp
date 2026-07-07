@@ -73,12 +73,12 @@ export default function FeatureMatrix() {
   const [activeCard, setActiveCard] = useState(0);
 
   return (
-    <section id="plataforma" className="relative py-28 overflow-hidden bg-secondary/30">
+    <section id="plataforma" className="relative py-16 overflow-hidden bg-secondary/30">
       <div className="absolute inset-0 grid-bg-light opacity-50" />
 
       <div className="relative z-10 max-w-7xl mx-auto px-6">
         {/* Platforms highlight */}
-        <div className="text-center max-w-2xl mx-auto mb-20">
+        <div className="text-center max-w-2xl mx-auto mb-12">
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-4">
             // PLATAFORMAS PROTEGIDAS
           </div>
@@ -92,7 +92,7 @@ export default function FeatureMatrix() {
         </div>
 
         {/* Platform cards */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-24">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3 mb-16">
           {PLATFORMS.map((platform) => (
             <div
               key={platform.name}
@@ -108,7 +108,7 @@ export default function FeatureMatrix() {
         </div>
 
         {/* Section header for features */}
-        <div id="seguranca" className="max-w-2xl mb-16 scroll-mt-24">
+        <div id="seguranca" className="max-w-2xl mb-10 scroll-mt-24">
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-4">
             // ARQUITETURA DE PROTEÇÃO
           </div>
@@ -123,12 +123,12 @@ export default function FeatureMatrix() {
         </div>
 
         {/* Feature cards */}
-        <div className="grid lg:grid-cols-3 gap-6 mb-20">
+        <div className="grid lg:grid-cols-3 gap-5 mb-12">
           {FEATURES.map((feature, idx) => (
             <div
               key={feature.title}
               onMouseEnter={() => setActiveCard(idx)}
-              className={`group relative rounded-xl border p-7 transition-all duration-300 cursor-pointer overflow-hidden bg-white ${
+              className={`group relative rounded-xl border p-5 transition-all duration-300 cursor-pointer overflow-hidden bg-white ${
                 activeCard === idx
                   ? "border-primary/40 shadow-[0_8px_30px_-10px_hsla(7,80%,56%,0.2)]"
                   : "border-border hover:border-primary/30 hover:shadow-md"
