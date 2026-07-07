@@ -9,6 +9,8 @@ import ScrollToTop from './components/ScrollToTop';
 // Add page imports here
 import LandingV2 from './pages/LandingV2';
 import Servicos from './pages/Servicos';
+import Artigos from './pages/Artigos';
+import ArtigoDetalhe from './pages/ArtigoDetalhe';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -39,6 +41,8 @@ const AuthenticatedApp = () => {
       {/* Add your page Route elements here */}
       <Route path="/" element={<LandingV2 />} />
       <Route path="/servicos" element={<Servicos />} />
+      <Route path="/artigos" element={<Artigos />} />
+      <Route path="/artigos/:slug" element={<ArtigoDetalhe />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );

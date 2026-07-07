@@ -13,6 +13,7 @@ const NAV_LINKS = [
 
 const PAGE_LINKS = [
   { label: "Soluções de TI", to: "/servicos" },
+  { label: "Artigos", to: "/artigos" },
 ];
 
 export default function Navbar() {
