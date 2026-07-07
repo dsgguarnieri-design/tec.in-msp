@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Menu, X, Shield } from "lucide-react";
 
-const LOGO_URL = "https://media.base44.com/images/public/user_6a4037719c7be5ae2a65663e/270318037_logo2.jpg";
+const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
 const NAV_LINKS = [
   { label: "Plataforma", href: "#plataforma" },
@@ -28,7 +28,12 @@ export default function Navbar() {
     >
       <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
         <a href="#" className="flex items-center gap-3">
-          <img src={LOGO_URL} alt="TEC.IN MSP" className="h-16 w-auto mix-blend-multiply" />
+          <img
+            src={LOGO_URL}
+            alt="TEC.IN MSP"
+            className="h-20 w-auto"
+            style={{ mixBlendMode: "screen" }}
+          />
         </a>
 
         <nav className="hidden lg:flex items-center gap-8">

@@ -138,9 +138,10 @@ export default function ComplianceFooter() {
           <div className="flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <img
-                src="https://media.base44.com/images/public/user_6a4037719c7be5ae2a65663e/270318037_logo2.jpg"
+                src="https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png"
                 alt="TEC.IN MSP"
-                className="h-14 w-auto mix-blend-multiply"
+                className="h-20 w-auto"
+                style={{ mixBlendMode: "screen" }}
               />
               <div className="font-mono-tech text-xs text-foreground/50">
                 © 2026 TEC.IN MSP · Todos os direitos reservados
