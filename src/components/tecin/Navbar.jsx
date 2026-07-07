@@ -35,13 +35,13 @@ export default function Navbar() {
       }`}
     >
       <div className="max-w-7xl mx-auto px-6 flex items-center justify-center">
-        <a href="#" className="flex items-center gap-3">
+        <Link to="/" className="flex items-center gap-3">
           <img
             src={LOGO_URL}
             alt="TEC.IN MSP"
             className="h-32 sm:h-36 lg:h-44 w-auto transition-all duration-300"
           />
-        </a>
+        </Link>
 
         <nav className="hidden lg:flex items-center gap-8 mx-auto">
           {NAV_LINKS.map((link) => (
