@@ -31,8 +31,7 @@ export default function Navbar() {
           <img
             src={LOGO_URL}
             alt="TEC.IN MSP"
-            className="h-20 w-auto"
-            style={{ mixBlendMode: "screen" }}
+            className="h-28 w-auto"
           />
         </a>
 
