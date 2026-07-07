@@ -75,12 +75,12 @@ ${form.details || "—"}
 `;
 
     try {
-      await base44.integrations.Core.SendEmail({
-        to: "contato@tecinmsp.com.br",
-        subject: `Solicitação de Orçamento — ${form.name || "Cliente"}`,
-        body: body,
-      });
-      setSubmitted(true);
+      const response = await base44.functions.invoke("sendQuoteEmail", form);
+      if (response.data?.success) {
+        setSubmitted(true);
+      } else {
+        throw new Error(response.data?.error || "Falha no envio");
+      }
     } catch (error) {
       alert("Erro ao enviar solicitação. Tente novamente ou nos contate via WhatsApp.");
     } finally {
