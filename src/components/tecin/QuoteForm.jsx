@@ -10,8 +10,8 @@ import {
   Send,
   CheckCircle2,
   ClipboardList,
+  MessageCircle,
 } from "lucide-react";
-import { base44 } from "@/api/base44Client";
 
 const PLATFORMS = [
   "Windows Server",
@@ -55,37 +55,28 @@ export default function QuoteForm() {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
     setLoading(true);
 
-    const body = `Nova solicitação de orçamento de backup:
+    const message = `*Nova solicitação de orçamento de backup*
 
-Cliente: ${form.name}
-Empresa: ${form.company || "—"}
-E-mail: ${form.email}
-Telefone: ${form.phone}
+*Cliente:* ${form.name}
+*Empresa:* ${form.company || "—"}
+*E-mail:* ${form.email}
+*Telefone:* ${form.phone}
 
-Plataforma para backup: ${form.platform || "—"}
-Volume de dados: ${form.dataRange || "—"}
-Número de hosts/dispositivos: ${form.hosts || "—"}
+*Plataforma para backup:* ${form.platform || "—"}
+*Volume de dados:* ${form.dataRange || "—"}
+*Número de hosts/dispositivos:* ${form.hosts || "—"}
 
-Detalhes adicionais:
-${form.details || "—"}
-`;
+*Detalhes adicionais:*
+${form.details || "—"}`;
 
-    try {
-      const response = await base44.functions.invoke("sendQuoteEmail", form);
-      if (response.data?.success) {
-        setSubmitted(true);
-      } else {
-        throw new Error(response.data?.error || "Falha no envio");
-      }
-    } catch (error) {
-      alert("Erro ao enviar solicitação. Tente novamente ou nos contate via WhatsApp.");
-    } finally {
-      setLoading(false);
-    }
+    const whatsappUrl = `https://wa.me/551931991671?text=${encodeURIComponent(message)}`;
+    window.open(whatsappUrl, "_blank");
+    setSubmitted(true);
+    setLoading(false);
   };
 
   if (submitted) {
@@ -285,7 +276,7 @@ ${form.details || "—"}
             "Enviando..."
           ) : (
             <>
-              <Send className="w-4 h-4" />
+              <MessageCircle className="w-4 h-4" />
               Enviar Solicitação de Orçamento
             </>
           )}
