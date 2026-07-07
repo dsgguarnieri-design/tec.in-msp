@@ -34,7 +34,7 @@ export default function Navbar() {
         scrolled ? "bg-white/90 backdrop-blur-md shadow-sm py-2" : "py-3 bg-transparent"
       }`}
     >
-      <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto px-6 flex items-center justify-center">
         <a href="#" className="flex items-center gap-3">
           <img
             src={LOGO_URL}
@@ -43,7 +43,7 @@ export default function Navbar() {
           />
         </a>
 
-        <nav className="hidden lg:flex items-center gap-8">
+        <nav className="hidden lg:flex items-center gap-8 mx-auto">
           {NAV_LINKS.map((link) => (
             <Link
               key={link.href}
