@@ -50,12 +50,6 @@ const SERVICES = [
   },
   {
     icon: ShieldCheck,
-    title: "Segurança da Informação",
-    desc: "Firewall, políticas de acesso e monitoramento de ameaças para proteger seu negócio.",
-    features: ["Firewall corporativo", "Políticas de acesso", "Monitoramento de ameaças", "Hardening de sistemas"],
-  },
-  {
-    icon: ShieldCheck,
     title: "Antivírus Corporativo Kaspersky",
     desc: "Proteção endpoint de nível empresarial com a tecnologia Kaspersky, gerenciada e monitorada pela nossa equipe.",
     features: ["Kaspersky Endpoint Security", "Proteção anti-ransomware", "Console de gestão centralizado", "Monitoramento e relatórios"],
