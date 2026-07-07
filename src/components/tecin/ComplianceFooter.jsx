@@ -1,5 +1,5 @@
 import React from "react";
-import { ShieldCheck, FileCheck, Lock, Globe, Mail, MessageCircle, MapPin, ArrowRight } from "lucide-react";
+import { ShieldCheck, FileCheck, Lock, Globe, Mail, MessageCircle, MapPin, ArrowRight, Instagram } from "lucide-react";
 import QuoteForm from "@/components/tecin/QuoteForm";
 
 const SHIELD_IMG = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/d8c24d6fc_generated_004e7231.png";
@@ -77,6 +77,10 @@ export default function ComplianceFooter() {
               <a href="https://wa.me/551931991671" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-sm hover:text-primary transition-colors">
                 <MessageCircle className="w-4 h-4 text-primary" />
                 <span className="font-mono-tech">+55 19 3199-1671</span>
+              </a>
+              <a href="https://instagram.com/tecinmsp" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-sm hover:text-primary transition-colors">
+                <Instagram className="w-4 h-4 text-primary" />
+                <span className="font-mono-tech">@tecinmsp</span>
               </a>
               <div className="flex items-center gap-3 text-sm text-foreground/60">
                 <MapPin className="w-4 h-4 text-primary" />
