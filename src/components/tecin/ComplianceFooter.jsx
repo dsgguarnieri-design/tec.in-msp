@@ -1,5 +1,6 @@
 import React from "react";
 import { ShieldCheck, FileCheck, Lock, Globe, Mail, MessageCircle, MapPin, ArrowRight } from "lucide-react";
+import QuoteForm from "@/components/tecin/QuoteForm";
 
 const SHIELD_IMG = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/d8c24d6fc_generated_004e7231.png";
 
@@ -46,6 +47,11 @@ export default function ComplianceFooter() {
               </div>
             ))}
           </div>
+        </div>
+
+        {/* Quote Form */}
+        <div className="mb-8">
+          <QuoteForm />
         </div>
 
         {/* Command Center: Contact + Infrastructure */}

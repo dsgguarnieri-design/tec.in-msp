@@ -1,0 +1,294 @@
+import React, { useState } from "react";
+import {
+  Database,
+  Server,
+  Monitor,
+  Terminal,
+  Boxes,
+  Mail,
+  Globe,
+  Send,
+  CheckCircle2,
+  ClipboardList,
+} from "lucide-react";
+
+const PLATFORMS = [
+  "Windows Server",
+  "Linux",
+  "macOS",
+  "Hyper-V",
+  "VMware",
+  "Proxmox VE",
+  "Microsoft 365",
+  "Google Workspace",
+  "SQL Server",
+  "PostgreSQL",
+  "MySQL",
+  "MariaDB",
+];
+
+const DATA_RANGES = [
+  "Até 100 GB",
+  "100 GB – 500 GB",
+  "500 GB – 1 TB",
+  "1 TB – 5 TB",
+  "5 TB – 10 TB",
+  "Acima de 10 TB",
+];
+
+export default function QuoteForm() {
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    company: "",
+    platform: "",
+    dataRange: "",
+    hosts: "",
+    details: "",
+  });
+  const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    setLoading(true);
+
+    const subject = `Solicitação de Orçamento — ${form.name || "Cliente"}`;
+    const body = `Nova solicitação de orçamento de backup:
+
+Cliente: ${form.name}
+Empresa: ${form.company || "—"}
+E-mail: ${form.email}
+Telefone: ${form.phone}
+
+Plataforma para backup: ${form.platform || "—"}
+Volume de dados: ${form.dataRange || "—"}
+Número de hosts/dispositivos: ${form.hosts || "—"}
+
+Detalhes adicionais:
+${form.details || "—"}
+`;
+
+    window.location.href = `mailto:contato@tecinmsp.com.br?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+    setTimeout(() => {
+      setLoading(false);
+      setSubmitted(true);
+    }, 800);
+  };
+
+  if (submitted) {
+    return (
+      <div className="bg-white rounded-2xl border border-border p-8 shadow-sm flex flex-col items-center justify-center text-center min-h-[500px]">
+        <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-6">
+          <CheckCircle2 className="w-8 h-8 text-primary" />
+        </div>
+        <h3 className="text-2xl font-heading font-bold mb-3 text-foreground">
+          Solicitação enviada com sucesso!
+        </h3>
+        <p className="text-sm text-foreground/60 max-w-sm mb-6">
+          Recebemos suas informações. Nossa equipe técnica vai analisar seus requisitos
+          e enviar uma proposta personalizada em até 1 dia útil.
+        </p>
+        <button
+          onClick={() => {
+            setSubmitted(false);
+            setForm({
+              name: "",
+              email: "",
+              phone: "",
+              company: "",
+              platform: "",
+              dataRange: "",
+              hosts: "",
+              details: "",
+            });
+          }}
+          className="text-sm font-semibold text-primary hover:text-primary/80 transition-colors"
+        >
+          Enviar nova solicitação
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-white rounded-2xl border border-border p-8 shadow-sm">
+      <div className="flex items-center gap-3 mb-2">
+        <ClipboardList className="w-5 h-5 text-primary" />
+        <div className="font-mono-tech text-xs text-primary tracking-widest">
+          // SOLICITAR ORÇAMENTO
+        </div>
+      </div>
+      <h3 className="text-2xl font-heading font-bold mb-2 text-foreground">
+        Receba uma proposta personalizada.
+      </h3>
+      <p className="text-sm text-foreground/60 mb-6">
+        Preencha os dados abaixo e nossa equipe preparará um orçamento sob medida
+        para sua infraestrutura de backup.
+      </p>
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Contact info */}
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
+              Nome *
+            </label>
+            <input
+              type="text"
+              name="name"
+              required
+              value={form.name}
+              onChange={handleChange}
+              className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+              placeholder="Seu nome"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
+              Empresa
+            </label>
+            <input
+              type="text"
+              name="company"
+              value={form.company}
+              onChange={handleChange}
+              className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+              placeholder="Nome da empresa"
+            />
+          </div>
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
+              E-mail *
+            </label>
+            <input
+              type="email"
+              name="email"
+              required
+              value={form.email}
+              onChange={handleChange}
+              className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+              placeholder="email@empresa.com"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
+              Telefone / WhatsApp *
+            </label>
+            <input
+              type="tel"
+              name="phone"
+              required
+              value={form.phone}
+              onChange={handleChange}
+              className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+              placeholder="+55 (00) 00000-0000"
+            />
+          </div>
+        </div>
+
+        {/* Technical info */}
+        <div className="pt-2 border-t border-border">
+          <div className="font-mono-tech text-xs text-foreground/40 mb-4 mt-2">
+            // DETALHES TÉCNICOS
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
+            Plataforma para backup *
+          </label>
+          <select
+            name="platform"
+            required
+            value={form.platform}
+            onChange={handleChange}
+            className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+          >
+            <option value="">Selecione uma plataforma</option>
+            {PLATFORMS.map((p) => (
+              <option key={p} value={p}>{p}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
+              Volume de dados *
+            </label>
+            <select
+              name="dataRange"
+              required
+              value={form.dataRange}
+              onChange={handleChange}
+              className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+            >
+              <option value="">Selecione o volume</option>
+              {DATA_RANGES.map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
+              Número de hosts/dispositivos *
+            </label>
+            <input
+              type="number"
+              name="hosts"
+              required
+              min="1"
+              value={form.hosts}
+              onChange={handleChange}
+              className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+              placeholder="Ex: 15"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
+            Detalhes adicionais
+          </label>
+          <textarea
+            name="details"
+            value={form.details}
+            onChange={handleChange}
+            rows={3}
+            className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none"
+            placeholder="Conte-nos sobre sua infraestrutura, requisitos especiais, retenção desejada, etc."
+          />
+        </div>
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="liquid-fill relative w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors disabled:opacity-60 orange-pulse"
+        >
+          {loading ? (
+            "Enviando..."
+          ) : (
+            <>
+              <Send className="w-4 h-4" />
+              Enviar Solicitação de Orçamento
+            </>
+          )}
+        </button>
+
+        <p className="text-center text-xs text-foreground/40">
+          Seus dados estão protegidos. Não compartilhamos suas informações.
+        </p>
+      </form>
+    </div>
+  );
+}
