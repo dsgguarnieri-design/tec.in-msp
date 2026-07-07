@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Menu, X, Shield } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
@@ -8,6 +9,10 @@ const NAV_LINKS = [
   { label: "Recuperação", href: "#recuperacao" },
   { label: "Segurança", href: "#seguranca" },
   { label: "Conformidade", href: "#conformidade" },
+];
+
+const PAGE_LINKS = [
+  { label: "Soluções de TI", to: "/servicos" },
 ];
 
 export default function Navbar() {
@@ -45,6 +50,15 @@ export default function Navbar() {
               {link.label}
             </a>
           ))}
+          {PAGE_LINKS.map((link) => (
+            <Link
+              key={link.to}
+              to={link.to}
+              className="text-sm text-foreground/70 hover:text-primary transition-colors font-medium tracking-wide"
+            >
+              {link.label}
+            </Link>
+          ))}
         </nav>
 
         <div className="hidden lg:flex items-center gap-4">
@@ -77,6 +91,16 @@ export default function Navbar() {
             >
               {link.label}
             </a>
+          ))}
+          {PAGE_LINKS.map((link) => (
+            <Link
+              key={link.to}
+              to={link.to}
+              onClick={() => setMobileOpen(false)}
+              className="text-sm text-foreground/70 hover:text-primary transition-colors"
+            >
+              {link.label}
+            </Link>
           ))}
           <a
             href="#contato"
