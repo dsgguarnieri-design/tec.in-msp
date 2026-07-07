@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import { ShieldCheck, FileCheck, Lock, Globe, Mail, MessageCircle, MapPin, ArrowRight, Instagram } from "lucide-react";
 import QuoteForm from "@/components/tecin/QuoteForm";
 
@@ -162,7 +163,8 @@ export default function ComplianceFooter() {
               <a href="#plataforma" className="text-xs text-foreground/50 hover:text-primary transition-colors">Plataforma</a>
               <a href="#recuperacao" className="text-xs text-foreground/50 hover:text-primary transition-colors">Recuperação</a>
               <a href="#conformidade" className="text-xs text-foreground/50 hover:text-primary transition-colors">Conformidade</a>
-              <a href="#contato" className="text-xs text-foreground/50 hover:text-primary transition-colors">Contato</a>
+              <Link to="/sobre" className="text-xs text-foreground/50 hover:text-primary transition-colors">Sobre</Link>
+              <Link to="/contato" className="text-xs text-foreground/50 hover:text-primary transition-colors">Contato</Link>
             </div>
           </div>
           <div className="mt-6 text-center font-mono-tech text-xs text-foreground/40">
