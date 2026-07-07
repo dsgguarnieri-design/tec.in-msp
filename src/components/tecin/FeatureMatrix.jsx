@@ -124,7 +124,7 @@ export default function FeatureMatrix() {
         </div>
 
         {/* Section header for features */}
-        <div className="max-w-2xl mb-16">
+        <div id="seguranca" className="max-w-2xl mb-16 scroll-mt-24">
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-4">
             // ARQUITETURA DE PROTEÇÃO
           </div>
