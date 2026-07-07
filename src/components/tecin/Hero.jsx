@@ -11,7 +11,7 @@ const STATUS_ITEMS = [
 
 export default function Hero() {
   return (
-    <section className="relative min-h-screen flex items-center overflow-hidden pt-24">
+    <section className="relative min-h-screen flex items-center overflow-hidden pt-40 sm:pt-44 lg:pt-52">
       {/* Background */}
       <div className="absolute inset-0 bg-gradient-to-br from-white via-white to-secondary/40" />
       <div className="absolute inset-0 grid-bg-light opacity-60" />
