@@ -5,10 +5,10 @@ import { Link } from "react-router-dom";
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
 const NAV_LINKS = [
-  { label: "Plataforma", href: "#plataforma" },
-  { label: "Recuperação", href: "#recuperacao" },
-  { label: "Segurança", href: "#seguranca" },
-  { label: "Conformidade", href: "#conformidade" },
+  { label: "Plataforma", href: "/#plataforma" },
+  { label: "Recuperação", href: "/#recuperacao" },
+  { label: "Segurança", href: "/#seguranca" },
+  { label: "Conformidade", href: "/#conformidade" },
 ];
 
 const PAGE_LINKS = [
@@ -42,13 +42,13 @@ export default function Navbar() {
 
         <nav className="hidden lg:flex items-center gap-8">
           {NAV_LINKS.map((link) => (
-            <a
+            <Link
               key={link.href}
-              href={link.href}
+              to={link.href}
               className="text-sm text-foreground/70 hover:text-primary transition-colors font-medium tracking-wide"
             >
               {link.label}
-            </a>
+            </Link>
           ))}
           {PAGE_LINKS.map((link) => (
             <Link
@@ -83,14 +83,14 @@ export default function Navbar() {
       {mobileOpen && (
         <div className="lg:hidden bg-white/95 backdrop-blur-md mt-3 mx-4 rounded-lg p-6 flex flex-col gap-4 shadow-lg border border-border">
           {NAV_LINKS.map((link) => (
-            <a
+            <Link
               key={link.href}
-              href={link.href}
+              to={link.href}
               onClick={() => setMobileOpen(false)}
               className="text-sm text-foreground/70 hover:text-primary transition-colors"
             >
               {link.label}
-            </a>
+            </Link>
           ))}
           {PAGE_LINKS.map((link) => (
             <Link
