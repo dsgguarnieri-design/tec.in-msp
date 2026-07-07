@@ -140,7 +140,7 @@ export default function ComplianceFooter() {
               <img
                 src="https://media.base44.com/images/public/user_6a4037719c7be5ae2a65663e/270318037_logo2.jpg"
                 alt="TEC.IN MSP"
-                className="h-8 w-auto"
+                className="h-14 w-auto mix-blend-multiply"
               />
               <div className="font-mono-tech text-xs text-foreground/50">
                 © 2026 TEC.IN MSP · Todos os direitos reservados

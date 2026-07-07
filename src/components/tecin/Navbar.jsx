@@ -28,7 +28,7 @@ export default function Navbar() {
     >
       <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
         <a href="#" className="flex items-center gap-3">
-          <img src={LOGO_URL} alt="TEC.IN MSP" className="h-10 w-auto" />
+          <img src={LOGO_URL} alt="TEC.IN MSP" className="h-16 w-auto mix-blend-multiply" />
         </a>
 
         <nav className="hidden lg:flex items-center gap-8">
