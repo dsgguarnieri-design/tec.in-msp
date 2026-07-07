@@ -63,9 +63,7 @@ export default function Navbar() {
 
         <div className="hidden lg:flex items-center gap-4">
           <a
-            href="https://wa.me/551931991671"
-            target="_blank"
-            rel="noopener noreferrer"
+            href="#contato"
             className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors orange-pulse"
           >
             <Shield className="w-4 h-4" />
@@ -105,9 +103,7 @@ export default function Navbar() {
             </Link>
           ))}
           <a
-            href="https://wa.me/551931991671"
-            target="_blank"
-            rel="noopener noreferrer"
+            href="#contato"
             onClick={() => setMobileOpen(false)}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-white text-sm font-semibold justify-center"
           >
