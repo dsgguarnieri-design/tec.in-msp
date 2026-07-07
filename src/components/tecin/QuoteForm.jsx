@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   ClipboardList,
 } from "lucide-react";
+import { base44 } from "@/api/base44Client";
 
 const PLATFORMS = [
   "Windows Server",
@@ -54,11 +55,10 @@ export default function QuoteForm() {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
 
-    const subject = `Solicitação de Orçamento — ${form.name || "Cliente"}`;
     const body = `Nova solicitação de orçamento de backup:
 
 Cliente: ${form.name}
@@ -74,12 +74,18 @@ Detalhes adicionais:
 ${form.details || "—"}
 `;
 
-    window.location.href = `mailto:contato@tecinmsp.com.br?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      await base44.integrations.Core.SendEmail({
+        to: "contato@tecinmsp.com.br",
+        subject: `Solicitação de Orçamento — ${form.name || "Cliente"}`,
+        body: body,
+      });
       setSubmitted(true);
-    }, 800);
+    } catch (error) {
+      alert("Erro ao enviar solicitação. Tente novamente ou nos contate via WhatsApp.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (submitted) {
