@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Menu, X, Shield, Instagram } from "lucide-react";
+import { Menu, X, Shield } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
@@ -67,15 +67,6 @@ export default function Navbar() {
         <div className="hidden lg:flex items-center gap-4">
           <div className="flex items-center gap-3">
             <a
-              href="https://instagram.com/tecinmsp"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Instagram"
-              className="text-foreground/70 hover:text-primary transition-colors"
-            >
-              <Instagram className="w-5 h-5" />
-            </a>
-            <a
               href="#contato"
               className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors orange-pulse"
             >
@@ -116,16 +107,6 @@ export default function Navbar() {
               {link.label}
             </Link>
           ))}
-          <a
-            href="https://instagram.com/tecinmsp"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setMobileOpen(false)}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-foreground/70 hover:text-primary transition-colors justify-center"
-          >
-            <Instagram className="w-5 h-5" />
-            @tecinmsp
-          </a>
           <a
             href="#contato"
             onClick={() => setMobileOpen(false)}
