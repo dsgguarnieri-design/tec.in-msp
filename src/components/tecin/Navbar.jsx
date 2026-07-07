@@ -23,7 +23,7 @@ export default function Navbar() {
   return (
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled ? "glass-panel py-3" : "py-5 bg-transparent"
+        scrolled ? "bg-white/90 backdrop-blur-md shadow-sm py-3" : "py-5 bg-transparent"
       }`}
     >
       <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
@@ -36,7 +36,7 @@ export default function Navbar() {
             <a
               key={link.href}
               href={link.href}
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors font-medium tracking-wide"
+              className="text-sm text-foreground/70 hover:text-primary transition-colors font-medium tracking-wide"
             >
               {link.label}
             </a>
@@ -46,7 +46,7 @@ export default function Navbar() {
         <div className="hidden lg:flex items-center gap-4">
           <a
             href="#contato"
-            className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-signal text-white text-sm font-semibold hover:bg-signal-glow transition-colors signal-pulse"
+            className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors orange-pulse"
           >
             <Shield className="w-4 h-4" />
             Auditar Conectividade
@@ -63,13 +63,13 @@ export default function Navbar() {
       </div>
 
       {mobileOpen && (
-        <div className="lg:hidden glass-panel mt-3 mx-4 rounded-lg p-6 flex flex-col gap-4">
+        <div className="lg:hidden bg-white/95 backdrop-blur-md mt-3 mx-4 rounded-lg p-6 flex flex-col gap-4 shadow-lg border border-border">
           {NAV_LINKS.map((link) => (
             <a
               key={link.href}
               href={link.href}
               onClick={() => setMobileOpen(false)}
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+              className="text-sm text-foreground/70 hover:text-primary transition-colors"
             >
               {link.label}
             </a>
@@ -77,7 +77,7 @@ export default function Navbar() {
           <a
             href="#contato"
             onClick={() => setMobileOpen(false)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-signal text-white text-sm font-semibold justify-center"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-white text-sm font-semibold justify-center"
           >
             <Shield className="w-4 h-4" />
             Auditar Conectividade
