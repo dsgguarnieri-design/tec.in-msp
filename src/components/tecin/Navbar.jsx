@@ -28,7 +28,7 @@ export default function Navbar() {
   return (
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled ? "bg-white/90 backdrop-blur-md shadow-sm py-3" : "py-5 bg-transparent"
+        scrolled ? "bg-white/90 backdrop-blur-md shadow-sm py-2" : "py-3 bg-transparent"
       }`}
     >
       <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
@@ -36,7 +36,7 @@ export default function Navbar() {
           <img
             src={LOGO_URL}
             alt="TEC.IN MSP"
-            className="h-28 w-auto"
+            className="h-32 sm:h-36 lg:h-44 w-auto transition-all duration-300"
           />
         </a>
 
