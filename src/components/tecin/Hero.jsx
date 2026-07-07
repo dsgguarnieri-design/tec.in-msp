@@ -49,7 +49,9 @@ export default function Hero() {
 
           <div className="mt-8 flex flex-col sm:flex-row gap-4">
             <a
-              href="#contato"
+              href="https://wa.me/551931991671"
+              target="_blank"
+              rel="noopener noreferrer"
               className="liquid-fill relative inline-flex items-center gap-2 px-7 py-3.5 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors orange-pulse"
             >
               Solicitar Auditoria de Conectividade

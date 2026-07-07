@@ -85,7 +85,9 @@ export default function ComplianceFooter() {
             </div>
 
             <a
-              href="mailto:contato@tecinmsp.com.br"
+              href="https://wa.me/551931991671"
+              target="_blank"
+              rel="noopener noreferrer"
               className="liquid-fill relative w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors"
             >
               Solicitar Auditoria
