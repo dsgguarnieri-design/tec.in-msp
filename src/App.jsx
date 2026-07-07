@@ -8,6 +8,7 @@ import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 // Add page imports here
 import Landing from './pages/Landing';
+import LandingV2 from './pages/LandingV2';
 import Servicos from './pages/Servicos';
 
 const AuthenticatedApp = () => {
@@ -38,6 +39,7 @@ const AuthenticatedApp = () => {
     <Routes>
       {/* Add your page Route elements here */}
       <Route path="/" element={<Landing />} />
+      <Route path="/v2" element={<LandingV2 />} />
       <Route path="/servicos" element={<Servicos />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
