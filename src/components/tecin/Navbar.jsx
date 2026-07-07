@@ -6,7 +6,8 @@ const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f4
 const NAV_LINKS = [
   { label: "Plataforma", href: "#plataforma" },
   { label: "Recuperação", href: "#recuperacao" },
-  { label: "Segurança", href: "#seguranca" },
+  { label: "Console", href: "#gerenciamento" },
+  { label: "MSP", href: "#msp" },
   { label: "Conformidade", href: "#conformidade" },
 ];
 
