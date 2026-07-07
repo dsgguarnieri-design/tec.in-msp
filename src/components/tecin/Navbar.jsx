@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Menu, X, Shield } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
@@ -64,18 +64,6 @@ export default function Navbar() {
           ))}
         </nav>
 
-        <div className="hidden lg:flex items-center gap-4">
-          <div className="flex items-center gap-3">
-            <a
-              href="#contato"
-              className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors orange-pulse"
-            >
-              <Shield className="w-4 h-4" />
-              Auditar Conectividade
-            </a>
-          </div>
-        </div>
-
         <button
           className="lg:hidden text-foreground"
           onClick={() => setMobileOpen(!mobileOpen)}
@@ -107,14 +95,6 @@ export default function Navbar() {
               {link.label}
             </Link>
           ))}
-          <a
-            href="#contato"
-            onClick={() => setMobileOpen(false)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-white text-sm font-semibold justify-center"
-          >
-            <Shield className="w-4 h-4" />
-            Auditar Conectividade
-          </a>
         </div>
       )}
     </header>
