@@ -12,26 +12,41 @@ import {
   Terminal,
   Boxes,
   Mail,
-  Laptop,
-  Globe,
-  BarChart3,
 } from "lucide-react";
 
 const TITANIUM_IMG = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/bb496c659_generated_ad0d781b.png";
 
 const PLATFORMS = [
-  { icon: Monitor, name: "Windows Server", desc: "Servidores e estações com backup de imagem e arquivo", color: "text-blue-600" },
-  { icon: Terminal, name: "Linux", desc: "Distribuições Linux com backup em nível de arquivo", color: "text-yellow-600" },
-  { icon: Laptop, name: "macOS", desc: "Macs corporativos com backup de arquivo e sistema", color: "text-gray-600" },
-  { icon: Boxes, name: "Hyper-V", desc: "VMs Hyper-V com backup no nível do hypervisor", color: "text-cyan-600" },
-  { icon: Server, name: "VMware", desc: "VMs VMware com recuperação instantânea e Instant Boot", color: "text-indigo-600" },
-  { icon: Layers, name: "Proxmox VE", desc: "Servidores Proxmox com backup de VMs e containers", color: "text-orange-600" },
-  { icon: Mail, name: "Microsoft 365", desc: "Exchange, SharePoint, OneDrive e Teams em backup cloud-to-cloud", color: "text-orange-600" },
-  { icon: Globe, name: "Google Workspace", desc: "Gmail, Drive, Calendar e Contatos em backup cloud-to-cloud", color: "text-red-500" },
-  { icon: Database, name: "SQL Server", desc: "Backup de bancos SQL com VSS e recuperação granular", color: "text-red-700" },
-  { icon: Database, name: "PostgreSQL", desc: "Backup de bancos PostgreSQL com dump consistente", color: "text-blue-700" },
-  { icon: Database, name: "MySQL", desc: "Backup de bancos MySQL com recuperação point-in-time", color: "text-amber-600" },
-  { icon: Database, name: "MariaDB", desc: "Backup de bancos MariaDB com integridade transacional", color: "text-amber-700" },
+  {
+    icon: Monitor,
+    name: "Microsoft Windows",
+    desc: "Servidores e estações Windows com backup de imagem e arquivo",
+    color: "text-blue-600",
+  },
+  {
+    icon: Terminal,
+    name: "Linux",
+    desc: "Distribuições Linux com backup em nível de arquivo",
+    color: "text-yellow-600",
+  },
+  {
+    icon: Boxes,
+    name: "Hyper-V",
+    desc: "Máquinas virtuais Hyper-V com backup no nível do hypervisor",
+    color: "text-cyan-600",
+  },
+  {
+    icon: Server,
+    name: "VMware",
+    desc: "VMs VMware com recuperação instantânea e Instant Boot",
+    color: "text-indigo-600",
+  },
+  {
+    icon: Mail,
+    name: "Office 365",
+    desc: "Exchange, SharePoint, OneDrive e Teams em backup cloud-to-cloud",
+    color: "text-orange-600",
+  },
 ];
 
 const FEATURES = [
@@ -93,7 +108,7 @@ export default function FeatureMatrix() {
         </div>
 
         {/* Platform cards */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-24">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-24">
           {PLATFORMS.map((platform) => (
             <div
               key={platform.name}
