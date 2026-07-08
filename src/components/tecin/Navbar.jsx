@@ -62,13 +62,6 @@ export default function Navbar() {
               {link.label}
             </Link>
           ))}
-          <Link
-            to="/intranet"
-            className="liquid-fill relative inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
-          >
-            <Lock className="w-3.5 h-3.5" />
-            Central do Cliente
-          </Link>
         </nav>
 
         <button
@@ -78,6 +71,17 @@ export default function Navbar() {
         >
           {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
+      </div>
+
+      {/* Central do Cliente - segunda linha */}
+      <div className={`hidden lg:flex justify-center transition-all duration-300 ${scrolled ? "pb-2" : "pb-3"}`}>
+        <Link
+          to="/intranet"
+          className="liquid-fill relative inline-flex items-center gap-1.5 px-5 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
+        >
+          <Lock className="w-3.5 h-3.5" />
+          Central do Cliente
+        </Link>
       </div>
 
       {mobileOpen && (
