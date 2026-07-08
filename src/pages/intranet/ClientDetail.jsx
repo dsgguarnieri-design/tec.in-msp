@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { ArrowLeft, Pencil, Trash2, Upload, FileText, Download, Mail, Phone, Building2 } from "lucide-react";
+import { ArrowLeft, Pencil, Trash2, Upload, FileText, Download, Mail, Phone, Building2, StickyNote, Send } from "lucide-react";
 import ClientForm from "@/components/tecin/ClientForm";
 
 export default function ClientDetail() {
@@ -11,11 +11,14 @@ export default function ClientDetail() {
   const { id } = useParams();
   const [client, setClient] = useState(null);
   const [documents, setDocuments] = useState([]);
+  const [notes, setNotes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [formOpen, setFormOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [docDesc, setDocDesc] = useState("");
   const [file, setFile] = useState(null);
+  const [noteContent, setNoteContent] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -24,6 +27,8 @@ export default function ClientDetail() {
       setClient(c);
       const docs = await base44.entities.ClientDocument.filter({ client_id: id }, "-created_date", 100);
       setDocuments(docs);
+      const nts = await base44.entities.ClientNote.filter({ client_id: id }, "-created_date", 100);
+      setNotes(nts);
     } catch (err) {
       console.error(err);
     } finally {
@@ -60,6 +65,31 @@ export default function ClientDetail() {
   const handleDeleteDoc = async (docId) => {
     if (!confirm("Excluir este documento?")) return;
     await base44.entities.ClientDocument.delete(docId);
+    loadData();
+  };
+
+  const handleAddNote = async (e) => {
+    e.preventDefault();
+    if (!noteContent.trim()) return;
+    setSavingNote(true);
+    try {
+      await base44.entities.ClientNote.create({
+        client_id: id,
+        content: noteContent.trim(),
+        shared_with: client.shared_with || [],
+      });
+      setNoteContent("");
+      loadData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
+  const handleDeleteNote = async (noteId) => {
+    if (!confirm("Excluir esta anotação?")) return;
+    await base44.entities.ClientNote.delete(noteId);
     loadData();
   };
 
@@ -198,6 +228,67 @@ export default function ClientDetail() {
                     <button
                       onClick={() => handleDeleteDoc(doc.id)}
                       className="p-2 rounded-md hover:bg-destructive/10 transition-colors"
+                      title="Excluir"
+                    >
+                      <Trash2 className="w-4 h-4 text-destructive" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Notes */}
+      <div className="bg-white rounded-xl border border-border p-6 mt-6">
+        <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// ANOTAÇÕES</div>
+        <h2 className="text-xl font-heading font-bold text-foreground mb-4">Anotações do Cliente</h2>
+
+        {isAdmin && (
+          <form onSubmit={handleAddNote} className="mb-6">
+            <textarea
+              value={noteContent}
+              onChange={(e) => setNoteContent(e.target.value)}
+              rows={3}
+              placeholder="Escreva uma anotação..."
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none mb-2"
+            />
+            <button
+              type="submit"
+              disabled={!noteContent.trim() || savingNote}
+              className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition-colors disabled:opacity-50"
+            >
+              <Send className="w-4 h-4" />
+              {savingNote ? "Salvando..." : "Adicionar Anotação"}
+            </button>
+          </form>
+        )}
+
+        {notes.length === 0 ? (
+          <div className="text-center py-10">
+            <StickyNote className="w-10 h-10 text-foreground/20 mx-auto mb-2" />
+            <p className="text-sm text-foreground/50">Nenhuma anotação registrada.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {notes.map((note) => (
+              <div key={note.id} className="rounded-lg border border-border p-4 bg-secondary/20">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <StickyNote className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="text-sm text-foreground whitespace-pre-wrap">{note.content}</p>
+                      <div className="text-xs text-foreground/40 mt-2">
+                        {note.created_by ? `Por ${note.created_by} · ` : ""}
+                        {new Date(note.created_date).toLocaleString("pt-BR")}
+                      </div>
+                    </div>
+                  </div>
+                  {isAdmin && (
+                    <button
+                      onClick={() => handleDeleteNote(note.id)}
+                      className="p-1.5 rounded-md hover:bg-destructive/10 transition-colors shrink-0"
                       title="Excluir"
                     >
                       <Trash2 className="w-4 h-4 text-destructive" />
