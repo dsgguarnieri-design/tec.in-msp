@@ -75,6 +75,14 @@ export default function ShareManager() {
 
       if (updates.length > 0) {
         await base44.entities.Client.bulkUpdate(updates);
+        for (const u of updates) {
+          const docs = await base44.entities.ClientDocument.filter({ client_id: u.id }, "-created_date", 200);
+          if (docs.length > 0) {
+            await base44.entities.ClientDocument.bulkUpdate(
+              docs.map((d) => ({ id: d.id, shared_with: u.shared_with }))
+            );
+          }
+        }
         const updated = clients.map((c) => {
           const u = updates.find((x) => x.id === c.id);
           return u ? { ...c, shared_with: u.shared_with } : c;

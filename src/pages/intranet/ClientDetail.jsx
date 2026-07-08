@@ -44,6 +44,7 @@ export default function ClientDetail() {
         file_url,
         file_name: file.name,
         description: docDesc,
+        shared_with: client.shared_with || [],
       });
       setFile(null);
       setDocDesc("");
