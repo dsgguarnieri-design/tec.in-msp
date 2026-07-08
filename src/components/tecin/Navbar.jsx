@@ -21,10 +21,25 @@ const PAGE_LINKS = [
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState("");
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 20);
+    const onScroll = () => {
+      setScrolled(window.scrollY > 20);
+
+      const sections = NAV_LINKS.map((l) => l.href.replace("/#", ""));
+      const offset = window.scrollY + 150;
+      let current = "";
+      for (const id of sections) {
+        const el = document.getElementById(id);
+        if (el && el.offsetTop <= offset) {
+          current = id;
+        }
+      }
+      setActiveSection(current);
+    };
     window.addEventListener("scroll", onScroll);
+    onScroll();
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
@@ -44,15 +59,28 @@ export default function Navbar() {
         </Link>
 
         <nav className="hidden lg:flex items-center gap-8 mx-auto">
-          {NAV_LINKS.map((link) => (
-            <Link
-              key={link.href}
-              to={link.href}
-              className="text-sm text-foreground/70 hover:text-primary transition-colors font-medium tracking-wide"
-            >
-              {link.label}
-            </Link>
-          ))}
+          {NAV_LINKS.map((link) => {
+            const id = link.href.replace("/#", "");
+            const isActive = activeSection === id;
+            return (
+              <Link
+                key={link.href}
+                to={link.href}
+                className={`text-sm transition-colors font-medium tracking-wide relative ${
+                  isActive
+                    ? "text-primary"
+                    : "text-foreground/70 hover:text-primary"
+                }`}
+              >
+                {link.label}
+                <span
+                  className={`absolute -bottom-1.5 left-0 h-0.5 bg-primary transition-all duration-300 ${
+                    isActive ? "w-full opacity-100" : "w-0 opacity-0"
+                  }`}
+                />
+              </Link>
+            );
+          })}
           {PAGE_LINKS.map((link) => (
             <Link
               key={link.to}
