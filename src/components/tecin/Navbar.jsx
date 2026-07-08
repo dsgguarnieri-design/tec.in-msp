@@ -6,8 +6,8 @@ const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f4
 
 const NAV_LINKS = [
   { label: "Plataforma", href: "/#plataforma" },
-  { label: "Recuperação", href: "/#recuperacao" },
   { label: "Segurança", href: "/#seguranca" },
+  { label: "Recuperação", href: "/#recuperacao" },
   { label: "Conformidade", href: "/#conformidade" },
 ];
 
@@ -27,12 +27,14 @@ export default function Navbar() {
     const onScroll = () => {
       setScrolled(window.scrollY > 20);
 
-      const sections = NAV_LINKS.map((l) => l.href.replace("/#", ""));
-      const offset = window.scrollY + 150;
+      const triggerLine = window.innerHeight * 0.4;
       let current = "";
-      for (const id of sections) {
+      for (const link of NAV_LINKS) {
+        const id = link.href.replace("/#", "");
         const el = document.getElementById(id);
-        if (el && el.offsetTop <= offset) {
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= triggerLine) {
           current = id;
         }
       }
