@@ -19,8 +19,9 @@ export default function UserManagement() {
     try {
       const list = await base44.entities.User.list();
       setUsers(list);
+      setError("");
     } catch (err) {
-      setError("Erro ao carregar usuários.");
+      setError(err.message || "Erro ao carregar usuários.");
     } finally {
       setLoading(false);
     }
