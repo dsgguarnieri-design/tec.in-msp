@@ -7,13 +7,13 @@ import ComplianceFooter from "@/components/tecin/ComplianceFooter";
 const VALUES = [
   {
     icon: Shield,
-    title: "Segurança Absoluta",
-    desc: "Criptografia AES-256 ponta a ponta e backups imutáveis que nenhum ataque consegue comprometer.",
+    title: "TI Gerenciada",
+    desc: "Selecionamos e implementamos as melhores soluções de mercado para sua infraestrutura.",
   },
   {
     icon: Target,
-    title: "Foco em Continuidade",
-    desc: "Recuperação point-in-time com RTO inferior a 1 hora para que sua operação nunca pare.",
+    title: "Foco no Negócio",
+    desc: "Você cuida do seu negócio. Nós cuidamos da tecnologia que mantém ele rodando.",
   },
   {
     icon: Users,
@@ -44,8 +44,8 @@ export default function Sobre() {
             </span>
           </div>
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-heading font-extrabold tracking-tight leading-[1.05] text-foreground">
-            Resiliência invisível para
-            <span className="text-primary text-glow-orange"> empresas que não param</span>.
+            Cuidamos da TI da sua empresa
+            <span className="text-primary text-glow-orange"> para você focar no negócio</span>.
           </h1>
         </div>
       </section>
@@ -55,38 +55,34 @@ export default function Sobre() {
         <div className="max-w-3xl mx-auto px-6">
           <div className="prose prose-lg max-w-none">
             <p className="text-lg text-foreground/70 leading-relaxed mb-6">
-              A <strong className="text-foreground">TEC.IN MSP</strong> é uma empresa brasileira
-              especializada em <strong className="text-foreground">backup em nuvem corporativo</strong>,
-              segurança de dados e recuperação de desastre. Nascemos para resolver um problema
-              real que afeta milhares de empresas: a falsa sensação de segurança diante de ataques
-              ransomware, falhas de hardware e exclusões acidentais que podem parar uma operação
-              inteira em minutos.
+              A <strong className="text-foreground">TEC.IN MSP</strong> é uma empresa brasileira de
+              <strong className="text-foreground"> gestão de TI</strong> que oferece serviços
+              gerenciados para outras empresas. Não somos apenas um fornecedor de software — somos
+              parceiros da sua operação, cuidando da infraestrutura, segurança e continuidade dos
+              seus sistemas no dia a dia.
             </p>
 
             <p className="text-lg text-foreground/70 leading-relaxed mb-6">
-              Nossa plataforma protege infraestruturas corporativas em <strong className="text-foreground">12 plataformas</strong> —
+              Trabalhamos com as melhores soluções de mercado para proteger e gerenciar
+              infraestruturas corporativas em <strong className="text-foreground">12 plataformas</strong> —
               incluindo Windows Server, Linux, macOS, VMware, Hyper-V, Proxmox VE, Microsoft 365,
               Google Workspace e bancos de dados como SQL Server, PostgreSQL, MySQL e MariaDB.
-              Com backups imutáveis, criptografia AES-256 e recuperação point-in-time, garantimos
-              que seus dados estejam sempre disponíveis, íntegros e protegidos contra qualquer ameaça.
+              Nós selecionamos, implementamos e monitoramos a tecnologia certa para cada cliente.
             </p>
 
             <p className="text-lg text-foreground/70 leading-relaxed mb-6">
               Atendemos <strong className="text-foreground">pequenas e médias empresas</strong> de
-              todo o Brasil que dependem da continuidade de seus sistemas para operar — escritórios
-              de advocacia, contabilidades, clínicas, indústrias, varejistas e prestadores de serviços
-              que não podem se dar ao luxo de perder dados críticos. Para esses negócios, a TEC.IN MSP
-              atua como um parceiro estratégico de TI, não apenas como um fornecedor de software.
+              todo o Brasil que precisam de uma TI confiável, mas não querem manter uma equipe
+              interna. Escritórios de advocacia, contabilidades, clínicas, indústrias e varejistas
+              contam conosco para resolver problemas reais: proteção de dados, recuperação de
+              desastre, suporte técnico e monitoramento 24/7.
             </p>
 
             <p className="text-lg text-foreground/70 leading-relaxed mb-6">
-              A empresa é construída por uma equipe de engenheiros de infraestrutura e especialistas
-              em cibersegurança com anos de experiência em ambientes corporativos de missão crítica.
-              Nosso compromisso é transformar complexidade técnica em continuidade de negócios:
-              monitoramos sua infraestrutura 24/7, antecipamos problemas e garantimos que cada
-              arquivo seja recuperável quando você mais precisar. Infraestrutura em conformidade com
-              LGPD, SOC 2, ISO 27001 e HIPAA, data centers redundantes em São Paulo, Virgínia e
-              Frankfurt, e SLA garantido de 99,9%.
+              Nossa equipe é formada por especialistas em infraestrutura e cibersegurança com
+              experiência em ambientes de missão crítica. Garantimos conformidade com LGPD, SOC 2,
+              ISO 27001 e HIPAA, com SLA de 99,9%. O compromisso é simples: sua TI funcionando,
+              segura e sem dor de cabeça.
             </p>
           </div>
         </div>
