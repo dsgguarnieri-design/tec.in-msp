@@ -72,6 +72,9 @@ export default function UserManagement() {
         </div>
         {error && <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{error}</div>}
         {success && <div className="mb-4 p-3 rounded-lg bg-primary/10 text-primary text-sm">{success}</div>}
+        <p className="text-xs text-foreground/50 mb-4">
+          O usuário receberá um e-mail de convite para definir a própria senha. O perfil selecionado já será aplicado automaticamente.
+        </p>
         <form onSubmit={handleInvite} className="grid sm:grid-cols-[1fr_auto_auto] gap-3">
           <div>
             <Label className="block text-xs font-semibold text-foreground/70 mb-1.5">E-mail</Label>
