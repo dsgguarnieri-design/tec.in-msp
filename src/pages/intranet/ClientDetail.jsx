@@ -1,0 +1,206 @@
+import React, { useState, useEffect } from "react";
+import { useParams, Link } from "react-router-dom";
+import { base44 } from "@/api/base44Client";
+import { ArrowLeft, Pencil, Trash2, Upload, FileText, Download, Mail, Phone, Building2 } from "lucide-react";
+import ClientForm from "@/components/tecin/ClientForm";
+
+export default function ClientDetail() {
+  const { id } = useParams();
+  const [client, setClient] = useState(null);
+  const [documents, setDocuments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [formOpen, setFormOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [docDesc, setDocDesc] = useState("");
+  const [file, setFile] = useState(null);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const c = await base44.entities.Client.get(id);
+      setClient(c);
+      const docs = await base44.entities.ClientDocument.filter({ client_id: id }, "-created_date", 100);
+      setDocuments(docs);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { loadData(); }, [id]);
+
+  const handleUpload = async (e) => {
+    e.preventDefault();
+    if (!file) return;
+    setUploading(true);
+    try {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      await base44.entities.ClientDocument.create({
+        client_id: id,
+        file_url,
+        file_name: file.name,
+        description: docDesc,
+      });
+      setFile(null);
+      setDocDesc("");
+      e.target.reset();
+      loadData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDeleteDoc = async (docId) => {
+    if (!confirm("Excluir este documento?")) return;
+    await base44.entities.ClientDocument.delete(docId);
+    loadData();
+  };
+
+  if (loading) return <div className="text-center py-12 text-foreground/50">Carregando...</div>;
+  if (!client) return (
+    <div className="text-center py-12">
+      <p className="text-foreground/50 mb-4">Cliente não encontrado.</p>
+      <Link to="/intranet" className="text-primary font-semibold hover:text-primary/80">Voltar ao painel</Link>
+    </div>
+  );
+
+  return (
+    <div>
+      <Link to="/intranet" className="inline-flex items-center gap-1.5 text-sm text-foreground/60 hover:text-primary mb-6 transition-colors">
+        <ArrowLeft className="w-4 h-4" />
+        Voltar ao painel
+      </Link>
+
+      {/* Client info */}
+      <div className="bg-white rounded-xl border border-border p-6 mb-6">
+        <div className="flex items-start justify-between gap-4 mb-6">
+          <div>
+            <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// CLIENTE</div>
+            <h1 className="text-2xl font-heading font-bold text-foreground">{client.name}</h1>
+          </div>
+          <button
+            onClick={() => setFormOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
+          >
+            <Pencil className="w-4 h-4" />
+            Editar
+          </button>
+        </div>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div className="flex items-center gap-2 text-sm">
+            <Building2 className="w-4 h-4 text-primary shrink-0" />
+            <span className="text-foreground/60">Empresa:</span>
+            <span className="font-medium text-foreground">{client.company || "—"}</span>
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            <Mail className="w-4 h-4 text-primary shrink-0" />
+            <span className="text-foreground/60">E-mail:</span>
+            <span className="font-medium text-foreground">{client.email || "—"}</span>
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            <Phone className="w-4 h-4 text-primary shrink-0" />
+            <span className="text-foreground/60">Telefone:</span>
+            <span className="font-medium text-foreground">{client.phone || "—"}</span>
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="text-foreground/60">Status:</span>
+            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${client.status === "active" ? "bg-primary/10 text-primary" : "bg-secondary text-foreground/50"}`}>
+              {client.status === "active" ? "Ativo" : "Inativo"}
+            </span>
+          </div>
+        </div>
+        {client.observations && (
+          <div className="mt-4 pt-4 border-t border-border">
+            <div className="text-xs font-semibold text-foreground/60 mb-1">Observações</div>
+            <p className="text-sm text-foreground/70 whitespace-pre-wrap">{client.observations}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Documents */}
+      <div className="bg-white rounded-xl border border-border p-6">
+        <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// DOCUMENTOS</div>
+        <h2 className="text-xl font-heading font-bold text-foreground mb-4">Arquivos &amp; Documentos</h2>
+
+        <form onSubmit={handleUpload} className="border border-dashed border-border rounded-lg p-4 mb-6">
+          <div className="grid sm:grid-cols-2 gap-3 mb-3">
+            <div>
+              <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Arquivo *</label>
+              <input
+                type="file"
+                onChange={e => setFile(e.target.files[0])}
+                className="text-sm w-full"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Descrição</label>
+              <input
+                type="text"
+                value={docDesc}
+                onChange={e => setDocDesc(e.target.value)}
+                placeholder="Descrição do documento (opcional)"
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+              />
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={!file || uploading}
+            className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition-colors disabled:opacity-50"
+          >
+            <Upload className="w-4 h-4" />
+            {uploading ? "Enviando..." : "Enviar Arquivo"}
+          </button>
+        </form>
+
+        {documents.length === 0 ? (
+          <div className="text-center py-10">
+            <FileText className="w-10 h-10 text-foreground/20 mx-auto mb-2" />
+            <p className="text-sm text-foreground/50">Nenhum documento cadastrado.</p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {documents.map(doc => (
+              <div
+                key={doc.id}
+                className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 hover:border-primary/30 transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <FileText className="w-5 h-5 text-primary shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-foreground truncate">{doc.file_name}</div>
+                    {doc.description && <div className="text-xs text-foreground/50 truncate">{doc.description}</div>}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href={doc.file_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download
+                    className="p-2 rounded-md hover:bg-secondary transition-colors"
+                    title="Baixar"
+                  >
+                    <Download className="w-4 h-4 text-foreground/50" />
+                  </a>
+                  <button
+                    onClick={() => handleDeleteDoc(doc.id)}
+                    className="p-2 rounded-md hover:bg-destructive/10 transition-colors"
+                    title="Excluir"
+                  >
+                    <Trash2 className="w-4 h-4 text-destructive" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <ClientForm client={client} open={formOpen} onOpenChange={setFormOpen} onSaved={loadData} />
+    </div>
+  );
+}

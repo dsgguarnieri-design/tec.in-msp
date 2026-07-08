@@ -1,7 +1,8 @@
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
+import ProtectedRoute from '@/components/ProtectedRoute';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
@@ -13,6 +14,9 @@ import Sobre from './pages/Sobre';
 import Contato from './pages/Contato';
 import Artigos from './pages/Artigos';
 import ArtigoDetalhe from './pages/ArtigoDetalhe';
+import IntranetLayout from './components/tecin/IntranetLayout';
+import IntranetDashboard from './pages/intranet/IntranetDashboard';
+import ClientDetail from './pages/intranet/ClientDetail';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -47,6 +51,12 @@ const AuthenticatedApp = () => {
       <Route path="/contato" element={<Contato />} />
       <Route path="/artigos" element={<Artigos />} />
       <Route path="/artigos/:slug" element={<ArtigoDetalhe />} />
+      <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
+        <Route element={<IntranetLayout />}>
+          <Route path="/intranet" element={<IntranetDashboard />} />
+          <Route path="/intranet/clientes/:id" element={<ClientDetail />} />
+        </Route>
+      </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );
