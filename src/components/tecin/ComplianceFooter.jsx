@@ -173,6 +173,10 @@ export default function ComplianceFooter() {
                 <MonitorDown className="w-3.5 h-3.5" />
                 Suporte Remoto
               </a>
+              <Link to="/intranet" className="inline-flex items-center gap-1.5 text-xs text-foreground/50 hover:text-primary transition-colors">
+                <Lock className="w-3.5 h-3.5" />
+                Intranet
+              </Link>
             </div>
           </div>
           <div className="mt-6 text-center font-mono-tech text-xs text-foreground/40">
