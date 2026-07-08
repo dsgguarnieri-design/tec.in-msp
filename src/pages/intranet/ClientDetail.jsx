@@ -245,25 +245,23 @@ export default function ClientDetail() {
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// ANOTAÇÕES</div>
         <h2 className="text-xl font-heading font-bold text-foreground mb-4">Anotações do Cliente</h2>
 
-        {isAdmin && (
-          <form onSubmit={handleAddNote} className="mb-6">
-            <textarea
-              value={noteContent}
-              onChange={(e) => setNoteContent(e.target.value)}
-              rows={3}
-              placeholder="Escreva uma anotação..."
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none mb-2"
-            />
-            <button
-              type="submit"
-              disabled={!noteContent.trim() || savingNote}
-              className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition-colors disabled:opacity-50"
-            >
-              <Send className="w-4 h-4" />
-              {savingNote ? "Salvando..." : "Adicionar Anotação"}
-            </button>
-          </form>
-        )}
+        <form onSubmit={handleAddNote} className="mb-6">
+          <textarea
+            value={noteContent}
+            onChange={(e) => setNoteContent(e.target.value)}
+            rows={3}
+            placeholder="Escreva uma anotação..."
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none mb-2"
+          />
+          <button
+            type="submit"
+            disabled={!noteContent.trim() || savingNote}
+            className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition-colors disabled:opacity-50"
+          >
+            <Send className="w-4 h-4" />
+            {savingNote ? "Salvando..." : "Adicionar Anotação"}
+          </button>
+        </form>
 
         {notes.length === 0 ? (
           <div className="text-center py-10">
