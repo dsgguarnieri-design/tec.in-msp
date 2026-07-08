@@ -18,6 +18,9 @@ import IntranetLayout from './components/tecin/IntranetLayout';
 import IntranetDashboard from './pages/intranet/IntranetDashboard';
 import ClientDetail from './pages/intranet/ClientDetail';
 import Login from './pages/Login';
+import Register from './pages/Register';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -47,6 +50,9 @@ const AuthenticatedApp = () => {
     <Routes>
       {/* Add your page Route elements here */}
       <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/" element={<LandingV2 />} />
       <Route path="/servicos" element={<Servicos />} />
       <Route path="/sobre" element={<Sobre />} />
