@@ -17,11 +17,11 @@ export default function UserManagement() {
   const loadUsers = async () => {
     setLoading(true);
     try {
-      const list = await base44.entities.User.list();
-      setUsers(list);
+      const res = await base44.functions.invoke('listUsers', {});
+      setUsers(res.data.users);
       setError("");
     } catch (err) {
-      setError(err.message || "Erro ao carregar usuários.");
+      setError(err.response?.data?.error || err.message || "Erro ao carregar usuários.");
     } finally {
       setLoading(false);
     }
