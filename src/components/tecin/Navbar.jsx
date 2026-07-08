@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Menu, X } from "lucide-react";
+import { Menu, X, Lock } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
@@ -62,6 +62,13 @@ export default function Navbar() {
               {link.label}
             </Link>
           ))}
+          <Link
+            to="/intranet"
+            className="liquid-fill relative inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
+          >
+            <Lock className="w-3.5 h-3.5" />
+            Central do Cliente
+          </Link>
         </nav>
 
         <button
@@ -95,6 +102,14 @@ export default function Navbar() {
               {link.label}
             </Link>
           ))}
+          <Link
+            to="/intranet"
+            onClick={() => setMobileOpen(false)}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
+          >
+            <Lock className="w-3.5 h-3.5" />
+            Central do Cliente
+          </Link>
         </div>
       )}
     </header>
