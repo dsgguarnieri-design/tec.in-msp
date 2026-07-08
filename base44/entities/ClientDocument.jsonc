@@ -13,6 +13,13 @@
     },
     "description": {
       "type": "string"
+    },
+    "shared_with": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Lista de e-mails de usu\u00e1rios que podem visualizar este documento"
     }
   },
   "required": [
@@ -35,6 +42,9 @@
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "data.shared_with": "{{user.email}}"
         }
       ]
     },
