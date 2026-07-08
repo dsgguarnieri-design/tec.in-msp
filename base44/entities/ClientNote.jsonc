@@ -8,6 +8,10 @@
     "content": {
       "type": "string"
     },
+    "author_name": {
+      "type": "string",
+      "description": "Nome do usu\u00e1rio que criou a anota\u00e7\u00e3o"
+    },
     "shared_with": {
       "type": "array",
       "items": {

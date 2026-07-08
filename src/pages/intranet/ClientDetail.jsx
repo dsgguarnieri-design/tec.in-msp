@@ -76,8 +76,14 @@ export default function ClientDetail() {
       await base44.entities.ClientNote.create({
         client_id: id,
         content: noteContent.trim(),
+        author_name: user?.full_name || user?.email || "Usuário",
         shared_with: client.shared_with || [],
       });
+      await base44.integrations.Core.SendEmail({
+        to: "contato@tecinmsp.com.br",
+        subject: `Nova anotação no cliente: ${client.name}`,
+        body: `<p><strong>${user?.full_name || user?.email}</strong> adicionou uma nova anotação no cliente <strong>${client.name}</strong>.</p><p>Anotação:</p><blockquote>${noteContent.trim()}</blockquote><p>Acesse o painel para visualizar.</p>`,
+      }).catch(() => {});
       setNoteContent("");
       loadData();
     } catch (err) {
@@ -278,12 +284,11 @@ export default function ClientDetail() {
                     <div className="min-w-0">
                       <p className="text-sm text-foreground whitespace-pre-wrap">{note.content}</p>
                       <div className="text-xs text-foreground/40 mt-2">
-                        {note.created_by ? `Por ${note.created_by} · ` : ""}
-                        {new Date(note.created_date).toLocaleString("pt-BR")}
+                        Por {note.author_name || note.created_by || "Usuário"} · {new Date(note.created_date).toLocaleString("pt-BR")}
                       </div>
                     </div>
                   </div>
-                  {isAdmin && (
+                  {(isAdmin || note.created_by === user?.email) && (
                     <button
                       onClick={() => handleDeleteNote(note.id)}
                       className="p-1.5 rounded-md hover:bg-destructive/10 transition-colors shrink-0"
