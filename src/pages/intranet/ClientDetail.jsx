@@ -288,7 +288,7 @@ export default function ClientDetail() {
                       </div>
                     </div>
                   </div>
-                  {(isAdmin || note.created_by === user?.id) && (
+                  {(isAdmin || note.created_by_id === user?.id) && (
                     <button
                       onClick={() => handleDeleteNote(note.id)}
                       className="p-1.5 rounded-md hover:bg-destructive/10 transition-colors shrink-0"
