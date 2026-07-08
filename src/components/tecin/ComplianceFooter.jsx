@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ShieldCheck, FileCheck, Globe, Mail, MessageCircle, MapPin, ArrowRight, Instagram, MonitorDown } from "lucide-react";
+import { ShieldCheck, FileCheck, Lock, Globe, Mail, MessageCircle, MapPin, ArrowRight, Instagram, MonitorDown } from "lucide-react";
 import QuoteForm from "@/components/tecin/QuoteForm";
 
 const SHIELD_IMG = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/d8c24d6fc_generated_004e7231.png";
