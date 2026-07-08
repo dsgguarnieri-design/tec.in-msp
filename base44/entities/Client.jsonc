@@ -24,6 +24,13 @@
         "inactive"
       ],
       "default": "active"
+    },
+    "shared_with": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Lista de e-mails de usu\u00e1rios que podem visualizar este cliente"
     }
   },
   "required": [
@@ -44,6 +51,9 @@
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "data.shared_with": "{{user.email}}"
         }
       ]
     },
