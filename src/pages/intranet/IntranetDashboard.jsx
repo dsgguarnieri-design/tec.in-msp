@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { Plus, Search, Pencil, Trash2, ArrowRight, Users } from "lucide-react";
 import ClientForm from "@/components/tecin/ClientForm";
 
 export default function IntranetDashboard() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -48,13 +51,15 @@ export default function IntranetDashboard() {
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// GESTÃO DE CLIENTES</div>
           <h1 className="text-2xl font-heading font-bold text-foreground">Painel da Intranet</h1>
         </div>
-        <button
-          onClick={handleNew}
-          className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          Novo Cliente
-        </button>
+        {isAdmin && (
+          <button
+            onClick={handleNew}
+            className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            Novo Cliente
+          </button>
+        )}
       </div>
 
       <div className="relative mb-6">
@@ -102,12 +107,16 @@ export default function IntranetDashboard() {
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${client.status === "active" ? "bg-primary/10 text-primary" : "bg-secondary text-foreground/50"}`}>
                   {client.status === "active" ? "Ativo" : "Inativo"}
                 </span>
-                <button onClick={() => handleEdit(client)} className="p-2 rounded-md hover:bg-secondary transition-colors" title="Editar">
-                  <Pencil className="w-4 h-4 text-foreground/50" />
-                </button>
-                <button onClick={() => handleDelete(client.id)} className="p-2 rounded-md hover:bg-destructive/10 transition-colors" title="Excluir">
-                  <Trash2 className="w-4 h-4 text-destructive" />
-                </button>
+                {isAdmin && (
+                  <button onClick={() => handleEdit(client)} className="p-2 rounded-md hover:bg-secondary transition-colors" title="Editar">
+                    <Pencil className="w-4 h-4 text-foreground/50" />
+                  </button>
+                )}
+                {isAdmin && (
+                  <button onClick={() => handleDelete(client.id)} className="p-2 rounded-md hover:bg-destructive/10 transition-colors" title="Excluir">
+                    <Trash2 className="w-4 h-4 text-destructive" />
+                  </button>
+                )}
                 <Link to={`/intranet/clientes/${client.id}`} className="p-2 rounded-md hover:bg-secondary transition-colors" title="Ver detalhes">
                   <ArrowRight className="w-4 h-4 text-foreground/50" />
                 </Link>
@@ -117,7 +126,9 @@ export default function IntranetDashboard() {
         </div>
       )}
 
-      <ClientForm client={editClient} open={formOpen} onOpenChange={setFormOpen} onSaved={loadClients} />
+      {isAdmin && (
+        <ClientForm client={editClient} open={formOpen} onOpenChange={setFormOpen} onSaved={loadClients} />
+      )}
     </div>
   );
 }

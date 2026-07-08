@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { ArrowLeft, Pencil, Trash2, Upload, FileText, Download, Mail, Phone, Building2 } from "lucide-react";
 import ClientForm from "@/components/tecin/ClientForm";
 
 export default function ClientDetail() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const { id } = useParams();
   const [client, setClient] = useState(null);
   const [documents, setDocuments] = useState([]);
@@ -81,13 +84,15 @@ export default function ClientDetail() {
             <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// CLIENTE</div>
             <h1 className="text-2xl font-heading font-bold text-foreground">{client.name}</h1>
           </div>
-          <button
-            onClick={() => setFormOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
-          >
-            <Pencil className="w-4 h-4" />
-            Editar
-          </button>
+          {isAdmin && (
+            <button
+              onClick={() => setFormOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
+            >
+              <Pencil className="w-4 h-4" />
+              Editar
+            </button>
+          )}
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="flex items-center gap-2 text-sm">
@@ -125,36 +130,38 @@ export default function ClientDetail() {
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// DOCUMENTOS</div>
         <h2 className="text-xl font-heading font-bold text-foreground mb-4">Arquivos &amp; Documentos</h2>
 
-        <form onSubmit={handleUpload} className="border border-dashed border-border rounded-lg p-4 mb-6">
-          <div className="grid sm:grid-cols-2 gap-3 mb-3">
-            <div>
-              <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Arquivo *</label>
-              <input
-                type="file"
-                onChange={e => setFile(e.target.files[0])}
-                className="text-sm w-full"
-              />
+        {isAdmin && (
+          <form onSubmit={handleUpload} className="border border-dashed border-border rounded-lg p-4 mb-6">
+            <div className="grid sm:grid-cols-2 gap-3 mb-3">
+              <div>
+                <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Arquivo *</label>
+                <input
+                  type="file"
+                  onChange={e => setFile(e.target.files[0])}
+                  className="text-sm w-full"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Descrição</label>
+                <input
+                  type="text"
+                  value={docDesc}
+                  onChange={e => setDocDesc(e.target.value)}
+                  placeholder="Descrição do documento (opcional)"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+                />
+              </div>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Descrição</label>
-              <input
-                type="text"
-                value={docDesc}
-                onChange={e => setDocDesc(e.target.value)}
-                placeholder="Descrição do documento (opcional)"
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-              />
-            </div>
-          </div>
-          <button
-            type="submit"
-            disabled={!file || uploading}
-            className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition-colors disabled:opacity-50"
-          >
-            <Upload className="w-4 h-4" />
-            {uploading ? "Enviando..." : "Enviar Arquivo"}
-          </button>
-        </form>
+            <button
+              type="submit"
+              disabled={!file || uploading}
+              className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition-colors disabled:opacity-50"
+            >
+              <Upload className="w-4 h-4" />
+              {uploading ? "Enviando..." : "Enviar Arquivo"}
+            </button>
+          </form>
+        )}
 
         {documents.length === 0 ? (
           <div className="text-center py-10">
@@ -186,13 +193,15 @@ export default function ClientDetail() {
                   >
                     <Download className="w-4 h-4 text-foreground/50" />
                   </a>
-                  <button
-                    onClick={() => handleDeleteDoc(doc.id)}
-                    className="p-2 rounded-md hover:bg-destructive/10 transition-colors"
-                    title="Excluir"
-                  >
-                    <Trash2 className="w-4 h-4 text-destructive" />
-                  </button>
+                  {isAdmin && (
+                    <button
+                      onClick={() => handleDeleteDoc(doc.id)}
+                      className="p-2 rounded-md hover:bg-destructive/10 transition-colors"
+                      title="Excluir"
+                    >
+                      <Trash2 className="w-4 h-4 text-destructive" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -200,7 +209,9 @@ export default function ClientDetail() {
         )}
       </div>
 
-      <ClientForm client={client} open={formOpen} onOpenChange={setFormOpen} onSaved={loadData} />
+      {isAdmin && (
+        <ClientForm client={client} open={formOpen} onOpenChange={setFormOpen} onSaved={loadData} />
+      )}
     </div>
   );
 }
