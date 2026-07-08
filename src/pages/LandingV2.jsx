@@ -5,6 +5,7 @@ import TrustBand from "@/components/tecin/TrustBand";
 import FeatureMatrix from "@/components/tecin/FeatureMatrix";
 import RecoverySimulator from "@/components/tecin/RecoverySimulator";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
+import CookieConsent from "@/components/tecin/CookieConsent";
 
 export default function LandingV2() {
   return (
@@ -17,6 +18,7 @@ export default function LandingV2() {
         <RecoverySimulator />
         <ComplianceFooter />
       </main>
+      <CookieConsent />
     </div>
   );
 }
