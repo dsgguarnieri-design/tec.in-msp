@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ShieldCheck, FileCheck, Lock, Globe, Mail, MessageCircle, MapPin, ArrowRight, Instagram } from "lucide-react";
+import { ShieldCheck, FileCheck, Lock, Globe, Mail, MessageCircle, MapPin, ArrowRight, Instagram, MonitorDown } from "lucide-react";
 import QuoteForm from "@/components/tecin/QuoteForm";
 
 const SHIELD_IMG = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/d8c24d6fc_generated_004e7231.png";
@@ -165,6 +165,14 @@ export default function ComplianceFooter() {
               <a href="#conformidade" className="text-xs text-foreground/50 hover:text-primary transition-colors">Conformidade</a>
               <Link to="/sobre" className="text-xs text-foreground/50 hover:text-primary transition-colors">Sobre</Link>
               <Link to="/contato" className="text-xs text-foreground/50 hover:text-primary transition-colors">Contato</Link>
+              <a
+                href="https://download.anydesk.com/AnyDesk.exe"
+                download
+                className="inline-flex items-center gap-1.5 text-xs text-foreground/50 hover:text-primary transition-colors"
+              >
+                <MonitorDown className="w-3.5 h-3.5" />
+                Suporte Remoto
+              </a>
             </div>
           </div>
           <div className="mt-6 text-center font-mono-tech text-xs text-foreground/40">
