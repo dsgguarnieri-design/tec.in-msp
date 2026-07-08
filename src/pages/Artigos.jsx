@@ -4,6 +4,7 @@ import { Calendar, Clock, ArrowRight, ArrowLeft } from "lucide-react";
 import { ARTICLES } from "@/lib/articles";
 import Navbar from "@/components/tecin/Navbar";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
+import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 
 export default function Artigos() {
   return (
@@ -92,6 +93,7 @@ export default function Artigos() {
         </div>
       </section>
 
+      <FloatingWhatsApp />
       <ComplianceFooter />
     </div>
   );

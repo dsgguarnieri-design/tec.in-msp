@@ -4,7 +4,11 @@ import HeroClean from "@/components/tecin/HeroClean";
 import TrustBand from "@/components/tecin/TrustBand";
 import FeatureMatrix from "@/components/tecin/FeatureMatrix";
 import RecoverySimulator from "@/components/tecin/RecoverySimulator";
+import HowItWorks from "@/components/tecin/HowItWorks";
+import Testimonials from "@/components/tecin/Testimonials";
+import FAQ from "@/components/tecin/FAQ";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
+import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 import CookieConsent from "@/components/tecin/CookieConsent";
 
 export default function LandingV2() {
@@ -16,8 +20,12 @@ export default function LandingV2() {
         <TrustBand />
         <FeatureMatrix />
         <RecoverySimulator />
+        <HowItWorks />
+        <Testimonials />
+        <FAQ />
         <ComplianceFooter />
       </main>
+      <FloatingWhatsApp />
       <CookieConsent />
     </div>
   );

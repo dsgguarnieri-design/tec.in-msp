@@ -2,6 +2,8 @@ import React from "react";
 import { Mail, MessageCircle, MapPin, Instagram, Clock, ArrowRight } from "lucide-react";
 import Navbar from "@/components/tecin/Navbar";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
+import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
+import QuoteForm from "@/components/tecin/QuoteForm";
 
 const CONTACT_METHODS = [
   {
@@ -104,6 +106,10 @@ export default function Contato() {
             })}
           </div>
 
+          <div className="mt-8">
+            <QuoteForm />
+          </div>
+
           {/* CTA banner */}
           <div className="mt-8 p-8 rounded-xl bg-secondary/50 border border-border text-center">
             <Clock className="w-10 h-10 text-primary mx-auto mb-4" />
@@ -127,6 +133,7 @@ export default function Contato() {
         </div>
       </section>
 
+      <FloatingWhatsApp />
       <ComplianceFooter />
     </div>
   );

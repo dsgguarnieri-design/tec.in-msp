@@ -3,6 +3,7 @@ import { Shield, Users, Target, Award, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/tecin/Navbar";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
+import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 
 const VALUES = [
   {
@@ -131,6 +132,7 @@ export default function Sobre() {
         </div>
       </section>
 
+      <FloatingWhatsApp />
       <ComplianceFooter />
     </div>
   );

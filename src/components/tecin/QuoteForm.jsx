@@ -12,6 +12,7 @@ import {
   ClipboardList,
   MessageCircle,
 } from "lucide-react";
+import { base44 } from "@/api/base44Client";
 
 const PLATFORMS = [
   "Windows Server",
@@ -55,9 +56,24 @@ export default function QuoteForm() {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+
+    try {
+      await base44.functions.invoke("sendQuoteEmail", {
+        name: form.name,
+        email: form.email,
+        phone: form.phone,
+        company: form.company,
+        platform: form.platform,
+        dataRange: form.dataRange,
+        hosts: form.hosts,
+        details: form.details,
+      });
+    } catch (err) {
+      console.error("Erro ao enviar e-mail:", err);
+    }
 
     const message = `*Nova solicitação de orçamento de backup*
 

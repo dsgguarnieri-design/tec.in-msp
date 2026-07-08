@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Navbar from "@/components/tecin/Navbar";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
+import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 
 const SERVICES = [
   {
@@ -197,6 +198,7 @@ export default function Servicos() {
         </div>
       </section>
 
+      <FloatingWhatsApp />
       <ComplianceFooter />
     </div>
   );
