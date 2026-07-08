@@ -79,11 +79,11 @@ export default function ClientDetail() {
         author_name: user?.full_name || user?.email || "Usuário",
         shared_with: client.shared_with || [],
       });
-      await base44.integrations.Core.SendEmail({
-        to: "contato@tecinmsp.com.br",
-        subject: `Nova anotação no cliente: ${client.name}`,
-        body: `<p><strong>${user?.full_name || user?.email}</strong> adicionou uma nova anotação no cliente <strong>${client.name}</strong>.</p><p>Anotação:</p><blockquote>${noteContent.trim()}</blockquote><p>Acesse o painel para visualizar.</p>`,
-      }).catch(() => {});
+      await base44.functions.invoke('sendNoteEmail', {
+        clientName: client.name,
+        authorName: user?.full_name || user?.email || "Usuário",
+        content: noteContent.trim(),
+      }).catch((err) => console.error("Erro ao enviar e-mail de anotação:", err));
       setNoteContent("");
       loadData();
     } catch (err) {
