@@ -17,6 +17,7 @@ import ArtigoDetalhe from './pages/ArtigoDetalhe';
 import IntranetLayout from './components/tecin/IntranetLayout';
 import IntranetDashboard from './pages/intranet/IntranetDashboard';
 import ClientDetail from './pages/intranet/ClientDetail';
+import ShareManager from './pages/intranet/ShareManager';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
@@ -63,6 +64,7 @@ const AuthenticatedApp = () => {
         <Route element={<IntranetLayout />}>
           <Route path="/intranet" element={<IntranetDashboard />} />
           <Route path="/intranet/clientes/:id" element={<ClientDetail />} />
+          <Route path="/intranet/compartilhar" element={<ShareManager />} />
         </Route>
       </Route>
       <Route path="*" element={<PageNotFound />} />
