@@ -17,6 +17,7 @@ import ArtigoDetalhe from './pages/ArtigoDetalhe';
 import IntranetLayout from './components/tecin/IntranetLayout';
 import IntranetDashboard from './pages/intranet/IntranetDashboard';
 import ClientDetail from './pages/intranet/ClientDetail';
+import Login from './pages/Login';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -45,6 +46,7 @@ const AuthenticatedApp = () => {
   return (
     <Routes>
       {/* Add your page Route elements here */}
+      <Route path="/login" element={<Login />} />
       <Route path="/" element={<LandingV2 />} />
       <Route path="/servicos" element={<Servicos />} />
       <Route path="/sobre" element={<Sobre />} />
