@@ -16,10 +16,9 @@ export default function ShareManager() {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [u, c] = await Promise.all([
-          base44.entities.User.list(),
-          base44.entities.Client.list("-updated_date", 200),
-        ]);
+        const res = await base44.functions.invoke('listUsers', {});
+        const u = res.data.users;
+        const c = await base44.entities.Client.list("-updated_date", 200);
         const filtered = u.filter((x) => x.email !== user?.email);
         setUsers(filtered);
         setClients(c);
