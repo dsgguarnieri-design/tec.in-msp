@@ -49,12 +49,12 @@ export default function ClientForm({ client, open, onOpenChange, onSaved }) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{client ? "Editar Cliente" : "Novo Cliente"}</DialogTitle>
+          <DialogTitle>{client ? "Editar Empresa" : "Nova Empresa"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Nome *</label>
-            <input type="text" name="name" required value={form.name} onChange={handleChange} className={inputCls} placeholder="Nome do cliente" />
+            <input type="text" name="name" required value={form.name} onChange={handleChange} className={inputCls} placeholder="Nome da empresa" />
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
@@ -72,7 +72,7 @@ export default function ClientForm({ client, open, onOpenChange, onSaved }) {
           </div>
           <div>
             <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Observações</label>
-            <textarea name="observations" value={form.observations} onChange={handleChange} rows={3} className={`${inputCls} resize-none`} placeholder="Anotações sobre o cliente..." />
+            <textarea name="observations" value={form.observations} onChange={handleChange} rows={3} className={`${inputCls} resize-none`} placeholder="Anotações sobre a empresa..." />
           </div>
           <div>
             <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Status</label>

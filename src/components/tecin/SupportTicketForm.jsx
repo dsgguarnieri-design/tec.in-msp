@@ -119,7 +119,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
                 </div>
                 <div>
                   <h3 className="text-lg font-heading font-bold text-foreground">Abrir Chamado</h3>
-                  <p className="text-xs text-foreground/50">{client?.name || "Cliente"}</p>
+                  <p className="text-xs text-foreground/50">{client?.name || "Empresa"}</p>
                 </div>
               </div>
               <button onClick={handleClose} className="p-2 rounded-md hover:bg-secondary transition-colors" title="Fechar">

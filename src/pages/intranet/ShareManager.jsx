@@ -116,9 +116,9 @@ export default function ShareManager() {
     <div>
       <div className="mb-8">
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// COMPARTILHAMENTO</div>
-        <h1 className="text-2xl font-heading font-bold text-foreground">Gerenciar Visibilidade de Clientes</h1>
+        <h1 className="text-2xl font-heading font-bold text-foreground">Gerenciar Visibilidade de Empresas</h1>
         <p className="text-sm text-foreground/60 mt-1">
-          Selecione um usuário e marque quais clientes ele poderá visualizar no painel dele.
+          Selecione um usuário e marque quais empresas ele poderá visualizar no painel dele.
         </p>
       </div>
 
@@ -143,10 +143,10 @@ export default function ShareManager() {
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-lg font-heading font-bold text-foreground">
-                Clientes de {selectedUser.full_name || selectedUser.email}
+                Empresas de {selectedUser.full_name || selectedUser.email}
               </h2>
               <p className="text-xs text-foreground/50">
-                {assigned.size} de {clients.length} cliente(s) selecionado(s)
+                {assigned.size} de {clients.length} empresa(s) selecionada(s)
               </p>
             </div>
             <button
@@ -169,7 +169,7 @@ export default function ShareManager() {
           {clients.length === 0 ? (
             <div className="text-center py-10">
               <Users className="w-10 h-10 text-foreground/20 mx-auto mb-2" />
-              <p className="text-sm text-foreground/50">Nenhum cliente cadastrado.</p>
+              <p className="text-sm text-foreground/50">Nenhuma empresa cadastrada.</p>
             </div>
           ) : (
             <div className="grid gap-2">

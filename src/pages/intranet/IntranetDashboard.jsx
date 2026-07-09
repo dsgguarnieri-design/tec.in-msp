@@ -38,7 +38,7 @@ export default function IntranetDashboard() {
   const handleEdit = (client) => { setEditClient(client); setFormOpen(true); };
 
   const handleDelete = async (id) => {
-    if (!confirm("Excluir este cliente? Todos os documentos associados também serão removidos.")) return;
+    if (!confirm("Excluir esta empresa? Todos os documentos associados também serão removidos.")) return;
     await base44.entities.ClientDocument.deleteMany({ client_id: id });
     await base44.entities.Client.delete(id);
     loadClients();
@@ -48,7 +48,7 @@ export default function IntranetDashboard() {
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// GESTÃO DE CLIENTES</div>
+          <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// GESTÃO DA EMPRESA</div>
           <h1 className="text-2xl font-heading font-bold text-foreground">Painel da Intranet</h1>
         </div>
         {isAdmin && (
@@ -78,8 +78,8 @@ export default function IntranetDashboard() {
       ) : filtered.length === 0 ? (
         <div className="text-center py-16">
           <Users className="w-12 h-12 text-foreground/20 mx-auto mb-3" />
-          <p className="text-foreground/50 mb-1">Nenhum cliente cadastrado.</p>
-          <p className="text-sm text-foreground/40">Clique em "Novo Cliente" para começar.</p>
+          <p className="text-foreground/50 mb-1">Nenhuma empresa cadastrada.</p>
+          <p className="text-sm text-foreground/40">Clique em "Nova Empresa" para começar.</p>
         </div>
       ) : (
         <div className="grid gap-3">
