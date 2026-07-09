@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { MessageSquare, Send, Loader2, Bot, ArrowLeft } from "lucide-react";
+import { MessageSquare, Send, Loader2, Bot, ArrowLeft, MessageCircle } from "lucide-react";
 import AgentMessageBubble from "@/components/tecin/AgentMessageBubble";
 
 const AGENT_NAME = "support_agent";
@@ -81,10 +81,21 @@ export default function AgentChat() {
 
   return (
     <div>
-      <div className="mb-6">
-        <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// ASSISTENTE</div>
-        <h1 className="text-2xl font-heading font-bold text-foreground">Conversas do Assistente</h1>
-        <p className="text-sm text-foreground/50 mt-1">Chamados abertos via WhatsApp pelos clientes.</p>
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// ASSISTENTE</div>
+          <h1 className="text-2xl font-heading font-bold text-foreground">Conversas do Assistente</h1>
+          <p className="text-sm text-foreground/50 mt-1">Chamados abertos via WhatsApp pelos clientes.</p>
+        </div>
+        <a
+          href={base44.agents.getWhatsAppConnectURL(AGENT_NAME)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-green-500 text-green-700 text-sm font-semibold hover:bg-green-50 transition-colors shrink-0"
+        >
+          <MessageCircle className="w-4 h-4" />
+          WhatsApp
+        </a>
       </div>
 
       <div className="bg-white rounded-xl border border-border overflow-hidden" style={{ height: "70vh" }}>
