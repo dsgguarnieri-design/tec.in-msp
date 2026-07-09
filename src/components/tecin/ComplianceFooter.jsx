@@ -153,6 +153,7 @@ export default function ComplianceFooter() {
               <img
                 src="https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png"
                 alt="TEC.IN MSP"
+                loading="lazy"
                 className="h-28 w-auto"
               />
               <div className="font-mono-tech text-xs text-foreground/50">

@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react';
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
@@ -7,22 +8,29 @@ import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
-// Add page imports here
+// Landing page loads eagerly — it's the most visited route
 import LandingV2 from './pages/LandingV2';
-import Servicos from './pages/Servicos';
-import Sobre from './pages/Sobre';
-import Contato from './pages/Contato';
-import Artigos from './pages/Artigos';
-import ArtigoDetalhe from './pages/ArtigoDetalhe';
-import IntranetLayout from './components/tecin/IntranetLayout';
-import IntranetDashboard from './pages/intranet/IntranetDashboard';
-import ClientDetail from './pages/intranet/ClientDetail';
-import ShareManager from './pages/intranet/ShareManager';
-import UserManagement from './pages/intranet/UserManagement';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
+// All other pages are code-split for faster initial load
+const Servicos = lazy(() => import('./pages/Servicos'));
+const Sobre = lazy(() => import('./pages/Sobre'));
+const Contato = lazy(() => import('./pages/Contato'));
+const Artigos = lazy(() => import('./pages/Artigos'));
+const ArtigoDetalhe = lazy(() => import('./pages/ArtigoDetalhe'));
+const IntranetLayout = lazy(() => import('./components/tecin/IntranetLayout'));
+const IntranetDashboard = lazy(() => import('./pages/intranet/IntranetDashboard'));
+const ClientDetail = lazy(() => import('./pages/intranet/ClientDetail'));
+const ShareManager = lazy(() => import('./pages/intranet/ShareManager'));
+const UserManagement = lazy(() => import('./pages/intranet/UserManagement'));
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+
+const PageSpinner = () => (
+  <div className="fixed inset-0 flex items-center justify-center">
+    <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin"></div>
+  </div>
+);
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -49,6 +57,7 @@ const AuthenticatedApp = () => {
 
   // Render the main app
   return (
+    <Suspense fallback={<PageSpinner />}>
     <Routes>
       {/* Add your page Route elements here */}
       <Route path="/login" element={<Login />} />
@@ -71,6 +80,7 @@ const AuthenticatedApp = () => {
       </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>
+    </Suspense>
   );
 };
 
