@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { X, Send, Loader2 } from "lucide-react";
+import { X, Send, Loader2, Lock, RotateCcw } from "lucide-react";
 
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -62,9 +62,11 @@ export default function TicketConversation({ ticket, client, onClose }) {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  const isLocked = currentTicket.status === "resolved" || currentTicket.status === "closed";
+
   const handleSend = async (e) => {
     e.preventDefault();
-    if (!content.trim()) return;
+    if (!content.trim() || isLocked) return;
     setSending(true);
     try {
       await base44.entities.TicketMessage.create({
@@ -75,17 +77,24 @@ export default function TicketConversation({ ticket, client, onClose }) {
         author_role: isAdmin ? "admin" : "client",
         shared_with: currentTicket.shared_with || [],
       });
-      // Auto-reopen if client responds to a resolved/closed ticket
-      if (!isAdmin && (currentTicket.status === "resolved" || currentTicket.status === "closed")) {
-        await base44.entities.SupportTicket.update(ticket.id, { status: "in_progress" }).catch(() => {});
-        setCurrentTicket({ ...currentTicket, status: "in_progress" });
-      }
       setContent("");
       loadMessages();
     } catch (err) {
       console.error(err);
     } finally {
       setSending(false);
+    }
+  };
+
+  const handleReopen = async () => {
+    setUpdatingStatus(true);
+    try {
+      await base44.entities.SupportTicket.update(ticket.id, { status: "in_progress" });
+      setCurrentTicket({ ...currentTicket, status: "in_progress" });
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUpdatingStatus(false);
     }
   };
 
@@ -158,6 +167,34 @@ export default function TicketConversation({ ticket, client, onClose }) {
                 Fechar
               </button>
             )}
+            {isLocked && (
+              <button
+                onClick={handleReopen}
+                disabled={updatingStatus}
+                className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-primary text-primary hover:bg-primary hover:text-white transition-colors disabled:opacity-50"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reabrir Chamado
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Reopen button for clients (non-admin) when ticket is locked */}
+        {!isAdmin && isLocked && (
+          <div className="flex items-center justify-between px-5 py-2 border-b border-border bg-orange-50 shrink-0">
+            <span className="text-xs text-orange-700 flex items-center gap-1.5">
+              <Lock className="w-3 h-3" />
+              Este chamado foi resolvido e está bloqueado para mensagens.
+            </span>
+            <button
+              onClick={handleReopen}
+              disabled={updatingStatus}
+              className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-primary text-primary hover:bg-primary hover:text-white transition-colors disabled:opacity-50"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Reabrir
+            </button>
           </div>
         )}
 
@@ -209,31 +246,47 @@ export default function TicketConversation({ ticket, client, onClose }) {
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Message input */}
-        <form onSubmit={handleSend} className="p-4 border-t border-border shrink-0">
-          <div className="flex items-end gap-2">
-            <textarea
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              rows={2}
-              placeholder="Escreva uma mensagem..."
-              className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSend(e);
-                }
-              }}
-            />
-            <button
-              type="submit"
-              disabled={!content.trim() || sending}
-              className="inline-flex items-center justify-center w-10 h-10 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 shrink-0"
-            >
-              {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-            </button>
+        {/* Message input or locked notice */}
+        {isLocked && !isAdmin ? (
+          <div className="p-4 border-t border-border shrink-0 text-center">
+            <Lock className="w-5 h-5 text-foreground/30 mx-auto mb-1" />
+            <p className="text-xs text-foreground/50">
+              Chamado resolvido. Clique em "Reabrir" para enviar novas mensagens.
+            </p>
           </div>
-        </form>
+        ) : isLocked && isAdmin ? (
+          <div className="p-4 border-t border-border shrink-0 text-center">
+            <Lock className="w-5 h-5 text-foreground/30 mx-auto mb-1" />
+            <p className="text-xs text-foreground/50">
+              Chamado resolvido. Clique em "Reabrir Chamado" para desbloquear as mensagens.
+            </p>
+          </div>
+        ) : (
+          <form onSubmit={handleSend} className="p-4 border-t border-border shrink-0">
+            <div className="flex items-end gap-2">
+              <textarea
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                rows={2}
+                placeholder="Escreva uma mensagem..."
+                className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSend(e);
+                  }
+                }}
+              />
+              <button
+                type="submit"
+                disabled={!content.trim() || sending}
+                className="inline-flex items-center justify-center w-10 h-10 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 shrink-0"
+              >
+                {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
