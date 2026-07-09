@@ -56,7 +56,7 @@ export default function Navbar() {
           <img
             src={LOGO_URL}
             alt="TEC.IN MSP"
-            className="h-11 sm:h-12 w-auto transition-all duration-300"
+            className="h-32 sm:h-36 lg:h-44 w-auto transition-all duration-300"
           />
         </Link>
 
