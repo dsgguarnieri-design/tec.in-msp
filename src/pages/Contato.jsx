@@ -3,7 +3,6 @@ import { Mail, MessageCircle, MapPin, Instagram, Clock, ArrowRight } from "lucid
 import Navbar from "@/components/tecin/Navbar";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
 import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
-import QuoteForm from "@/components/tecin/QuoteForm";
 
 const CONTACT_METHODS = [
   {
@@ -104,10 +103,6 @@ export default function Contato() {
                 <div key={method.label} className="block">{content}</div>
               );
             })}
-          </div>
-
-          <div className="mt-8">
-            <QuoteForm />
           </div>
 
           {/* CTA banner */}
