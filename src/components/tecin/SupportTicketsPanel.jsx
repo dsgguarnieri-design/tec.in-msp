@@ -63,10 +63,11 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
             href={base44.agents.getWhatsAppConnectURL("support_agent")}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-green-500 text-green-700 text-sm font-semibold hover:bg-green-50 transition-colors"
+            title="Assistente de abertura de chamado pelo WhatsApp. Salve o contato e sempre que precisar abrir um chamado, basta chamar por aqui — sem precisar entrar no painel do site."
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-green-500 text-green-700 text-sm font-semibold hover:bg-green-50 transition-colors cursor-help"
           >
             <WhatsAppIcon className="w-4 h-4" />
-            WhatsApp
+            Agente de IA
           </a>
           <button
             onClick={onOpenNewTicket}
