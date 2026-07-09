@@ -18,7 +18,7 @@ export default function IntranetLayout() {
       <header className="sticky top-0 z-40 bg-white border-b border-border shadow-sm">
         <div className="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <Link to="/intranet" className="flex items-center gap-3">
+            <Link to="/" className="flex items-center gap-3">
               <img src={LOGO_URL} alt="TEC.IN MSP" className="h-32 sm:h-36 lg:h-44 w-auto transition-all duration-300" />
             </Link>
             <div className="hidden sm:block border-l border-border pl-4">
