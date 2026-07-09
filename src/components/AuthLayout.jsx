@@ -10,7 +10,7 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
           <img
             src={LOGO_URL}
             alt="TEC.IN MSP"
-            className="h-28 w-auto mx-auto mb-4"
+            className="h-44 w-auto mx-auto mb-4"
           />
           <h1 className="text-3xl font-bold tracking-tight text-foreground">{title}</h1>
           {subtitle && <p className="text-muted-foreground mt-2">{subtitle}</p>}
