@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Menu, X, Lock } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
@@ -22,6 +22,7 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("");
+  const location = useLocation();
 
   useEffect(() => {
     const onScroll = () => {
@@ -83,15 +84,27 @@ export default function Navbar() {
               </Link>
             );
           })}
-          {PAGE_LINKS.map((link) => (
-            <Link
-              key={link.to}
-              to={link.to}
-              className="text-sm text-foreground/70 hover:text-primary transition-colors font-medium tracking-wide"
-            >
-              {link.label}
-            </Link>
-          ))}
+          {PAGE_LINKS.map((link) => {
+            const isActive = location.pathname === link.to;
+            return (
+              <Link
+                key={link.to}
+                to={link.to}
+                className={`text-sm transition-colors font-medium tracking-wide relative ${
+                  isActive
+                    ? "text-primary"
+                    : "text-foreground/70 hover:text-primary"
+                }`}
+              >
+                {link.label}
+                <span
+                  className={`absolute -bottom-1.5 left-0 h-0.5 bg-primary transition-all duration-300 ${
+                    isActive ? "w-full opacity-100" : "w-0 opacity-0"
+                  }`}
+                />
+              </Link>
+            );
+          })}
           <Link
             to="/intranet"
             className="liquid-fill relative inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
@@ -127,7 +140,11 @@ export default function Navbar() {
               key={link.to}
               to={link.to}
               onClick={() => setMobileOpen(false)}
-              className="text-sm text-foreground/70 hover:text-primary transition-colors"
+              className={`text-sm transition-colors ${
+                location.pathname === link.to
+                  ? "text-primary font-semibold"
+                  : "text-foreground/70 hover:text-primary"
+              }`}
             >
               {link.label}
             </Link>
