@@ -122,6 +122,11 @@ function toast({ ...props }) {
   const dismiss = () =>
     dispatch({ type: actionTypes.DISMISS_TOAST, toastId: id });
 
+  const remove = () => {
+    _clearFromRemoveQueue(id);
+    dispatch({ type: actionTypes.REMOVE_TOAST, toastId: id });
+  };
+
   dispatch({
     type: actionTypes.ADD_TOAST,
     toast: {
@@ -134,10 +139,16 @@ function toast({ ...props }) {
     },
   });
 
+  // Auto-remove after 3 seconds
+  setTimeout(() => {
+    dispatch({ type: actionTypes.REMOVE_TOAST, toastId: id });
+  }, 3000);
+
   return {
     id,
     dismiss,
     update,
+    remove,
   };
 }
 
@@ -158,6 +169,10 @@ function useToast() {
     ...state,
     toast,
     dismiss: (toastId) => dispatch({ type: actionTypes.DISMISS_TOAST, toastId }),
+    remove: (toastId) => {
+      _clearFromRemoveQueue(toastId);
+      dispatch({ type: actionTypes.REMOVE_TOAST, toastId });
+    },
   };
 }
 
