@@ -80,10 +80,8 @@ export default function Sobre() {
             </p>
 
             <p className="text-lg text-foreground/70 leading-relaxed mb-6">
-              Nossa equipe é formada por especialistas em infraestrutura e cibersegurança com
-              experiência em ambientes de missão crítica. Garantimos conformidade com LGPD, SOC 2,
-              ISO 27001 e HIPAA, com SLA de 99,9%. O compromisso é simples: sua TI funcionando,
-              segura e sem dor de cabeça.
+              Garantimos conformidade com LGPD, SOC 2, ISO 27001 e HIPAA, com SLA de 99,9%. O
+              compromisso é simples: sua TI funcionando, segura e sem dor de cabeça.
             </p>
           </div>
         </div>
