@@ -90,10 +90,14 @@ export default function IntranetDashboard() {
             >
               <Link to={`/intranet/clientes/${client.id}`} className="flex-1 min-w-0">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                    <span className="font-heading font-bold text-primary text-sm">
-                      {client.name?.charAt(0)?.toUpperCase()}
-                    </span>
+                  <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center overflow-hidden shrink-0">
+                    {client.logo_url ? (
+                      <img src={client.logo_url} alt="" className="w-full h-full object-contain" />
+                    ) : (
+                      <span className="font-heading font-bold text-primary text-sm">
+                        {client.name?.charAt(0)?.toUpperCase()}
+                      </span>
+                    )}
                   </div>
                   <div className="min-w-0">
                     <div className="font-semibold text-foreground truncate">{client.name}</div>

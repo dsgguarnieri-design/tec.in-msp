@@ -2,12 +2,14 @@ import React, { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
+import { Upload, Loader2 } from "lucide-react";
 
-const EMPTY = { name: "", company: "", phone: "", email: "", observations: "", status: "active" };
+const EMPTY = { name: "", company: "", phone: "", email: "", observations: "", status: "active", logo_url: "" };
 
 export default function ClientForm({ client, open, onOpenChange, onSaved }) {
   const [form, setForm] = useState(EMPTY);
   const [loading, setLoading] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -16,6 +18,20 @@ export default function ClientForm({ client, open, onOpenChange, onSaved }) {
   }, [client, open]);
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+  const handleLogoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingLogo(true);
+    try {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      setForm((prev) => ({ ...prev, logo_url: file_url }));
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -28,6 +44,7 @@ export default function ClientForm({ client, open, onOpenChange, onSaved }) {
         email: form.email,
         observations: form.observations,
         status: form.status,
+        logo_url: form.logo_url || "",
       };
       if (client) {
         await base44.entities.Client.update(client.id, payload);
@@ -52,6 +69,42 @@ export default function ClientForm({ client, open, onOpenChange, onSaved }) {
           <DialogTitle>{client ? "Editar Empresa" : "Nova Empresa"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Logo upload */}
+          <div>
+            <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Logo da Empresa</label>
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 rounded-lg border border-input bg-secondary/30 flex items-center justify-center overflow-hidden shrink-0">
+                {form.logo_url ? (
+                  <img src={form.logo_url} alt="Logo" className="w-full h-full object-contain" />
+                ) : (
+                  <Upload className="w-5 h-5 text-foreground/30" />
+                )}
+              </div>
+              <div className="flex-1">
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleLogoUpload}
+                  disabled={uploadingLogo}
+                  className="text-sm w-full"
+                />
+                {uploadingLogo && (
+                  <p className="text-xs text-foreground/50 mt-1 flex items-center gap-1">
+                    <Loader2 className="w-3 h-3 animate-spin" /> Enviando...
+                  </p>
+                )}
+                {form.logo_url && (
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, logo_url: "" })}
+                    className="text-xs text-destructive hover:underline mt-1"
+                  >
+                    Remover logo
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
           <div>
             <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Nome *</label>
             <input type="text" name="name" required value={form.name} onChange={handleChange} className={inputCls} placeholder="Nome da empresa" />

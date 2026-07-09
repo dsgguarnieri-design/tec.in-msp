@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { ArrowLeft, Pencil, Trash2, Upload, FileText, Download, Eye, Mail, Phone, Building2, StickyNote, Send, LifeBuoy } from "lucide-react";
+import { ArrowLeft, Pencil, Trash2, Upload, FileText, Download, Eye, Mail, Phone, Building2, StickyNote, Send, LifeBuoy, Image as ImageIcon, Loader2 } from "lucide-react";
 import ClientForm from "@/components/tecin/ClientForm";
 import DocumentViewer from "@/components/tecin/DocumentViewer";
 import SupportTicketForm from "@/components/tecin/SupportTicketForm";
@@ -25,6 +25,22 @@ export default function ClientDetail() {
   const [viewingDoc, setViewingDoc] = useState(null);
   const [ticketOpen, setTicketOpen] = useState(false);
   const [ticketsRefresh, setTicketsRefresh] = useState(0);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+
+  const handleLogoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingLogo(true);
+    try {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      await base44.functions.invoke("updateClientLogo", { client_id: id, logo_url: file_url });
+      loadData();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
 
   const loadData = async () => {
     setLoading(true);
@@ -140,9 +156,32 @@ export default function ClientDetail() {
       {/* Client info */}
       <div className="bg-white rounded-xl border border-border p-6 mb-6">
         <div className="flex items-start justify-between gap-4 mb-6">
-          <div>
-            <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// EMPRESA</div>
-            <h1 className="text-2xl font-heading font-bold text-foreground">{client.name}</h1>
+          <div className="flex items-center gap-4">
+            {/* Logo display */}
+            {client.logo_url ? (
+              <div className="w-20 h-20 rounded-lg border border-border bg-secondary/30 flex items-center justify-center overflow-hidden shrink-0">
+                <img src={client.logo_url} alt="Logo" className="w-full h-full object-contain" />
+              </div>
+            ) : (
+              <div className="w-20 h-20 rounded-lg border border-border bg-secondary/30 flex items-center justify-center shrink-0">
+                <ImageIcon className="w-8 h-8 text-foreground/20" />
+              </div>
+            )}
+            <div>
+              <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// EMPRESA</div>
+              <h1 className="text-2xl font-heading font-bold text-foreground">{client.name}</h1>
+              {/* Logo upload for non-admins */}
+              {!isAdmin && (
+                <label className="inline-flex items-center gap-1.5 mt-2 text-xs text-primary hover:text-primary/80 cursor-pointer transition-colors">
+                  {uploadingLogo ? (
+                    <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Enviando...</>
+                  ) : (
+                    <><Upload className="w-3.5 h-3.5" /> {client.logo_url ? "Trocar logo" : "Adicionar logo"}</>
+                  )}
+                  <input type="file" accept="image/*" onChange={handleLogoUpload} disabled={uploadingLogo} className="hidden" />
+                </label>
+              )}
+            </div>
           </div>
           {isAdmin && (
             <button

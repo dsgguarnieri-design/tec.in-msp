@@ -21,6 +21,10 @@
       "type": "string",
       "maxLength": 1000
     },
+    "logo_url": {
+      "type": "string",
+      "description": "URL do logo da empresa"
+    },
     "status": {
       "type": "string",
       "enum": [
