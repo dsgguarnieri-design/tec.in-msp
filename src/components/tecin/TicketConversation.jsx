@@ -141,67 +141,47 @@ export default function TicketConversation({ ticket, client, onClose }) {
           </button>
         </div>
 
-        {/* Admin status controls */}
-        {isAdmin && (
-          <div className="flex items-center gap-2 px-5 py-2 border-b border-border bg-secondary/20 shrink-0 flex-wrap">
-            {isLocked ? (
-              <>
-                <span className="text-xs font-semibold text-foreground/60">Chamado bloqueado:</span>
-                <button
-                  onClick={handleReopen}
-                  disabled={updatingStatus}
-                  className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-primary text-primary hover:bg-primary hover:text-white transition-colors disabled:opacity-50"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  Reabrir Chamado
-                </button>
-              </>
-            ) : (
-              <>
-                <span className="text-xs font-semibold text-foreground/60">Alterar status:</span>
-                <button
-                  onClick={() => handleStatusChange("in_progress")}
-                  disabled={updatingStatus}
-                  className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
-                >
-                  Em Andamento
-                </button>
-                <button
-                  onClick={() => handleStatusChange("resolved")}
-                  disabled={updatingStatus}
-                  className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-green-600 hover:text-green-700 transition-colors disabled:opacity-50"
-                >
-                  Resolver
-                </button>
-                <button
-                  onClick={() => handleStatusChange("closed")}
-                  disabled={updatingStatus}
-                  className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-foreground hover:text-foreground transition-colors disabled:opacity-50"
-                >
-                  Fechar
-                </button>
-              </>
-            )}
-          </div>
-        )}
-
-        {/* Reopen button for clients (non-admin) when ticket is locked */}
-        {!isAdmin && isLocked && (
-          <div className="flex items-center justify-between px-5 py-2 border-b border-border bg-orange-50 shrink-0">
-            <span className="text-xs text-orange-700 flex items-center gap-1.5">
-              <Lock className="w-3 h-3" />
-              Este chamado foi resolvido e está bloqueado para mensagens.
-            </span>
-            <button
-              onClick={handleReopen}
-              disabled={updatingStatus}
-              className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-primary text-primary hover:bg-primary hover:text-white transition-colors disabled:opacity-50"
-            >
-              <RotateCcw className="w-3 h-3" />
-              Reabrir
-            </button>
-          </div>
-        )}
+        {/* Status controls for all users */}
+        <div className="flex items-center gap-2 px-5 py-2 border-b border-border bg-secondary/20 shrink-0 flex-wrap">
+          {isLocked ? (
+            <>
+              <span className="text-xs font-semibold text-foreground/60">Chamado bloqueado:</span>
+              <button
+                onClick={handleReopen}
+                disabled={updatingStatus}
+                className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-primary text-primary hover:bg-primary hover:text-white transition-colors disabled:opacity-50"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reabrir Chamado
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="text-xs font-semibold text-foreground/60">Alterar status:</span>
+              <button
+                onClick={() => handleStatusChange("in_progress")}
+                disabled={updatingStatus}
+                className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+              >
+                Em Andamento
+              </button>
+              <button
+                onClick={() => handleStatusChange("resolved")}
+                disabled={updatingStatus}
+                className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-green-600 hover:text-green-700 transition-colors disabled:opacity-50"
+              >
+                Resolver
+              </button>
+              <button
+                onClick={() => handleStatusChange("closed")}
+                disabled={updatingStatus}
+                className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-foreground hover:text-foreground transition-colors disabled:opacity-50"
+              >
+                Fechar
+              </button>
+            </>
+          )}
+        </div>
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4 min-h-[300px]">
@@ -252,18 +232,11 @@ export default function TicketConversation({ ticket, client, onClose }) {
         </div>
 
         {/* Message input or locked notice */}
-        {isLocked && !isAdmin ? (
+        {isLocked ? (
           <div className="p-4 border-t border-border shrink-0 text-center">
             <Lock className="w-5 h-5 text-foreground/30 mx-auto mb-1" />
             <p className="text-xs text-foreground/50">
-              Chamado resolvido. Clique em "Reabrir" para enviar novas mensagens.
-            </p>
-          </div>
-        ) : isLocked && isAdmin ? (
-          <div className="p-4 border-t border-border shrink-0 text-center">
-            <Lock className="w-5 h-5 text-foreground/30 mx-auto mb-1" />
-            <p className="text-xs text-foreground/50">
-              Chamado resolvido. Clique em "Reabrir Chamado" para desbloquear as mensagens.
+              Chamado resolvido. Clique em "Reabrir Chamado" para enviar novas mensagens.
             </p>
           </div>
         ) : (
