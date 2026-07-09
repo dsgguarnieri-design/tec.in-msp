@@ -5,7 +5,7 @@ const HERO_IMG = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f4
 
 export default function HeroClean() {
   return (
-    <section className="relative min-h-[90vh] flex items-center overflow-hidden pt-36 sm:pt-40 lg:pt-44">
+    <section className="relative min-h-[90vh] flex items-center overflow-hidden pt-28 sm:pt-32 lg:pt-36">
       <div className="absolute inset-0 bg-gradient-to-br from-white via-white to-secondary/40" />
       <div className="absolute inset-0 grid-bg-light opacity-50" />
       <div
