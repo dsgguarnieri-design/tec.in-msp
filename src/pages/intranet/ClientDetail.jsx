@@ -2,8 +2,9 @@ import React, { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { ArrowLeft, Pencil, Trash2, Upload, FileText, Download, Mail, Phone, Building2, StickyNote, Send } from "lucide-react";
+import { ArrowLeft, Pencil, Trash2, Upload, FileText, Download, Eye, Mail, Phone, Building2, StickyNote, Send } from "lucide-react";
 import ClientForm from "@/components/tecin/ClientForm";
+import DocumentViewer from "@/components/tecin/DocumentViewer";
 
 export default function ClientDetail() {
   const { user } = useAuth();
@@ -19,6 +20,7 @@ export default function ClientDetail() {
   const [file, setFile] = useState(null);
   const [noteContent, setNoteContent] = useState("");
   const [savingNote, setSavingNote] = useState(false);
+  const [viewingDoc, setViewingDoc] = useState(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -220,16 +222,21 @@ export default function ClientDetail() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <a
-                    href={doc.file_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    download
-                    className="p-2 rounded-md hover:bg-secondary transition-colors"
-                    title="Baixar"
-                  >
-                    <Download className="w-4 h-4 text-foreground/50" />
-                  </a>
+                   <button
+                     onClick={() => setViewingDoc(doc)}
+                     className="p-2 rounded-md hover:bg-secondary transition-colors"
+                     title="Visualizar"
+                   >
+                     <Eye className="w-4 h-4 text-foreground/50" />
+                   </button>
+                   <a
+                     href={doc.file_url}
+                     download={doc.file_name}
+                     className="p-2 rounded-md hover:bg-secondary transition-colors"
+                     title="Baixar"
+                   >
+                     <Download className="w-4 h-4 text-foreground/50" />
+                   </a>
                   {isAdmin && (
                     <button
                       onClick={() => handleDeleteDoc(doc.id)}
@@ -306,6 +313,10 @@ export default function ClientDetail() {
 
       {isAdmin && (
         <ClientForm client={client} open={formOpen} onOpenChange={setFormOpen} onSaved={loadData} />
+      )}
+
+      {viewingDoc && (
+        <DocumentViewer doc={viewingDoc} onClose={() => setViewingDoc(null)} />
       )}
     </div>
   );
