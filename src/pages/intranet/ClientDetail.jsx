@@ -234,8 +234,7 @@ export default function ClientDetail() {
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// DOCUMENTOS</div>
         <h2 className="text-xl font-heading font-bold text-foreground mb-4">Arquivos &amp; Documentos</h2>
 
-        {isAdmin && (
-          <form onSubmit={handleUpload} className="border border-dashed border-border rounded-lg p-4 mb-6">
+        <form onSubmit={handleUpload} className="border border-dashed border-border rounded-lg p-4 mb-6">
             <div className="grid sm:grid-cols-2 gap-3 mb-3">
               <div>
                 <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Arquivo *</label>
@@ -265,7 +264,6 @@ export default function ClientDetail() {
               {uploading ? "Enviando..." : "Enviar Arquivo"}
             </button>
           </form>
-        )}
 
         {documents.length === 0 ? (
           <div className="text-center py-10">
@@ -301,7 +299,7 @@ export default function ClientDetail() {
                     >
                       <Download className="w-4 h-4 text-foreground/50" />
                     </button>
-                  {isAdmin && (
+                  {(isAdmin || doc.created_by_id === user?.id) && (
                     <button
                       onClick={() => handleDeleteDoc(doc.id)}
                       className="p-2 rounded-md hover:bg-destructive/10 transition-colors"
