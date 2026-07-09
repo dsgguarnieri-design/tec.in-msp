@@ -6,6 +6,7 @@ import { ArrowLeft, Pencil, Trash2, Upload, FileText, Download, Eye, Mail, Phone
 import ClientForm from "@/components/tecin/ClientForm";
 import DocumentViewer from "@/components/tecin/DocumentViewer";
 import SupportTicketForm from "@/components/tecin/SupportTicketForm";
+import SupportTicketsPanel from "@/components/tecin/SupportTicketsPanel";
 
 export default function ClientDetail() {
   const { user } = useAuth();
@@ -23,6 +24,7 @@ export default function ClientDetail() {
   const [savingNote, setSavingNote] = useState(false);
   const [viewingDoc, setViewingDoc] = useState(null);
   const [ticketOpen, setTicketOpen] = useState(false);
+  const [ticketsRefresh, setTicketsRefresh] = useState(0);
 
   const loadData = async () => {
     setLoading(true);
@@ -192,6 +194,13 @@ export default function ClientDetail() {
         )}
       </div>
 
+      {/* Support Tickets */}
+      <SupportTicketsPanel
+        client={client}
+        refreshTrigger={ticketsRefresh}
+        onOpenNewTicket={() => setTicketOpen(true)}
+      />
+
       {/* Documents */}
       <div className="bg-white rounded-xl border border-border p-6">
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// DOCUMENTOS</div>
@@ -346,7 +355,12 @@ export default function ClientDetail() {
         <DocumentViewer doc={viewingDoc} onClose={() => setViewingDoc(null)} />
       )}
 
-      <SupportTicketForm client={client} open={ticketOpen} onOpenChange={setTicketOpen} />
+      <SupportTicketForm
+        client={client}
+        open={ticketOpen}
+        onOpenChange={setTicketOpen}
+        onTicketCreated={() => setTicketsRefresh((t) => t + 1)}
+      />
     </div>
   );
 }

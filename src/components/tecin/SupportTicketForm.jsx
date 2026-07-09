@@ -20,7 +20,7 @@ const PRIORITIES = [
   { value: "Crítica", label: "Crítica", desc: "Operação parada" },
 ];
 
-export default function SupportTicketForm({ client, open, onOpenChange }) {
+export default function SupportTicketForm({ client, open, onOpenChange, onTicketCreated }) {
   const { user } = useAuth();
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [priority, setPriority] = useState("Média");
@@ -53,10 +53,12 @@ export default function SupportTicketForm({ client, open, onOpenChange }) {
     setError("");
     try {
       const res = await base44.functions.invoke("sendSupportTicket", {
+        clientId: client?.id,
         clientName: client?.name,
         clientCompany: client?.company,
         clientEmail: client?.email,
         clientPhone: client?.phone,
+        sharedWith: client?.shared_with || [],
         category,
         priority,
         subject: subject.trim(),
@@ -66,6 +68,7 @@ export default function SupportTicketForm({ client, open, onOpenChange }) {
       });
       if (res.data?.error) throw new Error(res.data.error);
       setSuccess(true);
+      onTicketCreated?.();
     } catch (err) {
       setError(err.message || "Erro ao abrir chamado. Tente novamente.");
     } finally {

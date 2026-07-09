@@ -12,27 +12,48 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { clientName, clientCompany, clientEmail, clientPhone, category, priority, subject, description, userName, userEmail } = await req.json();
+    const {
+      clientId, clientName, clientCompany, clientEmail, clientPhone,
+      sharedWith, category, priority, subject, description,
+      userName, userEmail,
+    } = await req.json();
 
-    if (!subject || !description) {
+    if (!subject || !description || !clientId) {
       return Response.json({ error: 'Campos obrigatórios ausentes' }, { status: 400 });
     }
 
+    // Create the ticket record (user-scoped — created_by = current user)
+    const ticket = await base44.entities.SupportTicket.create({
+      client_id: clientId,
+      category: category || 'Outro',
+      priority: priority || 'Média',
+      subject,
+      description,
+      status: 'open',
+      opened_by_name: userName || user.full_name || user.email,
+      opened_by_email: userEmail || user.email,
+      shared_with: sharedWith || [],
+    });
+
+    // Send notification email
     const body = `Novo chamado de suporte aberto pelo painel do cliente:
 
-CLIENTE: ${clientName || "—"}
-EMPRESA: ${clientCompany || "—"}
-E-MAIL DO CLIENTE: ${clientEmail || "—"}
-TELEFONE: ${clientPhone || "—"}
+CLIENTE: ${clientName || '—'}
+EMPRESA: ${clientCompany || '—'}
+E-MAIL DO CLIENTE: ${clientEmail || '—'}
+TELEFONE: ${clientPhone || '—'}
 
-ABERTO POR: ${userName || "—"} (${userEmail || "—"})
+ABERTO POR: ${userName || '—'} (${userEmail || '—'})
 
-CATEGORIA: ${category || "—"}
-PRIORIDADE: ${priority || "—"}
+CATEGORIA: ${category || '—'}
+PRIORIDADE: ${priority || '—'}
 ASSUNTO: ${subject}
 
 DESCRIÇÃO:
 ${description}
+
+---
+Acesse o painel do cliente para responder este chamado.
 `;
 
     const resendResponse = await fetch('https://api.resend.com/emails', {
@@ -44,18 +65,17 @@ ${description}
       body: JSON.stringify({
         from: 'TEC.IN MSP <noreply@tecinmsp.com.br>',
         to: 'suporte@tecinmsp.com.br',
-        subject: `[Chamado] ${priority ? `[${priority}] ` : ""}${subject} — ${clientName || "Cliente"}`,
+        subject: `[Chamado] ${priority ? `[${priority}] ` : ''}${subject} — ${clientName || 'Cliente'}`,
         text: body,
       }),
     });
 
     if (!resendResponse.ok) {
       const errText = await resendResponse.text();
-      return Response.json({ error: 'Falha no envio: ' + errText }, { status: 502 });
+      return Response.json({ error: 'Falha no envio do e-mail: ' + errText }, { status: 502 });
     }
 
-    const result = await resendResponse.json();
-    return Response.json({ success: true, id: result.id });
+    return Response.json({ success: true, ticket_id: ticket.id });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

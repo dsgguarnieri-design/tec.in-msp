@@ -1,0 +1,240 @@
+import React, { useState, useEffect, useRef } from "react";
+import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
+import { X, Send, Loader2 } from "lucide-react";
+
+const STATUS_CONFIG = {
+  open: { label: "Aberto", className: "bg-primary/10 text-primary" },
+  in_progress: { label: "Em Andamento", className: "bg-blue-100 text-blue-700" },
+  resolved: { label: "Resolvido", className: "bg-green-100 text-green-700" },
+  closed: { label: "Fechado", className: "bg-slate-100 text-slate-500" },
+};
+
+export default function TicketConversation({ ticket, client, onClose }) {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
+  const [messages, setMessages] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [content, setContent] = useState("");
+  const [sending, setSending] = useState(false);
+  const [currentTicket, setCurrentTicket] = useState(ticket);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const messagesEndRef = useRef(null);
+
+  const loadMessages = async () => {
+    try {
+      const msgs = await base44.entities.TicketMessage.filter(
+        { ticket_id: ticket.id },
+        "created_date",
+        200
+      );
+      setMessages(msgs);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadMessages();
+  }, [ticket.id]);
+
+  useEffect(() => {
+    const unsubscribe = base44.entities.TicketMessage.subscribe((event) => {
+      if (event.data?.ticket_id === ticket.id) {
+        loadMessages();
+      }
+    });
+    return unsubscribe;
+  }, [ticket.id]);
+
+  useEffect(() => {
+    const unsubscribe = base44.entities.SupportTicket.subscribe((event) => {
+      if (event.data?.id === ticket.id) {
+        setCurrentTicket(event.data);
+      }
+    });
+    return unsubscribe;
+  }, [ticket.id]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const handleSend = async (e) => {
+    e.preventDefault();
+    if (!content.trim()) return;
+    setSending(true);
+    try {
+      await base44.entities.TicketMessage.create({
+        ticket_id: ticket.id,
+        content: content.trim(),
+        author_name: user?.full_name || user?.email || "Usuário",
+        author_email: user?.email,
+        author_role: isAdmin ? "admin" : "client",
+        shared_with: currentTicket.shared_with || [],
+      });
+      // Auto-reopen if client responds to a resolved/closed ticket
+      if (!isAdmin && (currentTicket.status === "resolved" || currentTicket.status === "closed")) {
+        await base44.entities.SupportTicket.update(ticket.id, { status: "in_progress" }).catch(() => {});
+        setCurrentTicket({ ...currentTicket, status: "in_progress" });
+      }
+      setContent("");
+      loadMessages();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleStatusChange = async (newStatus) => {
+    setUpdatingStatus(true);
+    try {
+      await base44.entities.SupportTicket.update(ticket.id, { status: newStatus });
+      setCurrentTicket({ ...currentTicket, status: newStatus });
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-2xl bg-white rounded-2xl border border-border shadow-xl flex flex-col max-h-[90vh]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between p-5 border-b border-border shrink-0">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
+              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_CONFIG[currentTicket.status]?.className}`}>
+                {STATUS_CONFIG[currentTicket.status]?.label}
+              </span>
+              <span className="text-xs text-foreground/50">{currentTicket.category}</span>
+              <span className="text-xs text-foreground/50">· Prioridade {currentTicket.priority}</span>
+            </div>
+            <h3 className="text-lg font-heading font-bold text-foreground truncate">{currentTicket.subject}</h3>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-md hover:bg-secondary transition-colors shrink-0">
+            <X className="w-5 h-5 text-foreground/50" />
+          </button>
+        </div>
+
+        {/* Admin status controls */}
+        {isAdmin && (
+          <div className="flex items-center gap-2 px-5 py-2 border-b border-border bg-secondary/20 shrink-0 flex-wrap">
+            <span className="text-xs font-semibold text-foreground/60">Alterar status:</span>
+            {currentTicket.status !== "in_progress" && (
+              <button
+                onClick={() => handleStatusChange("in_progress")}
+                disabled={updatingStatus}
+                className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+              >
+                Em Andamento
+              </button>
+            )}
+            {currentTicket.status !== "resolved" && (
+              <button
+                onClick={() => handleStatusChange("resolved")}
+                disabled={updatingStatus}
+                className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-green-600 hover:text-green-700 transition-colors disabled:opacity-50"
+              >
+                Resolver
+              </button>
+            )}
+            {currentTicket.status !== "closed" && (
+              <button
+                onClick={() => handleStatusChange("closed")}
+                disabled={updatingStatus}
+                className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-foreground hover:text-foreground transition-colors disabled:opacity-50"
+              >
+                Fechar
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-4 min-h-[300px]">
+          {/* Original ticket description */}
+          <div className="flex justify-start">
+            <div className="max-w-[80%]">
+              <div className="text-xs text-foreground/50 mb-1">
+                {currentTicket.opened_by_name || "Cliente"} · {new Date(currentTicket.created_date).toLocaleString("pt-BR")}
+              </div>
+              <div className="rounded-2xl rounded-tl-sm bg-secondary/40 border border-border px-4 py-3">
+                <p className="text-sm text-foreground whitespace-pre-wrap">{currentTicket.description}</p>
+              </div>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="text-center py-6 text-sm text-foreground/50">Carregando mensagens...</div>
+          ) : (
+            messages.map((msg) => {
+              const isOwn = msg.author_email === user?.email;
+              const isTech = msg.author_role === "admin";
+              return (
+                <div key={msg.id} className={`flex ${isOwn ? "justify-end" : "justify-start"}`}>
+                  <div className={`max-w-[80%] ${isOwn ? "items-end" : "items-start"} flex flex-col`}>
+                    <div className={`text-xs text-foreground/50 mb-1 ${isOwn ? "text-right" : ""}`}>
+                      {isOwn ? "Você" : msg.author_name}
+                      {isTech && !isOwn ? " · Técnico" : ""}
+                      {" · "}
+                      {new Date(msg.created_date).toLocaleString("pt-BR")}
+                    </div>
+                    <div
+                      className={`rounded-2xl px-4 py-3 ${
+                        isOwn
+                          ? "rounded-tr-sm bg-primary text-white"
+                          : "rounded-tl-sm bg-secondary/40 border border-border"
+                      }`}
+                    >
+                      <p className={`text-sm whitespace-pre-wrap ${isOwn ? "text-white" : "text-foreground"}`}>
+                        {msg.content}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+          <div ref={messagesEndRef} />
+        </div>
+
+        {/* Message input */}
+        <form onSubmit={handleSend} className="p-4 border-t border-border shrink-0">
+          <div className="flex items-end gap-2">
+            <textarea
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              rows={2}
+              placeholder="Escreva uma mensagem..."
+              className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSend(e);
+                }
+              }}
+            />
+            <button
+              type="submit"
+              disabled={!content.trim() || sending}
+              className="inline-flex items-center justify-center w-10 h-10 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 shrink-0"
+            >
+              {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
