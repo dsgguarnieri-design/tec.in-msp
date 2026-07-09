@@ -64,6 +64,23 @@ export default function ClientDetail() {
     }
   };
 
+  const handleDownloadDoc = async (doc) => {
+    try {
+      const res = await fetch(doc.file_url);
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = doc.file_name || "documento";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      window.open(doc.file_url, "_blank");
+    }
+  };
+
   const handleDeleteDoc = async (docId) => {
     if (!confirm("Excluir este documento?")) return;
     await base44.entities.ClientDocument.delete(docId);
@@ -229,14 +246,13 @@ export default function ClientDetail() {
                    >
                      <Eye className="w-4 h-4 text-foreground/50" />
                    </button>
-                   <a
-                     href={doc.file_url}
-                     download={doc.file_name}
-                     className="p-2 rounded-md hover:bg-secondary transition-colors"
-                     title="Baixar"
-                   >
-                     <Download className="w-4 h-4 text-foreground/50" />
-                   </a>
+                   <button
+                      onClick={() => handleDownloadDoc(doc)}
+                      className="p-2 rounded-md hover:bg-secondary transition-colors"
+                      title="Baixar"
+                    >
+                      <Download className="w-4 h-4 text-foreground/50" />
+                    </button>
                   {isAdmin && (
                     <button
                       onClick={() => handleDeleteDoc(doc.id)}
