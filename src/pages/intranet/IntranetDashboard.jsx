@@ -111,11 +111,9 @@ export default function IntranetDashboard() {
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${client.status === "active" ? "bg-primary/10 text-primary" : "bg-secondary text-foreground/50"}`}>
                   {client.status === "active" ? "Ativo" : "Inativo"}
                 </span>
-                {isAdmin && (
-                  <button onClick={() => handleEdit(client)} className="p-2 rounded-md hover:bg-secondary transition-colors" title="Editar">
-                    <Pencil className="w-4 h-4 text-foreground/50" />
-                  </button>
-                )}
+                <button onClick={() => handleEdit(client)} className="p-2 rounded-md hover:bg-secondary transition-colors" title="Editar">
+                  <Pencil className="w-4 h-4 text-foreground/50" />
+                </button>
                 {isAdmin && (
                   <button onClick={() => handleDelete(client.id)} className="p-2 rounded-md hover:bg-destructive/10 transition-colors" title="Excluir">
                     <Trash2 className="w-4 h-4 text-destructive" />
@@ -130,9 +128,7 @@ export default function IntranetDashboard() {
         </div>
       )}
 
-      {isAdmin && (
-        <ClientForm client={editClient} open={formOpen} onOpenChange={setFormOpen} onSaved={loadClients} />
-      )}
+      <ClientForm client={editClient} open={formOpen} onOpenChange={setFormOpen} onSaved={loadClients} />
     </div>
   );
 }

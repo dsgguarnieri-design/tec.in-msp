@@ -183,15 +183,13 @@ export default function ClientDetail() {
               )}
             </div>
           </div>
-          {isAdmin && (
-            <button
-              onClick={() => setFormOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
-            >
-              <Pencil className="w-4 h-4" />
-              Editar
-            </button>
-          )}
+          <button
+            onClick={() => setFormOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
+          >
+            <Pencil className="w-4 h-4" />
+            Editar
+          </button>
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="flex items-center gap-2 text-sm">
@@ -377,9 +375,7 @@ export default function ClientDetail() {
         )}
       </div>
 
-      {isAdmin && (
-        <ClientForm client={client} open={formOpen} onOpenChange={setFormOpen} onSaved={loadData} />
-      )}
+      <ClientForm client={client} open={formOpen} onOpenChange={setFormOpen} onSaved={loadData} />
 
       {viewingDoc && (
         <DocumentViewer doc={viewingDoc} onClose={() => setViewingDoc(null)} />
