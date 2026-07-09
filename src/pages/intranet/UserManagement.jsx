@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserPlus, Users, Loader2, Trash2, Shield, User as UserIcon } from "lucide-react";
+import BulkInvite from "@/components/tecin/BulkInvite";
 
 export default function UserManagement() {
   const [users, setUsers] = useState([]);
@@ -106,6 +107,9 @@ export default function UserManagement() {
           </div>
         </form>
       </div>
+
+      {/* Bulk invite */}
+      <BulkInvite onDone={loadUsers} />
 
       {/* User list */}
       <div className="bg-white rounded-xl border border-border p-6">
