@@ -10,6 +10,7 @@ const CATEGORIES = [
   "Segurança & Ransomware",
   "Conectividade & Rede",
   "Acesso & Permissões",
+  "Suporte em Geral",
   "Outro",
 ];
 
