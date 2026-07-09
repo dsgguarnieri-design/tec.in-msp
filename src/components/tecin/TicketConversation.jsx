@@ -139,43 +139,43 @@ export default function TicketConversation({ ticket, client, onClose }) {
         {/* Admin status controls */}
         {isAdmin && (
           <div className="flex items-center gap-2 px-5 py-2 border-b border-border bg-secondary/20 shrink-0 flex-wrap">
-            <span className="text-xs font-semibold text-foreground/60">Alterar status:</span>
-            {currentTicket.status !== "in_progress" && (
-              <button
-                onClick={() => handleStatusChange("in_progress")}
-                disabled={updatingStatus}
-                className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
-              >
-                Em Andamento
-              </button>
-            )}
-            {currentTicket.status !== "resolved" && (
-              <button
-                onClick={() => handleStatusChange("resolved")}
-                disabled={updatingStatus}
-                className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-green-600 hover:text-green-700 transition-colors disabled:opacity-50"
-              >
-                Resolver
-              </button>
-            )}
-            {currentTicket.status !== "closed" && (
-              <button
-                onClick={() => handleStatusChange("closed")}
-                disabled={updatingStatus}
-                className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-foreground hover:text-foreground transition-colors disabled:opacity-50"
-              >
-                Fechar
-              </button>
-            )}
-            {isLocked && (
-              <button
-                onClick={handleReopen}
-                disabled={updatingStatus}
-                className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-primary text-primary hover:bg-primary hover:text-white transition-colors disabled:opacity-50"
-              >
-                <RotateCcw className="w-3 h-3" />
-                Reabrir Chamado
-              </button>
+            {isLocked ? (
+              <>
+                <span className="text-xs font-semibold text-foreground/60">Chamado bloqueado:</span>
+                <button
+                  onClick={handleReopen}
+                  disabled={updatingStatus}
+                  className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-primary text-primary hover:bg-primary hover:text-white transition-colors disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reabrir Chamado
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="text-xs font-semibold text-foreground/60">Alterar status:</span>
+                <button
+                  onClick={() => handleStatusChange("in_progress")}
+                  disabled={updatingStatus}
+                  className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+                >
+                  Em Andamento
+                </button>
+                <button
+                  onClick={() => handleStatusChange("resolved")}
+                  disabled={updatingStatus}
+                  className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-green-600 hover:text-green-700 transition-colors disabled:opacity-50"
+                >
+                  Resolver
+                </button>
+                <button
+                  onClick={() => handleStatusChange("closed")}
+                  disabled={updatingStatus}
+                  className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                >
+                  Fechar
+                </button>
+              </>
             )}
           </div>
         )}
