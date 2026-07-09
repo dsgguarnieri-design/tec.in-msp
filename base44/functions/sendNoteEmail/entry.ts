@@ -35,7 +35,7 @@ Acesse o painel da intranet para visualizar.
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: 'TEC.IN MSP <onboarding@resend.dev>',
+        from: 'TEC.IN MSP <noreply@tecinmsp.com.br>',
         to: 'contato@tecinmsp.com.br',
         subject: `Nova anotação no cliente: ${clientName}`,
         text: body,

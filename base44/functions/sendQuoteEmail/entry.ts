@@ -40,7 +40,7 @@ ${details || "—"}
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: 'TEC.IN MSP <onboarding@resend.dev>',
+        from: 'TEC.IN MSP <noreply@tecinmsp.com.br>',
         to: 'contato@tecinmsp.com.br',
         subject: `Solicitação de Orçamento — ${name}`,
         text: body,
