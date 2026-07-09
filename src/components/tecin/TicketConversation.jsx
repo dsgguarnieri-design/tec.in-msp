@@ -90,7 +90,11 @@ export default function TicketConversation({ ticket, client, onClose }) {
   const handleReopen = async () => {
     setUpdatingStatus(true);
     try {
-      await base44.entities.SupportTicket.update(ticket.id, { status: "in_progress" });
+      const res = await base44.functions.invoke("updateTicketStatus", {
+        ticketId: ticket.id,
+        status: "in_progress",
+      });
+      if (res.data?.error) throw new Error(res.data.error);
       setCurrentTicket({ ...currentTicket, status: "in_progress" });
       toast({ title: "Chamado reaberto", description: "O status foi alterado para Em Andamento." });
     } catch (err) {
@@ -103,7 +107,11 @@ export default function TicketConversation({ ticket, client, onClose }) {
   const handleStatusChange = async (newStatus) => {
     setUpdatingStatus(true);
     try {
-      await base44.entities.SupportTicket.update(ticket.id, { status: newStatus });
+      const res = await base44.functions.invoke("updateTicketStatus", {
+        ticketId: ticket.id,
+        status: newStatus,
+      });
+      if (res.data?.error) throw new Error(res.data.error);
       setCurrentTicket({ ...currentTicket, status: newStatus });
       toast({ title: "Status atualizado", description: `Chamado marcado como ${STATUS_CONFIG[newStatus]?.label || newStatus}.` });
     } catch (err) {
