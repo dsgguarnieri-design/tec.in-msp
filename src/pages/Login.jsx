@@ -33,8 +33,8 @@ export default function Login() {
       title="Bem-vindo de volta"
       subtitle="Acesse sua conta"
       footer={
-        <Link to="/forgot-password" className="text-primary font-medium hover:underline">
-          Esqueceu a senha?
+        <Link to="/register" className="text-primary font-medium hover:underline">
+          Criar senha
         </Link>
       }
     >
