@@ -76,6 +76,12 @@ export default function ClientDetail() {
       setFile(null);
       setDocDesc("");
       e.target.reset();
+      await base44.functions.invoke('sendUploadEmail', {
+        clientName: client.name,
+        authorName: user?.full_name || user?.email || 'Usuário',
+        fileName: file.name,
+        description: docDesc,
+      }).catch((err) => console.error("Erro ao enviar e-mail de upload:", err));
       loadData();
     } catch (err) {
       console.error(err);
