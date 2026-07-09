@@ -4,12 +4,12 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 
 const CATEGORIES = [
+  "Acesso & Permissões",
   "Backup & Restauração",
+  "Conectividade & Rede",
   "Infraestrutura & Servidores",
   "Microsoft 365 / Google Workspace",
   "Segurança & Ransomware",
-  "Conectividade & Rede",
-  "Acesso & Permissões",
   "Suporte em Geral",
   "Outro",
 ];
