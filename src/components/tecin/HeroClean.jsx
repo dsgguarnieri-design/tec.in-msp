@@ -22,7 +22,7 @@ export default function HeroClean() {
               <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
             </span>
             <span className="font-mono-tech text-xs text-foreground/70 tracking-widest">
-              TEC.IN MSP · BACKUP EM NUVEM CORPORATIVO
+              Confidencialidade, Integridade e Disponibilidade
             </span>
           </div>
 
