@@ -29,6 +29,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
   const [description, setDescription] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [ticketNumber, setTicketNumber] = useState("");
   const [error, setError] = useState("");
 
   if (!open) return null;
@@ -40,6 +41,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
     setDescription("");
     setError("");
     setSuccess(false);
+    setTicketNumber("");
   };
 
   const handleClose = () => {
@@ -68,6 +70,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
         userEmail: user?.email,
       });
       if (res.data?.error) throw new Error(res.data.error);
+      setTicketNumber(res.data?.ticket_number || "");
       setSuccess(true);
       onTicketCreated?.();
     } catch (err) {
@@ -89,9 +92,16 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
               <CheckCircle className="w-7 h-7 text-primary" />
             </div>
             <h3 className="text-xl font-heading font-bold text-foreground mb-2">Chamado aberto!</h3>
+            {ticketNumber && (
+              <div className="mb-4">
+                <span className="font-mono-tech text-lg font-bold text-primary bg-primary/10 px-3 py-1 rounded-md">
+                  {ticketNumber}
+                </span>
+              </div>
+            )}
             <p className="text-sm text-foreground/60 mb-6">
               Seu chamado foi enviado para <strong className="text-foreground">suporte@tecinmsp.com.br</strong>.
-              Nossa equipe técnica entrará em contato em breve.
+              Guarde o número do ticket para acompanhar este chamado. Nossa equipe técnica entrará em contato em breve.
             </p>
             <button
               onClick={handleClose}

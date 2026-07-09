@@ -5,6 +5,10 @@
     "client_id": {
       "type": "string"
     },
+    "ticket_number": {
+      "type": "string",
+      "description": "N\u00famero identificador \u00fanico do chamado (ex: TEC-2026-001234)"
+    },
     "category": {
       "type": "string"
     },

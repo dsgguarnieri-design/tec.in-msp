@@ -22,9 +22,15 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Campos obrigatórios ausentes' }, { status: 400 });
     }
 
+    // Generate unique ticket number: TEC-YYYY-XXXXXX (last 6 chars of uuid)
+    const year = new Date().getFullYear();
+    const seq = crypto.randomUUID().replace(/-/g, '').slice(-6).toUpperCase();
+    const ticketNumber = `TEC-${year}-${seq}`;
+
     // Create the ticket record (user-scoped — created_by = current user)
     const ticket = await base44.entities.SupportTicket.create({
       client_id: clientId,
+      ticket_number: ticketNumber,
       category: category || 'Outro',
       priority: priority || 'Média',
       subject,
@@ -37,6 +43,8 @@ Deno.serve(async (req) => {
 
     // Send notification email
     const body = `Novo chamado de suporte aberto pelo painel do cliente:
+
+TICKET: ${ticketNumber}
 
 CLIENTE: ${clientName || '—'}
 EMPRESA: ${clientCompany || '—'}
@@ -65,7 +73,7 @@ Acesse o painel do cliente para responder este chamado.
       body: JSON.stringify({
         from: 'TEC.IN MSP <noreply@tecinmsp.com.br>',
         to: 'suporte@tecinmsp.com.br',
-        subject: `[Chamado] ${priority ? `[${priority}] ` : ''}${subject} — ${clientName || 'Cliente'}`,
+        subject: `[${ticketNumber}] ${priority ? `[${priority}] ` : ''}${subject} — ${clientName || 'Cliente'}`,
         text: body,
       }),
     });
@@ -75,7 +83,7 @@ Acesse o painel do cliente para responder este chamado.
       return Response.json({ error: 'Falha no envio do e-mail: ' + errText }, { status: 502 });
     }
 
-    return Response.json({ success: true, ticket_id: ticket.id });
+    return Response.json({ success: true, ticket_id: ticket.id, ticket_number: ticketNumber });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

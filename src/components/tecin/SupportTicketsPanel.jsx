@@ -108,6 +108,13 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
                   <MessageCircle className="w-4 h-4 text-primary" />
                 </div>
                 <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 mb-0.5">
+                    {ticket.ticket_number && (
+                      <span className="font-mono-tech text-xs text-primary font-semibold shrink-0">
+                        {ticket.ticket_number}
+                      </span>
+                    )}
+                  </div>
                   <div className="text-sm font-semibold text-foreground truncate">{ticket.subject}</div>
                   <div className="flex items-center gap-2 text-xs text-foreground/50 mt-0.5">
                     <span>{ticket.category}</span>

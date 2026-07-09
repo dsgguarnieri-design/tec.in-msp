@@ -123,6 +123,11 @@ export default function TicketConversation({ ticket, client, onClose }) {
         <div className="flex items-center justify-between p-5 border-b border-border shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2 mb-1 flex-wrap">
+              {currentTicket.ticket_number && (
+                <span className="font-mono-tech text-xs text-primary font-semibold bg-primary/10 px-2 py-0.5 rounded-full">
+                  {currentTicket.ticket_number}
+                </span>
+              )}
               <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_CONFIG[currentTicket.status]?.className}`}>
                 {STATUS_CONFIG[currentTicket.status]?.label}
               </span>
