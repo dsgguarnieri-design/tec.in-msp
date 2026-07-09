@@ -144,24 +144,15 @@ export default function ClientDetail() {
             <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// CLIENTE</div>
             <h1 className="text-2xl font-heading font-bold text-foreground">{client.name}</h1>
           </div>
-          <div className="flex items-center gap-2">
+          {isAdmin && (
             <button
-              onClick={() => setTicketOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
+              onClick={() => setFormOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
             >
-              <LifeBuoy className="w-4 h-4" />
-              Abrir Chamado
+              <Pencil className="w-4 h-4" />
+              Editar
             </button>
-            {isAdmin && (
-              <button
-                onClick={() => setFormOpen(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
-              >
-                <Pencil className="w-4 h-4" />
-                Editar
-              </button>
-            )}
-          </div>
+          )}
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="flex items-center gap-2 text-sm">
