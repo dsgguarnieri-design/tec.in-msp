@@ -50,11 +50,12 @@ export default function UserManagement() {
 
   const handleDelete = async (userId, userEmail) => {
     if (!confirm(`Excluir o usuário ${userEmail}?`)) return;
+    setError("");
     try {
-      await base44.entities.User.delete(userId);
+      await base44.functions.invoke('deleteUser', { userId });
       loadUsers();
     } catch (err) {
-      setError("Erro ao excluir usuário.");
+      setError(err.response?.data?.error || err.message || "Erro ao excluir usuário.");
     }
   };
 
