@@ -18,7 +18,7 @@
   "selected_skill_names": [],
   "selected_workspace_skill_ids": [],
   "model": "automatic",
-  "whatsapp_greeting": "Ola! Sou o assistente de suporte da TEC.IN MSP. Como posso ajudar voce hoje? Descreva o problema e eu abro um chamado para voce.",
+  "whatsapp_greeting": "Ol\u00e1! Sou o assistente de suporte da TEC.IN MSP. Como posso ajudar voc\u00ea hoje? Descreva o problema e eu abro um chamado para voc\u00ea.",
   "telegram_greeting": "",
   "line_greeting": "",
   "memory_config": {
