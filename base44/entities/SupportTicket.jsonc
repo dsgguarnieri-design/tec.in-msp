@@ -71,9 +71,19 @@
       ]
     },
     "update": {
-      "user_condition": {
-        "role": "admin"
-      }
+      "$or": [
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.shared_with": "{{user.email}}"
+        }
+      ]
     },
     "delete": {
       "user_condition": {
