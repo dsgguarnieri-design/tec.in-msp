@@ -2,7 +2,7 @@ import React from "react";
 import { Outlet, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { LogOut, ExternalLink, LayoutDashboard, Share2, Users } from "lucide-react";
+import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot } from "lucide-react";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
@@ -40,6 +40,12 @@ export default function IntranetLayout() {
               <Link to="/intranet/usuarios" className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">
                 <Users className="w-4 h-4" />
                 <span className="hidden sm:inline">Usuários</span>
+              </Link>
+            )}
+            {isAdmin && (
+              <Link to="/intranet/assistente" className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">
+                <Bot className="w-4 h-4" />
+                <span className="hidden sm:inline">Assistente</span>
               </Link>
             )}
             <Link to="/" className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">

@@ -21,6 +21,7 @@ const IntranetDashboard = lazy(() => import('./pages/intranet/IntranetDashboard'
 const ClientDetail = lazy(() => import('./pages/intranet/ClientDetail'));
 const ShareManager = lazy(() => import('./pages/intranet/ShareManager'));
 const UserManagement = lazy(() => import('./pages/intranet/UserManagement'));
+const AgentChat = lazy(() => import('./pages/intranet/AgentChat'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
@@ -76,6 +77,7 @@ const AuthenticatedApp = () => {
           <Route path="/intranet/clientes/:id" element={<ClientDetail />} />
           <Route path="/intranet/compartilhar" element={<ShareManager />} />
           <Route path="/intranet/usuarios" element={<UserManagement />} />
+          <Route path="/intranet/assistente" element={<AgentChat />} />
         </Route>
       </Route>
       <Route path="*" element={<PageNotFound />} />

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus } from "lucide-react";
+import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
 
 const STATUS_CONFIG = {
@@ -58,13 +58,24 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
       <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// CHAMADOS</div>
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-xl font-heading font-bold text-foreground">Chamados de Suporte</h2>
-        <button
-          onClick={onOpenNewTicket}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          Novo Chamado
-        </button>
+        <div className="flex items-center gap-2">
+          <a
+            href={base44.agents.getWhatsAppConnectURL("support_agent")}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-green-500 text-green-700 text-sm font-semibold hover:bg-green-50 transition-colors"
+          >
+            <WhatsAppIcon className="w-4 h-4" />
+            WhatsApp
+          </a>
+          <button
+            onClick={onOpenNewTicket}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            Novo Chamado
+          </button>
+        </div>
       </div>
 
       <div className="flex gap-2 mb-4">
