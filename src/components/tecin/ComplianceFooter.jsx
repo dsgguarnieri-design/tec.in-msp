@@ -85,7 +85,7 @@ export default function ComplianceFooter() {
               </a>
               <div className="flex items-center gap-3 text-sm text-foreground/60">
                 <MapPin className="w-4 h-4 text-primary" />
-                <span className="font-mono-tech">São Paulo, Brasil</span>
+                <span className="font-mono-tech">Indaiatuba, São Paulo, Brasil</span>
               </div>
             </div>
 
