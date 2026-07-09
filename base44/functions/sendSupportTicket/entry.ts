@@ -7,10 +7,9 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) {
-      return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const user = await base44.auth.me().catch(() => null);
+    // When called by the WhatsApp agent (anonymous users), fall back to service role
+    const ctx = user ? base44 : base44.asServiceRole;
 
     const {
       clientId, clientName, clientCompany, clientEmail, clientPhone,
@@ -28,7 +27,7 @@ Deno.serve(async (req) => {
     const ticketNumber = `TEC-${year}-${seq}`;
 
     // Create the ticket record (user-scoped — created_by = current user)
-    const ticket = await base44.entities.SupportTicket.create({
+    const ticket = await ctx.entities.SupportTicket.create({
       client_id: clientId,
       ticket_number: ticketNumber,
       category: category || 'Outro',
@@ -36,8 +35,8 @@ Deno.serve(async (req) => {
       subject,
       description,
       status: 'open',
-      opened_by_name: userName || user.full_name || user.email,
-      opened_by_email: userEmail || user.email,
+      opened_by_name: userName || (user ? user.full_name || user.email : 'Agente WhatsApp'),
+      opened_by_email: userEmail || (user ? user.email : 'agente@whatsapp'),
       shared_with: sharedWith || [],
     });
 
