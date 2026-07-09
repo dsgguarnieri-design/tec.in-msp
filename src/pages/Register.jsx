@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { UserPlus, Mail, Lock, Loader2 } from "lucide-react";
+import { UserPlus, Mail, Lock, Loader2, Info } from "lucide-react";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import AuthLayout from "@/components/AuthLayout";
 import { toast } from "@/components/ui/use-toast";
@@ -138,6 +138,11 @@ export default function Register() {
           {error}
         </div>
       )}
+
+      <div className="mb-4 p-3 rounded-lg bg-primary/5 border border-primary/20 text-foreground/80 text-xs flex items-start gap-2">
+        <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+        <span>Utilize o mesmo e-mail que recebeu o convite para acesso à plataforma.</span>
+      </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-2">
