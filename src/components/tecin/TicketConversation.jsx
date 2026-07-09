@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
+import { toast } from "@/components/ui/use-toast";
 import { X, Send, Loader2, Lock, RotateCcw } from "lucide-react";
 
 const STATUS_CONFIG = {
@@ -91,8 +92,9 @@ export default function TicketConversation({ ticket, client, onClose }) {
     try {
       await base44.entities.SupportTicket.update(ticket.id, { status: "in_progress" });
       setCurrentTicket({ ...currentTicket, status: "in_progress" });
+      toast({ title: "Chamado reaberto", description: "O status foi alterado para Em Andamento." });
     } catch (err) {
-      console.error(err);
+      toast({ title: "Erro ao reabrir chamado", description: err.message || "Tente novamente.", variant: "destructive" });
     } finally {
       setUpdatingStatus(false);
     }
@@ -103,8 +105,9 @@ export default function TicketConversation({ ticket, client, onClose }) {
     try {
       await base44.entities.SupportTicket.update(ticket.id, { status: newStatus });
       setCurrentTicket({ ...currentTicket, status: newStatus });
+      toast({ title: "Status atualizado", description: `Chamado marcado como ${STATUS_CONFIG[newStatus]?.label || newStatus}.` });
     } catch (err) {
-      console.error(err);
+      toast({ title: "Erro ao atualizar status", description: err.message || "Tente novamente.", variant: "destructive" });
     } finally {
       setUpdatingStatus(false);
     }
