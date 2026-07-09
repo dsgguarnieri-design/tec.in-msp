@@ -1,0 +1,197 @@
+import React, { useState } from "react";
+import { X, LifeBuoy, Loader2, CheckCircle } from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
+
+const CATEGORIES = [
+  "Backup & Restauração",
+  "Infraestrutura & Servidores",
+  "Microsoft 365 / Google Workspace",
+  "Segurança & Ransomware",
+  "Conectividade & Rede",
+  "Acesso & Permissões",
+  "Outro",
+];
+
+const PRIORITIES = [
+  { value: "Baixa", label: "Baixa", desc: "Sem urgência" },
+  { value: "Média", label: "Média", desc: "Impacto moderado" },
+  { value: "Alta", label: "Alta", desc: "Impacto significativo" },
+  { value: "Crítica", label: "Crítica", desc: "Operação parada" },
+];
+
+export default function SupportTicketForm({ client, open, onOpenChange }) {
+  const { user } = useAuth();
+  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [priority, setPriority] = useState("Média");
+  const [subject, setSubject] = useState("");
+  const [description, setDescription] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState("");
+
+  if (!open) return null;
+
+  const reset = () => {
+    setCategory(CATEGORIES[0]);
+    setPriority("Média");
+    setSubject("");
+    setDescription("");
+    setError("");
+    setSuccess(false);
+  };
+
+  const handleClose = () => {
+    reset();
+    onOpenChange(false);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!subject.trim() || !description.trim()) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      const res = await base44.functions.invoke("sendSupportTicket", {
+        clientName: client?.name,
+        clientCompany: client?.company,
+        clientEmail: client?.email,
+        clientPhone: client?.phone,
+        category,
+        priority,
+        subject: subject.trim(),
+        description: description.trim(),
+        userName: user?.full_name || user?.email,
+        userEmail: user?.email,
+      });
+      if (res.data?.error) throw new Error(res.data.error);
+      setSuccess(true);
+    } catch (err) {
+      setError(err.message || "Erro ao abrir chamado. Tente novamente.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4" onClick={handleClose}>
+      <div
+        className="w-full max-w-lg bg-white rounded-2xl border border-border shadow-xl max-h-[90vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {success ? (
+          <div className="p-8 text-center">
+            <div className="w-14 h-14 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center mx-auto mb-4">
+              <CheckCircle className="w-7 h-7 text-primary" />
+            </div>
+            <h3 className="text-xl font-heading font-bold text-foreground mb-2">Chamado aberto!</h3>
+            <p className="text-sm text-foreground/60 mb-6">
+              Seu chamado foi enviado para <strong className="text-foreground">suporte@tecinmsp.com.br</strong>.
+              Nossa equipe técnica entrará em contato em breve.
+            </p>
+            <button
+              onClick={handleClose}
+              className="liquid-fill relative inline-flex items-center gap-2 px-6 py-2.5 rounded-md bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition-colors"
+            >
+              Fechar
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between p-6 border-b border-border">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center">
+                  <LifeBuoy className="w-5 h-5 text-primary" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-heading font-bold text-foreground">Abrir Chamado</h3>
+                  <p className="text-xs text-foreground/50">{client?.name || "Cliente"}</p>
+                </div>
+              </div>
+              <button onClick={handleClose} className="p-2 rounded-md hover:bg-secondary transition-colors" title="Fechar">
+                <X className="w-5 h-5 text-foreground/50" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Categoria</label>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Prioridade</label>
+                  <select
+                    value={priority}
+                    onChange={(e) => setPriority(e.target.value)}
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+                  >
+                    {PRIORITIES.map((p) => (
+                      <option key={p.value} value={p.value}>{p.label} — {p.desc}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Assunto *</label>
+                <input
+                  type="text"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="Resumo do problema"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Descrição *</label>
+                <textarea
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  rows={5}
+                  placeholder="Descreva o problema com o máximo de detalhes possível: o que está acontecendo, quando começou, quais sistemas são afetados..."
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none"
+                  required
+                />
+              </div>
+
+              {error && (
+                <div className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
+                  {error}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="px-4 py-2 rounded-md border border-border text-sm font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={!subject.trim() || !description.trim() || submitting}
+                  className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition-colors disabled:opacity-50"
+                >
+                  {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <LifeBuoy className="w-4 h-4" />}
+                  {submitting ? "Enviando..." : "Abrir Chamado"}
+                </button>
+              </div>
+            </form>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

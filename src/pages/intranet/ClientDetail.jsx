@@ -2,9 +2,10 @@ import React, { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { ArrowLeft, Pencil, Trash2, Upload, FileText, Download, Eye, Mail, Phone, Building2, StickyNote, Send } from "lucide-react";
+import { ArrowLeft, Pencil, Trash2, Upload, FileText, Download, Eye, Mail, Phone, Building2, StickyNote, Send, LifeBuoy } from "lucide-react";
 import ClientForm from "@/components/tecin/ClientForm";
 import DocumentViewer from "@/components/tecin/DocumentViewer";
+import SupportTicketForm from "@/components/tecin/SupportTicketForm";
 
 export default function ClientDetail() {
   const { user } = useAuth();
@@ -21,6 +22,7 @@ export default function ClientDetail() {
   const [noteContent, setNoteContent] = useState("");
   const [savingNote, setSavingNote] = useState(false);
   const [viewingDoc, setViewingDoc] = useState(null);
+  const [ticketOpen, setTicketOpen] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -140,15 +142,24 @@ export default function ClientDetail() {
             <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// CLIENTE</div>
             <h1 className="text-2xl font-heading font-bold text-foreground">{client.name}</h1>
           </div>
-          {isAdmin && (
+          <div className="flex items-center gap-2">
             <button
-              onClick={() => setFormOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
+              onClick={() => setTicketOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
             >
-              <Pencil className="w-4 h-4" />
-              Editar
+              <LifeBuoy className="w-4 h-4" />
+              Abrir Chamado
             </button>
-          )}
+            {isAdmin && (
+              <button
+                onClick={() => setFormOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
+              >
+                <Pencil className="w-4 h-4" />
+                Editar
+              </button>
+            )}
+          </div>
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="flex items-center gap-2 text-sm">
@@ -334,6 +345,8 @@ export default function ClientDetail() {
       {viewingDoc && (
         <DocumentViewer doc={viewingDoc} onClose={() => setViewingDoc(null)} />
       )}
+
+      <SupportTicketForm client={client} open={ticketOpen} onOpenChange={setTicketOpen} />
     </div>
   );
 }
