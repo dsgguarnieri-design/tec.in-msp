@@ -57,7 +57,7 @@ export default function IntranetDashboard() {
             className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors"
           >
             <Plus className="w-4 h-4" />
-            Novo Cliente
+            Nova Empresa
           </button>
         )}
       </div>
