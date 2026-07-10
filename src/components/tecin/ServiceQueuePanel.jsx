@@ -47,13 +47,12 @@ export default function ServiceQueuePanel() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [openTix, inProgressTix, serviceCompletedTix, clientList] = await Promise.all([
+      const [openTix, inProgressTix, clientList] = await Promise.all([
         base44.entities.SupportTicket.filter({ status: "open" }, "-created_date", 200),
         base44.entities.SupportTicket.filter({ status: "in_progress" }, "-created_date", 200),
-        base44.entities.SupportTicket.filter({ status: "service_completed" }, "-created_date", 200),
         base44.entities.Client.list("-updated_date", 200),
       ]);
-      setTickets([...openTix, ...inProgressTix, ...serviceCompletedTix]);
+      setTickets([...openTix, ...inProgressTix]);
       setClients(clientList);
     } catch (err) {
       console.error(err);
