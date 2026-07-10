@@ -75,7 +75,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
   useEffect(() => {
     const unsubscribe = base44.entities.SupportTicket.subscribe((event) => {
       if (event.data?.id === ticket.id) {
-        setCurrentTicket(event.data);
+        setCurrentTicket((prev) => ({ ...prev, ...event.data }));
       }
     });
     return unsubscribe;
