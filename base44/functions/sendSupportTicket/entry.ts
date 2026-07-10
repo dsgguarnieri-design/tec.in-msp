@@ -25,15 +25,51 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'E-mail do solicitante é obrigatório' }, { status: 400 });
     }
 
-    // Verify that the requester's email matches a registered user in the system
+    // STEP 1: Verify the requester's email matches a registered user
     const registeredUsers = await base44.asServiceRole.entities.User.filter({ email: userEmail });
     if (!registeredUsers || registeredUsers.length === 0) {
       return Response.json({
-        error: 'O e-mail informado não corresponde a um usuário cadastrado no sistema. Apenas usuários registrados podem abrir chamados. Peça ao cliente para confirmar o e-mail usado no cadastro.'
+        error: 'E-MAIL NÃO CADASTRADO: O e-mail "' + userEmail + '" não corresponde a um usuário cadastrado no sistema. Apenas usuários registrados podem abrir chamados. Peça ao cliente para confirmar o e-mail exato usado no cadastro do painel da TEC.IN MSP.'
       }, { status: 403 });
     }
 
     const registeredUser = registeredUsers[0];
+
+    // STEP 2: Verify the client (company) exists and is active
+    let clientRecord = null;
+    try {
+      clientRecord = await base44.asServiceRole.entities.Client.get(clientId);
+    } catch (e) {
+      return Response.json({
+        error: 'EMPRESA NÃO ENCONTRADA: A empresa informada não foi encontrada no sistema. Peça ao cliente para confirmar o nome correto da empresa cadastrada.'
+      }, { status: 403 });
+    }
+
+    if (!clientRecord) {
+      return Response.json({
+        error: 'EMPRESA NÃO ENCONTRADA: A empresa informada não foi encontrada no sistema.'
+      }, { status: 403 });
+    }
+
+    if (clientRecord.status && clientRecord.status === 'inactive') {
+      return Response.json({
+        error: 'EMPRESA INATIVA: A empresa "' + clientRecord.name + '" está marcada como inativa no sistema. Não é possível abrir chamados para empresas inativas.'
+      }, { status: 403 });
+    }
+
+    // STEP 3: Verify the requester's email is associated with the client
+    const clientEmailNormalized = (clientRecord.email || '').toLowerCase().trim();
+    const sharedWithList = clientRecord.shared_with || [];
+    const requesterEmailNormalized = userEmail.toLowerCase().trim();
+
+    const isClientEmail = clientEmailNormalized === requesterEmailNormalized;
+    const isSharedWith = sharedWithList.some(e => (e || '').toLowerCase().trim() === requesterEmailNormalized);
+
+    if (!isClientEmail && !isSharedWith) {
+      return Response.json({
+        error: 'E-MAIL NÃO VINCULADO À EMPRESA: O e-mail "' + userEmail + '" está cadastrado no sistema, mas não está vinculado à empresa "' + clientRecord.name + '". Apenas usuários autorizados associados a esta empresa podem abrir chamados para ela. Peça ao cliente para confirmar a empresa correta ou solicitar acesso ao administrador.'
+      }, { status: 403 });
+    }
 
     // Generate unique ticket number: TEC-YYYY-XXXXXX (last 6 chars of uuid)
     const year = new Date().getFullYear();
@@ -53,7 +89,7 @@ Deno.serve(async (req) => {
       opened_by_email: userEmail,
       opened_by_phone: userPhone || registeredUser.phone || '',
       attachments: attachments || [],
-      shared_with: sharedWith || [],
+      shared_with: sharedWith || sharedWithList,
     });
 
     // Send notification email
@@ -61,10 +97,10 @@ Deno.serve(async (req) => {
 
 TICKET: ${ticketNumber}
 
-CLIENTE: ${clientName || '—'}
-EMPRESA: ${clientCompany || '—'}
-E-MAIL DO CLIENTE: ${clientEmail || '—'}
-TELEFONE DO CLIENTE: ${clientPhone || '—'}
+CLIENTE: ${clientRecord.name || clientName || '—'}
+EMPRESA: ${clientRecord.company || clientCompany || '—'}
+E-MAIL DO CLIENTE: ${clientRecord.email || clientEmail || '—'}
+TELEFONE DO CLIENTE: ${clientRecord.phone || clientPhone || '—'}
 
 ABERTO POR: ${userName || '—'}
 E-MAIL DO SOLICITANTE: ${userEmail || '—'}
@@ -90,7 +126,7 @@ Acesse o painel do cliente para responder este chamado.
       body: JSON.stringify({
         from: 'TEC.IN MSP <noreply@tecinmsp.com.br>',
         to: 'suporte@tecinmsp.com.br',
-        subject: `[${ticketNumber}] ${priority ? `[${priority}] ` : ''}${subject} — ${clientName || 'Cliente'}`,
+        subject: `[${ticketNumber}] ${priority ? `[${priority}] ` : ''}${subject} — ${clientRecord.name || clientName || 'Cliente'}`,
         text: body,
       }),
     });
