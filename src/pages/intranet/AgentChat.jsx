@@ -123,10 +123,15 @@ export default function AgentChat() {
                     className={`w-full text-left px-4 py-3 border-b border-border hover:bg-secondary/30 transition-colors ${selectedId === conv.id ? "bg-secondary/50" : ""}`}
                   >
                     <div className="text-sm font-medium text-foreground truncate">
-                      {conv.metadata?.name || "Sem título"}
+                      {conv.title || "Sem título"}
                     </div>
-                    {conv.metadata?.description && (
-                      <div className="text-xs text-foreground/50 truncate">{conv.metadata.description}</div>
+                    {conv.whatsapp_from && (
+                      <div className="text-xs text-foreground/50 truncate">WhatsApp: {conv.whatsapp_from}</div>
+                    )}
+                    {conv.preview && (
+                      <div className="text-xs text-foreground/40 truncate mt-0.5">
+                        {conv.preview_role === "user" ? "" : ""}{conv.preview}
+                      </div>
                     )}
                     <div className="text-xs text-foreground/40 mt-0.5">
                       {conv.created_date ? new Date(conv.created_date).toLocaleString("pt-BR") : ""}
@@ -151,7 +156,7 @@ export default function AgentChat() {
                   <Bot className="w-5 h-5 text-primary" />
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold text-foreground truncate">
-                      {conversations.find((c) => c.id === selectedId)?.metadata?.name || "Conversa"}
+                      {conversations.find((c) => c.id === selectedId)?.title || "Conversa"}
                     </div>
                   </div>
                 </div>
