@@ -40,20 +40,20 @@ export async function exportTicketsPDF(client, tickets) {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 14;
+  const margin = 16;
   const contentWidth = pageWidth - margin * 2;
 
-  // Colors
-  const navy = [205, 54, 24];
-  const orange = [7, 80, 56];
-  const lightGray = [240, 240, 242];
-  const midGray = [200, 200, 205];
-  const darkText = [40, 40, 50];
-  const mutedText = [120, 120, 130];
-  const bubbleAdmin = [230, 235, 245];
-  const bubbleClient = [245, 245, 248];
+  // Palette
+  const navy = [22, 44, 77];
+  const orange = [231, 111, 56];
+  const lightBg = [248, 249, 251];
+  const borderGray = [220, 222, 228];
+  const darkText = [33, 37, 41];
+  const mutedText = [108, 117, 125];
+  const adminBg = [229, 242, 255];
+  const clientBg = [243, 244, 246];
 
-  // Fetch messages for all tickets in parallel
+  // Fetch messages for all tickets
   const ticketsWithMessages = await Promise.all(
     tickets.map(async (t) => {
       try {
@@ -69,34 +69,35 @@ export async function exportTicketsPDF(client, tickets) {
     })
   );
 
-  // --- Header band ---
-  doc.setFillColor(...lightGray);
-  doc.rect(0, 0, pageWidth, 32, "F");
-
-  // Load logos
+  // --- Load logos ---
   const [tecLogo, clientLogo] = await Promise.all([
     loadImageAsDataUrl(TEC_LOGO_URL),
     client?.logo_url ? loadImageAsDataUrl(client.logo_url) : Promise.resolve(null),
   ]);
 
-  // TEC.IN logo on the left
+  let y = margin;
+
+  // ===== PAGE 1: COVER / SUMMARY =====
+  // Logo band
+  doc.setFillColor(...lightBg);
+  doc.rect(0, 0, pageWidth, 40, "F");
+
   if (tecLogo) {
-    const maxH = 18;
+    const maxH = 20;
     const ratio = tecLogo.width / tecLogo.height;
     const h = maxH;
     const w = h * ratio;
-    doc.addImage(tecLogo.dataUrl, "PNG", margin, 7, w, h);
+    doc.addImage(tecLogo.dataUrl, "PNG", margin, 10, w, h);
   } else {
     doc.setFontSize(14);
     doc.setTextColor(...orange);
     doc.setFont("helvetica", "bold");
-    doc.text("TEC.IN MSP", margin, 18);
+    doc.text("TEC.IN MSP", margin, 22);
   }
 
-  // Client logo on the right
   if (clientLogo) {
-    const maxH = 18;
-    const maxW = 50;
+    const maxH = 20;
+    const maxW = 55;
     const ratio = clientLogo.width / clientLogo.height;
     let h = maxH;
     let w = h * ratio;
@@ -104,118 +105,99 @@ export async function exportTicketsPDF(client, tickets) {
       w = maxW;
       h = w / ratio;
     }
-    doc.addImage(clientLogo.dataUrl, "PNG", pageWidth - margin - w, 7, w, h);
+    doc.addImage(clientLogo.dataUrl, "PNG", pageWidth - margin - w, 10, w, h);
   } else if (client?.name) {
-    doc.setFontSize(12);
+    doc.setFontSize(13);
     doc.setTextColor(...navy);
     doc.setFont("helvetica", "bold");
-    doc.text(client.name, pageWidth - margin, 18, { align: "right" });
+    doc.text(client.name, pageWidth - margin, 22, { align: "right" });
   }
 
-  // Divider line under header
-  doc.setDrawColor(...midGray);
-  doc.setLineWidth(0.3);
-  doc.line(margin, 35, pageWidth - margin, 35);
+  y = 50;
 
-  // --- Report title ---
-  doc.setFontSize(16);
+  // Title
+  doc.setFontSize(20);
   doc.setTextColor(...navy);
   doc.setFont("helvetica", "bold");
-  doc.text("Relatório de Chamados de Suporte", margin, 45);
+  doc.text("Relatório de Chamados", margin, y);
+  y += 8;
 
-  // Client info
-  doc.setFontSize(9);
+  // Subtitle
+  doc.setFontSize(10);
   doc.setTextColor(...mutedText);
   doc.setFont("helvetica", "normal");
-  const clientInfo = [
-    client?.name ? `Cliente: ${client.name}` : "",
-    client?.company ? `Empresa: ${client.company}` : "",
-    client?.email ? `E-mail: ${client.email}` : "",
-    client?.phone ? `Telefone: ${client.phone}` : "",
-  ].filter(Boolean).join("  ·  ");
-  if (clientInfo) {
-    doc.text(clientInfo, margin, 50);
+  doc.text(
+    `${client?.name || "Cliente"}  ·  ${tickets.length} chamado(s)  ·  ${new Date().toLocaleString("pt-BR")}`,
+    margin,
+    y
+  );
+  y += 6;
+
+  // Divider
+  doc.setDrawColor(...borderGray);
+  doc.setLineWidth(0.4);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 8;
+
+  // Client info block
+  const clientLines = [
+    client?.company ? `Empresa: ${client.company}` : null,
+    client?.email ? `E-mail: ${client.email}` : null,
+    client?.phone ? `Telefone: ${client.phone}` : null,
+    client?.observations ? `Observações: ${client.observations}` : null,
+  ].filter(Boolean);
+
+  if (clientLines.length > 0) {
+    doc.setFontSize(9);
+    doc.setTextColor(...darkText);
+    doc.setFont("helvetica", "normal");
+    for (const line of clientLines) {
+      const wrapped = doc.splitTextToSize(line, contentWidth);
+      for (const w of wrapped) {
+        doc.text(w, margin, y);
+        y += 5;
+      }
+    }
+    y += 4;
   }
 
-  // Date + ticket count
-  doc.setFontSize(8);
-  doc.setTextColor(...mutedText);
-  doc.text(
-    `Emitido em: ${new Date().toLocaleString("pt-BR")}  ·  ${tickets.length} chamado(s)`,
-    pageWidth - margin,
-    50,
-    { align: "right" }
-  );
+  // Summary table
+  doc.setFontSize(11);
+  doc.setTextColor(...navy);
+  doc.setFont("helvetica", "bold");
+  doc.text("Resumo dos Chamados", margin, y);
+  y += 5;
 
-  let y = 56;
+  // Table header
+  const colWidths = [26, 60, 28, 22, 24, 24];
+  const headers = ["Nº", "Assunto", "Categoria", "Prioridade", "Status", "Abertura"];
+  let accX = margin;
+  const colX = colWidths.map((w) => {
+    const x = accX;
+    accX += w;
+    return x;
+  });
 
-  // Helper: ensure space, add page if needed
-  const ensureSpace = (needed) => {
-    if (y + needed > pageHeight - 16) {
-      doc.addPage();
-      y = margin;
-    }
-  };
-
-  // Helper: draw wrapped text with optional font settings
-  const drawWrappedText = (text, x, maxWidth, lineHeight, fontSize, color, fontStyle = "normal") => {
-    doc.setFontSize(fontSize);
-    doc.setTextColor(...color);
-    doc.setFont("helvetica", fontStyle);
-    const lines = doc.splitTextToSize(String(text || ""), maxWidth);
-    for (const line of lines) {
-      ensureSpace(lineHeight);
-      doc.text(line, x, y);
-      y += lineHeight;
-    }
-  };
-
-  // Helper: draw footer on current page
-  const drawFooter = () => {
-    const pageNum = doc.getCurrentPageInfo().pageNumber;
-    const totalPages = doc.internal.getNumberOfPages();
-    doc.setFontSize(7);
-    doc.setTextColor(...mutedText);
-    doc.setFont("helvetica", "normal");
-    doc.text(
-      `TEC.IN MSP — Relatório confidencial · Página ${pageNum} de ${totalPages}`,
-      pageWidth / 2,
-      pageHeight - 6,
-      { align: "center" }
-    );
-  };
-
-  const formatDate = (d) => (d ? new Date(d).toLocaleString("pt-BR") : "—");
-
-  // --- Summary table ---
-  ensureSpace(14);
   doc.setFillColor(...navy);
   doc.rect(margin, y, contentWidth, 7, "F");
   doc.setFontSize(7.5);
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
-  const summaryHeaders = ["Nº", "Assunto", "Categoria", "Prioridade", "Status", "Atend.", "Avaliação", "Abertura"];
-  const summaryColWidths = [24, 58, 28, 22, 24, 18, 18, 24];
-  let accX = margin;
-  const summaryColX = summaryColWidths.map((w) => {
-    const x = accX;
-    accX += w;
-    return x;
-  });
-  summaryHeaders.forEach((h, i) => {
-    doc.text(h, summaryColX[i] + 1.5, y + 5);
+  headers.forEach((h, i) => {
+    doc.text(h, colX[i] + 1.5, y + 5);
   });
   y += 7;
 
+  // Table rows
   doc.setFont("helvetica", "normal");
-  let altRow = false;
+  doc.setFontSize(7);
   for (const t of tickets) {
-    ensureSpace(6);
-    if (altRow) {
-      doc.setFillColor(...lightGray);
-      doc.rect(margin, y, contentWidth, 6, "F");
+    if (y + 6 > pageHeight - 16) {
+      doc.addPage();
+      y = margin;
     }
-    doc.setFontSize(7);
+    doc.setFillColor(...lightBg);
+    doc.rect(margin, y, contentWidth, 6, "F");
     doc.setTextColor(...darkText);
     const cells = [
       t.ticket_number || "—",
@@ -223,176 +205,222 @@ export async function exportTicketsPDF(client, tickets) {
       t.category || "—",
       t.priority || "—",
       STATUS_LABELS[t.status] || t.status || "—",
-      SERVICE_TYPE_LABELS[t.service_type] || "N/D",
-      t.satisfaction_rating ? `${t.satisfaction_rating} ★` : "—",
-      formatDate(t.created_date).split(" ")[0],
+      t.created_date ? new Date(t.created_date).toLocaleDateString("pt-BR") : "—",
     ];
     cells.forEach((cell, i) => {
-      const truncated = doc.splitTextToSize(String(cell), summaryColWidths[i] - 3)[0];
-      doc.text(truncated, summaryColX[i] + 1.5, y + 4.5);
+      const truncated = doc.splitTextToSize(String(cell), colWidths[i] - 3)[0];
+      doc.text(truncated, colX[i] + 1.5, y + 4.5);
     });
-    doc.setDrawColor(...midGray);
-    doc.setLineWidth(0.15);
-    doc.line(margin, y + 6, pageWidth - margin, y + 6);
     y += 6;
-    altRow = !altRow;
   }
 
-  // --- Detailed sections per ticket ---
+  // ===== TICKET DETAILS =====
+  const fmtDate = (d) => (d ? new Date(d).toLocaleString("pt-BR") : "—");
+
   for (const t of ticketsWithMessages) {
-    // Page break before each ticket detail
+    // Each ticket starts on a fresh page
     doc.addPage();
     y = margin;
 
-    // Ticket header bar
-    ensureSpace(10);
+    // --- Ticket header ---
     doc.setFillColor(...navy);
-    doc.rect(margin, y, contentWidth, 9, "F");
+    doc.rect(margin, y, contentWidth, 10, "F");
     doc.setFontSize(9);
     doc.setTextColor(255, 255, 255);
     doc.setFont("helvetica", "bold");
-    doc.text(t.ticket_number || "Chamado", margin + 2, y + 6);
-    const statusLabel = STATUS_LABELS[t.status] || t.status || "";
-    doc.text(statusLabel, pageWidth - margin - 2, y + 6, { align: "right" });
-    y += 9;
+    doc.text(t.ticket_number || "Chamado", margin + 3, y + 6.5);
+    doc.text(STATUS_LABELS[t.status] || t.status || "", pageWidth - margin - 3, y + 6.5, { align: "right" });
+    y += 10 + 5;
 
-    // Subject
-    ensureSpace(8);
-    drawWrappedText(t.subject || "—", margin, contentWidth, 5.5, 11, darkText, "bold");
-    y += 2;
-
-    // Meta info line
-    ensureSpace(6);
-    const metaParts = [
-      t.category ? `Categoria: ${t.category}` : "",
-      t.priority ? `Prioridade: ${t.priority}` : "",
-      SERVICE_TYPE_LABELS[t.service_type] ? `Atendimento: ${SERVICE_TYPE_LABELS[t.service_type]}` : "",
-      t.assigned_technician ? `Técnico: ${t.assigned_technician}` : "",
-      `Abertura: ${formatDate(t.created_date)}`,
-    ].filter(Boolean);
-    drawWrappedText(metaParts.join("  ·  "), margin, contentWidth, 4.5, 7.5, mutedText);
-    y += 2;
-
-    // Requester info
-    const reqParts = [
-      t.opened_by_name ? `Nome: ${t.opened_by_name}` : "",
-      t.opened_by_email ? `E-mail: ${t.opened_by_email}` : "",
-      t.opened_by_phone ? `Telefone: ${t.opened_by_phone}` : "",
-    ].filter(Boolean);
-    if (reqParts.length > 0) {
-      ensureSpace(6);
-      drawWrappedText(`Solicitante — ${reqParts.join("  ·  ")}`, margin, contentWidth, 4.5, 7.5, mutedText);
-      y += 2;
-    }
-
-    // Section divider
-    ensureSpace(4);
-    doc.setDrawColor(...midGray);
-    doc.setLineWidth(0.2);
-    doc.line(margin, y, pageWidth - margin, y);
-    y += 4;
-
-    // --- Original description (as first message) ---
-    ensureSpace(6);
-    doc.setFontSize(7);
-    doc.setTextColor(...mutedText);
+    // --- Subject ---
+    doc.setFontSize(13);
+    doc.setTextColor(...darkText);
     doc.setFont("helvetica", "bold");
-    const descAuthor = t.opened_by_name || "Cliente";
-    doc.text(`${descAuthor}  ·  ${formatDate(t.created_date)}`, margin, y);
-    y += 4;
-
-    // Description bubble
-    drawWrappedText(t.description || "—", margin, contentWidth, 5, 8.5, darkText, "normal");
+    const subjLines = doc.splitTextToSize(t.subject || "—", contentWidth);
+    for (const line of subjLines) {
+      doc.text(line, margin, y);
+      y += 6;
+    }
     y += 3;
 
-    // --- Conversation messages ---
+    // --- Meta grid (2 columns) ---
+    doc.setFontSize(8);
+    doc.setTextColor(...mutedText);
+    doc.setFont("helvetica", "normal");
+    const metaLeft = [
+      t.category ? `Categoria: ${t.category}` : null,
+      t.priority ? `Prioridade: ${t.priority}` : null,
+      SERVICE_TYPE_LABELS[t.service_type] ? `Atendimento: ${SERVICE_TYPE_LABELS[t.service_type]}` : null,
+    ].filter(Boolean);
+    const metaRight = [
+      `Abertura: ${fmtDate(t.created_date)}`,
+      t.assigned_technician ? `Técnico: ${t.assigned_technician}` : null,
+      t.satisfaction_rating ? `Avaliação: ${t.satisfaction_rating}★` : null,
+    ].filter(Boolean);
+
+    const colW = contentWidth / 2 - 2;
+    const leftX = margin;
+    const rightX = margin + contentWidth / 2 + 2;
+    let metaY = y;
+    const maxMetaLines = Math.max(metaLeft.length, metaRight.length);
+    for (let i = 0; i < maxMetaLines; i++) {
+      if (metaLeft[i]) doc.text(metaLeft[i], leftX, metaY);
+      if (metaRight[i]) doc.text(metaRight[i], rightX, metaY);
+      metaY += 5;
+    }
+    y = metaY + 2;
+
+    // --- Requester ---
+    if (t.opened_by_name || t.opened_by_email || t.opened_by_phone) {
+      doc.setFontSize(8);
+      doc.setTextColor(...darkText);
+      doc.setFont("helvetica", "bold");
+      doc.text("Solicitante", margin, y);
+      y += 5;
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(...mutedText);
+      const reqParts = [
+        t.opened_by_name,
+        t.opened_by_email,
+        t.opened_by_phone,
+      ].filter(Boolean);
+      doc.text(reqParts.join("  ·  "), margin, y);
+      y += 7;
+    }
+
+    // Divider
+    doc.setDrawColor(...borderGray);
+    doc.setLineWidth(0.3);
+    doc.line(margin, y, pageWidth - margin, y);
+    y += 6;
+
+    // --- Description ---
+    doc.setFontSize(8);
+    doc.setTextColor(...mutedText);
+    doc.setFont("helvetica", "bold");
+    doc.text(`${t.opened_by_name || "Cliente"}  ·  ${fmtDate(t.created_date)}`, margin, y);
+    y += 5;
+
+    // Description text
+    doc.setFontSize(9.5);
+    doc.setTextColor(...darkText);
+    doc.setFont("helvetica", "normal");
+    const descLines = doc.splitTextToSize(t.description || "—", contentWidth - 6);
+    const descHeight = descLines.length * 5 + 6;
+    if (y + descHeight > pageHeight - 16) {
+      doc.addPage();
+      y = margin;
+    }
+    doc.setFillColor(...clientBg);
+    doc.rect(margin, y, contentWidth, descHeight, "F");
+    let descY = y + 4.5;
+    for (const line of descLines) {
+      doc.text(line, margin + 3, descY);
+      descY += 5;
+    }
+    y += descHeight + 4;
+
+    // --- Description attachments ---
+    const descImages = (t.attachments || []).filter((a) => a.file_type?.startsWith("image/"));
+    if (descImages.length > 0) {
+      y = await drawImages(doc, descImages, margin, y, contentWidth, pageHeight);
+      y += 3;
+    }
+
+    // --- Conversation ---
     const messages = t._messages || [];
     if (messages.length > 0) {
-      ensureSpace(6);
-      doc.setFontSize(7);
-      doc.setTextColor(...mutedText);
+      // Section title
+      if (y + 10 > pageHeight - 16) {
+        doc.addPage();
+        y = margin;
+      }
+      doc.setFontSize(10);
+      doc.setTextColor(...navy);
       doc.setFont("helvetica", "bold");
       doc.text("Conversa", margin, y);
-      y += 4;
+      y += 6;
+      doc.setDrawColor(...borderGray);
+      doc.setLineWidth(0.3);
+      doc.line(margin, y, pageWidth - margin, y);
+      y += 6;
 
       for (const msg of messages) {
         const isTech = msg.author_role === "admin";
         const author = msg.author_name || (isTech ? "Técnico" : "Cliente");
 
-        // Author + timestamp label
-        ensureSpace(5);
-        doc.setFontSize(7);
+        // Author + date label
+        if (y + 6 > pageHeight - 16) {
+          doc.addPage();
+          y = margin;
+        }
+        doc.setFontSize(7.5);
         doc.setTextColor(...mutedText);
         doc.setFont("helvetica", "bold");
-        doc.text(`${author}${isTech ? " · Técnico" : ""}  ·  ${formatDate(msg.created_date)}`, margin, y);
-        y += 4;
+        doc.text(`${author}${isTech ? " · Técnico" : ""}  ·  ${fmtDate(msg.created_date)}`, margin, y);
+        y += 4.5;
 
-        // Message bubble background
-        const bubbleStartY = y;
-        const lineHeight = 4.8;
-        doc.setFontSize(8);
+        // Message bubble
+        doc.setFontSize(9);
         doc.setFont("helvetica", "normal");
-        const lines = doc.splitTextToSize(String(msg.content || ""), contentWidth - 4);
-        const bubbleHeight = lines.length * lineHeight + 3;
-        ensureSpace(bubbleHeight);
-        doc.setFillColor(...(isTech ? bubbleAdmin : bubbleClient));
-        doc.rect(margin, y, contentWidth, bubbleHeight, "F");
-        doc.setTextColor(...darkText);
-        let bubbleY = y + 3.5;
-        for (const line of lines) {
-          doc.text(line, margin + 2, bubbleY);
-          bubbleY += lineHeight;
+        const msgLines = doc.splitTextToSize(String(msg.content || ""), contentWidth - 8);
+        const lineH = 5;
+        const bubbleH = msgLines.length * lineH + 5;
+        if (y + bubbleH > pageHeight - 16) {
+          doc.addPage();
+          y = margin;
         }
-        y += bubbleHeight + 2;
+        doc.setFillColor(...(isTech ? adminBg : clientBg));
+        doc.rect(margin, y, contentWidth, bubbleH, "F");
+        doc.setTextColor(...darkText);
+        let bubbleY = y + 4;
+        for (const line of msgLines) {
+          doc.text(line, margin + 4, bubbleY);
+          bubbleY += lineH;
+        }
+        y += bubbleH + 3;
 
-        // Attachments (images only in PDF)
-        const images = (msg.attachments || []).filter((a) => a.file_type?.startsWith("image/"));
-        if (images.length > 0) {
-          for (const att of images) {
-            const imgData = await loadImageAsDataUrl(att.file_url);
-            if (imgData) {
-              const maxImgW = contentWidth * 0.4;
-              const maxImgH = 40;
-              const ratio = imgData.width / imgData.height;
-              let iw = maxImgW;
-              let ih = iw / ratio;
-              if (ih > maxImgH) {
-                ih = maxImgH;
-                iw = ih * ratio;
-              }
-              ensureSpace(ih + 2);
-              try {
-                doc.addImage(imgData.dataUrl, "PNG", margin, y, iw, ih);
-              } catch {
-                // skip broken image
-              }
-              y += ih + 2;
-            }
-          }
+        // Message image attachments
+        const msgImages = (msg.attachments || []).filter((a) => a.file_type?.startsWith("image/"));
+        if (msgImages.length > 0) {
+          y = await drawImages(doc, msgImages, margin, y, contentWidth, pageHeight);
+          y += 2;
         }
       }
     }
 
-    // Satisfaction rating
-    if (t.satisfaction_rating) {
-      ensureSpace(6);
-      y += 2;
-      doc.setDrawColor(...midGray);
-      doc.setLineWidth(0.15);
+    // --- Resolution feedback ---
+    if (t.resolution_feedback) {
+      if (y + 12 > pageHeight - 16) {
+        doc.addPage();
+        y = margin;
+      }
+      y += 3;
+      doc.setDrawColor(...borderGray);
+      doc.setLineWidth(0.3);
       doc.line(margin, y, pageWidth - margin, y);
-      y += 4;
+      y += 6;
       doc.setFontSize(8);
-      doc.setTextColor(...darkText);
+      doc.setTextColor(...mutedText);
       doc.setFont("helvetica", "bold");
-      doc.text(`Avaliação: ${t.satisfaction_rating} estrela(s)`, margin, y);
+      doc.text(`Feedback do Cliente${t.satisfaction_rating ? ` (${t.satisfaction_rating}★)` : ""}`, margin, y);
       y += 5;
-      if (t.resolution_feedback) {
-        drawWrappedText(`Feedback: ${t.resolution_feedback}`, margin, contentWidth, 4.5, 7.5, mutedText);
+      doc.setFontSize(9);
+      doc.setTextColor(...darkText);
+      doc.setFont("helvetica", "normal");
+      const fbLines = doc.splitTextToSize(t.resolution_feedback, contentWidth);
+      for (const line of fbLines) {
+        if (y + 5 > pageHeight - 16) {
+          doc.addPage();
+          y = margin;
+        }
+        doc.text(line, margin, y);
+        y += 5;
       }
     }
   }
 
-  // --- Footer on every page ---
+  // --- Footer on all pages ---
   const totalPages = doc.internal.getNumberOfPages();
   for (let p = 1; p <= totalPages; p++) {
     doc.setPage(p);
@@ -400,12 +428,53 @@ export async function exportTicketsPDF(client, tickets) {
     doc.setTextColor(...mutedText);
     doc.setFont("helvetica", "normal");
     doc.text(
-      `TEC.IN MSP — Relatório confidencial · Página ${p} de ${totalPages}`,
+      `TEC.IN MSP — Relatório confidencial  ·  Página ${p} de ${totalPages}`,
       pageWidth / 2,
-      pageHeight - 6,
+      pageHeight - 7,
       { align: "center" }
     );
   }
 
   doc.save(`relatorio-chamados-${client?.name || client?.id || "cliente"}.pdf`);
+}
+
+// Helper: draw images in a grid, return new Y
+async function drawImages(doc, images, margin, startY, contentWidth, pageHeight) {
+  let y = startY;
+  const gap = 3;
+  const maxImgH = 45;
+  const cols = images.length >= 3 ? 3 : images.length;
+  const cellW = (contentWidth - gap * (cols - 1)) / cols;
+
+  for (let i = 0; i < images.length; i++) {
+    const col = i % cols;
+    if (col === 0 && i > 0) {
+      y += maxImgH + gap;
+    }
+    if (y + maxImgH > pageHeight - 16) {
+      doc.addPage();
+      y = margin;
+    }
+    const att = images[i];
+    const imgData = await loadImageAsDataUrl(att.file_url);
+    if (imgData) {
+      const ratio = imgData.width / imgData.height;
+      let iw = cellW;
+      let ih = iw / ratio;
+      if (ih > maxImgH) {
+        ih = maxImgH;
+        iw = ih * ratio;
+      }
+      const x = margin + col * (cellW + gap) + (cellW - iw) / 2;
+      try {
+        doc.addImage(imgData.dataUrl, "PNG", x, y, iw, ih);
+        doc.setDrawColor(200, 202, 208);
+        doc.setLineWidth(0.2);
+        doc.rect(x, y, iw, ih);
+      } catch {
+        // skip
+      }
+    }
+  }
+  return y + maxImgH + 2;
 }
