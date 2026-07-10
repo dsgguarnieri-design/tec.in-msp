@@ -7,27 +7,13 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Não autorizado' }, { status: 401 });
     if (user.role !== 'admin' && user.role !== 'gestor') return Response.json({ error: 'Acesso restrito a administradores' }, { status: 403 });
 
-    const url = new URL(req.url);
-    let agentName = url.searchParams.get('agent_name');
+    let body = {};
+    try { body = await req.json(); } catch {}
+    const agentName = body?.agent_name || 'support_agent';
 
-    // Also try reading from body
-    if (!agentName) {
-      try {
-        const body = await req.json();
-        agentName = body?.agent_name || null;
-      } catch {}
-    }
-
-    const filterParams = {
-      sort: '-created_date',
-      limit: 100,
-    };
-    if (agentName) {
-      filterParams.q = { agent_name: agentName };
-    }
-
-    // User-scoped (admin) method is the one that returns WhatsApp conversations
-    const conversations = await base44.agents.listConversations(filterParams);
+    // User-scoped (admin) method is the one that returns WhatsApp conversations.
+    // Service role returns empty for WhatsApp conversations.
+    const conversations = await base44.agents.listConversations({ agent_name: agentName });
 
     // Strip messages to keep the list response lightweight — messages are
     // loaded on demand via getAgentConversation when a conversation is opened.

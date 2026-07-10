@@ -23,7 +23,7 @@ export default function AgentChat() {
     setLoadingList(true);
     setListError(null);
     try {
-      const res = await base44.functions.invoke("listAgentConversations");
+      const res = await base44.functions.invoke("listAgentConversations", { agent_name: AGENT_NAME });
       setConversations(res.data?.conversations || []);
     } catch (err) {
       console.error(err);
