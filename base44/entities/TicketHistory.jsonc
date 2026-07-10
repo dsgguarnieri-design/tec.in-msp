@@ -1,0 +1,102 @@
+{
+  "name": "TicketHistory",
+  "type": "object",
+  "properties": {
+    "ticket_id": {
+      "type": "string",
+      "description": "ID do chamado"
+    },
+    "ticket_number": {
+      "type": "string",
+      "description": "N\u00famero do chamado"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "created",
+        "status_changed",
+        "service_type_changed",
+        "rating_submitted",
+        "reopened"
+      ],
+      "description": "Tipo de a\u00e7\u00e3o realizada"
+    },
+    "field": {
+      "type": "string",
+      "description": "Campo alterado (ex: status, service_type, satisfaction_rating)"
+    },
+    "old_value": {
+      "type": "string",
+      "description": "Valor anterior"
+    },
+    "new_value": {
+      "type": "string",
+      "description": "Novo valor"
+    },
+    "description": {
+      "type": "string",
+      "description": "Descri\u00e7\u00e3o leg\u00edvel da mudan\u00e7a"
+    },
+    "user_name": {
+      "type": "string",
+      "description": "Nome de quem realizou a a\u00e7\u00e3o"
+    },
+    "user_email": {
+      "type": "string",
+      "description": "E-mail de quem realizou a a\u00e7\u00e3o"
+    },
+    "user_role": {
+      "type": "string",
+      "description": "Papel do usu\u00e1rio (admin, gestor, common, system)"
+    },
+    "shared_with": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Lista de e-mails que podem visualizar este registro"
+    }
+  },
+  "required": [
+    "ticket_id",
+    "action",
+    "description"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "created_by": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gestor"
+          }
+        },
+        {
+          "data.shared_with": "{{user.email}}"
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

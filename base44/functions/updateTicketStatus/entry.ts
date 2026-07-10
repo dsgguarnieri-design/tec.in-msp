@@ -1,5 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 
+const STATUS_LABELS = {
+  open: 'Aberto',
+  in_progress: 'Em Andamento',
+  resolved: 'Resolvido',
+  closed: 'Fechado',
+};
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -64,6 +71,63 @@ Deno.serve(async (req) => {
 
     // Update the ticket using service role
     const updated = await base44.asServiceRole.entities.SupportTicket.update(ticketId, updateData);
+
+    // Log history entries for each change
+    const historyEntries = [];
+    if (status) {
+      const isReopen = ticket.status === 'resolved' || ticket.status === 'closed';
+      historyEntries.push({
+        ticket_id: ticketId,
+        ticket_number: ticket.ticket_number || '',
+        action: isReopen ? 'reopened' : 'status_changed',
+        field: 'status',
+        old_value: ticket.status || '',
+        new_value: status,
+        description: `${isReopen ? 'Chamado reaberto' : 'Status alterado'} de "${STATUS_LABELS[ticket.status] || ticket.status || '—'}" para "${STATUS_LABELS[status] || status}"`,
+        user_name: user.full_name || user.email || 'Sistema',
+        user_email: user.email || '',
+        user_role: user.role || 'system',
+        shared_with: ticket.shared_with || [],
+      });
+    }
+    if (service_type) {
+      const SERVICE_TYPE_LABELS = { local: 'Atendimento Local', remoto: 'Atendimento Remoto' };
+      historyEntries.push({
+        ticket_id: ticketId,
+        ticket_number: ticket.ticket_number || '',
+        action: 'service_type_changed',
+        field: 'service_type',
+        old_value: ticket.service_type || '',
+        new_value: service_type,
+        description: `Tipo de atendimento alterado de "${SERVICE_TYPE_LABELS[ticket.service_type] || 'Não definido'}" para "${SERVICE_TYPE_LABELS[service_type] || service_type}"`,
+        user_name: user.full_name || user.email || 'Sistema',
+        user_email: user.email || '',
+        user_role: user.role || 'system',
+        shared_with: ticket.shared_with || [],
+      });
+    }
+    if (satisfaction_rating !== undefined && satisfaction_rating !== null) {
+      historyEntries.push({
+        ticket_id: ticketId,
+        ticket_number: ticket.ticket_number || '',
+        action: 'rating_submitted',
+        field: 'satisfaction_rating',
+        old_value: ticket.satisfaction_rating ? String(ticket.satisfaction_rating) : '',
+        new_value: String(satisfaction_rating),
+        description: `Avaliação de satisfação: ${satisfaction_rating} estrela(s)`,
+        user_name: user.full_name || user.email || 'Sistema',
+        user_email: user.email || '',
+        user_role: user.role || 'system',
+        shared_with: ticket.shared_with || [],
+      });
+    }
+    if (historyEntries.length > 0) {
+      try {
+        await base44.asServiceRole.entities.TicketHistory.bulkCreate(historyEntries);
+      } catch (e) {
+        // History logging failure should not block the main operation
+      }
+    }
 
     return Response.json({ success: true, ticket: updated });
   } catch (error) {

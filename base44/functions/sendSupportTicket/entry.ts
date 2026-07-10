@@ -97,6 +97,25 @@ Deno.serve(async (req) => {
       shared_with: sharedWith || sharedWithList,
     });
 
+    // Log ticket creation in history
+    try {
+      await base44.asServiceRole.entities.TicketHistory.create({
+        ticket_id: ticket.id,
+        ticket_number: ticketNumber,
+        action: 'created',
+        field: 'status',
+        old_value: '',
+        new_value: 'open',
+        description: `Chamado criado — Categoria: ${category || 'Outro'} · Prioridade: ${priority || 'Média'} · Assunto: ${subject}`,
+        user_name: userName || registeredUser.full_name || registeredUser.email,
+        user_email: userEmail,
+        user_role: user ? user.role : 'client',
+        shared_with: sharedWith || sharedWithList,
+      });
+    } catch (e) {
+      // History logging failure should not block ticket creation
+    }
+
     // Send notification email
     const body = `Novo chamado de suporte aberto pelo painel do cliente:
 

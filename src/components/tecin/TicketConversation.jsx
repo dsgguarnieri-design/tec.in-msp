@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon } from "lucide-react";
 import TicketRatingModal from "@/components/tecin/TicketRatingModal";
+import TicketHistoryPanel from "@/components/tecin/TicketHistoryPanel";
 
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -347,6 +348,9 @@ export default function TicketConversation({ ticket, client, onClose }) {
             </>
           )}
         </div>
+
+        {/* History panel */}
+        <TicketHistoryPanel ticket={currentTicket} />
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4 min-h-[300px]">

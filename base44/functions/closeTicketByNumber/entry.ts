@@ -76,6 +76,38 @@ Deno.serve(async (req) => {
       resolution_feedback: resolutionFeedback.trim(),
     });
 
+    // Log history entry
+    try {
+      await base44.asServiceRole.entities.TicketHistory.create({
+        ticket_id: ticket.id,
+        ticket_number: ticketNumber,
+        action: 'status_changed',
+        field: 'status',
+        old_value: ticket.status || '',
+        new_value: 'closed',
+        description: `Chamado fechado via WhatsApp com avaliação de ${numericRating} estrela(s)`,
+        user_name: user ? (user.full_name || user.email) : (ticket.opened_by_name || userEmail),
+        user_email: userEmail,
+        user_role: user ? user.role : 'client',
+        shared_with: ticket.shared_with || [],
+      });
+      await base44.asServiceRole.entities.TicketHistory.create({
+        ticket_id: ticket.id,
+        ticket_number: ticketNumber,
+        action: 'rating_submitted',
+        field: 'satisfaction_rating',
+        old_value: ticket.satisfaction_rating ? String(ticket.satisfaction_rating) : '',
+        new_value: String(numericRating),
+        description: `Avaliação de satisfação: ${numericRating} estrela(s)${feedback ? ' — ' + feedback : ''}`,
+        user_name: user ? (user.full_name || user.email) : (ticket.opened_by_name || userEmail),
+        user_email: userEmail,
+        user_role: user ? user.role : 'client',
+        shared_with: ticket.shared_with || [],
+      });
+    } catch (e) {
+      // History logging failure should not block the main operation
+    }
+
     return Response.json({
       success: true,
       ticket_number: ticketNumber,
