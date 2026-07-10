@@ -40,10 +40,12 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Chamado não encontrado' }, { status: 404 });
     }
 
-    // Verify user has access: admin, creator, or in shared_with
+    // Verify user has access: admin, creator, opened_by, or in shared_with
     const isAdmin = user.role === 'admin' || user.role === 'gestor';
-    const isShared = ticket.shared_with?.includes(user.email);
-    if (!isAdmin && !isShared) {
+    const userEmail = (user.email || '').toLowerCase().trim();
+    const isOpenedByUser = (ticket.opened_by_email || '').toLowerCase().trim() === userEmail;
+    const isShared = (ticket.shared_with || []).some(e => (e || '').toLowerCase().trim() === userEmail);
+    if (!isAdmin && !isShared && !isOpenedByUser) {
       return Response.json({ error: 'Você não tem permissão para alterar este chamado' }, { status: 403 });
     }
 
