@@ -21,12 +21,26 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Campos obrigatórios ausentes' }, { status: 400 });
     }
 
+    if (!userEmail) {
+      return Response.json({ error: 'E-mail do solicitante é obrigatório' }, { status: 400 });
+    }
+
+    // Verify that the requester's email matches a registered user in the system
+    const registeredUsers = await base44.asServiceRole.entities.User.filter({ email: userEmail });
+    if (!registeredUsers || registeredUsers.length === 0) {
+      return Response.json({
+        error: 'O e-mail informado não corresponde a um usuário cadastrado no sistema. Apenas usuários registrados podem abrir chamados. Peça ao cliente para confirmar o e-mail usado no cadastro.'
+      }, { status: 403 });
+    }
+
+    const registeredUser = registeredUsers[0];
+
     // Generate unique ticket number: TEC-YYYY-XXXXXX (last 6 chars of uuid)
     const year = new Date().getFullYear();
     const seq = crypto.randomUUID().replace(/-/g, '').slice(-6).toUpperCase();
     const ticketNumber = `TEC-${year}-${seq}`;
 
-    // Create the ticket record (user-scoped — created_by = current user)
+    // Create the ticket record — opened_by_email links to the registered user so they can see it in the panel
     const ticket = await ctx.entities.SupportTicket.create({
       client_id: clientId,
       ticket_number: ticketNumber,
@@ -35,9 +49,9 @@ Deno.serve(async (req) => {
       subject,
       description,
       status: 'open',
-      opened_by_name: userName || (user ? user.full_name || user.email : 'Agente WhatsApp'),
-      opened_by_email: userEmail || (user ? user.email : 'agente@whatsapp'),
-      opened_by_phone: userPhone || (user ? user.phone || '' : ''),
+      opened_by_name: userName || registeredUser.full_name || registeredUser.email,
+      opened_by_email: userEmail,
+      opened_by_phone: userPhone || registeredUser.phone || '',
       attachments: attachments || [],
       shared_with: sharedWith || [],
     });
@@ -50,7 +64,7 @@ TICKET: ${ticketNumber}
 CLIENTE: ${clientName || '—'}
 EMPRESA: ${clientCompany || '—'}
 E-MAIL DO CLIENTE: ${clientEmail || '—'}
-TELEFONE: ${clientPhone || '—'}
+TELEFONE DO CLIENTE: ${clientPhone || '—'}
 
 ABERTO POR: ${userName || '—'}
 E-MAIL DO SOLICITANTE: ${userEmail || '—'}
