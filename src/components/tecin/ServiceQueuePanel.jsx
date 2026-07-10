@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History } from "lucide-react";
+import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle } from "lucide-react";
 import TicketTimer from "@/components/tecin/TicketTimer";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import ServiceHistory from "@/components/tecin/ServiceHistory";
@@ -38,6 +38,8 @@ export default function ServiceQueuePanel() {
   const [movingId, setMovingId] = useState(null);
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadAll = useCallback(async () => {
     try {
@@ -106,6 +108,20 @@ export default function ServiceQueuePanel() {
   };
 
   const slaCount = sorted.filter(isOverSLA).length;
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await base44.entities.SupportTicket.delete(deleteTarget.id);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
+      loadAll();
+    }
+  };
 
   return (
     <div className="bg-white rounded-xl border border-border p-6 mb-6">
@@ -208,6 +224,15 @@ export default function ServiceQueuePanel() {
                   </div>
                 </button>
 
+                {/* Delete button */}
+                <button
+                  onClick={() => setDeleteTarget(ticket)}
+                  className="p-1.5 rounded-md text-foreground/30 hover:text-destructive hover:bg-destructive/5 transition-colors shrink-0"
+                  title="Excluir chamado"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+
                 {/* Service timer */}
                 <TicketTimer ticket={ticket} />
               </div>
@@ -235,6 +260,52 @@ export default function ServiceQueuePanel() {
             loadAll();
           }}
         />
+      )}
+
+      {/* Delete confirmation */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4"
+          onClick={() => !deleting && setDeleteTarget(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl border border-border shadow-xl p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3 mb-4">
+              <div className="p-2 rounded-full bg-destructive/10 shrink-0">
+                <AlertCircle className="w-5 h-5 text-destructive" />
+              </div>
+              <div>
+                <h3 className="text-base font-heading font-bold text-foreground">Excluir chamado</h3>
+                <p className="text-sm text-foreground/60 mt-1">
+                  Tem certeza que deseja excluir permanentemente o chamado{" "}
+                  {deleteTarget.ticket_number && (
+                    <span className="font-mono-tech text-primary font-semibold">{deleteTarget.ticket_number}</span>
+                  )}{" "}
+                  "{deleteTarget.subject}"? Esta ação não pode ser desfeita.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+                className="px-4 py-2 text-sm rounded-md border border-border text-foreground/70 hover:bg-secondary transition-colors disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleDelete}
+                disabled={deleting}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm rounded-md bg-destructive text-white font-semibold hover:bg-destructive/90 transition-colors disabled:opacity-50"
+              >
+                {deleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                Excluir
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
