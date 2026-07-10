@@ -37,6 +37,7 @@ function formatBillable(ms) {
 export default function TicketConversation({ ticket, client, onClose }) {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin" || user?.role === "gestor";
+  const canChangeInProgress = user?.role === "admin";
   const [updatingServiceType, setUpdatingServiceType] = useState(false);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -306,27 +307,33 @@ export default function TicketConversation({ ticket, client, onClose }) {
         {/* Status controls for all users */}
         <div className="flex items-center gap-2 px-5 py-2 border-b border-border bg-secondary/20 shrink-0 flex-wrap">
           {isLocked ? (
-            <>
-              <span className="text-xs font-semibold text-foreground/60">Chamado bloqueado:</span>
-              <button
-                onClick={handleReopen}
-                disabled={updatingStatus}
-                className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-primary text-primary hover:bg-primary hover:text-white transition-colors disabled:opacity-50"
-              >
-                <RotateCcw className="w-3 h-3" />
-                Reabrir Chamado
-              </button>
-            </>
+            canChangeInProgress ? (
+              <>
+                <span className="text-xs font-semibold text-foreground/60">Chamado bloqueado:</span>
+                <button
+                  onClick={handleReopen}
+                  disabled={updatingStatus}
+                  className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-primary text-primary hover:bg-primary hover:text-white transition-colors disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reabrir Chamado
+                </button>
+              </>
+            ) : (
+              <span className="text-xs font-semibold text-foreground/60">Chamado bloqueado</span>
+            )
           ) : (
             <>
               <span className="text-xs font-semibold text-foreground/60">Alterar status:</span>
-              <button
-                onClick={() => handleStatusChange("in_progress")}
-                disabled={updatingStatus}
-                className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
-              >
-                Em Andamento
-              </button>
+              {canChangeInProgress && (
+                <button
+                  onClick={() => handleStatusChange("in_progress")}
+                  disabled={updatingStatus}
+                  className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+                >
+                  Em Andamento
+                </button>
+              )}
               <button
                 onClick={() => requestStatusChange("resolved")}
                 disabled={updatingStatus}
