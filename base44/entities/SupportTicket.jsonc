@@ -46,6 +46,14 @@
       ],
       "description": "Tipo de atendimento definido pelo administrador ap\u00f3s abertura"
     },
+    "assigned_technician": {
+      "type": "string",
+      "description": "E-mail do t\u00e9cnico designado para o atendimento"
+    },
+    "queue_order": {
+      "type": "number",
+      "description": "Ordem manual na fila de atendimentos (definida pelo administrador)"
+    },
     "opened_by_name": {
       "type": "string",
       "description": "Nome de quem abriu o chamado"

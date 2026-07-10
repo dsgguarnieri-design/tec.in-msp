@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { Plus, Search, Pencil, Trash2, ArrowRight, Users } from "lucide-react";
 import ClientForm from "@/components/tecin/ClientForm";
+import ServiceQueuePanel from "@/components/tecin/ServiceQueuePanel";
 
 export default function IntranetDashboard() {
   const { user } = useAuth();
@@ -63,6 +64,8 @@ export default function IntranetDashboard() {
           </button>
         )}
       </div>
+
+      {canEditCompany && <ServiceQueuePanel />}
 
       <div className="relative mb-6">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/40" />
