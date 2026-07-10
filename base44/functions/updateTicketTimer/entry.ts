@@ -69,6 +69,7 @@ Deno.serve(async (req) => {
       updateData.timer_started_at = null;
       updateData.timer_accumulated_ms = total;
       updateData.service_total_time_ms = total;
+      updateData.status = 'resolved';
     }
 
     const updated = await base44.asServiceRole.entities.SupportTicket.update(ticketId, updateData);

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle } from "lucide-react";
 import TicketTimer from "@/components/tecin/TicketTimer";
+import TicketConversation from "@/components/tecin/TicketConversation";
 
 const PRIORITY_WEIGHT = { "Crítica": 4, "Alta": 3, "Média": 2, "Baixa": 1 };
 
@@ -34,6 +35,7 @@ export default function ServiceQueuePanel() {
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [movingId, setMovingId] = useState(null);
+  const [selectedTicket, setSelectedTicket] = useState(null);
 
   const loadAll = useCallback(async () => {
     try {
@@ -171,8 +173,11 @@ export default function ServiceQueuePanel() {
                   {ticket.priority}
                 </span>
 
-                {/* Ticket info */}
-                <div className="min-w-0 flex-1">
+                {/* Ticket info - clickable */}
+                <button
+                  onClick={() => setSelectedTicket(ticket)}
+                  className="min-w-0 flex-1 text-left hover:opacity-80 transition-opacity"
+                >
                   <div className="flex items-center gap-2">
                     {ticket.ticket_number && (
                       <span className="font-mono-tech text-xs text-primary font-semibold shrink-0">
@@ -190,7 +195,7 @@ export default function ServiceQueuePanel() {
                     </span>
                     {overSLA && <span className="text-destructive font-semibold">· SLA</span>}
                   </div>
-                </div>
+                </button>
 
                 {/* Service timer */}
                 <TicketTimer ticket={ticket} />
@@ -198,6 +203,17 @@ export default function ServiceQueuePanel() {
             );
           })}
         </div>
+      )}
+
+      {selectedTicket && (
+        <TicketConversation
+          ticket={selectedTicket}
+          client={clientMap[selectedTicket.client_id]}
+          onClose={() => {
+            setSelectedTicket(null);
+            loadAll();
+          }}
+        />
       )}
     </div>
   );
