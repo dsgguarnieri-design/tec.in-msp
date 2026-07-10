@@ -5,7 +5,7 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Não autorizado' }, { status: 401 });
-    if (user.role !== 'admin') return Response.json({ error: 'Acesso restrito a administradores' }, { status: 403 });
+    if (user.role !== 'admin' && user.role !== 'gestor') return Response.json({ error: 'Acesso restrito a administradores' }, { status: 403 });
 
     const url = new URL(req.url);
     let agentName = url.searchParams.get('agent_name');
