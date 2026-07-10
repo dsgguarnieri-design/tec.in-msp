@@ -21,6 +21,24 @@
         "admin"
       ]
     },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file_url": {
+            "type": "string"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "file_type": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Anexos da mensagem (fotos e v\u00eddeos)"
+    },
     "shared_with": {
       "type": "array",
       "items": {
