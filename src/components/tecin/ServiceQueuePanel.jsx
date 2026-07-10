@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle } from "lucide-react";
+import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import TicketTimer from "@/components/tecin/TicketTimer";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import ServiceHistory from "@/components/tecin/ServiceHistory";
@@ -40,6 +40,8 @@ export default function ServiceQueuePanel() {
   const [showHistory, setShowHistory] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(0);
 
   const loadAll = useCallback(async () => {
     try {
@@ -107,6 +109,9 @@ export default function ServiceQueuePanel() {
     return (Date.now() - new Date(ticket.created_date).getTime()) > threshold;
   };
 
+  const totalPages = Math.ceil(sorted.length / pageSize);
+  const clampedPage = Math.min(currentPage, Math.max(0, totalPages - 1));
+  const pagedTickets = sorted.slice(clampedPage * pageSize, clampedPage * pageSize + pageSize);
   const slaCount = sorted.filter(isOverSLA).length;
 
   const handleDelete = async () => {
@@ -141,6 +146,14 @@ export default function ServiceQueuePanel() {
             </span>
           )}
           <button
+            onClick={() => { setPageSize(20); setCurrentPage(0); }}
+            disabled={pageSize === 20}
+            className="hidden sm:inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary font-medium transition-colors disabled:opacity-50 disabled:cursor-default"
+            title="Mostrar 20 por página"
+          >
+            20/página
+          </button>
+          <button
             onClick={() => setShowHistory(true)}
             className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary font-medium transition-colors"
           >
@@ -162,9 +175,10 @@ export default function ServiceQueuePanel() {
         </div>
       ) : (
         <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1">
-          {sorted.map((ticket, index) => {
+          {pagedTickets.map((ticket, index) => {
             const client = clientMap[ticket.client_id];
             const overSLA = isOverSLA(ticket);
+            const globalIndex = clampedPage * pageSize + index;
             return (
               <div
                 key={ticket.id}
@@ -175,19 +189,19 @@ export default function ServiceQueuePanel() {
                 {/* Position + move buttons */}
                 <div className="flex flex-col items-center gap-0.5 shrink-0">
                   <button
-                    onClick={() => handleMove(index, -1)}
-                    disabled={index === 0 || movingId !== null}
+                    onClick={() => handleMove(globalIndex, -1)}
+                    disabled={globalIndex === 0 || movingId !== null}
                     className="p-0.5 rounded hover:bg-secondary disabled:opacity-20 transition-colors"
                     title="Mover para cima"
                   >
                     <ArrowUp className="w-3.5 h-3.5" />
                   </button>
                   <span className="text-xs font-mono-tech font-bold text-foreground/60 w-5 text-center">
-                    {index + 1}
+                    {globalIndex + 1}
                   </span>
                   <button
-                    onClick={() => handleMove(index, 1)}
-                    disabled={index === sorted.length - 1 || movingId !== null}
+                    onClick={() => handleMove(globalIndex, 1)}
+                    disabled={globalIndex === sorted.length - 1 || movingId !== null}
                     className="p-0.5 rounded hover:bg-secondary disabled:opacity-20 transition-colors"
                     title="Mover para baixo"
                   >
@@ -238,6 +252,39 @@ export default function ServiceQueuePanel() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-2 mt-4 pt-3 border-t border-border">
+          <button
+            onClick={() => setCurrentPage(Math.max(0, clampedPage - 1))}
+            disabled={clampedPage === 0}
+            className="p-1.5 rounded-md border border-border hover:border-primary hover:text-primary transition-colors disabled:opacity-30"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          {Array.from({ length: totalPages }, (_, i) => (
+            <button
+              key={i}
+              onClick={() => setCurrentPage(i)}
+              className={`w-7 h-7 rounded-md text-xs font-semibold transition-colors ${
+                i === clampedPage
+                  ? "bg-primary text-white"
+                  : "border border-border text-foreground/60 hover:border-primary hover:text-primary"
+              }`}
+            >
+              {i + 1}
+            </button>
+          ))}
+          <button
+            onClick={() => setCurrentPage(Math.min(totalPages - 1, clampedPage + 1))}
+            disabled={clampedPage === totalPages - 1}
+            className="p-1.5 rounded-md border border-border hover:border-primary hover:text-primary transition-colors disabled:opacity-30"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
         </div>
       )}
 
