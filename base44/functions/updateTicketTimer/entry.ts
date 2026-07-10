@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
       updateData.timer_started_at = null;
       updateData.timer_accumulated_ms = total;
       updateData.service_total_time_ms = total;
-      updateData.status = 'resolved';
+      updateData.status = 'service_completed';
 
       // Regra de faturação: ≤60min = 1h; >60min arredonda para cima em blocos de 30min
       const totalMinutes = total / 60000;

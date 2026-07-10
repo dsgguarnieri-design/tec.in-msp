@@ -9,6 +9,7 @@ import TicketHistoryPanel from "@/components/tecin/TicketHistoryPanel";
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
   in_progress: { label: "Em Andamento", className: "bg-blue-100 text-blue-700" },
+  service_completed: { label: "Serviço Concluído", className: "bg-teal-100 text-teal-700" },
   resolved: { label: "Resolvido", className: "bg-green-100 text-green-700" },
   closed: { label: "Fechado", className: "bg-slate-100 text-slate-500" },
 };
@@ -98,6 +99,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
   }, [messages]);
 
   const isLocked = currentTicket.status === "resolved" || currentTicket.status === "closed";
+  const isServiceCompleted = currentTicket.status === "service_completed";
 
   const handleSend = async (e) => {
     e.preventDefault();
@@ -334,6 +336,27 @@ export default function TicketConversation({ ticket, client, onClose }) {
                 <RotateCcw className="w-3 h-3" />
                 Reabrir Chamado
               </button>
+            </>
+          ) : isServiceCompleted ? (
+            <>
+              <span className="text-xs font-semibold text-teal-700">O atendimento foi concluído pelo técnico.</span>
+              <button
+                onClick={() => requestStatusChange("resolved")}
+                disabled={updatingStatus}
+                className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-green-600 text-green-700 hover:bg-green-600 hover:text-white transition-colors disabled:opacity-50 font-semibold"
+              >
+                Finalizar e Avaliar
+              </button>
+              {isAdmin && (
+                <button
+                  onClick={handleReopen}
+                  disabled={updatingStatus}
+                  className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-border text-foreground/60 hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reabrir
+                </button>
+              )}
             </>
           ) : (
             <>

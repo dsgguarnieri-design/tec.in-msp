@@ -33,6 +33,7 @@
       "enum": [
         "open",
         "in_progress",
+        "service_completed",
         "resolved",
         "closed"
       ],

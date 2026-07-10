@@ -6,10 +6,11 @@ import TicketConversation from "@/components/tecin/TicketConversation";
 import { exportTicketsPDF } from "@/utils/exportTicketPDF";
 
 const STATUS_CONFIG = {
-  open: { label: "Aberto", className: "bg-primary/10 text-primary" },
-  in_progress: { label: "Em Andamento", className: "bg-blue-100 text-blue-700" },
-  resolved: { label: "Resolvido", className: "bg-green-100 text-green-700" },
-  closed: { label: "Fechado", className: "bg-slate-100 text-slate-500" },
+open: { label: "Aberto", className: "bg-primary/10 text-primary" },
+in_progress: { label: "Em Andamento", className: "bg-blue-100 text-blue-700" },
+service_completed: { label: "Serviço Concluído", className: "bg-teal-100 text-teal-700" },
+resolved: { label: "Resolvido", className: "bg-green-100 text-green-700" },
+closed: { label: "Fechado", className: "bg-slate-100 text-slate-500" },
 };
 
 const PRIORITY_CONFIG = {
@@ -65,7 +66,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
     return unsubscribe;
   }, [client.id]);
 
-  const openTickets = tickets.filter((t) => t.status === "open" || t.status === "in_progress");
+  const openTickets = tickets.filter((t) => t.status === "open" || t.status === "in_progress" || t.status === "service_completed");
   const resolvedTickets = tickets.filter((t) => t.status === "resolved" || t.status === "closed");
 
   const uniqueUsers = useMemo(() => {
