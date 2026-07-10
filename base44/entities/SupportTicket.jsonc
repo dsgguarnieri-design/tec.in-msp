@@ -50,6 +50,24 @@
       "type": "string",
       "description": "Telefone de quem abriu o chamado"
     },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file_url": {
+            "type": "string"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "file_type": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Anexos do chamado (fotos e v\u00eddeos)"
+    },
     "shared_with": {
       "type": "array",
       "items": {
@@ -74,9 +92,6 @@
           "user_condition": {
             "role": "admin"
           }
-        },
-        {
-          "data.shared_with": "{{user.email}}"
         }
       ]
     },
@@ -89,9 +104,6 @@
           "user_condition": {
             "role": "admin"
           }
-        },
-        {
-          "data.shared_with": "{{user.email}}"
         }
       ]
     },
