@@ -225,45 +225,6 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
             <WhatsAppIcon className="w-4 h-4" />
             Agente de IA
           </a>
-          <div className="relative">
-            <button
-              onClick={() => setShowExportMenu((v) => !v)}
-              disabled={exporting || tickets.length === 0}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-foreground text-sm font-semibold hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
-            >
-              {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-              Baixar
-              <ChevronDown className="w-3.5 h-3.5" />
-            </button>
-            {showExportMenu && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setShowExportMenu(false)} />
-                <div className="absolute right-0 mt-1 z-50 w-56 bg-white rounded-lg border border-border shadow-lg overflow-hidden">
-                  <div className="px-3 py-2 bg-secondary/50 border-b border-border">
-                    <p className="text-xs font-semibold text-foreground/70">
-                      {selectedTicketIds.length > 0
-                        ? `${selectedTicketIds.length} chamado(s) selecionado(s)`
-                        : "Todos os chamados"}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => handleExport("pdf")}
-                    className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-secondary/50 transition-colors text-left"
-                  >
-                    <FileText className="w-4 h-4 text-primary" />
-                    Relatório PDF
-                  </button>
-                  <button
-                    onClick={() => handleExport("csv")}
-                    className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-secondary/50 transition-colors text-left"
-                  >
-                    <Download className="w-4 h-4 text-primary" />
-                    Exportar CSV
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
           <button
             onClick={onOpenNewTicket}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
@@ -305,6 +266,45 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
             </span>
           )}
         </button>
+        <div className="relative">
+          <button
+            onClick={() => setShowExportMenu((v) => !v)}
+            disabled={exporting || tickets.length === 0}
+            className="px-4 py-1.5 rounded-md text-sm font-medium transition-colors inline-flex items-center gap-1.5 bg-secondary text-foreground/60 hover:text-primary disabled:opacity-50"
+          >
+            {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            Baixar
+            <ChevronDown className="w-3.5 h-3.5" />
+          </button>
+          {showExportMenu && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setShowExportMenu(false)} />
+              <div className="absolute right-0 mt-1 z-50 w-56 bg-white rounded-lg border border-border shadow-lg overflow-hidden">
+                <div className="px-3 py-2 bg-secondary/50 border-b border-border">
+                  <p className="text-xs font-semibold text-foreground/70">
+                    {selectedTicketIds.length > 0
+                      ? `${selectedTicketIds.length} chamado(s) selecionado(s)`
+                      : "Todos os chamados"}
+                  </p>
+                </div>
+                <button
+                  onClick={() => handleExport("pdf")}
+                  className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-secondary/50 transition-colors text-left"
+                >
+                  <FileText className="w-4 h-4 text-primary" />
+                  Relatório PDF
+                </button>
+                <button
+                  onClick={() => handleExport("csv")}
+                  className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-secondary/50 transition-colors text-left"
+                >
+                  <Download className="w-4 h-4 text-primary" />
+                  Exportar CSV
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {showFilters && (
