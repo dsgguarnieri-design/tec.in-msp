@@ -38,6 +38,14 @@
       ],
       "default": "open"
     },
+    "service_type": {
+      "type": "string",
+      "enum": [
+        "local",
+        "remoto"
+      ],
+      "description": "Tipo de atendimento definido pelo administrador ap\u00f3s abertura"
+    },
     "opened_by_name": {
       "type": "string",
       "description": "Nome de quem abriu o chamado"

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
-import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon, Filter, X } from "lucide-react";
+import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon, Filter, X, MapPin, Monitor } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
 
 const STATUS_CONFIG = {
@@ -15,6 +15,11 @@ const PRIORITY_CONFIG = {
   "Média": "bg-blue-100 text-blue-700",
   "Alta": "bg-orange-100 text-orange-700",
   "Crítica": "bg-red-100 text-red-700",
+};
+
+const SERVICE_TYPE_CONFIG = {
+  local: { label: "Local", className: "bg-orange-100 text-orange-700", icon: MapPin },
+  remoto: { label: "Remoto", className: "bg-purple-100 text-purple-700", icon: Monitor },
 };
 
 export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewTicket }) {
@@ -258,6 +263,12 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
+                {ticket.service_type && SERVICE_TYPE_CONFIG[ticket.service_type] && (
+                  <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium ${SERVICE_TYPE_CONFIG[ticket.service_type].className}`}>
+                    {(() => { const Icon = SERVICE_TYPE_CONFIG[ticket.service_type].icon; return <Icon className="w-3 h-3" />; })()}
+                    {SERVICE_TYPE_CONFIG[ticket.service_type].label}
+                  </span>
+                )}
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${PRIORITY_CONFIG[ticket.priority] || ""}`}>
                   {ticket.priority}
                 </span>

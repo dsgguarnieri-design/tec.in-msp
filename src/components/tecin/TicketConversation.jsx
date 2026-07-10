@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
-import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, Trash2 } from "lucide-react";
+import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, Trash2, MapPin, Monitor, Wrench } from "lucide-react";
 
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -11,9 +11,15 @@ const STATUS_CONFIG = {
   closed: { label: "Fechado", className: "bg-slate-100 text-slate-500" },
 };
 
+const SERVICE_TYPE_CONFIG = {
+  local: { label: "Atendimento Local", className: "bg-orange-100 text-orange-700", icon: MapPin },
+  remoto: { label: "Atendimento Remoto", className: "bg-purple-100 text-purple-700", icon: Monitor },
+};
+
 export default function TicketConversation({ ticket, client, onClose }) {
   const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
+  const isAdmin = user?.role === "admin" || user?.role === "gestor";
+  const [updatingServiceType, setUpdatingServiceType] = useState(false);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [content, setContent] = useState("");
@@ -151,6 +157,23 @@ export default function TicketConversation({ ticket, client, onClose }) {
     }
   };
 
+  const handleServiceTypeChange = async (newType) => {
+    setUpdatingServiceType(true);
+    try {
+      const res = await base44.functions.invoke("updateTicketStatus", {
+        ticketId: ticket.id,
+        service_type: newType,
+      });
+      if (res.data?.error) throw new Error(res.data.error);
+      setCurrentTicket({ ...currentTicket, service_type: newType });
+      toast({ title: "Atendimento definido", description: `Chamado marcado como ${SERVICE_TYPE_CONFIG[newType]?.label}.` });
+    } catch (err) {
+      toast({ title: "Erro ao definir atendimento", description: err.message || "Tente novamente.", variant: "destructive" });
+    } finally {
+      setUpdatingServiceType(false);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4"
@@ -174,6 +197,12 @@ export default function TicketConversation({ ticket, client, onClose }) {
               </span>
               <span className="text-xs text-foreground/50">{currentTicket.category}</span>
               <span className="text-xs text-foreground/50">· Prioridade {currentTicket.priority}</span>
+              {currentTicket.service_type && SERVICE_TYPE_CONFIG[currentTicket.service_type] && (
+                <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium ${SERVICE_TYPE_CONFIG[currentTicket.service_type].className}`}>
+                  {(() => { const Icon = SERVICE_TYPE_CONFIG[currentTicket.service_type].icon; return <Icon className="w-3 h-3" />; })()}
+                  {SERVICE_TYPE_CONFIG[currentTicket.service_type].label}
+                </span>
+              )}
             </div>
             <h3 className="text-lg font-heading font-bold text-foreground truncate">{currentTicket.subject}</h3>
           </div>
@@ -181,6 +210,44 @@ export default function TicketConversation({ ticket, client, onClose }) {
             <X className="w-5 h-5 text-foreground/50" />
           </button>
         </div>
+
+        {/* Service type controls - admin only */}
+        {isAdmin && (
+          <div className="flex items-center gap-2 px-5 py-2 border-b border-border bg-secondary/10 shrink-0 flex-wrap">
+            <span className="text-xs font-semibold text-foreground/60 inline-flex items-center gap-1">
+              <Wrench className="w-3 h-3" />
+              Tipo de Atendimento:
+            </span>
+            <button
+              onClick={() => handleServiceTypeChange("remoto")}
+              disabled={updatingServiceType}
+              className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border transition-colors disabled:opacity-50 ${
+                currentTicket.service_type === "remoto"
+                  ? "border-purple-500 bg-purple-50 text-purple-700 font-semibold"
+                  : "border-border text-foreground/60 hover:border-purple-400 hover:text-purple-700"
+              }`}
+            >
+              <Monitor className="w-3 h-3" />
+              Remoto
+            </button>
+            <button
+              onClick={() => handleServiceTypeChange("local")}
+              disabled={updatingServiceType}
+              className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border transition-colors disabled:opacity-50 ${
+                currentTicket.service_type === "local"
+                  ? "border-orange-500 bg-orange-50 text-orange-700 font-semibold"
+                  : "border-border text-foreground/60 hover:border-orange-400 hover:text-orange-700"
+              }`}
+            >
+              <MapPin className="w-3 h-3" />
+              Local
+            </button>
+            {updatingServiceType && <Loader2 className="w-3 h-3 animate-spin text-foreground/40" />}
+            {!currentTicket.service_type && (
+              <span className="text-xs text-foreground/40 ml-auto">Não definido</span>
+            )}
+          </div>
+        )}
 
         {/* Status controls for all users */}
         <div className="flex items-center gap-2 px-5 py-2 border-b border-border bg-secondary/20 shrink-0 flex-wrap">
