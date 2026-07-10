@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { Plus, Search, Pencil, Trash2, ArrowRight, Users } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, ArrowRight, Users, ChevronLeft, ChevronRight } from "lucide-react";
 import ClientForm from "@/components/tecin/ClientForm";
 import ServiceQueuePanel from "@/components/tecin/ServiceQueuePanel";
 
@@ -16,6 +16,8 @@ export default function IntranetDashboard() {
   const [search, setSearch] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editClient, setEditClient] = useState(null);
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(0);
 
   const loadClients = async () => {
     setLoading(true);
@@ -36,6 +38,10 @@ export default function IntranetDashboard() {
     c.company?.toLowerCase().includes(search.toLowerCase()) ||
     c.email?.toLowerCase().includes(search.toLowerCase())
   );
+
+  const totalPages = Math.ceil(filtered.length / pageSize);
+  const clampedPage = Math.min(currentPage, Math.max(0, totalPages - 1));
+  const pagedClients = filtered.slice(clampedPage * pageSize, clampedPage * pageSize + pageSize);
 
   const handleNew = () => { setEditClient(null); setFormOpen(true); };
   const handleEdit = (client) => { setEditClient(client); setFormOpen(true); };
@@ -59,16 +65,30 @@ export default function IntranetDashboard() {
       {isAdmin && <ServiceQueuePanel />}
 
       <div className="flex items-center justify-between gap-4 mb-6">
-        <h2 className="text-lg font-heading font-bold text-foreground">Empresas</h2>
-        {isAdmin && (
+        <div className="flex items-center gap-3">
+          <h2 className="text-lg font-heading font-bold text-foreground">Empresas</h2>
+          <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+            {filtered.length}
+          </span>
+        </div>
+        <div className="flex items-center gap-3">
           <button
-            onClick={handleNew}
-            className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors"
+            onClick={() => { setPageSize(pageSize === 10 ? 20 : 10); setCurrentPage(0); }}
+            className="hidden sm:inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary font-medium transition-colors"
+            title={pageSize === 10 ? "Mostrar 20 por página" : "Voltar para 10 por página"}
           >
-            <Plus className="w-4 h-4" />
-            Nova Empresa
+            {pageSize === 10 ? "20/página" : "10/página"}
           </button>
-        )}
+          {isAdmin && (
+            <button
+              onClick={handleNew}
+              className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              Nova Empresa
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="relative mb-6">
@@ -92,7 +112,7 @@ export default function IntranetDashboard() {
         </div>
       ) : (
         <div className="grid gap-3">
-          {filtered.map(client => (
+          {pagedClients.map(client => (
             <div
               key={client.id}
               className="bg-white rounded-lg border border-border p-5 hover:border-primary/30 hover:shadow-sm transition-all flex items-center justify-between gap-4"
@@ -136,6 +156,38 @@ export default function IntranetDashboard() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-2 mt-4 pt-3 border-t border-border">
+          <button
+            onClick={() => setCurrentPage(Math.max(!clampedPage - 1))}
+            disabled={clampedPage === 0}
+            className="p-1.5 rounded-md border border-border hover:border-primary hover:text-primary transition-colors disabled:opacity-30"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          {Array.from({ length: totalPages }, (_, i) => (
+            <button
+              key={i}
+              onClick={() => setCurrentPage(i)}
+              className={`w-7 h-7 rounded-md text-xs font-semibold transition-colors ${
+                i === clampedPage
+                  ? "bg-primary text-white"
+                  : "border border-border text-foreground/60 hover:border-primary hover:text-primary"
+              }`}
+            >
+              {i + 1}
+            </button>
+          ))}
+          <button
+            onClick={() => setCurrentPage(Math.min(totalPages - 1, clampedPage + 1))}
+            disabled={clampedPage === totalPages - 1}
+            className="p-1.5 rounded-md border border-border hover:border-primary hover:text-primary transition-colors disabled:opacity-30"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
         </div>
       )}
 
