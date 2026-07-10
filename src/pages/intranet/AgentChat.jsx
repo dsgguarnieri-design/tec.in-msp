@@ -20,8 +20,8 @@ export default function AgentChat() {
 
   const loadConversations = async () => {
     try {
-      const list = await base44.agents.listConversations({ agent_name: AGENT_NAME });
-      setConversations(list || []);
+      const res = await base44.functions.invoke("listAgentConversations");
+      setConversations(res.data?.conversations || []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -35,8 +35,8 @@ export default function AgentChat() {
     if (!selectedId) return;
     setLoadingMessages(true);
     setMessages([]);
-    base44.agents.getConversation(selectedId).then((conv) => {
-      setMessages(conv?.messages || []);
+    base44.functions.invoke("getAgentConversation", { conversationId: selectedId }).then((res) => {
+      setMessages(res.data?.conversation?.messages || []);
       setLoadingMessages(false);
     }).catch((err) => {
       console.error(err);
@@ -60,8 +60,8 @@ export default function AgentChat() {
     setInput("");
     setSending(true);
     try {
-      const conv = await base44.agents.getConversation(selectedId);
-      await base44.agents.addMessage(conv, { role: "user", content });
+      const res = await base44.functions.invoke("getAgentConversation", { conversationId: selectedId });
+      await base44.agents.addMessage(res.data.conversation, { role: "user", content });
     } catch (err) {
       console.error(err);
       setInput(content);
