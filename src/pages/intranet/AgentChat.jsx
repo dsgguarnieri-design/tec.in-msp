@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { MessageSquare, Send, Loader2, Bot, ArrowLeft, MessageCircle } from "lucide-react";
+import { MessageSquare, Send, Loader2, Bot, ArrowLeft, MessageCircle, RefreshCw, AlertCircle } from "lucide-react";
 import AgentMessageBubble from "@/components/tecin/AgentMessageBubble";
 
 const AGENT_NAME = "support_agent";
@@ -16,20 +16,30 @@ export default function AgentChat() {
   const [loadingList, setLoadingList] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
+  const [listError, setListError] = useState(null);
   const messagesEndRef = useRef(null);
 
   const loadConversations = async () => {
+    setLoadingList(true);
+    setListError(null);
     try {
       const res = await base44.functions.invoke("listAgentConversations");
       setConversations(res.data?.conversations || []);
     } catch (err) {
       console.error(err);
+      setListError(err?.response?.data?.error || err.message || "Erro ao carregar conversas");
     } finally {
       setLoadingList(false);
     }
   };
 
-  useEffect(() => { loadConversations(); }, []);
+  useEffect(() => {
+    loadConversations();
+    // Auto-refresh when the tab regains focus
+    const onFocus = () => loadConversations();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -102,13 +112,27 @@ export default function AgentChat() {
         <div className="flex h-full">
           {/* Conversation list */}
           <div className={`border-r border-border flex flex-col ${selectedId ? "hidden md:flex w-72" : "flex flex-1"}`}>
-            <div className="px-4 py-3 border-b border-border">
+            <div className="px-4 py-3 border-b border-border flex items-center justify-between">
               <div className="text-sm font-semibold text-foreground">Conversas</div>
+              <button
+                onClick={loadConversations}
+                disabled={loadingList}
+                className="p-1 rounded hover:bg-secondary transition-colors disabled:opacity-50"
+                title="Atualizar"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-foreground/50 ${loadingList ? "animate-spin" : ""}`} />
+              </button>
             </div>
             <div className="flex-1 overflow-y-auto">
               {loadingList ? (
                 <div className="flex items-center justify-center py-10">
                   <Loader2 className="w-5 h-5 text-foreground/30 animate-spin" />
+                </div>
+              ) : listError ? (
+                <div className="text-center py-10 px-4">
+                  <AlertCircle className="w-8 h-8 text-destructive/40 mx-auto mb-2" />
+                  <p className="text-sm text-destructive/70 mb-2">{listError}</p>
+                  <button onClick={loadConversations} className="text-xs text-primary hover:underline">Tentar novamente</button>
                 </div>
               ) : conversations.length === 0 ? (
                 <div className="text-center py-10">
