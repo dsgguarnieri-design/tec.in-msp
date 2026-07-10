@@ -97,6 +97,7 @@ export default function UserManagement() {
               className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
             >
               <option value="user">Usuário</option>
+              <option value="gestor">Gestor</option>
               <option value="admin">Administrador</option>
             </select>
           </div>
@@ -127,14 +128,16 @@ export default function UserManagement() {
             {users.map((u) => (
               <div key={u.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className={`p-2 rounded-md ${u.role === "admin" ? "bg-primary/10" : "bg-secondary"}`}>
+                  <div className={`p-2 rounded-md ${u.role === "admin" ? "bg-primary/10" : u.role === "gestor" ? "bg-blue-50" : "bg-secondary"}`}>
                     {u.role === "admin"
                       ? <Shield className="w-4 h-4 text-primary" />
-                      : <UserIcon className="w-4 h-4 text-foreground/50" />}
+                      : u.role === "gestor"
+                        ? <Briefcase className="w-4 h-4 text-blue-600" />
+                        : <UserIcon className="w-4 h-4 text-foreground/50" />}
                   </div>
                   <div className="min-w-0">
                     <div className="text-sm font-medium text-foreground truncate">{u.email}</div>
-                    <div className="text-xs text-foreground/50 capitalize">{u.role === "admin" ? "Administrador" : "Usuário"}</div>
+                    <div className="text-xs text-foreground/50 capitalize">{u.role === "admin" ? "Administrador" : u.role === "gestor" ? "Gestor" : "Usuário"}</div>
                   </div>
                 </div>
                 <button
