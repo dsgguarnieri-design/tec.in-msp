@@ -16,7 +16,7 @@
     },
     {
       "function_name": "closeTicketByNumber",
-      "description": "Fecha um chamado existente pelo numero do ticket. Parametros: ticketNumber (obrigatorio), userEmail (obrigatorio, e-mail do solicitante), resolved (true/false), feedback (texto do motivo se nao foi resolvido), rating (numero de 1 a 5, obrigatorio). Retorna {success: true} se fechado, ou {success: false, error} se rejeitado. So diga que o chamado foi fechado se success for true. A avaliacao (rating) e obrigatoria."
+      "description": "Fecha um chamado existente pelo n\u00famero do ticket, exigindo avalia\u00e7\u00e3o de satisfa\u00e7\u00e3o (1-5 estrelas). Verifica se o e-mail do solicitante est\u00e1 vinculado ao chamado."
     }
   ],
   "context_files": [],

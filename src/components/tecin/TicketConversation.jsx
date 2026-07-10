@@ -222,6 +222,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
   };
 
   return (
+    <>
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4"
       onClick={onClose}
@@ -528,15 +529,17 @@ export default function TicketConversation({ ticket, client, onClose }) {
           </form>
         )}
 
-      {pendingStatus && (
-        <TicketRatingModal
-          ticket={currentTicket}
-          loading={ratingLoading}
-          onConfirm={handleRatingConfirm}
-          onCancel={() => setPendingStatus(null)}
-        />
-      )}
       </div>
     </div>
+
+    {pendingStatus && (
+      <TicketRatingModal
+        ticket={currentTicket}
+        loading={ratingLoading}
+        onConfirm={handleRatingConfirm}
+        onCancel={() => setPendingStatus(null)}
+      />
+    )}
+    </>
   );
 }
