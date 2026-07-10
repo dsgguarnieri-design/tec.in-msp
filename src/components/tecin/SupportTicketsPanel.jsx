@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/use-toast";
-import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon, Filter, X, MapPin, Monitor, Download, Loader2, FileText } from "lucide-react";
+import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon, Filter, X, MapPin, Monitor, Download, Loader2, FileText, ChevronDown, CheckSquare, Square } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import { exportTicketsPDF } from "@/utils/exportTicketPDF";
 
@@ -36,6 +36,8 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
   const [filterEndDate, setFilterEndDate] = useState("");
   const [exportingCSV, setExportingCSV] = useState(false);
   const [exportingPDF, setExportingPDF] = useState(false);
+  const [showExportMenu, setShowExportMenu] = useState(false);
+  const [selectedTicketIds, setSelectedTicketIds] = useState([]);
 
   const loadTickets = async () => {
     try {
@@ -107,10 +109,10 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
   const filteredResolved = applyFilters(resolvedTickets);
   const displayed = activeTab === "open" ? filteredOpen : filteredResolved;
 
-  const handleExportCSV = async () => {
+  const handleExportCSV = async (ticketsToExport) => {
     setExportingCSV(true);
     try {
-      const allTickets = await base44.entities.SupportTicket.filter(
+      const allTickets = ticketsToExport || await base44.entities.SupportTicket.filter(
         { client_id: client.id },
         "-created_date",
         10000
@@ -165,10 +167,10 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
     }
   };
 
-  const handleExportPDF = async () => {
+  const handleExportPDF = async (ticketsToExport) => {
     setExportingPDF(true);
     try {
-      const allTickets = await base44.entities.SupportTicket.filter(
+      const allTickets = ticketsToExport || await base44.entities.SupportTicket.filter(
         { client_id: client.id },
         "-created_date",
         10000
@@ -181,6 +183,31 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
       setExportingPDF(false);
     }
   };
+
+  const exporting = exportingCSV || exportingPDF;
+
+  const handleExport = async (format) => {
+    setShowExportMenu(false);
+    const selected = selectedTicketIds.length > 0
+      ? tickets.filter((t) => selectedTicketIds.includes(t.id))
+      : null; // null = all
+    if (format === "pdf") await handleExportPDF(selected);
+    else await handleExportCSV(selected);
+  };
+
+  const toggleTicketSelection = (id) => {
+    setSelectedTicketIds((prev) =>
+      prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    setSelectedTicketIds((prev) =>
+      prev.length === tickets.length ? [] : tickets.map((t) => t.id)
+    );
+  };
+
+  const clearSelection = () => setSelectedTicketIds([]);
 
   return (
     <div className="bg-white rounded-xl border border-border p-6">
@@ -198,22 +225,45 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
             <WhatsAppIcon className="w-4 h-4" />
             Agente de IA
           </a>
-          <button
-            onClick={handleExportPDF}
-            disabled={exportingPDF || tickets.length === 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-foreground text-sm font-semibold hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
-          >
-            {exportingPDF ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
-            Baixar Relatório PDF
-          </button>
-          <button
-            onClick={handleExportCSV}
-            disabled={exportingCSV || tickets.length === 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-foreground text-sm font-semibold hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
-          >
-            {exportingCSV ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-            CSV
-          </button>
+          <div className="relative">
+            <button
+              onClick={() => setShowExportMenu((v) => !v)}
+              disabled={exporting || tickets.length === 0}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-foreground text-sm font-semibold hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+            >
+              {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              Baixar
+              <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+            {showExportMenu && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setShowExportMenu(false)} />
+                <div className="absolute right-0 mt-1 z-50 w-56 bg-white rounded-lg border border-border shadow-lg overflow-hidden">
+                  <div className="px-3 py-2 bg-secondary/50 border-b border-border">
+                    <p className="text-xs font-semibold text-foreground/70">
+                      {selectedTicketIds.length > 0
+                        ? `${selectedTicketIds.length} chamado(s) selecionado(s)`
+                        : "Todos os chamados"}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => handleExport("pdf")}
+                    className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-secondary/50 transition-colors text-left"
+                  >
+                    <FileText className="w-4 h-4 text-primary" />
+                    Relatório PDF
+                  </button>
+                  <button
+                    onClick={() => handleExport("csv")}
+                    className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-secondary/50 transition-colors text-left"
+                  >
+                    <Download className="w-4 h-4 text-primary" />
+                    Exportar CSV
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
           <button
             onClick={onOpenNewTicket}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
@@ -249,9 +299,9 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
         >
           <Filter className="w-4 h-4" />
           Filtros
-          {hasActiveFilters && (
+          {(hasActiveFilters || selectedTicketIds.length > 0) && (
             <span className="ml-1 px-1.5 py-0.5 rounded-full bg-primary text-white text-[10px] font-bold">
-              {[filterStatus !== "all", filterUser !== "all", filterStartDate, filterEndDate].filter(Boolean).length}
+              {[filterStatus !== "all", filterUser !== "all", filterStartDate, filterEndDate, selectedTicketIds.length > 0].filter(Boolean).length}
             </span>
           )}
         </button>
@@ -313,6 +363,77 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
                 className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
               />
             </div>
+          </div>
+
+          {/* Ticket selection for report */}
+          <div className="pt-3 border-t border-border">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">
+                Selecionar chamados para o relatório
+              </span>
+              <div className="flex items-center gap-3">
+                {selectedTicketIds.length > 0 && (
+                  <button onClick={clearSelection} className="inline-flex items-center gap-1 text-xs text-foreground/50 hover:text-destructive transition-colors">
+                    <X className="w-3 h-3" /> Limpar seleção
+                  </button>
+                )}
+                <button
+                  onClick={toggleSelectAll}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                >
+                  {selectedTicketIds.length === tickets.length && tickets.length > 0 ? (
+                    <><CheckSquare className="w-3.5 h-3.5" /> Desmarcar todos</>
+                  ) : (
+                    <><Square className="w-3.5 h-3.5" /> Selecionar todos</>
+                  )}
+                </button>
+              </div>
+            </div>
+            <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
+              {tickets.map((t) => {
+                const isSelected = selectedTicketIds.includes(t.id);
+                return (
+                  <label
+                    key={t.id}
+                    className={`flex items-center gap-2.5 px-3 py-2 rounded-md border cursor-pointer transition-colors ${
+                      isSelected ? "border-primary bg-primary/5" : "border-border hover:border-primary/30"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleTicketSelection(t.id)}
+                      className="shrink-0"
+                    >
+                      {isSelected ? (
+                        <CheckSquare className="w-4 h-4 text-primary" />
+                      ) : (
+                        <Square className="w-4 h-4 text-foreground/30" />
+                      )}
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        {t.ticket_number && (
+                          <span className="font-mono-tech text-xs text-primary font-semibold shrink-0">{t.ticket_number}</span>
+                        )}
+                        <span className="text-sm text-foreground truncate">{t.subject}</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-xs text-foreground/50 mt-0.5">
+                        <span>{t.category}</span>
+                        <span>·</span>
+                        <span>{STATUS_CONFIG[t.status]?.label || t.status}</span>
+                        <span>·</span>
+                        <span>{new Date(t.created_date).toLocaleDateString("pt-BR")}</span>
+                      </div>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+            <p className="text-xs text-foreground/40 mt-2">
+              {selectedTicketIds.length > 0
+                ? `${selectedTicketIds.length} de ${tickets.length} chamados selecionados. Clique em "Baixar" para exportar.`
+                : "Nenhum chamado selecionado — o relatório incluirá todos os chamados."}
+            </p>
           </div>
         </div>
       )}
