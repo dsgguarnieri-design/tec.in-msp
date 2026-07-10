@@ -79,6 +79,7 @@ export default function BulkInvite({ onDone }) {
               className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
             >
               <option value="user">Usuário</option>
+              <option value="gestor">Gestor</option>
               <option value="admin">Administrador</option>
             </select>
           </div>

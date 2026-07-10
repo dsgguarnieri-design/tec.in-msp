@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { UserPlus, Users, Loader2, Trash2, Shield, User as UserIcon } from "lucide-react";
+import { UserPlus, Users, Loader2, Trash2, Shield, User as UserIcon, Briefcase } from "lucide-react";
 import BulkInvite from "@/components/tecin/BulkInvite";
 
 export default function UserManagement() {
