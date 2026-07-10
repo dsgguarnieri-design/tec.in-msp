@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
-import { X, Send, Loader2, Lock, RotateCcw } from "lucide-react";
+import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, Trash2 } from "lucide-react";
 
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -20,7 +20,13 @@ export default function TicketConversation({ ticket, client, onClose }) {
   const [sending, setSending] = useState(false);
   const [currentTicket, setCurrentTicket] = useState(ticket);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [messageAttachments, setMessageAttachments] = useState([]);
+  const [uploadingMsgFiles, setUploadingMsgFiles] = useState(false);
   const messagesEndRef = useRef(null);
+  const msgFileInputRef = useRef(null);
+
+  const isImage = (type) => type?.startsWith("image/");
+  const isVideo = (type) => type?.startsWith("video/");
 
   const loadMessages = async () => {
     try {
@@ -76,15 +82,39 @@ export default function TicketConversation({ ticket, client, onClose }) {
         author_name: user?.full_name || user?.email || "Usuário",
         author_email: user?.email,
         author_role: isAdmin ? "admin" : "client",
-        shared_with: currentTicket.shared_with || [],
+        attachments: messageAttachments,
       });
       setContent("");
+      setMessageAttachments([]);
       loadMessages();
     } catch (err) {
       console.error(err);
     } finally {
       setSending(false);
     }
+  };
+
+  const handleMsgFileSelect = async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    setUploadingMsgFiles(true);
+    try {
+      const uploaded = [];
+      for (const file of files) {
+        const { file_url } = await base44.integrations.Core.UploadFile({ file });
+        uploaded.push({ file_url, file_name: file.name, file_type: file.type });
+      }
+      setMessageAttachments((prev) => [...prev, ...uploaded]);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUploadingMsgFiles(false);
+      if (msgFileInputRef.current) msgFileInputRef.current.value = "";
+    }
+  };
+
+  const handleRemoveMsgAttachment = (index) => {
+    setMessageAttachments((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleReopen = async () => {
@@ -222,6 +252,26 @@ export default function TicketConversation({ ticket, client, onClose }) {
               </div>
               <div className="rounded-2xl rounded-tl-sm bg-secondary/40 border border-border px-4 py-3">
                 <p className="text-sm text-foreground whitespace-pre-wrap">{currentTicket.description}</p>
+                {currentTicket.attachments?.length > 0 && (
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    {currentTicket.attachments.map((att, idx) => (
+                      <a key={idx} href={att.file_url} target="_blank" rel="noopener noreferrer" className="block rounded-lg overflow-hidden border border-border hover:border-primary/40 transition-colors">
+                        {isImage(att.file_type) ? (
+                          <img src={att.file_url} alt={att.file_name} className="w-full h-24 object-cover" />
+                        ) : isVideo(att.file_type) ? (
+                          <div className="w-full h-24 bg-secondary flex items-center justify-center">
+                            <Video className="w-6 h-6 text-foreground/40" />
+                          </div>
+                        ) : (
+                          <div className="w-full h-24 bg-secondary flex items-center justify-center">
+                            <ImageIcon className="w-6 h-6 text-foreground/40" />
+                          </div>
+                        )}
+                        <div className="text-[10px] text-foreground/60 truncate px-1 py-0.5 bg-secondary/30">{att.file_name}</div>
+                      </a>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -251,6 +301,26 @@ export default function TicketConversation({ ticket, client, onClose }) {
                       <p className={`text-sm whitespace-pre-wrap ${isOwn ? "text-white" : "text-foreground"}`}>
                         {msg.content}
                       </p>
+                      {msg.attachments?.length > 0 && (
+                        <div className="mt-2 grid grid-cols-2 gap-1.5">
+                          {msg.attachments.map((att, idx) => (
+                            <a key={idx} href={att.file_url} target="_blank" rel="noopener noreferrer" className="block rounded-lg overflow-hidden border border-white/20 hover:border-white/50 transition-colors">
+                              {isImage(att.file_type) ? (
+                                <img src={att.file_url} alt={att.file_name} className="w-full h-20 object-cover" />
+                              ) : isVideo(att.file_type) ? (
+                                <div className="w-full h-20 bg-black/20 flex items-center justify-center">
+                                  <Video className="w-5 h-5 text-white/60" />
+                                </div>
+                              ) : (
+                                <div className="w-full h-20 bg-black/20 flex items-center justify-center">
+                                  <ImageIcon className="w-5 h-5 text-white/60" />
+                                </div>
+                              )}
+                              <div className={`text-[10px] truncate px-1 py-0.5 ${isOwn ? "bg-black/20 text-white/70" : "bg-secondary/30 text-foreground/60"}`}>{att.file_name}</div>
+                            </a>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -270,7 +340,50 @@ export default function TicketConversation({ ticket, client, onClose }) {
           </div>
         ) : (
           <form onSubmit={handleSend} className="p-4 border-t border-border shrink-0">
+            {messageAttachments.length > 0 && (
+              <div className="flex gap-2 mb-2 flex-wrap">
+                {messageAttachments.map((att, idx) => (
+                  <div key={idx} className="relative group rounded-lg border border-border overflow-hidden w-16 h-16">
+                    {isImage(att.file_type) ? (
+                      <img src={att.file_url} alt={att.file_name} className="w-full h-full object-cover" />
+                    ) : isVideo(att.file_type) ? (
+                      <div className="w-full h-full bg-secondary flex items-center justify-center">
+                        <Video className="w-5 h-5 text-foreground/40" />
+                      </div>
+                    ) : (
+                      <div className="w-full h-full bg-secondary flex items-center justify-center">
+                        <ImageIcon className="w-5 h-5 text-foreground/40" />
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveMsgAttachment(idx)}
+                      className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-foreground/60 text-white"
+                    >
+                      <Trash2 className="w-2.5 h-2.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="flex items-end gap-2">
+              <input
+                ref={msgFileInputRef}
+                type="file"
+                accept="image/*,video/*"
+                multiple
+                onChange={handleMsgFileSelect}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => msgFileInputRef.current?.click()}
+                disabled={uploadingMsgFiles}
+                className="inline-flex items-center justify-center w-10 h-10 rounded-md border border-border text-foreground/60 hover:border-primary hover:text-primary transition-colors disabled:opacity-50 shrink-0"
+                title="Anexar arquivos"
+              >
+                {uploadingMsgFiles ? <Loader2 className="w-4 h-4 animate-spin" /> : <Paperclip className="w-4 h-4" />}
+              </button>
               <textarea
                 value={content}
                 onChange={(e) => setContent(e.target.value)}

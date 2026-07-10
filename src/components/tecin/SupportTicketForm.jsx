@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { X, LifeBuoy, Loader2, CheckCircle } from "lucide-react";
+import React, { useState, useRef } from "react";
+import { X, LifeBuoy, Loader2, CheckCircle, Paperclip, Image as ImageIcon, Video, Trash2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -31,6 +31,9 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
   const [success, setSuccess] = useState(false);
   const [ticketNumber, setTicketNumber] = useState("");
   const [error, setError] = useState("");
+  const [attachments, setAttachments] = useState([]);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
+  const fileInputRef = useRef(null);
 
   if (!open) return null;
 
@@ -42,12 +45,44 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
     setError("");
     setSuccess(false);
     setTicketNumber("");
+    setAttachments([]);
   };
 
   const handleClose = () => {
     reset();
     onOpenChange(false);
   };
+
+  const handleFileSelect = async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    setUploadingFiles(true);
+    setError("");
+    try {
+      const uploaded = [];
+      for (const file of files) {
+        const { file_url } = await base44.integrations.Core.UploadFile({ file });
+        uploaded.push({
+          file_url,
+          file_name: file.name,
+          file_type: file.type,
+        });
+      }
+      setAttachments((prev) => [...prev, ...uploaded]);
+    } catch (err) {
+      setError("Erro ao enviar anexo. Tente novamente.");
+    } finally {
+      setUploadingFiles(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleRemoveAttachment = (index) => {
+    setAttachments((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const isImage = (type) => type?.startsWith("image/");
+  const isVideo = (type) => type?.startsWith("video/");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -68,6 +103,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
         description: description.trim(),
         userName: user?.full_name || user?.email,
         userEmail: user?.email,
+        attachments,
       });
       if (res.data?.error) throw new Error(res.data.error);
       setTicketNumber(res.data?.ticket_number || "");
@@ -177,6 +213,59 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none"
                   required
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Anexos (fotos e vídeos)</label>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*,video/*"
+                  multiple
+                  onChange={handleFileSelect}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingFiles}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-dashed border-border text-sm font-medium text-foreground/60 hover:border-primary hover:text-primary transition-colors w-full justify-center disabled:opacity-50"
+                >
+                  {uploadingFiles ? (
+                    <><Loader2 className="w-4 h-4 animate-spin" /> Enviando...</>
+                  ) : (
+                    <><Paperclip className="w-4 h-4" /> Selecionar arquivos</>
+                  )}
+                </button>
+                {attachments.length > 0 && (
+                  <div className="mt-2 grid grid-cols-3 gap-2">
+                    {attachments.map((att, idx) => (
+                      <div key={idx} className="relative group rounded-lg border border-border overflow-hidden">
+                        {isImage(att.file_type) ? (
+                          <img src={att.file_url} alt={att.file_name} className="w-full h-20 object-cover" />
+                        ) : isVideo(att.file_type) ? (
+                          <div className="w-full h-20 bg-secondary flex items-center justify-center">
+                            <Video className="w-6 h-6 text-foreground/40" />
+                          </div>
+                        ) : (
+                          <div className="w-full h-20 bg-secondary flex items-center justify-center">
+                            <ImageIcon className="w-6 h-6 text-foreground/40" />
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAttachment(idx)}
+                          className="absolute top-1 right-1 p-1 rounded-full bg-foreground/60 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                        <div className="absolute bottom-0 left-0 right-0 bg-foreground/60 text-white text-[10px] truncate px-1 py-0.5">
+                          {att.file_name}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {error && (
