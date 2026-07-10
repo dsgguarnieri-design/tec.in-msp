@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
     }
 
     // Generate unique ticket number: #YYYY-XXXXXX (last 6 chars of uuid)
-    const year = new Date().getFullYear();
+    const year = new Date().toLocaleDateString("en-US", { timeZone: "America/Sao_Paulo", year: "numeric" });
     const seq = crypto.randomUUID().replace(/-/g, '').slice(-6).toUpperCase();
     const ticketNumber = `#${year}-${seq}`;
 

@@ -158,7 +158,7 @@ export default function AgentChat() {
                       </div>
                     )}
                     <div className="text-xs text-foreground/40 mt-0.5">
-                      {conv.created_date ? new Date(conv.created_date).toLocaleString("pt-BR") : ""}
+                      {conv.created_date ? new Date(conv.created_date).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : ""}
                     </div>
                   </button>
                 ))

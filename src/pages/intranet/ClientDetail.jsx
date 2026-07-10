@@ -363,7 +363,7 @@ export default function ClientDetail() {
                     <div className="min-w-0">
                       <p className="text-sm text-foreground whitespace-pre-wrap">{note.content}</p>
                       <div className="text-xs text-foreground/40 mt-2">
-                        Por {note.author_name || note.created_by || "Usuário"} · {new Date(note.created_date).toLocaleString("pt-BR")}
+                        Por {note.author_name || note.created_by || "Usuário"} · {new Date(note.created_date).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}
                       </div>
                     </div>
                   </div>

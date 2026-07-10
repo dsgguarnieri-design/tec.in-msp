@@ -145,8 +145,8 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
         serviceTypeLabels[t.service_type] || "Não definido",
         t.assigned_technician || "",
         t.satisfaction_rating ? `${t.satisfaction_rating} estrela(s)` : "Não avaliado",
-        t.created_date ? new Date(t.created_date).toLocaleString("pt-BR") : "",
-        t.updated_date ? new Date(t.updated_date).toLocaleString("pt-BR") : "",
+        t.created_date ? new Date(t.created_date).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "",
+        t.updated_date ? new Date(t.updated_date).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "",
       ].map(escapeCSV));
 
       const csv = [headers.map(escapeCSV).join(","), ...rows.map((r) => r.join(","))].join("\n");
@@ -427,7 +427,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
                         <span>·</span>
                         <span>{STATUS_CONFIG[t.status]?.label || t.status}</span>
                         <span>·</span>
-                        <span>{new Date(t.created_date).toLocaleDateString("pt-BR")}</span>
+                        <span>{new Date(t.created_date).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span>
                       </div>
                     </div>
                   </label>
@@ -480,7 +480,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
                     <span>·</span>
                     <span className="flex items-center gap-1">
                       <Clock className="w-3 h-3" />
-                      {new Date(ticket.created_date).toLocaleDateString("pt-BR")}
+                      {new Date(ticket.created_date).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
                     </span>
                   </div>
                 </div>

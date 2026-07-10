@@ -127,7 +127,7 @@ export async function exportTicketsPDF(client, tickets) {
   doc.setTextColor(...mutedText);
   doc.setFont("helvetica", "normal");
   doc.text(
-    `${client?.name || "Cliente"}  ·  ${tickets.length} chamado(s)  ·  ${new Date().toLocaleString("pt-BR")}`,
+    `${client?.name || "Cliente"}  ·  ${tickets.length} chamado(s)  ·  ${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`,
     margin,
     y
   );
@@ -205,7 +205,7 @@ export async function exportTicketsPDF(client, tickets) {
       t.category || "—",
       t.priority || "—",
       STATUS_LABELS[t.status] || t.status || "—",
-      t.created_date ? new Date(t.created_date).toLocaleDateString("pt-BR") : "—",
+      t.created_date ? new Date(t.created_date).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—",
     ];
     cells.forEach((cell, i) => {
       const truncated = doc.splitTextToSize(String(cell), colWidths[i] - 3)[0];
@@ -215,7 +215,7 @@ export async function exportTicketsPDF(client, tickets) {
   }
 
   // ===== TICKET DETAILS =====
-  const fmtDate = (d) => (d ? new Date(d).toLocaleString("pt-BR") : "—");
+  const fmtDate = (d) => (d ? new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—");
 
   for (const t of ticketsWithMessages) {
     // Each ticket starts on a fresh page
