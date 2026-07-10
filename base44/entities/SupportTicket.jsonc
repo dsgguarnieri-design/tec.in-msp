@@ -92,11 +92,13 @@
           "data.opened_by_email": "{{user.email}}"
         },
         {
-          "data.shared_with": "{{user.email}}"
+          "user_condition": {
+            "role": "admin"
+          }
         },
         {
           "user_condition": {
-            "role": "admin"
+            "role": "gestor"
           }
         }
       ]
@@ -110,11 +112,13 @@
           "data.opened_by_email": "{{user.email}}"
         },
         {
-          "data.shared_with": "{{user.email}}"
+          "user_condition": {
+            "role": "admin"
+          }
         },
         {
           "user_condition": {
-            "role": "admin"
+            "role": "gestor"
           }
         }
       ]
