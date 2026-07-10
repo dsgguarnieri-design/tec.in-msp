@@ -1,8 +1,9 @@
-import React, { useState, useCallback } from "react";
-import { Outlet, Link } from "react-router-dom";
+import React, { useState, useCallback, useEffect } from "react";
+import { Outlet, Link, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
+import { isMobileDevice } from "@/utils/isMobile";
 import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock } from "lucide-react";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
@@ -11,6 +12,13 @@ export default function IntranetLayout() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const [showWarning, setShowWarning] = useState(false);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (isMobileDevice()) {
+      navigate("/m", { replace: true });
+    }
+  }, [navigate]);
 
   const handleLogout = async () => {
     await base44.auth.logout("/login");

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LogIn, Mail, Lock, Loader2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
+import { isMobileDevice } from "@/utils/isMobile";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -19,7 +20,7 @@ export default function Login() {
     setLoading(true);
     try {
       await base44.auth.loginViaEmailPassword(email, password);
-      window.location.href = "/intranet";
+      window.location.href = isMobileDevice() ? "/m" : "/intranet";
     } catch (err) {
       setError(err.message || "E-mail ou senha inválidos");
     } finally {
