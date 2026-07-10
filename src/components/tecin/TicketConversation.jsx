@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
-import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, Trash2, MapPin, Monitor, Wrench } from "lucide-react";
+import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon } from "lucide-react";
 
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -15,6 +15,16 @@ const SERVICE_TYPE_CONFIG = {
   local: { label: "Atendimento Local", className: "bg-orange-100 text-orange-700", icon: MapPin },
   remoto: { label: "Atendimento Remoto", className: "bg-purple-100 text-purple-700", icon: Monitor },
 };
+
+function formatDuration(ms) {
+  if (!ms || ms < 0) ms = 0;
+  const totalSeconds = Math.floor(ms / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+}
 
 export default function TicketConversation({ ticket, client, onClose }) {
   const { user } = useAuth();
@@ -197,6 +207,21 @@ export default function TicketConversation({ ticket, client, onClose }) {
               </span>
               <span className="text-xs text-foreground/50">{currentTicket.category}</span>
               <span className="text-xs text-foreground/50">· Prioridade {currentTicket.priority}</span>
+              {(currentTicket.service_total_time_ms > 0 || currentTicket.timer_status === "running" || currentTicket.timer_status === "paused") && (
+                <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium ${
+                  currentTicket.timer_status === "completed" ? "bg-green-100 text-green-700" : "bg-primary/10 text-primary"
+                }`}>
+                  <TimerIcon className="w-3 h-3" />
+                  {currentTicket.timer_status === "completed" ? "Tempo total: " : "Tempo: "}
+                  {formatDuration(
+                    currentTicket.timer_status === "running" && currentTicket.timer_started_at
+                      ? (currentTicket.timer_accumulated_ms || 0) + (Date.now() - new Date(currentTicket.timer_started_at).getTime())
+                      : currentTicket.timer_status === "completed"
+                        ? currentTicket.service_total_time_ms
+                        : currentTicket.timer_accumulated_ms || 0
+                  )}
+                </span>
+              )}
               {currentTicket.service_type && SERVICE_TYPE_CONFIG[currentTicket.service_type] && (
                 <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium ${SERVICE_TYPE_CONFIG[currentTicket.service_type].className}`}>
                   {(() => { const Icon = SERVICE_TYPE_CONFIG[currentTicket.service_type].icon; return <Icon className="w-3 h-3" />; })()}

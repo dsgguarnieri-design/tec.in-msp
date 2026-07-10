@@ -54,6 +54,32 @@
       "type": "number",
       "description": "Ordem manual na fila de atendimentos (definida pelo administrador)"
     },
+    "timer_status": {
+      "type": "string",
+      "enum": [
+        "idle",
+        "running",
+        "paused",
+        "completed"
+      ],
+      "default": "idle",
+      "description": "Estado do cron\u00f4metro de atendimento"
+    },
+    "timer_started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Momento em que a sess\u00e3o atual do cron\u00f4metro foi iniciada"
+    },
+    "timer_accumulated_ms": {
+      "type": "number",
+      "default": 0,
+      "description": "Milissegundos acumulados de sess\u00f5es anteriores \u00e0 pausa/conclus\u00e3o"
+    },
+    "service_total_time_ms": {
+      "type": "number",
+      "default": 0,
+      "description": "Tempo total de atendimento registrado ao concluir o cron\u00f4metro"
+    },
     "opened_by_name": {
       "type": "string",
       "description": "Nome de quem abriu o chamado"
