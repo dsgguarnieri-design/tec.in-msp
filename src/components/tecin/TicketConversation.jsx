@@ -215,7 +215,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
               </span>
               <span className="text-xs text-foreground/50">{currentTicket.category}</span>
               <span className="text-xs text-foreground/50">· Prioridade {currentTicket.priority}</span>
-              {(currentTicket.service_total_time_ms > 0 || currentTicket.timer_status === "running" || currentTicket.timer_status === "paused") && (
+              {(currentTicket.service_total_time_ms > 0 || currentTicket.timer_status === "running" || currentTicket.timer_status === "paused" || currentTicket.timer_status === "completed") && (
                 <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium ${
                   currentTicket.timer_status === "completed" ? "bg-green-100 text-green-700" : "bg-primary/10 text-primary"
                 }`}>
