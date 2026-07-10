@@ -1,17 +1,32 @@
-import React from "react";
+import React, { useState, useCallback } from "react";
 import { Outlet, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot } from "lucide-react";
+import { useIdleTimeout } from "@/hooks/useIdleTimeout";
+import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock } from "lucide-react";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
 export default function IntranetLayout() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const [showWarning, setShowWarning] = useState(false);
+
   const handleLogout = async () => {
     await base44.auth.logout("/login");
   };
+
+  const handleIdleTimeout = useCallback(() => {
+    base44.auth.logout("/login");
+  }, []);
+
+  const handleIdleWarning = useCallback(() => {
+    setShowWarning(true);
+  }, []);
+
+  useIdleTimeout(handleIdleTimeout, handleIdleWarning, true);
+
+  const dismissWarning = () => setShowWarning(false);
 
   return (
     <div className="min-h-screen bg-secondary/20">
@@ -62,6 +77,24 @@ export default function IntranetLayout() {
       <main className="max-w-7xl mx-auto px-6 py-8">
         <Outlet />
       </main>
+
+      {showWarning && (
+        <div className="fixed bottom-6 right-6 z-50 max-w-sm bg-white rounded-lg border border-primary/30 shadow-lg p-4 flex items-start gap-3">
+          <Clock className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="text-sm font-semibold text-foreground">Sessão expirando</p>
+            <p className="text-xs text-foreground/60 mt-0.5">
+              Você será desconectado em 1 minuto por inatividade. Clique para continuar.
+            </p>
+            <button
+              onClick={dismissWarning}
+              className="mt-2 text-xs font-semibold text-primary hover:text-primary/80"
+            >
+              Continuar conectado
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
