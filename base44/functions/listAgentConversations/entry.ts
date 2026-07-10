@@ -8,13 +8,26 @@ Deno.serve(async (req) => {
     if (user.role !== 'admin') return Response.json({ error: 'Acesso restrito a administradores' }, { status: 403 });
 
     const url = new URL(req.url);
-    const agentName = url.searchParams.get('agent_name') || 'support_agent';
+    let agentName = url.searchParams.get('agent_name');
 
-    const conversations = await base44.asServiceRole.agents.listConversations({
-      q: { agent_name: agentName },
+    // Also try reading from body
+    if (!agentName) {
+      try {
+        const body = await req.json();
+        agentName = body?.agent_name || null;
+      } catch {}
+    }
+
+    const filterParams = {
       sort: '-created_date',
       limit: 100,
-    });
+    };
+    if (agentName) {
+      filterParams.q = { agent_name: agentName };
+    }
+
+    // User-scoped (admin) method is the one that returns WhatsApp conversations
+    const conversations = await base44.agents.listConversations(filterParams);
 
     return Response.json({ conversations: conversations || [] });
   } catch (error) {

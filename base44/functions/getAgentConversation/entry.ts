@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
     const { conversationId } = body;
     if (!conversationId) return Response.json({ error: 'ID da conversa é obrigatório' }, { status: 400 });
 
-    const conversation = await base44.asServiceRole.agents.getConversation(conversationId);
+    const conversation = await base44.agents.getConversation(conversationId);
 
     return Response.json({ conversation });
   } catch (error) {
