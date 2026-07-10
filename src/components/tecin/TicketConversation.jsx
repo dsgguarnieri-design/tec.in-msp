@@ -196,6 +196,24 @@ export default function TicketConversation({ ticket, client, onClose }) {
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4 min-h-[300px]">
+          {/* Solicitant info */}
+          {(currentTicket.opened_by_name || currentTicket.opened_by_email || currentTicket.opened_by_phone) && (
+            <div className="rounded-lg bg-secondary/30 border border-border px-4 py-3">
+              <div className="text-xs font-semibold text-foreground/60 mb-1.5">Solicitante</div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-foreground/70">
+                {currentTicket.opened_by_name && (
+                  <span><strong>Nome:</strong> {currentTicket.opened_by_name}</span>
+                )}
+                {currentTicket.opened_by_email && (
+                  <span><strong>E-mail:</strong> {currentTicket.opened_by_email}</span>
+                )}
+                {currentTicket.opened_by_phone && (
+                  <span><strong>Telefone:</strong> {currentTicket.opened_by_phone}</span>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Original ticket description */}
           <div className="flex justify-start">
             <div className="max-w-[80%]">

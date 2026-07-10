@@ -14,7 +14,7 @@ Deno.serve(async (req) => {
     const {
       clientId, clientName, clientCompany, clientEmail, clientPhone,
       sharedWith, category, priority, subject, description,
-      userName, userEmail,
+      userName, userEmail, userPhone,
     } = await req.json();
 
     if (!subject || !description || !clientId) {
@@ -37,6 +37,7 @@ Deno.serve(async (req) => {
       status: 'open',
       opened_by_name: userName || (user ? user.full_name || user.email : 'Agente WhatsApp'),
       opened_by_email: userEmail || (user ? user.email : 'agente@whatsapp'),
+      opened_by_phone: userPhone || (user ? user.phone || '' : ''),
       shared_with: sharedWith || [],
     });
 
@@ -50,7 +51,9 @@ EMPRESA: ${clientCompany || '—'}
 E-MAIL DO CLIENTE: ${clientEmail || '—'}
 TELEFONE: ${clientPhone || '—'}
 
-ABERTO POR: ${userName || '—'} (${userEmail || '—'})
+ABERTO POR: ${userName || '—'}
+E-MAIL DO SOLICITANTE: ${userEmail || '—'}
+TELEFONE DO SOLICITANTE: ${userPhone || '—'}
 
 CATEGORIA: ${category || '—'}
 PRIORIDADE: ${priority || '—'}

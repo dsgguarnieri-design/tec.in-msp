@@ -39,10 +39,16 @@
       "default": "open"
     },
     "opened_by_name": {
-      "type": "string"
+      "type": "string",
+      "description": "Nome de quem abriu o chamado"
     },
     "opened_by_email": {
-      "type": "string"
+      "type": "string",
+      "description": "E-mail de quem abriu o chamado"
+    },
+    "opened_by_phone": {
+      "type": "string",
+      "description": "Telefone de quem abriu o chamado"
     },
     "shared_with": {
       "type": "array",
