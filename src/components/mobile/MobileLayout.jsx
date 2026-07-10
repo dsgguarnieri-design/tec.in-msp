@@ -1,0 +1,168 @@
+import React, { useState, useCallback } from "react";
+import { Outlet, Link, useLocation } from "react-router-dom";
+import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
+import { useIdleTimeout } from "@/hooks/useIdleTimeout";
+import { LogOut, ExternalLink, Home, ListOrdered, Bot, Menu, X, Share2, Users, Clock, User } from "lucide-react";
+
+const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
+
+export default function MobileLayout() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
+  const isGestor = user?.role === "gestor";
+  const canManageQueue = isAdmin || isGestor;
+  const [showMenu, setShowMenu] = useState(false);
+  const [showWarning, setShowWarning] = useState(false);
+  const location = useLocation();
+
+  const handleLogout = async () => {
+    await base44.auth.logout("/login");
+  };
+
+  const handleIdleTimeout = useCallback(() => {
+    base44.auth.logout("/login");
+  }, []);
+
+  const handleIdleWarning = useCallback(() => {
+    setShowWarning(true);
+  }, []);
+
+  useIdleTimeout(handleIdleTimeout, handleIdleWarning, true);
+
+  const userName = user?.display_name || user?.full_name || user?.email;
+
+  const bottomTabs = [
+    { to: "/m", label: "Início", icon: Home, show: true, exact: true },
+    { to: "/m/fila", label: "Fila", icon: ListOrdered, show: canManageQueue },
+    { to: "/m/assistente", label: "Assistente", icon: Bot, show: canManageQueue },
+  ].filter(t => t.show);
+
+  const isActive = (tab) => tab.exact ? location.pathname === tab.to : location.pathname.startsWith(tab.to);
+
+  return (
+    <div className="min-h-screen bg-secondary/20 flex flex-col">
+      {/* Top bar */}
+      <header className="sticky top-0 z-30 bg-white border-b border-border shadow-sm">
+        <div className="px-4 py-2 flex items-center justify-between">
+          <Link to="/m" className="flex items-center">
+            <img src={LOGO_URL} alt="TEC.IN MSP" className="h-10 w-auto" />
+          </Link>
+          <button
+            onClick={() => setShowMenu(true)}
+            className="p-2 rounded-md hover:bg-secondary transition-colors"
+          >
+            <Menu className="w-6 h-6 text-foreground" />
+          </button>
+        </div>
+      </header>
+
+      {/* Content */}
+      <main className="flex-1 px-4 py-4 pb-24">
+        <Outlet />
+      </main>
+
+      {/* Bottom navigation */}
+      <nav className="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-border shadow-lg">
+        <div className="flex items-center justify-around max-w-md mx-auto">
+          {bottomTabs.map(tab => {
+            const Icon = tab.icon;
+            const active = isActive(tab);
+            return (
+              <Link
+                key={tab.to}
+                to={tab.to}
+                className={`flex flex-col items-center gap-0.5 py-2.5 px-4 min-w-[64px] transition-colors ${active ? "text-primary" : "text-foreground/50"}`}
+              >
+                <Icon className="w-5 h-5" />
+                <span className="text-[10px] font-medium">{tab.label}</span>
+              </Link>
+            );
+          })}
+          <button
+            onClick={() => setShowMenu(true)}
+            className="flex flex-col items-center gap-0.5 py-2.5 px-4 min-w-[64px] text-foreground/50"
+          >
+            <Menu className="w-5 h-5" />
+            <span className="text-[10px] font-medium">Mais</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Slide-out menu */}
+      {showMenu && (
+        <div className="fixed inset-0 z-50">
+          <div className="absolute inset-0 bg-foreground/40 backdrop-blur-sm" onClick={() => !showWarning && setShowMenu(false)} />
+          <div className="absolute right-0 top-0 bottom-0 w-72 max-w-[85vw] bg-white shadow-xl flex flex-col">
+            <div className="flex items-center justify-between p-4 border-b border-border">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                  <User className="w-4 h-4 text-primary" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-foreground truncate">{userName}</div>
+                  <div className="text-xs text-foreground/50 capitalize">{user?.role || "usuário"}</div>
+                </div>
+              </div>
+              <button onClick={() => setShowMenu(false)} className="p-1.5 rounded-md hover:bg-secondary transition-colors shrink-0">
+                <X className="w-5 h-5 text-foreground/50" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto py-2">
+              <Link to="/m" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
+                <Home className="w-4 h-4 text-foreground/60" />
+                <span className="text-sm text-foreground">Início</span>
+              </Link>
+              {canManageQueue && (
+                <Link to="/m/fila" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
+                  <ListOrdered className="w-4 h-4 text-foreground/60" />
+                  <span className="text-sm text-foreground">Fila de Atendimentos</span>
+                </Link>
+              )}
+              {canManageQueue && (
+                <Link to="/m/assistente" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
+                  <Bot className="w-4 h-4 text-foreground/60" />
+                  <span className="text-sm text-foreground">Assistente</span>
+                </Link>
+              )}
+              {isAdmin && (
+                <Link to="/m/compartilhar" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
+                  <Share2 className="w-4 h-4 text-foreground/60" />
+                  <span className="text-sm text-foreground">Compartilhar</span>
+                </Link>
+              )}
+              {isAdmin && (
+                <Link to="/m/usuarios" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
+                  <Users className="w-4 h-4 text-foreground/60" />
+                  <span className="text-sm text-foreground">Usuários</span>
+                </Link>
+              )}
+              <div className="border-t border-border my-2" />
+              <Link to="/" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
+                <ExternalLink className="w-4 h-4 text-foreground/60" />
+                <span className="text-sm text-foreground">Ver site público</span>
+              </Link>
+              <button onClick={handleLogout} className="w-full flex items-center gap-3 px-4 py-3 hover:bg-destructive/5 transition-colors text-left">
+                <LogOut className="w-4 h-4 text-destructive" />
+                <span className="text-sm text-destructive">Sair</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showWarning && (
+        <div className="fixed bottom-24 left-4 right-4 z-[60] max-w-sm bg-white rounded-lg border border-primary/30 shadow-lg p-4 flex items-start gap-3 mx-auto">
+          <Clock className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="text-sm font-semibold text-foreground">Sessão expirando</p>
+            <p className="text-xs text-foreground/60 mt-0.5">Você será desconectado em 1 minuto por inatividade. Clique para continuar.</p>
+            <button onClick={() => setShowWarning(false)} className="mt-2 text-xs font-semibold text-primary hover:text-primary/80">
+              Continuar conectado
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

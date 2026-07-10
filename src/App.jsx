@@ -22,6 +22,11 @@ const ClientDetail = lazy(() => import('./pages/intranet/ClientDetail'));
 const ShareManager = lazy(() => import('./pages/intranet/ShareManager'));
 const UserManagement = lazy(() => import('./pages/intranet/UserManagement'));
 const AgentChat = lazy(() => import('./pages/intranet/AgentChat'));
+const MobileLayout = lazy(() => import('./components/mobile/MobileLayout'));
+const MobileDashboard = lazy(() => import('./pages/mobile/MobileDashboard'));
+const MobileClientDetail = lazy(() => import('./pages/mobile/MobileClientDetail'));
+const MobileServiceQueue = lazy(() => import('./pages/mobile/MobileServiceQueue'));
+const MobileAgentChat = lazy(() => import('./pages/mobile/MobileAgentChat'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
@@ -72,6 +77,14 @@ const AuthenticatedApp = () => {
       <Route path="/artigos" element={<Artigos />} />
       <Route path="/artigos/:slug" element={<ArtigoDetalhe />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
+        <Route element={<MobileLayout />}>
+          <Route path="/m" element={<MobileDashboard />} />
+          <Route path="/m/clientes/:id" element={<MobileClientDetail />} />
+          <Route path="/m/fila" element={<MobileServiceQueue />} />
+          <Route path="/m/assistente" element={<MobileAgentChat />} />
+          <Route path="/m/compartilhar" element={<ShareManager />} />
+          <Route path="/m/usuarios" element={<UserManagement />} />
+        </Route>
         <Route element={<IntranetLayout />}>
           <Route path="/intranet" element={<IntranetDashboard />} />
           <Route path="/intranet/clientes/:id" element={<ClientDetail />} />
@@ -79,6 +92,7 @@ const AuthenticatedApp = () => {
           <Route path="/intranet/usuarios" element={<UserManagement />} />
           <Route path="/intranet/assistente" element={<AgentChat />} />
         </Route>
+        {/* Mobile routes */}
       </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>
