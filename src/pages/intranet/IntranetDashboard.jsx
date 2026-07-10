@@ -54,6 +54,12 @@ export default function IntranetDashboard() {
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// GESTÃO DA EMPRESA</div>
           <h1 className="text-2xl font-heading font-bold text-foreground">Painel da Intranet</h1>
         </div>
+      </div>
+
+      {isAdmin && <ServiceQueuePanel />}
+
+      <div className="flex items-center justify-between gap-4 mb-6">
+        <h2 className="text-lg font-heading font-bold text-foreground">Empresas</h2>
         {isAdmin && (
           <button
             onClick={handleNew}
@@ -64,8 +70,6 @@ export default function IntranetDashboard() {
           </button>
         )}
       </div>
-
-      {isAdmin && <ServiceQueuePanel />}
 
       <div className="relative mb-6">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/40" />
