@@ -11,6 +11,8 @@ import SupportTicketsPanel from "@/components/tecin/SupportTicketsPanel";
 export default function ClientDetail() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const isGestor = user?.role === "gestor";
+  const canEditCompany = isAdmin || isGestor;
   const { id } = useParams();
   const [client, setClient] = useState(null);
   const [documents, setDocuments] = useState([]);
@@ -176,8 +178,8 @@ export default function ClientDetail() {
             <div>
               <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// EMPRESA</div>
               <h1 className="text-2xl font-heading font-bold text-foreground">{client.name}</h1>
-              {/* Logo upload for non-admins */}
-              {!isAdmin && (
+              {/* Logo upload — only gestor and admin */}
+              {canEditCompany && (
                 <label className="inline-flex items-center gap-1.5 mt-2 text-xs text-primary hover:text-primary/80 cursor-pointer transition-colors">
                   {uploadingLogo ? (
                     <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Enviando...</>
@@ -189,13 +191,15 @@ export default function ClientDetail() {
               )}
             </div>
           </div>
-          <button
-            onClick={() => setFormOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
-          >
-            <Pencil className="w-4 h-4" />
-            Editar
-          </button>
+          {canEditCompany && (
+            <button
+              onClick={() => setFormOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm font-semibold text-foreground hover:border-primary hover:text-primary transition-colors"
+            >
+              <Pencil className="w-4 h-4" />
+              Editar
+            </button>
+          )}
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="flex items-center gap-2 text-sm">
