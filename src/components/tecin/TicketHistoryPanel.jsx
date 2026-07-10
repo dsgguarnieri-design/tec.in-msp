@@ -30,8 +30,8 @@ export default function TicketHistoryPanel({ ticket }) {
     try {
       const entries = await base44.entities.TicketHistory.filter(
         { ticket_id: ticket.id },
-        "created_date",
-        200
+        "-created_date",
+        10000
       );
       setHistory(entries);
     } catch (err) {
