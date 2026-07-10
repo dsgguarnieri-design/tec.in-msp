@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle } from "lucide-react";
+import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History } from "lucide-react";
 import TicketTimer from "@/components/tecin/TicketTimer";
 import TicketConversation from "@/components/tecin/TicketConversation";
+import ServiceHistory from "@/components/tecin/ServiceHistory";
 
 const PRIORITY_WEIGHT = { "Crítica": 4, "Alta": 3, "Média": 2, "Baixa": 1 };
 
@@ -36,6 +37,7 @@ export default function ServiceQueuePanel() {
   const [loading, setLoading] = useState(true);
   const [movingId, setMovingId] = useState(null);
   const [selectedTicket, setSelectedTicket] = useState(null);
+  const [showHistory, setShowHistory] = useState(false);
 
   const loadAll = useCallback(async () => {
     try {
@@ -115,12 +117,21 @@ export default function ServiceQueuePanel() {
             {sorted.length}
           </span>
         </div>
-        {slaCount > 0 && (
-          <span className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-destructive/10 text-destructive font-semibold">
-            <AlertTriangle className="w-3 h-3" />
-            {slaCount} SLA excedido{slaCount > 1 ? "s" : ""}
-          </span>
-        )}
+        <div className="flex items-center gap-3">
+          {slaCount > 0 && (
+            <span className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-destructive/10 text-destructive font-semibold">
+              <AlertTriangle className="w-3 h-3" />
+              {slaCount} SLA excedido{slaCount > 1 ? "s" : ""}
+            </span>
+          )}
+          <button
+            onClick={() => setShowHistory(true)}
+            className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary font-medium transition-colors"
+          >
+            <History className="w-3.5 h-3.5" />
+            Histórico
+          </button>
+        </div>
       </div>
 
       {loading ? (
@@ -211,6 +222,16 @@ export default function ServiceQueuePanel() {
           client={clientMap[selectedTicket.client_id]}
           onClose={() => {
             setSelectedTicket(null);
+            loadAll();
+          }}
+        />
+      )}
+
+      {showHistory && (
+        <ServiceHistory
+          clients={clients}
+          onClose={() => {
+            setShowHistory(false);
             loadAll();
           }}
         />
