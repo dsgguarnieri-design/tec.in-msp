@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
-import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon } from "lucide-react";
+import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon, Filter, X } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
 
 const STATUS_CONFIG = {
@@ -22,6 +22,11 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("open");
   const [selectedTicket, setSelectedTicket] = useState(null);
+  const [showFilters, setShowFilters] = useState(false);
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [filterUser, setFilterUser] = useState("all");
+  const [filterStartDate, setFilterStartDate] = useState("");
+  const [filterEndDate, setFilterEndDate] = useState("");
 
   const loadTickets = async () => {
     try {
@@ -51,7 +56,47 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
 
   const openTickets = tickets.filter((t) => t.status === "open" || t.status === "in_progress");
   const resolvedTickets = tickets.filter((t) => t.status === "resolved" || t.status === "closed");
-  const displayed = activeTab === "open" ? openTickets : resolvedTickets;
+
+  const uniqueUsers = useMemo(() => {
+    const map = new Map();
+    tickets.forEach((t) => {
+      const email = t.opened_by_email || t.created_by;
+      if (email && !map.has(email)) {
+        map.set(email, t.opened_by_name || email);
+      }
+    });
+    return Array.from(map.entries()).map(([email, name]) => ({ email, name }));
+  }, [tickets]);
+
+  const hasActiveFilters = filterStatus !== "all" || filterUser !== "all" || filterStartDate || filterEndDate;
+
+  const clearFilters = () => {
+    setFilterStatus("all");
+    setFilterUser("all");
+    setFilterStartDate("");
+    setFilterEndDate("");
+  };
+
+  const applyFilters = (list) => {
+    return list.filter((t) => {
+      if (filterStatus !== "all" && t.status !== filterStatus) return false;
+      if (filterUser !== "all" && (t.opened_by_email || t.created_by) !== filterUser) return false;
+      const ticketDate = new Date(t.created_date);
+      if (filterStartDate) {
+        const start = new Date(filterStartDate + "T00:00:00");
+        if (ticketDate < start) return false;
+      }
+      if (filterEndDate) {
+        const end = new Date(filterEndDate + "T23:59:59");
+        if (ticketDate > end) return false;
+      }
+      return true;
+    });
+  };
+
+  const filteredOpen = applyFilters(openTickets);
+  const filteredResolved = applyFilters(resolvedTickets);
+  const displayed = activeTab === "open" ? filteredOpen : filteredResolved;
 
   return (
     <div className="bg-white rounded-xl border border-border p-6">
@@ -86,7 +131,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
             activeTab === "open" ? "bg-primary text-white" : "bg-secondary text-foreground/60 hover:text-primary"
           }`}
         >
-          Abertos ({openTickets.length})
+          Abertos ({filteredOpen.length})
         </button>
         <button
           onClick={() => setActiveTab("resolved")}
@@ -94,9 +139,83 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
             activeTab === "resolved" ? "bg-primary text-white" : "bg-secondary text-foreground/60 hover:text-primary"
           }`}
         >
-          Resolvidos ({resolvedTickets.length})
+          Resolvidos ({filteredResolved.length})
+        </button>
+        <button
+          onClick={() => setShowFilters((v) => !v)}
+          className={`ml-auto px-4 py-1.5 rounded-md text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
+            showFilters || hasActiveFilters ? "bg-primary/10 text-primary border border-primary/20" : "bg-secondary text-foreground/60 hover:text-primary"
+          }`}
+        >
+          <Filter className="w-4 h-4" />
+          Filtros
+          {hasActiveFilters && (
+            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-primary text-white text-[10px] font-bold">
+              {[filterStatus !== "all", filterUser !== "all", filterStartDate, filterEndDate].filter(Boolean).length}
+            </span>
+          )}
         </button>
       </div>
+
+      {showFilters && (
+        <div className="mb-4 p-4 rounded-lg border border-border bg-secondary/30 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">Filtrar chamados</span>
+            {hasActiveFilters && (
+              <button onClick={clearFilters} className="inline-flex items-center gap-1 text-xs text-foreground/50 hover:text-destructive transition-colors">
+                <X className="w-3 h-3" /> Limpar
+              </button>
+            )}
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-foreground/60 mb-1">Status</label>
+              <select
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+                className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+              >
+                <option value="all">Todos</option>
+                <option value="open">Aberto</option>
+                <option value="in_progress">Em Andamento</option>
+                <option value="resolved">Resolvido</option>
+                <option value="closed">Fechado</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-foreground/60 mb-1">Usuário</label>
+              <select
+                value={filterUser}
+                onChange={(e) => setFilterUser(e.target.value)}
+                className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+              >
+                <option value="all">Todos</option>
+                {uniqueUsers.map((u) => (
+                  <option key={u.email} value={u.email}>{u.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-foreground/60 mb-1">Data inicial</label>
+              <input
+                type="date"
+                value={filterStartDate}
+                onChange={(e) => setFilterStartDate(e.target.value)}
+                className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-foreground/60 mb-1">Data final</label>
+              <input
+                type="date"
+                value={filterEndDate}
+                onChange={(e) => setFilterEndDate(e.target.value)}
+                className="w-full h-9 rounded-md border border-input bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <div className="text-center py-10 text-sm text-foreground/50">Carregando chamados...</div>
