@@ -139,7 +139,8 @@ export default function UserManagement() {
                         : <UserIcon className="w-4 h-4 text-foreground/50" />}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm font-medium text-foreground truncate">{u.email}</div>
+                    <div className="text-sm font-medium text-foreground truncate">{u.display_name || u.full_name || u.email}</div>
+                    <div className="text-xs text-foreground/50 truncate">{u.email}</div>
                     <div className="text-xs text-foreground/50 capitalize">{u.role === "admin" ? "Administrador" : u.role === "gestor" ? "Gestor" : "Usuário"}</div>
                   </div>
                 </div>

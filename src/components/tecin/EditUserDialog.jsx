@@ -7,13 +7,13 @@ import { X, Loader2, Save } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 
 export default function EditUserDialog({ user, open, onOpenChange, onUserUpdated }) {
-  const [fullName, setFullName] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [role, setRole] = useState("user");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (user) {
-      setFullName(user.full_name || "");
+      setDisplayName(user.display_name || user.full_name || "");
       setRole(user.role || "user");
     }
   }, [user]);
@@ -26,7 +26,7 @@ export default function EditUserDialog({ user, open, onOpenChange, onUserUpdated
     try {
       const res = await base44.functions.invoke("updateUser", {
         userId: user.id,
-        full_name: fullName,
+        display_name: displayName,
         role,
       });
       if (res.data?.error) throw new Error(res.data.error);
@@ -57,8 +57,8 @@ export default function EditUserDialog({ user, open, onOpenChange, onUserUpdated
             <Label className="block text-xs font-semibold text-foreground/70 mb-1.5">Nome Completo</Label>
             <Input
               type="text"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Nome do usuário"
             />
           </div>
