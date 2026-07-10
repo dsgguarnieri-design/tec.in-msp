@@ -13,6 +13,14 @@ function formatDuration(ms) {
   return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 }
 
+function formatBillable(ms) {
+  if (!ms || ms <= 0) return "0h";
+  const hours = ms / 3600000;
+  const h = Math.floor(hours);
+  const half = (hours - h) >= 0.5;
+  return half ? `${h + 0.5}h` : `${h}h`;
+}
+
 export default function TicketTimer({ ticket }) {
   const [actionLoading, setActionLoading] = useState(false);
   const [tick, setTick] = useState(0);
@@ -22,6 +30,8 @@ export default function TicketTimer({ ticket }) {
   const accumulated = ticket.timer_accumulated_ms || 0;
   const startedAt = ticket.timer_started_at ? new Date(ticket.timer_started_at).getTime() : null;
   const totalTime = ticket.service_total_time_ms || 0;
+
+  const billableTime = ticket.billable_time_ms || 0;
 
   const isRunning = timerStatus === "running";
 
@@ -69,9 +79,9 @@ export default function TicketTimer({ ticket }) {
         {actionLoading ? (
           <Loader2 className="w-4 h-4 animate-spin text-foreground/40" />
         ) : timerStatus === "completed" ? (
-          <span className="inline-flex items-center gap-1 text-xs text-green-600 font-semibold px-2">
+          <span className="inline-flex items-center gap-1.5 text-xs text-green-600 font-semibold px-2">
             <CheckCircle className="w-4 h-4" />
-            Concluído
+            Faturável: {formatBillable(billableTime)}
           </span>
         ) : (
           <>

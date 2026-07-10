@@ -70,6 +70,18 @@ Deno.serve(async (req) => {
       updateData.timer_accumulated_ms = total;
       updateData.service_total_time_ms = total;
       updateData.status = 'resolved';
+
+      // Regra de faturação: ≤60min = 1h; >60min arredonda para cima em blocos de 30min
+      const totalMinutes = total / 60000;
+      let billableMinutes;
+      if (totalMinutes <= 0) {
+        billableMinutes = 0;
+      } else if (totalMinutes <= 60) {
+        billableMinutes = 60;
+      } else {
+        billableMinutes = Math.ceil(totalMinutes / 30) * 30;
+      }
+      updateData.billable_time_ms = billableMinutes * 60000;
     }
 
     const updated = await base44.asServiceRole.entities.SupportTicket.update(ticketId, updateData);

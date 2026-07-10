@@ -26,6 +26,14 @@ function formatDuration(ms) {
   return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 }
 
+function formatBillable(ms) {
+  if (!ms || ms <= 0) return "0h";
+  const hours = ms / 3600000;
+  const h = Math.floor(hours);
+  const half = (hours - h) >= 0.5;
+  return half ? `${h + 0.5}h` : `${h}h`;
+}
+
 export default function TicketConversation({ ticket, client, onClose }) {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin" || user?.role === "gestor";
@@ -220,6 +228,12 @@ export default function TicketConversation({ ticket, client, onClose }) {
                         ? currentTicket.service_total_time_ms
                         : currentTicket.timer_accumulated_ms || 0
                   )}
+                </span>
+              )}
+              {currentTicket.timer_status === "completed" && currentTicket.billable_time_ms > 0 && (
+                <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-semibold bg-green-600 text-white">
+                  <TimerIcon className="w-3 h-3" />
+                  Faturável: {formatBillable(currentTicket.billable_time_ms)}
                 </span>
               )}
               {currentTicket.service_type && SERVICE_TYPE_CONFIG[currentTicket.service_type] && (
