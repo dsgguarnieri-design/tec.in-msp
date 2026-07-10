@@ -89,6 +89,9 @@
           "created_by": "{{user.email}}"
         },
         {
+          "data.opened_by_email": "{{user.email}}"
+        },
+        {
           "user_condition": {
             "role": "admin"
           }
@@ -99,6 +102,9 @@
       "$or": [
         {
           "created_by": "{{user.email}}"
+        },
+        {
+          "data.opened_by_email": "{{user.email}}"
         },
         {
           "user_condition": {
