@@ -104,7 +104,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
     if (!content.trim() || isLocked) return;
     setSending(true);
     try {
-      await base44.entities.TicketMessage.create({
+      const msg = await base44.entities.TicketMessage.create({
         ticket_id: ticket.id,
         content: content.trim(),
         author_name: user?.full_name || user?.email || "Usuário",
@@ -112,6 +112,22 @@ export default function TicketConversation({ ticket, client, onClose }) {
         author_role: isAdmin ? "admin" : "client",
         attachments: messageAttachments,
       });
+      // Notify external email function: message_added
+      try {
+        await base44.functions.invoke("sendTicketEmail", {
+          event: "message_added",
+          ticket_data: {
+            ticket_id: ticket.id,
+            ticket_number: ticket.ticket_number || "",
+            subject: ticket.subject,
+            status: currentTicket.status,
+          },
+          author_name: msg.author_name,
+          content: msg.content,
+        });
+      } catch (e) {
+        // Non-blocking
+      }
       setContent("");
       setMessageAttachments([]);
       loadMessages();

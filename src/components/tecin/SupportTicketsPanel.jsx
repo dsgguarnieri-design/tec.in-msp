@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
-import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon, Filter, X, MapPin, Monitor } from "lucide-react";
+import { toast } from "@/components/ui/use-toast";
+import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon, Filter, X, MapPin, Monitor, Download, Loader2 } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
 
 const STATUS_CONFIG = {
@@ -32,6 +33,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
   const [filterUser, setFilterUser] = useState("all");
   const [filterStartDate, setFilterStartDate] = useState("");
   const [filterEndDate, setFilterEndDate] = useState("");
+  const [exportingCSV, setExportingCSV] = useState(false);
 
   const loadTickets = async () => {
     try {
@@ -103,6 +105,64 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
   const filteredResolved = applyFilters(resolvedTickets);
   const displayed = activeTab === "open" ? filteredOpen : filteredResolved;
 
+  const handleExportCSV = async () => {
+    setExportingCSV(true);
+    try {
+      const allTickets = await base44.entities.SupportTicket.filter(
+        { client_id: client.id },
+        "-created_date",
+        10000
+      );
+
+      const headers = [
+        "Número", "Assunto", "Categoria", "Prioridade", "Status",
+        "Tipo de Atendimento", "Técnico", "Avaliação",
+        "Data de Abertura", "Última Atualização"
+      ];
+
+      const escapeCSV = (val) => {
+        const s = String(val ?? "");
+        if (s.includes(",") || s.includes('"') || s.includes("\n")) {
+          return `"${s.replace(/"/g, '""')}"`;
+        }
+        return s;
+      };
+
+      const statusLabels = { open: "Aberto", in_progress: "Em Andamento", resolved: "Resolvido", closed: "Fechado" };
+      const serviceTypeLabels = { local: "Local", remoto: "Remoto" };
+
+      const rows = allTickets.map((t) => [
+        t.ticket_number || "",
+        t.subject || "",
+        t.category || "",
+        t.priority || "",
+        statusLabels[t.status] || t.status || "",
+        serviceTypeLabels[t.service_type] || "Não definido",
+        t.assigned_technician || "",
+        t.satisfaction_rating ? `${t.satisfaction_rating} estrela(s)` : "Não avaliado",
+        t.created_date ? new Date(t.created_date).toLocaleString("pt-BR") : "",
+        t.updated_date ? new Date(t.updated_date).toLocaleString("pt-BR") : "",
+      ].map(escapeCSV));
+
+      const csv = [headers.map(escapeCSV).join(","), ...rows.map((r) => r.join(","))].join("\n");
+
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `relatorio-chamados-${client.name || client.id}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error(err);
+      toast({ title: "Erro ao exportar CSV", description: err.message || "Tente novamente.", variant: "destructive" });
+    } finally {
+      setExportingCSV(false);
+    }
+  };
+
   return (
     <div className="bg-white rounded-xl border border-border p-6">
       <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// CHAMADOS</div>
@@ -119,6 +179,14 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
             <WhatsAppIcon className="w-4 h-4" />
             Agente de IA
           </a>
+          <button
+            onClick={handleExportCSV}
+            disabled={exportingCSV || tickets.length === 0}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-foreground text-sm font-semibold hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+          >
+            {exportingCSV ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            Baixar Relatório CSV
+          </button>
           <button
             onClick={onOpenNewTicket}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"

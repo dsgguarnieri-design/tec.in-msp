@@ -116,6 +116,37 @@ Deno.serve(async (req) => {
       // History logging failure should not block ticket creation
     }
 
+    // Notify external email function: ticket_opened
+    try {
+      await fetch('https://app.base44.com/api/agents/6a4d89288dd55d4cb8d5d419/functions/sendTicketEmail', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: 'ticket_opened',
+          ticket_data: {
+            ticket_id: ticket.id,
+            ticket_number: ticketNumber,
+            subject,
+            description,
+            category: category || 'Outro',
+            priority: priority || 'Média',
+            status: 'open',
+            service_type: null,
+            assigned_technician: null,
+            satisfaction_rating: null,
+            opened_by_name: userName || registeredUser.full_name || registeredUser.email,
+            opened_by_email: userEmail,
+            opened_by_phone: userPhone || '',
+            client_name: clientRecord.name,
+            client_company: clientRecord.company,
+            created_date: ticket.created_date,
+          },
+        }),
+      });
+    } catch (e) {
+      // Email notification failure should not block ticket creation
+    }
+
     // Send notification email
     const body = `Novo chamado de suporte aberto pelo painel do cliente:
 

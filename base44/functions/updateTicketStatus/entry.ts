@@ -127,6 +127,38 @@ Deno.serve(async (req) => {
       } catch (e) {
         // History logging failure should not block the main operation
       }
+
+      // Notify external email function for each change
+      for (const entry of historyEntries) {
+        try {
+          await fetch('https://app.base44.com/api/agents/6a4d89288dd55d4cb8d5d419/functions/sendTicketEmail', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              event: 'ticket_updated',
+              ticket_data: {
+                ticket_id: ticket.id,
+                ticket_number: ticket.ticket_number || '',
+                subject: ticket.subject,
+                category: ticket.category,
+                priority: ticket.priority,
+                status: updated.status,
+                service_type: updated.service_type,
+                assigned_technician: updated.assigned_technician,
+                satisfaction_rating: updated.satisfaction_rating,
+                client_name: client ? client.name : null,
+                opened_by_email: ticket.opened_by_email,
+                created_date: ticket.created_date,
+              },
+              field: entry.field,
+              old_value: entry.old_value,
+              new_value: entry.new_value,
+            }),
+          });
+        } catch (e) {
+          // Email notification failure should not block the main operation
+        }
+      }
     }
 
     return Response.json({ success: true, ticket: updated });
