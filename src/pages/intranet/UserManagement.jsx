@@ -3,8 +3,9 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { UserPlus, Users, Loader2, Trash2, Shield, User as UserIcon, Briefcase } from "lucide-react";
+import { UserPlus, Users, Loader2, Trash2, Shield, User as UserIcon, Briefcase, Pencil } from "lucide-react";
 import BulkInvite from "@/components/tecin/BulkInvite";
+import EditUserDialog from "@/components/tecin/EditUserDialog";
 
 export default function UserManagement() {
   const [users, setUsers] = useState([]);
@@ -14,6 +15,8 @@ export default function UserManagement() {
   const [inviting, setInviting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [editingUser, setEditingUser] = useState(null);
+  const [editOpen, setEditOpen] = useState(false);
 
   const loadUsers = async () => {
     setLoading(true);
@@ -140,18 +143,34 @@ export default function UserManagement() {
                     <div className="text-xs text-foreground/50 capitalize">{u.role === "admin" ? "Administrador" : u.role === "gestor" ? "Gestor" : "Usuário"}</div>
                   </div>
                 </div>
-                <button
-                  onClick={() => handleDelete(u.id, u.email)}
-                  className="p-2 rounded-md hover:bg-destructive/10 transition-colors"
-                  title="Excluir"
-                >
-                  <Trash2 className="w-4 h-4 text-destructive" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => { setEditingUser(u); setEditOpen(true); }}
+                    className="p-2 rounded-md hover:bg-secondary transition-colors"
+                    title="Editar"
+                  >
+                    <Pencil className="w-4 h-4 text-foreground/50" />
+                  </button>
+                  <button
+                    onClick={() => handleDelete(u.id, u.email)}
+                    className="p-2 rounded-md hover:bg-destructive/10 transition-colors"
+                    title="Excluir"
+                  >
+                    <Trash2 className="w-4 h-4 text-destructive" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
         )}
       </div>
+
+      <EditUserDialog
+        user={editingUser}
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        onUserUpdated={loadUsers}
+      />
     </div>
   );
 }
