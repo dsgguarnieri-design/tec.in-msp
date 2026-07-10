@@ -3,7 +3,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 Deno.serve(async (req) => {
   try {
     if (req.method !== 'POST') {
-      return Response.json({ error: 'Method not allowed' }, { status: 405 });
+      return Response.json({ success: false, error: 'Method not allowed' }, { status: 200 });
     }
 
     const base44 = createClientFromRequest(req);
@@ -18,19 +18,20 @@ Deno.serve(async (req) => {
     } = await req.json();
 
     if (!subject || !description || !clientId) {
-      return Response.json({ error: 'Campos obrigatórios ausentes' }, { status: 400 });
+      return Response.json({ success: false, error: 'Campos obrigatórios ausentes' }, { status: 200 });
     }
 
     if (!userEmail) {
-      return Response.json({ error: 'E-mail do solicitante é obrigatório' }, { status: 400 });
+      return Response.json({ success: false, error: 'E-mail do solicitante é obrigatório' }, { status: 200 });
     }
 
     // STEP 1: Verify the requester's email matches a registered user
     const registeredUsers = await base44.asServiceRole.entities.User.filter({ email: userEmail });
     if (!registeredUsers || registeredUsers.length === 0) {
       return Response.json({
-        error: 'E-MAIL NÃO CADASTRADO: O e-mail "' + userEmail + '" não corresponde a um usuário cadastrado no sistema. Apenas usuários registrados podem abrir chamados. Peça ao cliente para confirmar o e-mail exato usado no cadastro do painel da TEC.IN MSP.'
-      }, { status: 403 });
+        success: false,
+        error: 'CHAMADO REJEITADO: O e-mail "' + userEmail + '" NAO corresponde a nenhum usuario cadastrado no sistema. O chamado NAO foi criado. Avise o cliente que apenas usuarios com conta ativa no painel da TEC.IN MSP podem abrir chamados. Peca para o cliente confirmar o e-mail exato usado no cadastro.'
+      }, { status: 200 });
     }
 
     const registeredUser = registeredUsers[0];
@@ -41,20 +42,23 @@ Deno.serve(async (req) => {
       clientRecord = await base44.asServiceRole.entities.Client.get(clientId);
     } catch (e) {
       return Response.json({
-        error: 'EMPRESA NÃO ENCONTRADA: A empresa informada não foi encontrada no sistema. Peça ao cliente para confirmar o nome correto da empresa cadastrada.'
-      }, { status: 403 });
+        success: false,
+        error: 'CHAMADO REJEITADO: A empresa informada nao foi encontrada no sistema. O chamado NAO foi criado.'
+      }, { status: 200 });
     }
 
     if (!clientRecord) {
       return Response.json({
-        error: 'EMPRESA NÃO ENCONTRADA: A empresa informada não foi encontrada no sistema.'
-      }, { status: 403 });
+        success: false,
+        error: 'CHAMADO REJEITADO: A empresa informada nao foi encontrada no sistema. O chamado NAO foi criado.'
+      }, { status: 200 });
     }
 
     if (clientRecord.status && clientRecord.status === 'inactive') {
       return Response.json({
-        error: 'EMPRESA INATIVA: A empresa "' + clientRecord.name + '" está marcada como inativa no sistema. Não é possível abrir chamados para empresas inativas.'
-      }, { status: 403 });
+        success: false,
+        error: 'CHAMADO REJEITADO: A empresa "' + clientRecord.name + '" esta marcada como inativa. O chamado NAO foi criado.'
+      }, { status: 200 });
     }
 
     // STEP 3: Verify the requester's email is associated with the client
@@ -67,8 +71,9 @@ Deno.serve(async (req) => {
 
     if (!isClientEmail && !isSharedWith) {
       return Response.json({
-        error: 'E-MAIL NÃO VINCULADO À EMPRESA: O e-mail "' + userEmail + '" está cadastrado no sistema, mas não está vinculado à empresa "' + clientRecord.name + '". Apenas usuários autorizados associados a esta empresa podem abrir chamados para ela. Peça ao cliente para confirmar a empresa correta ou solicitar acesso ao administrador.'
-      }, { status: 403 });
+        success: false,
+        error: 'CHAMADO REJEITADO: O e-mail "' + userEmail + '" esta cadastrado mas NAO esta vinculado a empresa "' + clientRecord.name + '". O chamado NAO foi criado. Peca para o cliente confirmar a empresa correta ou solicitar acesso ao administrador.'
+      }, { status: 200 });
     }
 
     // Generate unique ticket number: TEC-YYYY-XXXXXX (last 6 chars of uuid)
@@ -76,7 +81,7 @@ Deno.serve(async (req) => {
     const seq = crypto.randomUUID().replace(/-/g, '').slice(-6).toUpperCase();
     const ticketNumber = `TEC-${year}-${seq}`;
 
-    // Create the ticket record — opened_by_email links to the registered user so they can see it in the panel
+    // Create the ticket record
     const ticket = await ctx.entities.SupportTicket.create({
       client_id: clientId,
       ticket_number: ticketNumber,
@@ -133,11 +138,11 @@ Acesse o painel do cliente para responder este chamado.
 
     if (!resendResponse.ok) {
       const errText = await resendResponse.text();
-      return Response.json({ error: 'Falha no envio do e-mail: ' + errText }, { status: 502 });
+      return Response.json({ success: false, error: 'Falha no envio do e-mail: ' + errText }, { status: 200 });
     }
 
     return Response.json({ success: true, ticket_id: ticket.id, ticket_number: ticketNumber });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return Response.json({ success: false, error: error.message }, { status: 200 });
   }
 });
