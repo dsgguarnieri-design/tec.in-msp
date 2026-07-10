@@ -71,7 +71,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
   const uniqueUsers = useMemo(() => {
     const map = new Map();
     tickets.forEach((t) => {
-      const email = t.opened_by_email || t.created_by;
+      const email = t.opened_by_email || t.created_by_id;
       if (email && !map.has(email)) {
         map.set(email, t.opened_by_name || email);
       }
@@ -91,7 +91,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
   const applyFilters = (list) => {
     return list.filter((t) => {
       if (filterStatus !== "all" && t.status !== filterStatus) return false;
-      if (filterUser !== "all" && (t.opened_by_email || t.created_by) !== filterUser) return false;
+      if (filterUser !== "all" && (t.opened_by_email || t.created_by_id) !== filterUser) return false;
       const ticketDate = new Date(t.created_date);
       if (filterStartDate) {
         const start = new Date(filterStartDate + "T00:00:00");
@@ -190,10 +190,12 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
     setShowExportMenu(false);
     const selected = selectedTicketIds.length > 0
       ? tickets.filter((t) => selectedTicketIds.includes(t.id))
-      : null; // null = all
+      : filteredTickets; // filtered tickets when no manual selection
     if (format === "pdf") await handleExportPDF(selected);
     else await handleExportCSV(selected);
   };
+
+  const filteredTickets = applyFilters(tickets);
 
   const toggleTicketSelection = (id) => {
     setSelectedTicketIds((prev) =>
@@ -203,7 +205,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
 
   const toggleSelectAll = () => {
     setSelectedTicketIds((prev) =>
-      prev.length === tickets.length ? [] : tickets.map((t) => t.id)
+      prev.length === filteredTickets.length && filteredTickets.length > 0 ? [] : filteredTickets.map((t) => t.id)
     );
   };
 
@@ -381,7 +383,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
                   onClick={toggleSelectAll}
                   className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                 >
-                  {selectedTicketIds.length === tickets.length && tickets.length > 0 ? (
+                  {selectedTicketIds.length === filteredTickets.length && filteredTickets.length > 0 ? (
                     <><CheckSquare className="w-3.5 h-3.5" /> Desmarcar todos</>
                   ) : (
                     <><Square className="w-3.5 h-3.5" /> Selecionar todos</>
@@ -390,7 +392,9 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
               </div>
             </div>
             <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
-              {tickets.map((t) => {
+              {filteredTickets.length === 0 ? (
+                <p className="text-xs text-foreground/40 text-center py-4">Nenhum chamado encontrado com os filtros aplicados.</p>
+              ) : filteredTickets.map((t) => {
                 const isSelected = selectedTicketIds.includes(t.id);
                 return (
                   <label
@@ -431,8 +435,10 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
             </div>
             <p className="text-xs text-foreground/40 mt-2">
               {selectedTicketIds.length > 0
-                ? `${selectedTicketIds.length} de ${tickets.length} chamados selecionados. Clique em "Baixar" para exportar.`
-                : "Nenhum chamado selecionado — o relatório incluirá todos os chamados."}
+                ? `${selectedTicketIds.length} de ${filteredTickets.length} chamado(s) selecionado(s). Clique em "Baixar" para exportar.`
+                : filteredTickets.length > 0
+                ? `Nenhum chamado selecionado — o relatório incluirá todos os ${filteredTickets.length} chamado(s) filtrado(s).`
+                : "Ajuste os filtros para ver chamados."}
             </p>
           </div>
         </div>
