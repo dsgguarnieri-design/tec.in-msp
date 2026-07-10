@@ -76,10 +76,10 @@ Deno.serve(async (req) => {
       }, { status: 200 });
     }
 
-    // Generate unique ticket number: TEC-YYYY-XXXXXX (last 6 chars of uuid)
+    // Generate unique ticket number: #YYYY-XXXXXX (last 6 chars of uuid)
     const year = new Date().getFullYear();
     const seq = crypto.randomUUID().replace(/-/g, '').slice(-6).toUpperCase();
-    const ticketNumber = `TEC-${year}-${seq}`;
+    const ticketNumber = `#${year}-${seq}`;
 
     // Create the ticket record
     const ticket = await ctx.entities.SupportTicket.create({
