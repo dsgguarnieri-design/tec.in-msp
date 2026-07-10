@@ -42,6 +42,8 @@ export default function ServiceQueuePanel() {
   const [deleting, setDeleting] = useState(false);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(0);
+  const [avgRating, setAvgRating] = useState(null);
+  const [totalRatings, setTotalRatings] = useState(0);
 
   const loadAll = useCallback(async () => {
     try {
@@ -59,12 +61,32 @@ export default function ServiceQueuePanel() {
     }
   }, []);
 
-  useEffect(() => { loadAll(); }, [loadAll]);
+  const loadRatings = useCallback(async () => {
+    try {
+      const [resolved, closed] = await Promise.all([
+        base44.entities.SupportTicket.filter({ status: "resolved" }, "-updated_date", 500),
+        base44.entities.SupportTicket.filter({ status: "closed" }, "-updated_date", 500),
+      ]);
+      const rated = [...resolved, ...closed].filter(t => t.satisfaction_rating != null);
+      if (rated.length > 0) {
+        const sum = rated.reduce((acc, t) => acc + t.satisfaction_rating, 0);
+        setAvgRating(sum / rated.length);
+        setTotalRatings(rated.length);
+      } else {
+        setAvgRating(null);
+        setTotalRatings(0);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }, []);
+
+  useEffect(() => { loadAll(); loadRatings(); }, [loadAll, loadRatings]);
 
   useEffect(() => {
-    const unsub = base44.entities.SupportTicket.subscribe(() => { loadAll(); });
+    const unsub = base44.entities.SupportTicket.subscribe(() => { loadAll(); loadRatings(); });
     return unsub;
-  }, [loadAll]);
+  }, [loadAll, loadRatings]);
 
   const clientMap = useMemo(() => {
     const map = {};
@@ -161,6 +183,18 @@ export default function ServiceQueuePanel() {
           </button>
         </div>
       </div>
+
+      {avgRating !== null && (
+        <div className="flex items-center gap-2 mb-4 px-4 py-2.5 rounded-lg bg-secondary/30 border border-border">
+          <span className="text-sm font-semibold text-foreground/70">Nível de Atendimento:</span>
+          <span className="text-lg">
+            {avgRating >= 4.5 ? "🤩" : avgRating >= 3.5 ? "😊" : avgRating >= 2.5 ? "😐" : avgRating >= 1.5 ? "😕" : "😠"}
+          </span>
+          <span className="text-sm font-bold text-foreground">{avgRating.toFixed(1)}</span>
+          <span className="text-xs text-foreground/50">/ 5.0</span>
+          <span className="text-xs text-foreground/40 ml-1">({totalRatings} {totalRatings === 1 ? "avaliação" : "avaliações"})</span>
+        </div>
+      )}
 
       {loading ? (
         <div className="text-center py-8 text-sm text-foreground/50">

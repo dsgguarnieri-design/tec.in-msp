@@ -7,7 +7,7 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
-    const { ticketId, status, service_type } = body;
+    const { ticketId, status, service_type, satisfaction_rating, resolution_feedback } = body;
 
     if (!ticketId) {
       return Response.json({ error: 'ticketId é obrigatório' }, { status: 400 });
@@ -51,6 +51,14 @@ Deno.serve(async (req) => {
     const updateData = {};
     if (status) updateData.status = status;
     if (service_type) updateData.service_type = service_type;
+    if (satisfaction_rating !== undefined && satisfaction_rating !== null) {
+      const r = Number(satisfaction_rating);
+      if (isNaN(r) || r < 1 || r > 5) {
+        return Response.json({ error: 'Avaliação deve ser entre 1 e 5' }, { status: 400 });
+      }
+      updateData.satisfaction_rating = r;
+    }
+    if (resolution_feedback) updateData.resolution_feedback = resolution_feedback;
 
     // Update the ticket using service role
     const updated = await base44.asServiceRole.entities.SupportTicket.update(ticketId, updateData);

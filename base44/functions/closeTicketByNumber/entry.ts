@@ -1,0 +1,88 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+
+Deno.serve(async (req) => {
+  try {
+    if (req.method !== 'POST') {
+      return Response.json({ success: false, error: 'Method not allowed' }, { status: 200 });
+    }
+
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch(() => null);
+
+    const body = await req.json();
+    const { ticketNumber, userEmail, resolved, feedback, rating } = body;
+
+    if (!ticketNumber) {
+      return Response.json({ success: false, error: 'O número do chamado é obrigatório.' }, { status: 200 });
+    }
+    if (!userEmail) {
+      return Response.json({ success: false, error: 'O e-mail do solicitante é obrigatório.' }, { status: 200 });
+    }
+    if (rating === undefined || rating === null) {
+      return Response.json({ success: false, error: 'A avaliação de satisfação é obrigatória.' }, { status: 200 });
+    }
+    const numericRating = Number(rating);
+    if (isNaN(numericRating) || numericRating < 1 || numericRating > 5) {
+      return Response.json({ success: false, error: 'A avaliação deve ser um número entre 1 e 5.' }, { status: 200 });
+    }
+
+    // Find the ticket by ticket_number
+    const tickets = await base44.asServiceRole.entities.SupportTicket.filter({ ticket_number: ticketNumber });
+    if (!tickets || tickets.length === 0) {
+      return Response.json({
+        success: false,
+        error: 'CHAMADO NAO ENCONTRADO: Nenhum chamado com o número "' + ticketNumber + '" foi encontrado. Peca para o cliente verificar o número correto.'
+      }, { status: 200 });
+    }
+
+    const ticket = tickets[0];
+
+    // Verify the user email is associated with this ticket
+    const emailNormalized = userEmail.toLowerCase().trim();
+    const isOpenedByUser = (ticket.opened_by_email || '').toLowerCase().trim() === emailNormalized;
+    const isShared = (ticket.shared_with || []).some(e => (e || '').toLowerCase().trim() === emailNormalized);
+    const isAdmin = user && (user.role === 'admin' || user.role === 'gestor');
+
+    if (!isOpenedByUser && !isShared && !isAdmin) {
+      return Response.json({
+        success: false,
+        error: 'PERMISSAO NEGADA: O e-mail "' + userEmail + '" nao esta vinculado ao chamado "' + ticketNumber + '". Apenas quem abriu o chamado ou usuarios autorizados podem fecha-lo.'
+      }, { status: 200 });
+    }
+
+    // Don't allow closing an already closed ticket
+    if (ticket.status === 'closed') {
+      return Response.json({
+        success: false,
+        error: 'O chamado "' + ticketNumber + '" ja esta fechado.'
+      }, { status: 200 });
+    }
+
+    // Build feedback text
+    let resolutionFeedback = '';
+    if (resolved === true || resolved === 'true' || resolved === 'sim' || resolved === 'Sim') {
+      resolutionFeedback = 'Problema resolvido. ';
+    } else {
+      resolutionFeedback = 'Problema nao resolvido. ';
+    }
+    if (feedback) {
+      resolutionFeedback += feedback;
+    }
+
+    // Update the ticket: close it with rating and feedback
+    const updated = await base44.asServiceRole.entities.SupportTicket.update(ticket.id, {
+      status: 'closed',
+      satisfaction_rating: numericRating,
+      resolution_feedback: resolutionFeedback.trim(),
+    });
+
+    return Response.json({
+      success: true,
+      ticket_number: ticketNumber,
+      status: 'closed',
+      message: 'Chamado "' + ticketNumber + '" foi fechado com avaliacao ' + numericRating + ' estrela(s).'
+    });
+  } catch (error) {
+    return Response.json({ success: false, error: error.message }, { status: 200 });
+  }
+});

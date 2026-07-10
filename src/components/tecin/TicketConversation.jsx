@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon } from "lucide-react";
+import TicketRatingModal from "@/components/tecin/TicketRatingModal";
 
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -43,6 +44,8 @@ export default function TicketConversation({ ticket, client, onClose }) {
   const [sending, setSending] = useState(false);
   const [currentTicket, setCurrentTicket] = useState(ticket);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [pendingStatus, setPendingStatus] = useState(null);
+  const [ratingLoading, setRatingLoading] = useState(false);
   const [messageAttachments, setMessageAttachments] = useState([]);
   const [uploadingMsgFiles, setUploadingMsgFiles] = useState(false);
   const messagesEndRef = useRef(null);
@@ -154,6 +157,33 @@ export default function TicketConversation({ ticket, client, onClose }) {
       toast({ title: "Erro ao reabrir chamado", description: err.message || "Tente novamente.", variant: "destructive" });
     } finally {
       setUpdatingStatus(false);
+    }
+  };
+
+  const requestStatusChange = (newStatus) => {
+    if (newStatus === "resolved" || newStatus === "closed") {
+      setPendingStatus(newStatus);
+    } else {
+      handleStatusChange(newStatus);
+    }
+  };
+
+  const handleRatingConfirm = async (rating) => {
+    setRatingLoading(true);
+    try {
+      const res = await base44.functions.invoke("updateTicketStatus", {
+        ticketId: ticket.id,
+        status: pendingStatus,
+        satisfaction_rating: rating,
+      });
+      if (res.data?.error) throw new Error(res.data.error);
+      setCurrentTicket({ ...currentTicket, status: pendingStatus, satisfaction_rating: rating });
+      toast({ title: "Chamado concluído", description: `Obrigado pela avaliação! Chamado marcado como ${STATUS_CONFIG[pendingStatus]?.label}.` });
+      setPendingStatus(null);
+    } catch (err) {
+      toast({ title: "Erro ao atualizar status", description: err.message || "Tente novamente.", variant: "destructive" });
+    } finally {
+      setRatingLoading(false);
     }
   };
 
@@ -297,14 +327,14 @@ export default function TicketConversation({ ticket, client, onClose }) {
                 Em Andamento
               </button>
               <button
-                onClick={() => handleStatusChange("resolved")}
+                onClick={() => requestStatusChange("resolved")}
                 disabled={updatingStatus}
                 className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-green-600 hover:text-green-700 transition-colors disabled:opacity-50"
               >
                 Resolver
               </button>
               <button
-                onClick={() => handleStatusChange("closed")}
+                onClick={() => requestStatusChange("closed")}
                 disabled={updatingStatus}
                 className="text-xs px-2.5 py-1 rounded-md border border-border hover:border-foreground hover:text-foreground transition-colors disabled:opacity-50"
               >
@@ -497,6 +527,15 @@ export default function TicketConversation({ ticket, client, onClose }) {
             </div>
           </form>
         )}
+
+      {pendingStatus && (
+        <TicketRatingModal
+          ticket={currentTicket}
+          loading={ratingLoading}
+          onConfirm={handleRatingConfirm}
+          onCancel={() => setPendingStatus(null)}
+        />
+      )}
       </div>
     </div>
   );
