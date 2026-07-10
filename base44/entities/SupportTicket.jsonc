@@ -92,6 +92,9 @@
           "data.opened_by_email": "{{user.email}}"
         },
         {
+          "data.shared_with": "{{user.email}}"
+        },
+        {
           "user_condition": {
             "role": "admin"
           }
@@ -105,6 +108,9 @@
         },
         {
           "data.opened_by_email": "{{user.email}}"
+        },
+        {
+          "data.shared_with": "{{user.email}}"
         },
         {
           "user_condition": {
