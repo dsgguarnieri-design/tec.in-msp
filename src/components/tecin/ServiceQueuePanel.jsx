@@ -146,12 +146,11 @@ export default function ServiceQueuePanel() {
             </span>
           )}
           <button
-            onClick={() => { setPageSize(20); setCurrentPage(0); }}
-            disabled={pageSize === 20}
-            className="hidden sm:inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary font-medium transition-colors disabled:opacity-50 disabled:cursor-default"
-            title="Mostrar 20 por página"
+            onClick={() => { setPageSize(pageSize === 10 ? 20 : 10); setCurrentPage(0); }}
+            className="hidden sm:inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary font-medium transition-colors"
+            title={pageSize === 10 ? "Mostrar 20 por página" : "Voltar para 10 por página"}
           >
-            20/página
+            {pageSize === 10 ? "20/página" : "10/página"}
           </button>
           <button
             onClick={() => setShowHistory(true)}
