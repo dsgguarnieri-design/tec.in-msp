@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/use-toast";
-import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon, Filter, X, MapPin, Monitor, Download, Loader2 } from "lucide-react";
+import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon, Filter, X, MapPin, Monitor, Download, Loader2, FileText } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
+import { exportTicketsPDF } from "@/utils/exportTicketPDF";
 
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -34,6 +35,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
   const [filterStartDate, setFilterStartDate] = useState("");
   const [filterEndDate, setFilterEndDate] = useState("");
   const [exportingCSV, setExportingCSV] = useState(false);
+  const [exportingPDF, setExportingPDF] = useState(false);
 
   const loadTickets = async () => {
     try {
@@ -163,6 +165,23 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
     }
   };
 
+  const handleExportPDF = async () => {
+    setExportingPDF(true);
+    try {
+      const allTickets = await base44.entities.SupportTicket.filter(
+        { client_id: client.id },
+        "-created_date",
+        10000
+      );
+      await exportTicketsPDF(client, allTickets);
+    } catch (err) {
+      console.error(err);
+      toast({ title: "Erro ao exportar PDF", description: err.message || "Tente novamente.", variant: "destructive" });
+    } finally {
+      setExportingPDF(false);
+    }
+  };
+
   return (
     <div className="bg-white rounded-xl border border-border p-6">
       <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// CHAMADOS</div>
@@ -180,12 +199,20 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
             Agente de IA
           </a>
           <button
+            onClick={handleExportPDF}
+            disabled={exportingPDF || tickets.length === 0}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-foreground text-sm font-semibold hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+          >
+            {exportingPDF ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+            Baixar Relatório PDF
+          </button>
+          <button
             onClick={handleExportCSV}
             disabled={exportingCSV || tickets.length === 0}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-foreground text-sm font-semibold hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
           >
             {exportingCSV ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-            Baixar Relatório CSV
+            CSV
           </button>
           <button
             onClick={onOpenNewTicket}
