@@ -54,9 +54,12 @@ export default function TicketTimer({ ticket }) {
     try {
       const res = await base44.functions.invoke("updateTicketTimer", { ticketId: ticket.id, action });
       if (res.data?.error) throw new Error(res.data.error);
-      toast({ title: successMsg });
+      if (res.data?.ticket) {
+        toast({ title: successMsg });
+      }
     } catch (err) {
-      toast({ title: "Erro no cronômetro", description: err.message || "Tente novamente.", variant: "destructive" });
+      const errorMsg = err?.response?.data?.error || err?.message || "Tente novamente.";
+      toast({ title: "Erro no cronômetro", description: errorMsg, variant: "destructive" });
     } finally {
       setActionLoading(false);
     }

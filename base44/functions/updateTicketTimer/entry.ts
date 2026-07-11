@@ -34,12 +34,14 @@ Deno.serve(async (req) => {
     const updateData = {};
 
     if (action === 'start') {
+      // Se já está rodando, apenas retorna sucesso sem erro
       if (currentStatus === 'running') {
-        return Response.json({ error: 'O cronômetro já está em execução' }, { status: 400 });
+        return Response.json({ success: true, ticket });
       }
+      // Permite iniciar de qualquer estado (idle, paused, completed)
+      // Preserva timer_accumulated_ms para continuidade em reaberturas
       updateData.timer_status = 'running';
       updateData.timer_started_at = new Date(now).toISOString();
-      // Preserva timer_accumulated_ms para continuidade em reaberturas
       if (ticket.status === 'open') {
         updateData.status = 'in_progress';
       }
