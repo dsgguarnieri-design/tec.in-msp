@@ -38,7 +38,7 @@ export default function IntranetLayout() {
 
   const dismissWarning = () => setShowWarning(false);
 
-  const { whatsappConnected, whatsappConnectUrl } = useTicketNotifications();
+  const { pushEnabled, enablePush, whatsappConnected, whatsappConnectUrl } = useTicketNotifications();
 
   return (
     <div className="min-h-screen bg-secondary/20">
@@ -76,16 +76,26 @@ export default function IntranetLayout() {
               </Link>
             )}
             {isAdmin && (
-              <a
-                href={whatsappConnectUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`flex items-center gap-1.5 text-sm transition-colors ${whatsappConnected ? "text-green-600" : "text-foreground/70 hover:text-primary"}`}
-                title={whatsappConnected ? "Notificações WhatsApp ativas" : "Conectar WhatsApp para receber notificações de novos chamados"}
-              >
-                <Bell className="w-4 h-4" />
-                <span className="hidden sm:inline">{whatsappConnected ? "Notif. ON" : "Notif. WhatsApp"}</span>
-              </a>
+              <>
+                <button
+                  onClick={enablePush}
+                  className={`flex items-center gap-1.5 text-sm transition-colors ${pushEnabled ? "text-green-600" : "text-foreground/70 hover:text-primary"}`}
+                  title={pushEnabled ? "Notificações push ativas" : "Clique para ativar notificações push no navegador"}
+                >
+                  <Bell className="w-4 h-4" />
+                  <span className="hidden sm:inline">{pushEnabled ? "Push ON" : "Ativar Push"}</span>
+                </button>
+                <a
+                  href={whatsappConnectUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`flex items-center gap-1.5 text-sm transition-colors ${whatsappConnected ? "text-green-600" : "text-foreground/70 hover:text-primary"}`}
+                  title={whatsappConnected ? "Notificações WhatsApp ativas" : "Conectar WhatsApp para receber notificações de novos chamados"}
+                >
+                  <Bell className="w-4 h-4" />
+                  <span className="hidden sm:inline">{whatsappConnected ? "WhatsApp ON" : "Notif. WhatsApp"}</span>
+                </a>
+              </>
             )}
             <FeedbackButton variant="header" />
             <Link to="/" className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">

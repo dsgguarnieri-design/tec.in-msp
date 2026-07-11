@@ -33,7 +33,7 @@ export default function MobileLayout() {
 
   const userName = user?.display_name || user?.full_name || user?.email;
 
-  const { whatsappConnected, whatsappConnectUrl } = useTicketNotifications();
+  const { pushEnabled, enablePush, whatsappConnected, whatsappConnectUrl } = useTicketNotifications();
 
   const bottomTabs = [
     { to: "/m", label: "Início", icon: Home, show: true, exact: true },
@@ -141,6 +141,22 @@ export default function MobileLayout() {
                 </Link>
               )}
               <div className="border-t border-border my-2" />
+              {isAdmin && (
+                <button
+                  onClick={() => { enablePush(); }}
+                  className="w-full flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors text-left"
+                >
+                  <div className="relative">
+                    <Bell className="w-4 h-4 text-foreground/60" />
+                    {pushEnabled && (
+                      <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-green-500" />
+                    )}
+                  </div>
+                  <span className="text-sm text-foreground">
+                    {pushEnabled ? "Notificações Push ativas" : "Ativar notificações Push"}
+                  </span>
+                </button>
+              )}
               {isAdmin && (
                 <a
                   href={whatsappConnectUrl}
