@@ -7,6 +7,8 @@ const TEC_LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894f
 const STATUS_LABELS = {
   open: "Aberto",
   in_progress: "Em Andamento",
+  service_completed: "Serviço Concluído",
+  reopened: "Reaberto",
   resolved: "Resolvido",
   closed: "Fechado",
 };

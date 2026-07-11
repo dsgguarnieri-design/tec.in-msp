@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
-import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, FileText, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon } from "lucide-react";
+import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, FileText, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon, AlertCircle } from "lucide-react";
 import TicketRatingModal from "@/components/tecin/TicketRatingModal";
 import TicketHistoryPanel from "@/components/tecin/TicketHistoryPanel";
 import { formatDateTime } from "@/utils/formatDate";
@@ -11,6 +11,7 @@ const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
   in_progress: { label: "Em Andamento", className: "bg-blue-100 text-blue-700" },
   service_completed: { label: "Serviço Concluído", className: "bg-teal-100 text-teal-700" },
+  reopened: { label: "Reaberto", className: "bg-amber-100 text-amber-700" },
   resolved: { label: "Resolvido", className: "bg-green-100 text-green-700" },
   closed: { label: "Fechado", className: "bg-slate-100 text-slate-500" },
 };
@@ -179,11 +180,11 @@ export default function TicketConversation({ ticket, client, onClose }) {
     try {
       const res = await base44.functions.invoke("updateTicketStatus", {
         ticketId: ticket.id,
-        status: "in_progress",
+        status: "reopened",
       });
       if (res.data?.error) throw new Error(res.data.error);
-      setCurrentTicket({ ...currentTicket, status: "in_progress" });
-      toast({ title: "Chamado reaberto", description: "O status foi alterado para Em Andamento." });
+      setCurrentTicket({ ...currentTicket, status: "reopened" });
+      toast({ title: "Chamado reaberto", description: "O status foi alterado para Reaberto." });
     } catch (err) {
       toast({ title: "Erro ao reabrir chamado", description: err.message || "Tente novamente.", variant: "destructive" });
     } finally {
@@ -276,6 +277,12 @@ export default function TicketConversation({ ticket, client, onClose }) {
               </span>
               <span className="text-xs text-foreground/50">{currentTicket.category}</span>
               <span className="text-xs text-foreground/50">· Prioridade {currentTicket.priority}</span>
+              {currentTicket.status === "reopened" && (
+                <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-700 border border-amber-200">
+                  <AlertCircle className="w-3 h-3" />
+                  Reincidente
+                </span>
+              )}
               {currentTicket.timer_status === "completed" && currentTicket.billable_time_ms > 0 && (
                 <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-semibold bg-green-600 text-white">
                   <TimerIcon className="w-3 h-3" />

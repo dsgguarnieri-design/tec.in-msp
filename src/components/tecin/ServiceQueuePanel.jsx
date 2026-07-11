@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import TicketTimer from "@/components/tecin/TicketTimer";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import ServiceHistory from "@/components/tecin/ServiceHistory";
@@ -49,12 +49,13 @@ export default function ServiceQueuePanel() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [openTix, inProgressTix, clientList] = await Promise.all([
+      const [openTix, inProgressTix, reopenedTix, clientList] = await Promise.all([
         base44.entities.SupportTicket.filter({ status: "open" }, "-created_date", 200),
         base44.entities.SupportTicket.filter({ status: "in_progress" }, "-created_date", 200),
+        base44.entities.SupportTicket.filter({ status: "reopened" }, "-created_date", 200),
         base44.entities.Client.list("-updated_date", 200),
       ]);
-      setTickets([...openTix, ...inProgressTix]);
+      setTickets([...openTix, ...inProgressTix, ...reopenedTix]);
       setClients(clientList);
     } catch (err) {
       console.error(err);
@@ -248,6 +249,14 @@ export default function ServiceQueuePanel() {
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${PRIORITY_CONFIG[ticket.priority] || ""}`}>
                   {ticket.priority}
                 </span>
+
+                {/* Reincidente badge */}
+                {ticket.status === "reopened" && (
+                  <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-700 border border-amber-200 shrink-0">
+                    <RefreshCw className="w-3 h-3" />
+                    Reincidente
+                  </span>
+                )}
 
                 {/* Ticket info - clickable */}
                 <button

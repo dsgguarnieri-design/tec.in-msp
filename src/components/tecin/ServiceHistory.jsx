@@ -7,6 +7,7 @@ import { formatDateTime as formatDateUtil } from "@/utils/formatDate";
 const STATUS_CONFIG = {
   resolved: { label: "Resolvido", className: "bg-green-100 text-green-700" },
   closed: { label: "Fechado", className: "bg-slate-100 text-slate-500" },
+  reopened: { label: "Reaberto", className: "bg-amber-100 text-amber-700" },
 };
 
 const PRIORITY_CONFIG = {

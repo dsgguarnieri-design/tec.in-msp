@@ -10,6 +10,7 @@ const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
   in_progress: { label: "Em Andamento", className: "bg-blue-100 text-blue-700" },
   service_completed: { label: "Concluído", className: "bg-teal-100 text-teal-700" },
+  reopened: { label: "Reaberto", className: "bg-amber-100 text-amber-700" },
   resolved: { label: "Resolvido", className: "bg-green-100 text-green-700" },
   closed: { label: "Fechado", className: "bg-slate-100 text-slate-500" },
 };
@@ -54,7 +55,7 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
     return unsubscribe;
   }, [client.id]);
 
-  const openTickets = tickets.filter(t => t.status === "open" || t.status === "in_progress" || t.status === "service_completed");
+  const openTickets = tickets.filter(t => t.status === "open" || t.status === "in_progress" || t.status === "service_completed" || t.status === "reopened");
   const resolvedTickets = tickets.filter(t => t.status === "resolved" || t.status === "closed");
 
   const uniqueUsers = useMemo(() => {
@@ -92,7 +93,7 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
       const allTickets = ticketsToExport || await base44.entities.SupportTicket.filter({ client_id: client.id }, "-created_date", 10000);
       const headers = ["Número", "Assunto", "Categoria", "Prioridade", "Status", "Tipo de Atendimento", "Técnico", "Avaliação", "Data de Abertura", "Última Atualização"];
       const escapeCSV = (val) => { const s = String(val ?? ""); return (s.includes(",") || s.includes('"') || s.includes("\n")) ? `"${s.replace(/"/g, '""')}"` : s; };
-      const statusLabels = { open: "Aberto", in_progress: "Em Andamento", resolved: "Resolvido", closed: "Fechado" };
+      const statusLabels = { open: "Aberto", in_progress: "Em Andamento", service_completed: "Serviço Concluído", reopened: "Reaberto", resolved: "Resolvido", closed: "Fechado" };
       const rows = allTickets.map(t => [
         t.ticket_number || "", t.subject || "", t.category || "", t.priority || "",
         statusLabels[t.status] || t.status || "", t.service_type || "Não definido",
@@ -248,6 +249,7 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
                 <option value="all">Todos</option>
                 <option value="open">Aberto</option>
                 <option value="in_progress">Em Andamento</option>
+                <option value="reopened">Reaberto</option>
                 <option value="resolved">Resolvido</option>
                 <option value="closed">Fechado</option>
               </select>

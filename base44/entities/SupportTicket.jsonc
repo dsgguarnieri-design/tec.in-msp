@@ -34,6 +34,7 @@
         "open",
         "in_progress",
         "service_completed",
+        "reopened",
         "resolved",
         "closed"
       ],

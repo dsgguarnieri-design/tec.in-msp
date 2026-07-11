@@ -3,6 +3,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 const STATUS_LABELS = {
   open: 'Aberto',
   in_progress: 'Em Andamento',
+  service_completed: 'Serviço Concluído',
+  reopened: 'Reaberto',
   resolved: 'Resolvido',
   closed: 'Fechado',
 };
@@ -24,7 +26,7 @@ Deno.serve(async (req) => {
     }
 
     if (status) {
-      const validStatuses = ['open', 'in_progress', 'resolved', 'closed'];
+      const validStatuses = ['open', 'in_progress', 'service_completed', 'reopened', 'resolved', 'closed'];
       if (!validStatuses.includes(status)) {
         return Response.json({ error: 'Status inválido' }, { status: 400 });
       }
@@ -62,7 +64,7 @@ Deno.serve(async (req) => {
       updateData.status = status;
       // Ao reabrir um chamado, resetar o cronômetro para idle mas preservar o tempo acumulado
       const isReopen = ticket.status === 'resolved' || ticket.status === 'closed' || ticket.timer_status === 'completed';
-      if (isReopen && (status === 'in_progress' || status === 'open')) {
+      if (isReopen && (status === 'in_progress' || status === 'open' || status === 'reopened')) {
         updateData.timer_status = 'idle';
         updateData.timer_started_at = null;
         // timer_accumulated_ms é preservado para continuidade
