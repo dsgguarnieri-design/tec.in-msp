@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
 import { LogOut, ExternalLink, Home, ListOrdered, Bot, Menu, X, Share2, Users, Clock, User } from "lucide-react";
+import FeedbackButton from "@/components/tecin/FeedbackButton";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
@@ -137,6 +138,9 @@ export default function MobileLayout() {
                 </Link>
               )}
               <div className="border-t border-border my-2" />
+              <div onClick={() => setShowMenu(false)}>
+                <FeedbackButton />
+              </div>
               <Link to="/" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                 <ExternalLink className="w-4 h-4 text-foreground/60" />
                 <span className="text-sm text-foreground">Ver site público</span>

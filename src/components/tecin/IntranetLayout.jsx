@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
 import { isMobileDevice } from "@/utils/isMobile";
 import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock } from "lucide-react";
+import FeedbackButton from "@/components/tecin/FeedbackButton";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
@@ -71,6 +72,7 @@ export default function IntranetLayout() {
                 <span className="hidden sm:inline">Assistente</span>
               </Link>
             )}
+            <FeedbackButton variant="header" />
             <Link to="/" className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">
               <ExternalLink className="w-4 h-4" />
               <span className="hidden sm:inline">Ver site</span>
