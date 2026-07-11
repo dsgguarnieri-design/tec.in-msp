@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
+import { toUTCTime } from "@/utils/formatDate";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
@@ -13,19 +14,16 @@ export function useTicketNotifications() {
   const [whatsappConnected, setWhatsappConnected] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
 
-  // Check current push permission status
   const checkPushPermission = useCallback(() => {
     if (!("Notification" in window)) return false;
     return Notification.permission === "granted";
   }, []);
 
-  // Update push status on mount and when admin changes
   useEffect(() => {
     if (!isAdmin) return;
     setPushEnabled(checkPushPermission());
   }, [isAdmin, checkPushPermission]);
 
-  // Request push permission (must be called from user gesture like button click)
   const enablePush = useCallback(async () => {
     if (!("Notification" in window)) {
       alert("Seu navegador não suporta notificações push.");
@@ -58,9 +56,13 @@ export function useTicketNotifications() {
         if (!cancelled && convs && convs.length > 0) {
           notifConvRef.current = convs[0];
           setWhatsappConnected(true);
+        } else {
+          notifConvRef.current = null;
+          setWhatsappConnected(false);
         }
       } catch (err) {
-        // WhatsApp not connected yet
+        notifConvRef.current = null;
+        setWhatsappConnected(false);
       }
     };
     findConv();
@@ -68,8 +70,9 @@ export function useTicketNotifications() {
     return () => { cancelled = true; clearInterval(interval); };
   }, [isAdmin]);
 
-  // Send notifications for a new ticket
   const notifyNewTicket = useCallback((ticket) => {
+    if (!ticket) return;
+
     const title = ticket.subject || "Sem assunto";
     const ticketNumber = ticket.ticket_number || "";
     const priority = ticket.priority || "Média";
@@ -107,13 +110,13 @@ export function useTicketNotifications() {
       const ticket = event.data;
       if (!ticket) return;
 
-      // Skip if already notified for this ticket
       if (lastTicketIdRef.current === ticket.id) return;
       lastTicketIdRef.current = ticket.id;
 
-      // Only notify for tickets created after mount (10s buffer)
-      const ticketTime = new Date(ticket.created_date).getTime();
-      if (ticketTime < mountedAtRef.current - 10000) return;
+      // Use toUTCTime to force UTC parsing (Base44 dates lack 'Z' suffix)
+      const ticketTime = toUTCTime(ticket.created_date);
+      if (!ticketTime) return;
+      if (ticketTime < mountedAtRef.current - 30000) return;
 
       notifyNewTicket(ticket);
     });
@@ -121,8 +124,7 @@ export function useTicketNotifications() {
     return unsubscribe;
   }, [isAdmin, notifyNewTicket]);
 
-  // Polling fallback — check for new tickets every 30s
-  // (in case real-time subscription doesn't fire for service-role-created records)
+  // Polling fallback — check for new tickets every 15s
   useEffect(() => {
     if (!isAdmin) return;
 
@@ -131,22 +133,23 @@ export function useTicketNotifications() {
         const recent = await base44.entities.SupportTicket.list("-created_date", 5);
         if (!recent || recent.length === 0) return;
 
-        const newest = recent[0];
-        const ticketTime = new Date(newest.created_date).getTime();
-
-        // Only notify if ticket is newer than mount time and hasn't been notified yet
-        if (ticketTime > mountedAtRef.current - 10000 && lastTicketIdRef.current !== newest.id) {
-          lastTicketIdRef.current = newest.id;
-          notifyNewTicket(newest);
+        // Find any ticket created after mount that we haven't notified yet
+        for (const ticket of recent) {
+          const ticketTime = toUTCTime(ticket.created_date);
+          if (!ticketTime) continue;
+          if (ticketTime > mountedAtRef.current - 30000 && lastTicketIdRef.current !== ticket.id) {
+            lastTicketIdRef.current = ticket.id;
+            notifyNewTicket(ticket);
+            break; // only notify one at a time per poll cycle
+          }
         }
       } catch (err) {
         // Silent
       }
     };
 
-    // Start polling after 5s, then every 30s
     const initialTimeout = setTimeout(poll, 5000);
-    const interval = setInterval(poll, 30000);
+    const interval = setInterval(poll, 15000);
     return () => { clearTimeout(initialTimeout); clearInterval(interval); };
   }, [isAdmin, notifyNewTicket]);
 
