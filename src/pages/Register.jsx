@@ -33,11 +33,18 @@ export default function Register() {
 
     if (password !== confirmPassword) {
       setError("As senhas não coincidem");
+      toast({ title: "Erro", description: "As senhas não coincidem", variant: "destructive" });
       return;
     }
     if (!pwValidation.valid) {
-      setError("A senha não atende aos requisitos de segurança.");
+      setError("A senha não atende a todos os requisitos de segurança listados abaixo.");
       setShowPwRules(true);
+      toast({
+        title: "Senha incompleta",
+        description: "A senha precisa de 8+ caracteres, maiúscula, minúscula, número e caractere especial.",
+        variant: "destructive",
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
