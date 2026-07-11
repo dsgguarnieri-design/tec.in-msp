@@ -40,8 +40,16 @@ export default function UserManagement() {
     setSuccess("");
     setInviting(true);
     try {
-      await base44.users.inviteUser(email.trim(), role);
+      const inviteRole = role === "gestor" ? "user" : role;
+      await base44.users.inviteUser(email.trim(), inviteRole);
       await base44.entities.InvitedEmail.create({ email: email.trim().toLowerCase(), role, used: false });
+      if (role === "gestor") {
+        const res = await base44.functions.invoke('listUsers', {});
+        const newUser = res.data.users.find(u => u.email === email.trim());
+        if (newUser) {
+          await base44.functions.invoke('updateUser', { userId: newUser.id, role: "gestor" });
+        }
+      }
       setSuccess(`Convite enviado para ${email.trim()}.`);
       setEmail("");
       loadUsers();
