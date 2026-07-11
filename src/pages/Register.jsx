@@ -8,6 +8,8 @@ import { UserPlus, Mail, Lock, Loader2, Info } from "lucide-react";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import AuthLayout from "@/components/AuthLayout";
 import { toast } from "@/components/ui/use-toast";
+import { validatePassword, passwordStrength, PASSWORD_RULES } from "@/utils/passwordSecurity";
+import { ShieldCheck, ShieldAlert, X, Check } from "lucide-react";
 
 export default function Register() {
   const [email, setEmail] = useState("");
@@ -17,22 +19,47 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
   const [showOtp, setShowOtp] = useState(false);
   const [otpCode, setOtpCode] = useState("");
+  const [inviteChecking, setInviteChecking] = useState(false);
+  const [showPwRules, setShowPwRules] = useState(false);
+
+  const pwValidation = validatePassword(password);
+  const pwStrength = passwordStrength(password);
+  const STRENGTH_LABELS = ["Muito fraca", "Fraca", "Razoável", "Boa", "Forte"];
+  const STRENGTH_COLORS = ["bg-red-500", "bg-red-400", "bg-orange-400", "bg-blue-400", "bg-green-500"];
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+
     if (password !== confirmPassword) {
       setError("As senhas não coincidem");
       return;
     }
+    if (!pwValidation.valid) {
+      setError("A senha não atende aos requisitos de segurança.");
+      setShowPwRules(true);
+      return;
+    }
+
     setLoading(true);
+    setInviteChecking(true);
+
     try {
+      const inviteRes = await base44.functions.invoke("checkInviteEligibility", { email: email.trim() });
+      if (inviteRes.data?.eligible === false) {
+        setError("Este e-mail não possui convite ativo. Solicite acesso ao administrador.");
+        setLoading(false);
+        setInviteChecking(false);
+        return;
+      }
+
       await base44.auth.register({ email, password });
       setShowOtp(true);
     } catch (err) {
       setError(err.message || "Falha no cadastro");
     } finally {
       setLoading(false);
+      setInviteChecking(false);
     }
   };
 
@@ -172,11 +199,33 @@ export default function Register() {
               autoComplete="new-password"
               placeholder="••••••••"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => { setPassword(e.target.value); setShowPwRules(true); }}
+              onFocus={() => setShowPwRules(true)}
               className="pl-10 h-12"
               required
             />
           </div>
+          {showPwRules && password && (
+            <div className="mt-2 space-y-1.5 rounded-lg border border-border bg-secondary/30 p-3">
+              <div className="flex items-center gap-1.5 mb-1.5">
+                <div className="flex-1 h-1.5 rounded-full bg-secondary overflow-hidden">
+                  <div className={`h-full transition-all duration-300 ${STRENGTH_COLORS[pwStrength]}`} style={{ width: `${(pwStrength / 4) * 100}%` }} />
+                </div>
+                <span className="text-xs font-medium text-foreground/60">{STRENGTH_LABELS[pwStrength]}</span>
+              </div>
+              {PASSWORD_RULES.map((rule, idx) => {
+                const passed = rule.test(password);
+                return (
+                  <div key={idx} className="flex items-center gap-1.5 text-xs">
+                    {passed
+                      ? <Check className="w-3 h-3 text-green-600" />
+                      : <X className="w-3 h-3 text-foreground/30" />}
+                    <span className={passed ? "text-green-600" : "text-foreground/50"}>{rule.label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
         <div className="space-y-2">
           <Label htmlFor="confirm">Confirmar Senha</Label>
@@ -194,11 +243,11 @@ export default function Register() {
             />
           </div>
         </div>
-        <Button type="submit" className="w-full h-12 font-medium" disabled={loading}>
+        <Button type="submit" className="w-full h-12 font-medium" disabled={loading || inviteChecking}>
           {loading ? (
             <>
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              Criando conta...
+              {inviteChecking ? "Verificando convite..." : "Criando conta..."}
             </>
           ) : (
             "Criar conta"

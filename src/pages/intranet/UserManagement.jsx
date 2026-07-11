@@ -41,6 +41,7 @@ export default function UserManagement() {
     setInviting(true);
     try {
       await base44.users.inviteUser(email.trim(), role);
+      await base44.entities.InvitedEmail.create({ email: email.trim().toLowerCase(), role, used: false });
       setSuccess(`Convite enviado para ${email.trim()}.`);
       setEmail("");
       loadUsers();

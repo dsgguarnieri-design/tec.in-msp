@@ -1,0 +1,44 @@
+{
+  "name": "InvitedEmail",
+  "type": "object",
+  "properties": {
+    "email": {
+      "type": "string",
+      "description": "E-mail convidado (lowercase)"
+    },
+    "role": {
+      "type": "string",
+      "description": "Perfil atribu\u00eddo no convite"
+    },
+    "used": {
+      "type": "boolean",
+      "default": false,
+      "description": "Se o convite j\u00e1 foi utilizado para registrar"
+    }
+  },
+  "required": [
+    "email"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

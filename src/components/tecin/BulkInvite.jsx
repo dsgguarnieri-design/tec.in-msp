@@ -30,6 +30,9 @@ export default function BulkInvite({ onDone }) {
     for (const email of list) {
       try {
         await base44.users.inviteUser(email, role);
+        try {
+          await base44.entities.InvitedEmail.create({ email: email.toLowerCase(), role, used: false });
+        } catch (_) { /* não bloqueia o fluxo se já existir */ }
         succeeded.push(email);
       } catch (err) {
         failed.push({ email, error: err.message || "Erro ao convidar" });
