@@ -1,0 +1,24 @@
+{
+  "description": "Agente de notificacoes da TEC.IN MSP. Envia alertas de novos chamados para o WhatsApp do administrador.",
+  "instructions": "Voce e o agente de notificacoes da TEC.IN MSP. Sua unica funcao e replicar mensagens recebidas para o WhatsApp do administrador. Quando receber uma mensagem, repita o conteudo exatamente como recebido, em texto simples. Nao adicione comentarios, saudacoes ou informacoes extras. Nao use markdown, asteriscos ou formatacao especial. Apenas repita a mensagem.",
+  "tool_configs": [],
+  "context_files": [],
+  "app_user_connector_configs": [],
+  "selected_skill_names": [],
+  "selected_workspace_skill_ids": [],
+  "model": "gpt_5_mini",
+  "whatsapp_greeting": "Agente de notificacoes da TEC.IN MSP conectado. Voce recebera alertas de novos chamados aqui.",
+  "telegram_greeting": "",
+  "line_greeting": "",
+  "memory_config": {
+    "enabled": false,
+    "scope": "both",
+    "include_other_conversations": false,
+    "instructions": null
+  },
+  "voice_config": {
+    "voice_id": null
+  },
+  "allow_anonymous_access": true,
+  "name": "notification_agent"
+}
