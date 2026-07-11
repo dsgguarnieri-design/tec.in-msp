@@ -8,7 +8,7 @@ Deno.serve(async (req) => {
     if (user.role !== 'admin') return Response.json({ error: 'Acesso restrito a administradores' }, { status: 403 });
 
     const users = await base44.asServiceRole.entities.User.list();
-    return Response.json({ users: users.map(u => ({ id: u.id, email: u.email, role: u.role, full_name: u.full_name, display_name: u.display_name })) });
+    return Response.json({ users: users.map(u => ({ id: u.id, email: u.email, role: u.role, full_name: u.full_name, display_name: u.display_name, created_date: u.created_date })) });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

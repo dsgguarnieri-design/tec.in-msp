@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { Users, Save, CheckCircle2, Loader2 } from "lucide-react";
+import UserPicker from "@/components/tecin/UserPicker";
 
 export default function ShareManager() {
   const { user } = useAuth();
@@ -122,21 +123,7 @@ export default function ShareManager() {
         </p>
       </div>
 
-      <div className="bg-white rounded-xl border border-border p-6 mb-6">
-        <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Usuário</label>
-        <select
-          value={selectedUserId}
-          onChange={(e) => setSelectedUserId(e.target.value)}
-          className={inputCls}
-        >
-          <option value="">Selecione um usuário...</option>
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.full_name || u.email} {u.role === "admin" ? "· (admin)" : ""}
-            </option>
-          ))}
-        </select>
-      </div>
+      <UserPicker users={users} selectedUserId={selectedUserId} onSelect={setSelectedUserId} />
 
       {selectedUser && (
         <div className="bg-white rounded-xl border border-border p-6">
