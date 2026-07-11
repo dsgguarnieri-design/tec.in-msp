@@ -58,7 +58,16 @@ Deno.serve(async (req) => {
 
     // Build update object with only provided fields
     const updateData = {};
-    if (status) updateData.status = status;
+    if (status) {
+      updateData.status = status;
+      // Ao reabrir um chamado, resetar o cronômetro para idle mas preservar o tempo acumulado
+      const isReopen = ticket.status === 'resolved' || ticket.status === 'closed' || ticket.timer_status === 'completed';
+      if (isReopen && (status === 'in_progress' || status === 'open')) {
+        updateData.timer_status = 'idle';
+        updateData.timer_started_at = null;
+        // timer_accumulated_ms é preservado para continuidade
+      }
+    }
     if (service_type) updateData.service_type = service_type;
     if (satisfaction_rating !== undefined && satisfaction_rating !== null) {
       const r = Number(satisfaction_rating);

@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
       }
       updateData.timer_status = 'running';
       updateData.timer_started_at = new Date(now).toISOString();
-      updateData.timer_accumulated_ms = 0;
+      // Preserva timer_accumulated_ms para continuidade em reaberturas
       if (ticket.status === 'open') {
         updateData.status = 'in_progress';
       }
