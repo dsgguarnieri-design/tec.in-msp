@@ -106,6 +106,13 @@ export default function TicketConversation({ ticket, client, onClose }) {
     if (!content.trim() || isLocked) return;
     setSending(true);
     try {
+      const sharedWith = [
+        ...(ticket.shared_with || []),
+        ...(currentTicket.shared_with || []),
+        currentTicket.opened_by_email,
+        currentTicket.opened_by_email || ticket.opened_by_email,
+      ].filter((v, i, arr) => v && arr.indexOf(v) === i);
+
       const msg = await base44.entities.TicketMessage.create({
         ticket_id: ticket.id,
         content: content.trim(),
@@ -113,6 +120,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
         author_email: user?.email,
         author_role: isAdmin ? "admin" : "client",
         attachments: messageAttachments,
+        shared_with: sharedWith,
       });
       // Notify external email function: message_added
       try {
