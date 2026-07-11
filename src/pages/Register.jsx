@@ -77,6 +77,10 @@ export default function Register() {
       if (result?.access_token) {
         base44.auth.setToken(result.access_token);
       }
+      // Aplica o role definido no convite (ex: gestor) agora que o usuário existe
+      try {
+        await base44.functions.invoke('applyInvitedRole', {});
+      } catch (_) { /* não bloqueia o login se falhar */ }
       window.location.href = "/intranet";
     } catch (err) {
       setError(err.message || "Código de verificação inválido");

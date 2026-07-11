@@ -34,13 +34,6 @@ export default function BulkInvite({ onDone }) {
         try {
           await base44.entities.InvitedEmail.create({ email: email.toLowerCase(), role, used: false });
         } catch (_) { /* não bloqueia o fluxo se já existir */ }
-        if (role === "gestor") {
-          const res = await base44.functions.invoke('listUsers', {});
-          const newUser = res.data.users.find(u => u.email === email);
-          if (newUser) {
-            await base44.functions.invoke('updateUser', { userId: newUser.id, role: "gestor" });
-          }
-        }
         succeeded.push(email);
       } catch (err) {
         failed.push({ email, error: err.message || "Erro ao convidar" });
