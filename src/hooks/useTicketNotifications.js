@@ -10,9 +10,7 @@ export function useTicketNotifications() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const mountedAtRef = useRef(Date.now());
-  const notifConvRef = useRef(null);
   const lastTicketIdRef = useRef(null);
-  const [whatsappConnected, setWhatsappConnected] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(false);
 
   const checkPushPermission = useCallback(() => {
@@ -51,34 +49,6 @@ export function useTicketNotifications() {
     return granted;
   }, []);
 
-  // Find admin's notification agent conversation (WhatsApp)
-  useEffect(() => {
-    if (!isAdmin) return;
-    let cancelled = false;
-    const findConv = async () => {
-      try {
-        const convs = await base44.agents.listConversations({ agent_name: "notification_agent" });
-        if (!cancelled) {
-          if (convs && convs.length > 0) {
-            notifConvRef.current = convs[0];
-            setWhatsappConnected(true);
-          } else {
-            notifConvRef.current = null;
-            setWhatsappConnected(false);
-          }
-        }
-      } catch (err) {
-        if (!cancelled) {
-          notifConvRef.current = null;
-          setWhatsappConnected(false);
-        }
-      }
-    };
-    findConv();
-    const interval = setInterval(findConv, 30000);
-    return () => { cancelled = true; clearInterval(interval); };
-  }, [isAdmin]);
-
   const notifyNewTicket = useCallback((ticket) => {
     if (!ticket) return;
 
@@ -87,13 +57,13 @@ export function useTicketNotifications() {
     const priority = ticket.priority || "Média";
     const body = `${ticketNumber ? ticketNumber + " — " : ""}${title}\nPrioridade: ${priority}`;
 
-    // 0. Toast notification (always visible on-screen)
+    // 1. Toast notification (always visible on-screen)
     toast({
       title: "🔔 Novo chamado recebido",
       description: body,
     });
 
-    // 1. Web Push notification
+    // 2. Web Push notification
     if ("Notification" in window && Notification.permission === "granted") {
       try {
         const n = new Notification("Novo chamado recebido", {
@@ -106,40 +76,7 @@ export function useTicketNotifications() {
         console.error("[TEC.IN] Push notification error:", err);
       }
     }
-
-    // 2. WhatsApp notification via notification agent
-    if (notifConvRef.current) {
-      const msg = `Novo chamado: ${ticketNumber || "sem numero"} — ${title}. Prioridade: ${priority}.`;
-      base44.agents
-        .addMessage(notifConvRef.current, { role: "user", content: msg })
-        .then(() => {
-          toast({ title: "WhatsApp enviado", description: "Notificação enviada para o WhatsApp." });
-        })
-        .catch((e) => {
-          console.error("[TEC.IN] WhatsApp notification error:", e);
-          toast({ title: "Erro WhatsApp", description: e.message || "Falha ao enviar para WhatsApp.", variant: "destructive" });
-        });
-    } else {
-      toast({ title: "WhatsApp não conectado", description: "Clique em 'Notif. WhatsApp' e envie uma mensagem para o agente.", variant: "destructive" });
-    }
   }, []);
-
-  // Test notification (manual trigger)
-  const testNotification = useCallback(() => {
-    const fakeTicket = {
-      id: "test_" + Date.now(),
-      ticket_number: "#TESTE-000",
-      subject: "Notificação de Teste",
-      priority: "Alta",
-    };
-
-    toast({
-      title: "Diagnóstico de Notificação",
-      description: `Push: ${checkPushPermission() ? "ON" : "OFF"} | WhatsApp: ${whatsappConnected ? "ON" : "OFF"} | Conversa: ${notifConvRef.current ? "encontrada" : "não encontrada"}`,
-    });
-
-    notifyNewTicket(fakeTicket);
-  }, [notifyNewTicket, whatsappConnected, checkPushPermission]);
 
   // Real-time subscription for new tickets
   useEffect(() => {
@@ -194,8 +131,5 @@ export function useTicketNotifications() {
   return {
     pushEnabled,
     enablePush,
-    whatsappConnected,
-    whatsappConnectUrl: base44.agents.getWhatsAppConnectURL("notification_agent"),
-    testNotification,
   };
 }

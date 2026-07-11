@@ -38,7 +38,7 @@ export default function IntranetLayout() {
 
   const dismissWarning = () => setShowWarning(false);
 
-  const { pushEnabled, enablePush, whatsappConnected, whatsappConnectUrl, testNotification } = useTicketNotifications();
+  const { pushEnabled, enablePush } = useTicketNotifications();
 
   return (
     <div className="min-h-screen bg-secondary/20">
@@ -85,24 +85,7 @@ export default function IntranetLayout() {
                   <Bell className="w-4 h-4" />
                   <span className="hidden sm:inline">{pushEnabled ? "Push ON" : "Ativar Push"}</span>
                 </button>
-                <a
-                  href={whatsappConnectUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`flex items-center gap-1.5 text-sm transition-colors ${whatsappConnected ? "text-green-600" : "text-foreground/70 hover:text-primary"}`}
-                  title={whatsappConnected ? "Notificações WhatsApp ativas" : "Conectar WhatsApp para receber notificações de novos chamados"}
-                >
-                  <Bell className="w-4 h-4" />
-                  <span className="hidden sm:inline">{whatsappConnected ? "WhatsApp ON" : "Notif. WhatsApp"}</span>
-                </a>
-                <button
-                  onClick={testNotification}
-                  className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors"
-                  title="Enviar notificação de teste"
-                >
-                  <Bell className="w-4 h-4" />
-                  <span className="hidden sm:inline">Testar</span>
-                </button>
+
               </>
             )}
             <FeedbackButton variant="header" />
