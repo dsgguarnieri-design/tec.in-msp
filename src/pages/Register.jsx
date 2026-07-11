@@ -45,18 +45,17 @@ export default function Register() {
     setInviteChecking(true);
 
     try {
-      const inviteRes = await base44.functions.invoke("checkInviteEligibility", { email: email.trim() });
+      const inviteRes = await base44.functions.invoke("checkInviteEligibility", { email: email.trim().toLowerCase() });
       if (inviteRes.data?.eligible === false) {
         setError("Este e-mail não possui convite ativo. Solicite acesso ao administrador.");
-        setLoading(false);
-        setInviteChecking(false);
         return;
       }
 
-      await base44.auth.register({ email, password });
+      await base44.auth.register({ email: email.trim(), password });
       setShowOtp(true);
     } catch (err) {
-      setError(err.message || "Falha no cadastro");
+      const apiError = err?.response?.data?.error || err?.response?.data?.message || err?.message || "Falha no cadastro. Verifique os dados e tente novamente.";
+      setError(apiError);
     } finally {
       setLoading(false);
       setInviteChecking(false);
