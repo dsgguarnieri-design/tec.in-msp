@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
-import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon } from "lucide-react";
+import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, FileText, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon } from "lucide-react";
 import TicketRatingModal from "@/components/tecin/TicketRatingModal";
 import TicketHistoryPanel from "@/components/tecin/TicketHistoryPanel";
 
@@ -103,7 +103,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
 
   const handleSend = async (e) => {
     e.preventDefault();
-    if (!content.trim() || isLocked) return;
+    if ((!content.trim() && messageAttachments.length === 0) || isLocked) return;
     setSending(true);
     try {
       const sharedWith = [
@@ -439,7 +439,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
                           </div>
                         ) : (
                           <div className="w-full h-24 bg-secondary flex items-center justify-center">
-                            <ImageIcon className="w-6 h-6 text-foreground/40" />
+                            <FileText className="w-6 h-6 text-foreground/40" />
                           </div>
                         )}
                         <div className="text-[10px] text-foreground/60 truncate px-1 py-0.5 bg-secondary/30">{att.file_name}</div>
@@ -488,8 +488,8 @@ export default function TicketConversation({ ticket, client, onClose }) {
                                 </div>
                               ) : (
                                 <div className="w-full h-20 bg-black/20 flex items-center justify-center">
-                                  <ImageIcon className="w-5 h-5 text-white/60" />
-                                </div>
+                                   <FileText className="w-5 h-5 text-white/60" />
+                                 </div>
                               )}
                               <div className={`text-[10px] truncate px-1 py-0.5 ${isOwn ? "bg-black/20 text-white/70" : "bg-secondary/30 text-foreground/60"}`}>{att.file_name}</div>
                             </a>
@@ -527,7 +527,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
                       </div>
                     ) : (
                       <div className="w-full h-full bg-secondary flex items-center justify-center">
-                        <ImageIcon className="w-5 h-5 text-foreground/40" />
+                        <FileText className="w-5 h-5 text-foreground/40" />
                       </div>
                     )}
                     <button
@@ -545,7 +545,6 @@ export default function TicketConversation({ ticket, client, onClose }) {
               <input
                 ref={msgFileInputRef}
                 type="file"
-                accept="image/*,video/*"
                 multiple
                 onChange={handleMsgFileSelect}
                 className="hidden"
@@ -574,7 +573,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
               />
               <button
                 type="submit"
-                disabled={!content.trim() || sending}
+                disabled={(!content.trim() && messageAttachments.length === 0) || sending}
                 className="inline-flex items-center justify-center w-10 h-10 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 shrink-0"
               >
                 {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}

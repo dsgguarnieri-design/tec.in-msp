@@ -1,5 +1,5 @@
 import React, { useState, useRef } from "react";
-import { X, LifeBuoy, Loader2, CheckCircle, Paperclip, Image as ImageIcon, Video, Trash2 } from "lucide-react";
+import { X, LifeBuoy, Loader2, CheckCircle, Paperclip, Image as ImageIcon, Video, FileText, Trash2 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -216,11 +216,10 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Anexos (fotos e vídeos)</label>
+                <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Anexos</label>
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*,video/*"
                   multiple
                   onChange={handleFileSelect}
                   className="hidden"
@@ -249,7 +248,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
                           </div>
                         ) : (
                           <div className="w-full h-20 bg-secondary flex items-center justify-center">
-                            <ImageIcon className="w-6 h-6 text-foreground/40" />
+                            <FileText className="w-6 h-6 text-foreground/40" />
                           </div>
                         )}
                         <button
