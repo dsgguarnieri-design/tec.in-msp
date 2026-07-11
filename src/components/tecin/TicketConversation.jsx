@@ -38,7 +38,7 @@ function formatBillable(ms) {
 
 export default function TicketConversation({ ticket, client, onClose }) {
   const { user } = useAuth();
-  const isAdmin = user?.role === "admin" || user?.role === "gestor";
+  const isAdmin = user?.role === "admin";
   const canChangeInProgress = user?.role === "admin";
   const [updatingServiceType, setUpdatingServiceType] = useState(false);
   const [messages, setMessages] = useState([]);

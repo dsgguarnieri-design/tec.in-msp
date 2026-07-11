@@ -9,8 +9,7 @@ import ServiceQueuePanel from "@/components/tecin/ServiceQueuePanel";
 export default function IntranetDashboard() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const isGestor = user?.role === "gestor";
-  const canEditCompany = isAdmin || isGestor;
+  const canEditCompany = isAdmin;
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");

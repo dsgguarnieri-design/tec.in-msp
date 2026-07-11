@@ -8,7 +8,7 @@ const AGENT_NAME = "support_agent";
 
 export default function AgentChat() {
   const { user } = useAuth();
-  const isAdmin = user?.role === "admin" || user?.role === "gestor";
+  const isAdmin = user?.role === "admin";
   const [conversations, setConversations] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [messages, setMessages] = useState([]);

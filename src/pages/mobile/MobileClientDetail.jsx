@@ -11,8 +11,7 @@ import MobileSupportTickets from "@/components/mobile/MobileSupportTickets";
 export default function MobileClientDetail() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const isGestor = user?.role === "gestor";
-  const canEditCompany = isAdmin || isGestor;
+  const canEditCompany = isAdmin;
   const { id } = useParams();
   const [client, setClient] = useState(null);
   const [documents, setDocuments] = useState([]);

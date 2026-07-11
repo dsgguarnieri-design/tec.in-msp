@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
       if (!validServiceTypes.includes(service_type)) {
         return Response.json({ error: 'Tipo de atendimento inválido' }, { status: 400 });
       }
-      if (user.role !== 'admin' && user.role !== 'gestor') {
+      if (user.role !== 'admin') {
         return Response.json({ error: 'Apenas administradores podem definir o tipo de atendimento' }, { status: 403 });
       }
     }
@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
     }
 
     // Verify user has access: admin, creator, opened_by, or in shared_with
-    const isAdmin = user.role === 'admin' || user.role === 'gestor';
+    const isAdmin = user.role === 'admin';
     const userEmail = (user.email || '').toLowerCase().trim();
     const isOpenedByUser = (ticket.opened_by_email || '').toLowerCase().trim() === userEmail;
     const isShared = (ticket.shared_with || []).some(e => (e || '').toLowerCase().trim() === userEmail);
