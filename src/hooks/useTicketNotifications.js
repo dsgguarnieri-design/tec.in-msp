@@ -58,16 +58,20 @@ export function useTicketNotifications() {
     const findConv = async () => {
       try {
         const convs = await base44.agents.listConversations({ agent_name: "notification_agent" });
-        if (!cancelled && convs && convs.length > 0) {
-          notifConvRef.current = convs[0];
-          setWhatsappConnected(true);
-        } else {
+        if (!cancelled) {
+          if (convs && convs.length > 0) {
+            notifConvRef.current = convs[0];
+            setWhatsappConnected(true);
+          } else {
+            notifConvRef.current = null;
+            setWhatsappConnected(false);
+          }
+        }
+      } catch (err) {
+        if (!cancelled) {
           notifConvRef.current = null;
           setWhatsappConnected(false);
         }
-      } catch (err) {
-        notifConvRef.current = null;
-        setWhatsappConnected(false);
       }
     };
     findConv();
@@ -108,7 +112,15 @@ export function useTicketNotifications() {
       const msg = `Novo chamado: ${ticketNumber || "sem numero"} — ${title}. Prioridade: ${priority}.`;
       base44.agents
         .addMessage(notifConvRef.current, { role: "user", content: msg })
-        .catch((e) => console.error("[TEC.IN] WhatsApp notification error:", e));
+        .then(() => {
+          toast({ title: "WhatsApp enviado", description: "Notificação enviada para o WhatsApp." });
+        })
+        .catch((e) => {
+          console.error("[TEC.IN] WhatsApp notification error:", e);
+          toast({ title: "Erro WhatsApp", description: e.message || "Falha ao enviar para WhatsApp.", variant: "destructive" });
+        });
+    } else {
+      toast({ title: "WhatsApp não conectado", description: "Clique em 'Notif. WhatsApp' e envie uma mensagem para o agente.", variant: "destructive" });
     }
   }, []);
 
@@ -120,8 +132,14 @@ export function useTicketNotifications() {
       subject: "Notificação de Teste",
       priority: "Alta",
     };
+
+    toast({
+      title: "Diagnóstico de Notificação",
+      description: `Push: ${checkPushPermission() ? "ON" : "OFF"} | WhatsApp: ${whatsappConnected ? "ON" : "OFF"} | Conversa: ${notifConvRef.current ? "encontrada" : "não encontrada"}`,
+    });
+
     notifyNewTicket(fakeTicket);
-  }, [notifyNewTicket]);
+  }, [notifyNewTicket, whatsappConnected, checkPushPermission]);
 
   // Real-time subscription for new tickets
   useEffect(() => {
