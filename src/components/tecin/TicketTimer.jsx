@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/use-toast";
 import { Play, Pause, RotateCcw, CheckCircle, Timer as TimerIcon, Loader2 } from "lucide-react";
+import { toUTCTime } from "@/utils/formatDate";
 
 function formatDuration(ms) {
   if (!ms || ms < 0) ms = 0;
@@ -27,7 +28,7 @@ export default function TicketTimer({ ticket }) {
 
   const timerStatus = ticket.timer_status || "idle";
   const accumulated = ticket.timer_accumulated_ms || 0;
-  const startedAt = ticket.timer_started_at ? new Date(ticket.timer_started_at).getTime() : null;
+  const startedAt = ticket.timer_started_at ? toUTCTime(ticket.timer_started_at) : null;
   const totalTime = ticket.service_total_time_ms || 0;
 
   const billableTime = ticket.billable_time_ms || 0;

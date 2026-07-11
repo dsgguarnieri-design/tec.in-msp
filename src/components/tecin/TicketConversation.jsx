@@ -5,6 +5,7 @@ import { toast } from "@/components/ui/use-toast";
 import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, FileText, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon } from "lucide-react";
 import TicketRatingModal from "@/components/tecin/TicketRatingModal";
 import TicketHistoryPanel from "@/components/tecin/TicketHistoryPanel";
+import { formatDateTime } from "@/utils/formatDate";
 
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -35,6 +36,8 @@ function formatBillable(ms) {
   const half = (hours - h) >= 0.5;
   return half ? `${h + 0.5}h` : `${h}h`;
 }
+
+const fmtDateTime = (d) => formatDateTime(d);
 
 export default function TicketConversation({ ticket, client, onClose }) {
   const { user } = useAuth();
@@ -423,7 +426,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
           <div className="flex justify-start">
             <div className="max-w-[80%]">
               <div className="text-xs text-foreground/50 mb-1">
-                {currentTicket.opened_by_name || "Cliente"} · {new Date(currentTicket.created_date).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+                {currentTicket.opened_by_name || "Cliente"} · {fmtDateTime(currentTicket.created_date)}
               </div>
               <div className="rounded-2xl rounded-tl-sm bg-secondary/40 border border-border px-4 py-3">
                 <p className="text-sm text-foreground whitespace-pre-wrap">{currentTicket.description}</p>
@@ -464,7 +467,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
                       {isOwn ? "Você" : msg.author_name}
                       {isTech && !isOwn ? " · Técnico" : ""}
                       {" · "}
-                      {new Date(msg.created_date).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+                      {fmtDateTime(msg.created_date)}
                     </div>
                     <div
                       className={`rounded-2xl px-4 py-3 ${

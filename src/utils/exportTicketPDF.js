@@ -1,5 +1,6 @@
 import { jsPDF } from "jspdf";
 import { base44 } from "@/api/base44Client";
+import { formatDateTime, formatDate } from "@/utils/formatDate";
 
 const TEC_LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
@@ -127,7 +128,7 @@ export async function exportTicketsPDF(client, tickets) {
   doc.setTextColor(...mutedText);
   doc.setFont("helvetica", "normal");
   doc.text(
-    `${client?.name || "Cliente"}  ·  ${tickets.length} chamado(s)  ·  ${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`,
+    `${client?.name || "Cliente"}  ·  ${tickets.length} chamado(s)  ·  ${formatDateTime(new Date().toISOString())}`,
     margin,
     y
   );
@@ -205,7 +206,7 @@ export async function exportTicketsPDF(client, tickets) {
       t.category || "—",
       t.priority || "—",
       STATUS_LABELS[t.status] || t.status || "—",
-      t.created_date ? new Date(t.created_date).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—",
+      t.created_date ? formatDate(t.created_date) : "—",
     ];
     cells.forEach((cell, i) => {
       const truncated = doc.splitTextToSize(String(cell), colWidths[i] - 3)[0];
@@ -215,7 +216,7 @@ export async function exportTicketsPDF(client, tickets) {
   }
 
   // ===== TICKET DETAILS =====
-  const fmtDate = (d) => (d ? new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—");
+  const fmtDate = (d) => formatDateTime(d);
 
   for (const t of ticketsWithMessages) {
     // Each ticket starts on a fresh page

@@ -4,6 +4,7 @@ import { toast } from "@/components/ui/use-toast";
 import { LifeBuoy, Clock, Plus, Filter, X, Download, Loader2, FileText, ChevronDown, CheckSquare, Square, MessageCircle as WhatsAppIcon } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import { exportTicketsPDF } from "@/utils/exportTicketPDF";
+import { formatDate, formatDateTime } from "@/utils/formatDate";
 
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -74,9 +75,9 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
   const applyFilters = (list) => list.filter(t => {
     if (filterStatus !== "all" && t.status !== filterStatus) return false;
     if (filterUser !== "all" && (t.opened_by_email || t.created_by_id) !== filterUser) return false;
-    const ticketDate = new Date(t.created_date);
-    if (filterStartDate && ticketDate < new Date(filterStartDate + "T00:00:00")) return false;
-    if (filterEndDate && ticketDate > new Date(filterEndDate + "T23:59:59")) return false;
+    const ticketDate = new Date(t.created_date.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(t.created_date) ? t.created_date : t.created_date + "Z");
+    if (filterStartDate && ticketDate < new Date(filterStartDate + "T00:00:00-03:00")) return false;
+    if (filterEndDate && ticketDate > new Date(filterEndDate + "T23:59:59-03:00")) return false;
     return true;
   });
 
@@ -96,8 +97,8 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
         t.ticket_number || "", t.subject || "", t.category || "", t.priority || "",
         statusLabels[t.status] || t.status || "", t.service_type || "Não definido",
         t.assigned_technician || "", t.satisfaction_rating ? `${t.satisfaction_rating} estrela(s)` : "Não avaliado",
-        t.created_date ? new Date(t.created_date).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "",
-        t.updated_date ? new Date(t.updated_date).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "",
+        t.created_date ? formatDateTime(t.created_date) : "",
+        t.updated_date ? formatDateTime(t.updated_date) : "",
       ].map(escapeCSV));
       const csv = [headers.map(escapeCSV).join(","), ...rows.map(r => r.join(","))].join("\n");
       const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
@@ -340,7 +341,7 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
                     <span>·</span>
                     <span className="flex items-center gap-0.5">
                       <Clock className="w-2.5 h-2.5" />
-                      {new Date(ticket.created_date).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+                      {formatDate(ticket.created_date)}
                     </span>
                   </div>
                   <div className="flex items-center gap-1 mt-1.5 flex-wrap">

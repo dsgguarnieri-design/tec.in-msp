@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { History, Loader2, X, Clock, Timer as TimerIcon, Search } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
+import { formatDateTime as formatDateUtil } from "@/utils/formatDate";
 
 const STATUS_CONFIG = {
   resolved: { label: "Resolvido", className: "bg-green-100 text-green-700" },
@@ -24,15 +25,7 @@ function formatBillable(ms) {
 }
 
 function formatDate(dateStr) {
-  if (!dateStr) return "—";
-  return new Date(dateStr).toLocaleString("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "America/Sao_Paulo",
-  });
+  return formatDateUtil(dateStr);
 }
 
 export default function ServiceHistory({ clients, onClose }) {

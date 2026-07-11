@@ -4,6 +4,7 @@ import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History
 import TicketTimer from "@/components/tecin/TicketTimer";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import ServiceHistory from "@/components/tecin/ServiceHistory";
+import { toUTCTime } from "@/utils/formatDate";
 
 const PRIORITY_WEIGHT = { "Crítica": 4, "Alta": 3, "Média": 2, "Baixa": 1 };
 
@@ -22,7 +23,8 @@ const SLA_THRESHOLDS = {
 };
 
 function timeElapsed(dateStr) {
-  const diff = Date.now() - new Date(dateStr).getTime();
+  const utcTime = toUTCTime(dateStr);
+  const diff = Date.now() - (utcTime || 0);
   const minutes = Math.floor(diff / 60000);
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);

@@ -4,6 +4,7 @@ import { toast } from "@/components/ui/use-toast";
 import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon, Filter, X, MapPin, Monitor, Download, Loader2, FileText, ChevronDown, CheckSquare, Square } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import { exportTicketsPDF } from "@/utils/exportTicketPDF";
+import { formatDate, formatDateTime, toUTCTime } from "@/utils/formatDate";
 
 const STATUS_CONFIG = {
 open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -93,13 +94,13 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
     return list.filter((t) => {
       if (filterStatus !== "all" && t.status !== filterStatus) return false;
       if (filterUser !== "all" && (t.opened_by_email || t.created_by_id) !== filterUser) return false;
-      const ticketDate = new Date(t.created_date);
+      const ticketDate = new Date(toUTCTime(t.created_date));
       if (filterStartDate) {
-        const start = new Date(filterStartDate + "T00:00:00");
+        const start = new Date(filterStartDate + "T00:00:00-03:00");
         if (ticketDate < start) return false;
       }
       if (filterEndDate) {
-        const end = new Date(filterEndDate + "T23:59:59");
+        const end = new Date(filterEndDate + "T23:59:59-03:00");
         if (ticketDate > end) return false;
       }
       return true;
@@ -145,8 +146,8 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
         serviceTypeLabels[t.service_type] || "Não definido",
         t.assigned_technician || "",
         t.satisfaction_rating ? `${t.satisfaction_rating} estrela(s)` : "Não avaliado",
-        t.created_date ? new Date(t.created_date).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "",
-        t.updated_date ? new Date(t.updated_date).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "",
+        t.created_date ? formatDateTime(t.created_date) : "",
+        t.updated_date ? formatDateTime(t.updated_date) : "",
       ].map(escapeCSV));
 
       const csv = [headers.map(escapeCSV).join(","), ...rows.map((r) => r.join(","))].join("\n");
@@ -427,7 +428,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
                         <span>·</span>
                         <span>{STATUS_CONFIG[t.status]?.label || t.status}</span>
                         <span>·</span>
-                        <span>{new Date(t.created_date).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span>
+                        <span>{formatDate(t.created_date)}</span>
                       </div>
                     </div>
                   </label>
@@ -480,7 +481,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
                     <span>·</span>
                     <span className="flex items-center gap-1">
                       <Clock className="w-3 h-3" />
-                      {new Date(ticket.created_date).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+                      {formatDate(ticket.created_date)}
                     </span>
                   </div>
                 </div>

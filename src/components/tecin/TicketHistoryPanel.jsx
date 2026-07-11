@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { History, Loader2, ChevronDown, ChevronUp, Plus, RotateCcw, Star, Wrench, MessageSquarePlus } from "lucide-react";
+import { formatDateTime } from "@/utils/formatDate";
 
 const ACTION_CONFIG = {
   created: { label: "Criação", icon: Plus, className: "bg-primary/10 text-primary" },
@@ -10,17 +11,7 @@ const ACTION_CONFIG = {
   reopened: { label: "Reabertura", icon: RotateCcw, className: "bg-purple-100 text-purple-700" },
 };
 
-function formatDateTime(dateStr) {
-  if (!dateStr) return "—";
-  return new Date(dateStr).toLocaleString("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "America/Sao_Paulo",
-  });
-}
+
 
 export default function TicketHistoryPanel({ ticket }) {
   const [history, setHistory] = useState([]);
@@ -101,6 +92,7 @@ export default function TicketHistoryPanel({ ticket }) {
                           {config.label}
                         </span>
                         <span className="text-[10px] text-foreground/50">{formatDateTime(entry.created_date)}</span>
+
                       </div>
                       <p className="text-xs text-foreground/70 mt-0.5">{entry.description}</p>
                       <p className="text-[10px] text-foreground/40 mt-0.5">
