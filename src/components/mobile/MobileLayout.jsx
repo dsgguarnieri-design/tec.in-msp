@@ -33,7 +33,7 @@ export default function MobileLayout() {
 
   const userName = user?.display_name || user?.full_name || user?.email;
 
-  const { pushEnabled, enablePush, whatsappConnected, whatsappConnectUrl } = useTicketNotifications();
+  const { pushEnabled, enablePush, whatsappConnected, whatsappConnectUrl, testNotification } = useTicketNotifications();
 
   const bottomTabs = [
     { to: "/m", label: "Início", icon: Home, show: true, exact: true },
@@ -175,6 +175,15 @@ export default function MobileLayout() {
                     {whatsappConnected ? "Notificações WhatsApp ativas" : "Ativar notificações WhatsApp"}
                   </span>
                 </a>
+              )}
+              {isAdmin && (
+                <button
+                  onClick={() => { testNotification(); }}
+                  className="w-full flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors text-left"
+                >
+                  <Bell className="w-4 h-4 text-foreground/60" />
+                  <span className="text-sm text-foreground">Testar Notificação</span>
+                </button>
               )}
               <FeedbackButton />
               <Link to="/" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">

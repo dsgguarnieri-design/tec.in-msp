@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toUTCTime } from "@/utils/formatDate";
+import { toast } from "@/components/ui/use-toast";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
@@ -26,23 +27,27 @@ export function useTicketNotifications() {
 
   const enablePush = useCallback(async () => {
     if (!("Notification" in window)) {
-      alert("Seu navegador não suporta notificações push.");
+      toast({ title: "Push não suportado", description: "Seu navegador não suporta notificações.", variant: "destructive" });
       return false;
     }
     if (Notification.permission === "granted") {
       setPushEnabled(true);
+      toast({ title: "Push já ativo", description: "Notificações push estão ativadas." });
       return true;
     }
     if (Notification.permission === "denied") {
-      alert("As notificações foram bloqueadas no seu navegador. Habilite nas configurações do site.");
+      setPushEnabled(false);
+      toast({ title: "Push bloqueado", description: "Habilite nas configurações do navegador.", variant: "destructive" });
       return false;
     }
     const result = await Notification.requestPermission();
     const granted = result === "granted";
     setPushEnabled(granted);
-    if (!granted) {
-      alert("Permissão de notificação negada. Você não receberá alertas push.");
-    }
+    toast({
+      title: granted ? "Push ativado" : "Push negado",
+      description: granted ? "Você receberá notificações push." : "Permissão negada pelo navegador.",
+      variant: granted ? "default" : "destructive",
+    });
     return granted;
   }, []);
 
@@ -66,7 +71,7 @@ export function useTicketNotifications() {
       }
     };
     findConv();
-    const interval = setInterval(findConv, 60000);
+    const interval = setInterval(findConv, 30000);
     return () => { cancelled = true; clearInterval(interval); };
   }, [isAdmin]);
 
@@ -77,6 +82,12 @@ export function useTicketNotifications() {
     const ticketNumber = ticket.ticket_number || "";
     const priority = ticket.priority || "Média";
     const body = `${ticketNumber ? ticketNumber + " — " : ""}${title}\nPrioridade: ${priority}`;
+
+    // 0. Toast notification (always visible on-screen)
+    toast({
+      title: "🔔 Novo chamado recebido",
+      description: body,
+    });
 
     // 1. Web Push notification
     if ("Notification" in window && Notification.permission === "granted") {
@@ -101,6 +112,17 @@ export function useTicketNotifications() {
     }
   }, []);
 
+  // Test notification (manual trigger)
+  const testNotification = useCallback(() => {
+    const fakeTicket = {
+      id: "test_" + Date.now(),
+      ticket_number: "#TESTE-000",
+      subject: "Notificação de Teste",
+      priority: "Alta",
+    };
+    notifyNewTicket(fakeTicket);
+  }, [notifyNewTicket]);
+
   // Real-time subscription for new tickets
   useEffect(() => {
     if (!isAdmin) return;
@@ -113,7 +135,6 @@ export function useTicketNotifications() {
       if (lastTicketIdRef.current === ticket.id) return;
       lastTicketIdRef.current = ticket.id;
 
-      // Use toUTCTime to force UTC parsing (Base44 dates lack 'Z' suffix)
       const ticketTime = toUTCTime(ticket.created_date);
       if (!ticketTime) return;
       if (ticketTime < mountedAtRef.current - 30000) return;
@@ -133,14 +154,13 @@ export function useTicketNotifications() {
         const recent = await base44.entities.SupportTicket.list("-created_date", 5);
         if (!recent || recent.length === 0) return;
 
-        // Find any ticket created after mount that we haven't notified yet
         for (const ticket of recent) {
           const ticketTime = toUTCTime(ticket.created_date);
           if (!ticketTime) continue;
           if (ticketTime > mountedAtRef.current - 30000 && lastTicketIdRef.current !== ticket.id) {
             lastTicketIdRef.current = ticket.id;
             notifyNewTicket(ticket);
-            break; // only notify one at a time per poll cycle
+            break;
           }
         }
       } catch (err) {
@@ -158,5 +178,6 @@ export function useTicketNotifications() {
     enablePush,
     whatsappConnected,
     whatsappConnectUrl: base44.agents.getWhatsAppConnectURL("notification_agent"),
+    testNotification,
   };
 }
