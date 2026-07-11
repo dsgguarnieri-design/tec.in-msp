@@ -141,23 +141,25 @@ export default function MobileLayout() {
                 </Link>
               )}
               <div className="border-t border-border my-2" />
-              <a
-                href={whatsappConnectUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setShowMenu(false)}
-                className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors"
-              >
-                <div className="relative">
-                  <Bell className="w-4 h-4 text-foreground/60" />
-                  {whatsappConnected && (
-                    <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-green-500" />
-                  )}
-                </div>
-                <span className="text-sm text-foreground">
-                  {whatsappConnected ? "Notificações WhatsApp ativas" : "Ativar notificações WhatsApp"}
-                </span>
-              </a>
+              {isAdmin && (
+                <a
+                  href={whatsappConnectUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setShowMenu(false)}
+                  className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors"
+                >
+                  <div className="relative">
+                    <Bell className="w-4 h-4 text-foreground/60" />
+                    {whatsappConnected && (
+                      <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-green-500" />
+                    )}
+                  </div>
+                  <span className="text-sm text-foreground">
+                    {whatsappConnected ? "Notificações WhatsApp ativas" : "Ativar notificações WhatsApp"}
+                  </span>
+                </a>
+              )}
               <FeedbackButton />
               <Link to="/" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                 <ExternalLink className="w-4 h-4 text-foreground/60" />

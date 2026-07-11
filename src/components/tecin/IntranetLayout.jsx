@@ -75,16 +75,18 @@ export default function IntranetLayout() {
                 <span className="hidden sm:inline">Assistente</span>
               </Link>
             )}
-            <a
-              href={whatsappConnectUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`flex items-center gap-1.5 text-sm transition-colors ${whatsappConnected ? "text-green-600" : "text-foreground/70 hover:text-primary"}`}
-              title={whatsappConnected ? "Notificações WhatsApp ativas" : "Conectar WhatsApp para receber notificações de novos chamados"}
-            >
-              <Bell className="w-4 h-4" />
-              <span className="hidden sm:inline">{whatsappConnected ? "Notif. ON" : "Notif. WhatsApp"}</span>
-            </a>
+            {isAdmin && (
+              <a
+                href={whatsappConnectUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`flex items-center gap-1.5 text-sm transition-colors ${whatsappConnected ? "text-green-600" : "text-foreground/70 hover:text-primary"}`}
+                title={whatsappConnected ? "Notificações WhatsApp ativas" : "Conectar WhatsApp para receber notificações de novos chamados"}
+              >
+                <Bell className="w-4 h-4" />
+                <span className="hidden sm:inline">{whatsappConnected ? "Notif. ON" : "Notif. WhatsApp"}</span>
+              </a>
+            )}
             <FeedbackButton variant="header" />
             <Link to="/" className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">
               <ExternalLink className="w-4 h-4" />
