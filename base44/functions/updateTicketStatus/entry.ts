@@ -80,6 +80,16 @@ Deno.serve(async (req) => {
     }
     if (resolution_feedback) updateData.resolution_feedback = resolution_feedback;
 
+    // Fetch the client to get company name
+    let clientRecord = null;
+    if (ticket.client_id) {
+      try {
+        clientRecord = await base44.asServiceRole.entities.Client.get(ticket.client_id);
+      } catch (e) {
+        // Client fetch failure should not block the update
+      }
+    }
+
     // Update the ticket using service role
     const updated = await base44.asServiceRole.entities.SupportTicket.update(ticketId, updateData);
 
@@ -139,31 +149,39 @@ Deno.serve(async (req) => {
         // History logging failure should not block the main operation
       }
 
-      // Notify external email function for each change
-      for (const entry of historyEntries) {
+      // Send notification email to the client for each status/service_type change
+      const clientEmail = (ticket.opened_by_email || '').toLowerCase().trim();
+      const hasStatusOrServiceChange = historyEntries.some(e => e.field === 'status' || e.field === 'service_type');
+      if (clientEmail && hasStatusOrServiceChange) {
+        const ticketNumber = ticket.ticket_number || '';
+        const changesSummary = historyEntries.map(e => e.description).join('\n');
+        const clientBody = `Olá,
+
+Ha uma atualizacao no seu chamado na TEC.IN MSP.
+
+TICKET: ${ticketNumber}
+ASSUNTO: ${ticket.subject}
+STATUS ATUAL: ${STATUS_LABELS[updated.status] || updated.status || '—'}
+
+ALTERACOES:
+${changesSummary}
+
+---
+Acompanhe pelo painel do cliente ou pelo aplicativo mobile da TEC.IN MSP.
+`;
+
         try {
-          await fetch('https://app.base44.com/api/agents/6a4d89288dd55d4cb8d5d419/functions/sendTicketEmail', {
+          await fetch('https://api.resend.com/emails', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Authorization': `Bearer ${Deno.env.get('RESEND_API_KEY')}`,
+              'Content-Type': 'application/json',
+            },
             body: JSON.stringify({
-              event: 'ticket_updated',
-              ticket_data: {
-                ticket_id: ticket.id,
-                ticket_number: ticket.ticket_number || '',
-                subject: ticket.subject,
-                category: ticket.category,
-                priority: ticket.priority,
-                status: updated.status,
-                service_type: updated.service_type,
-                assigned_technician: updated.assigned_technician,
-                satisfaction_rating: updated.satisfaction_rating,
-                client_name: client ? client.name : null,
-                opened_by_email: ticket.opened_by_email,
-                created_date: ticket.created_date,
-              },
-              field: entry.field,
-              old_value: entry.old_value,
-              new_value: entry.new_value,
+              from: 'TEC.IN MSP <noreply@tecinmsp.com.br>',
+              to: clientEmail,
+              subject: `[${ticketNumber}] Atualizacao: ${ticket.subject}`,
+              text: clientBody,
             }),
           });
         } catch (e) {

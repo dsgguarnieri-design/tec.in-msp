@@ -191,6 +191,42 @@ Acesse o painel do cliente para responder este chamado.
       return Response.json({ success: false, error: 'Falha no envio do e-mail: ' + errText }, { status: 200 });
     }
 
+    // Send confirmation email to the client who opened the ticket
+    const clientBody = `Olá${userName ? ', ' + userName : ''},
+
+Seu chamado foi registrado com sucesso no sistema da TEC.IN MSP.
+
+TICKET: ${ticketNumber}
+ASSUNTO: ${subject}
+PRIORIDADE: ${priority || 'Média'}
+CATEGORIA: ${category || 'Outro'}
+
+DESCRICAO:
+${description}
+
+---
+Voce recebera atualizacoes por e-mail conforme o status do seu chamado for alterado.
+Acompanhe pelo painel do cliente ou pelo aplicativo mobile da TEC.IN MSP.
+`;
+
+    try {
+      await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${Deno.env.get('RESEND_API_KEY')}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: 'TEC.IN MSP <noreply@tecinmsp.com.br>',
+          to: userEmail,
+          subject: `[${ticketNumber}] Chamado registrado — ${subject}`,
+          text: clientBody,
+        }),
+      });
+    } catch (e) {
+      // Client email failure should not block ticket creation
+    }
+
     return Response.json({ success: true, ticket_id: ticket.id, ticket_number: ticketNumber });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 200 });
