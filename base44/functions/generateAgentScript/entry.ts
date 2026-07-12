@@ -36,30 +36,22 @@ Deno.serve(async (req) => {
 });
 
 function buildBatInstaller(clientId, clientName, clientCompany, apiUrl) {
-  // .bat header: extracts embedded PS1 to temp (no Mark-of-the-Web), unblocks, runs with bypass
+  // .bat header: uses "more +N" to extract the PS1 portion (lines after header) to a temp file.
+  // This avoids all quoting/escaping issues that broke the previous self-extracting approach.
   const batHeader = [
     '@echo off',
     'chcp 65001 >nul',
-    ':: ============================================================',
-    ':: TEC.IN MSP - Agente de Inventario (Instalador .BAT)',
-    ':: Empresa: ' + clientName + ' (' + clientCompany + ')',
-    ':: ============================================================',
-    ':: Este arquivo .bat extrai e executa o agente PowerShell embutido.',
-    ':: Remove o bloqueio do Windows (Mark of the Web) automaticamente.',
-    '::',
+    ':: TEC.IN MSP - Agente de Inventario',
     ':: Se o Windows exibir "O Windows protegeu o seu PC":',
-    '::   1. Clique em "Mais informacoes"',
-    '::   2. Clique em "Executar mesmo assim"',
-    ':: ============================================================',
-    '',
-    'powershell -ExecutionPolicy Bypass -NoProfile -Command "$f=$env:TEMP+\'\\\\tecin_agent.ps1\'; $c=Get-Content -Raw \'%~f0\'; $m=$c -split \'___PS1START___\'; if($m.Length -gt 1){ Set-Content -Path $f -Value $m[1] -Encoding UTF8; Unblock-File -LiteralPath $f -ErrorAction SilentlyContinue; & $f; Remove-Item $f -Force -ErrorAction SilentlyContinue }"',
+    '::   Clique em "Mais informacoes" > "Executar mesmo assim"',
+    'set "PS1FILE=%TEMP%\\tecin_agent.ps1"',
+    'more +11 "%~f0" > "%PS1FILE%"',
+    'powershell -ExecutionPolicy Bypass -NoProfile -File "%PS1FILE%"',
+    'del "%PS1FILE%" >nul 2>&1',
     'pause',
     'exit /b',
-    '___PS1START___',
-    '',
-  ].join('\n');
+  ].join('\r\n');
 
-  // PowerShell script (same as before, runs from temp file so no MOTW block)
   const ps1Lines = [
     '# ============================================================',
     '# TEC.IN MSP - Agente de Inventario',
@@ -217,5 +209,5 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl) {
     'Write-Host ""',
   ];
 
-  return batHeader + ps1Lines.join('\n');
+  return batHeader + '\r\n' + ps1Lines.join('\n');
 }
