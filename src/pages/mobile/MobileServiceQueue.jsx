@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle } from "lucide-react";
+import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, RefreshCw } from "lucide-react";
 import TicketTimer from "@/components/tecin/TicketTimer";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import ServiceHistory from "@/components/tecin/ServiceHistory";
@@ -196,6 +196,11 @@ export default function MobileServiceQueue() {
                     </button>
                   </div>
                   <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium shrink-0 ${PRIORITY_CONFIG[ticket.priority] || ""}`}>{ticket.priority}</span>
+                  {ticket.status === "reopened" && (
+                    <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full font-semibold bg-amber-100 text-amber-700 border border-amber-200 shrink-0">
+                      <RefreshCw className="w-2.5 h-2.5" /> Reincidente
+                    </span>
+                  )}
                   <button onClick={() => setSelectedTicket(ticket)} className="min-w-0 flex-1 text-left">
                     <div className="flex items-center gap-1.5">
                       {ticket.ticket_number && <span className="font-mono-tech text-[10px] text-primary font-semibold shrink-0">{ticket.ticket_number}</span>}
