@@ -9,6 +9,53 @@ const STATUS_LABELS = {
   closed: 'Fechado',
 };
 
+const SERVICE_TYPE_LABELS = { local: 'Atendimento Local', remoto: 'Atendimento Remoto' };
+
+function buildClientMessage(ticket, newStatus, newServiceType, changesSummary) {
+  const ticketNumber = ticket.ticket_number || '';
+  const subject = ticket.subject || '';
+  const currentStatusLabel = STATUS_LABELS[newStatus] || newStatus || '—';
+
+  // Status-specific contextualized messages
+  const statusMessages = {
+    open: 'Seu chamado foi registrado e esta na fila de atendimento da equipe TEC.IN MSP. Aguarde o inicio do atendimento.',
+    in_progress: 'Nosso tecnico iniciou o atendimento do seu chamado. Em breve voce recebera mais informacoes sobre o andamento do servico. Caso precise interagir, utilize o painel do cliente ou o aplicativo mobile.',
+    service_completed: 'O servico solicitado foi concluido pelo nosso tecnico. Por favor, acesse o painel do cliente ou o aplicativo mobile para revisar e confirmar se a solucao atendeu as suas necessidades. Se tudo estiver correto, finalize o atendimento; caso contrario, voce pode reabrir o chamado.',
+    reopened: 'Seu chamado foi reaberto. A equipe TEC.IN MSP dara continuidade ao atendimento para resolver a questao. Aguarde o proximo contato do tecnico responsavel.',
+    resolved: 'Seu chamado foi marcado como resolvido. Acesse o painel do cliente ou o aplicativo mobile para avaliar a solucao (de 1 a 5 estrelas) e, se desejar, deixar um comentario. Sua avaliacao nos ajuda a melhorar continuamente.',
+    closed: 'Seu chamado foi encerrado. Agradecemos a confianca na TEC.IN MSP. Caso surja uma nova necessidade, fique a vontade para abrir um novo chamado.',
+  };
+
+  // Service type specific message (if changed)
+  let serviceTypeMessage = '';
+  if (newServiceType === 'local') {
+    serviceTypeMessage = 'O atendimento sera presencial. Nosso tecnico ira ate o seu local para realizar o servico. Aguarde a confirmacao do horario.';
+  } else if (newServiceType === 'remoto') {
+    serviceTypeMessage = 'O atendimento sera remoto. Nosso tecnico ira entrar em contato para realizar o suporte a distancia.';
+  }
+
+  const statusGuidance = statusMessages[newStatus] || 'Ha uma atualizacao no seu chamado. Acompanhe pelo painel do cliente ou pelo aplicativo mobile da TEC.IN MSP.';
+
+  return `Ola,
+
+Ha uma atualizacao no seu chamado na TEC.IN MSP.
+
+TICKET: ${ticketNumber}
+ASSUNTO: ${subject}
+STATUS ATUAL: ${currentStatusLabel}
+
+${statusGuidance}
+${serviceTypeMessage}
+
+RESUMO DAS ALTERACOES:
+${changesSummary}
+
+---
+Acompanhe pelo painel do cliente (intranet) ou pelo aplicativo mobile da TEC.IN MSP.
+Em caso de duvidas, responda a este e-mail ou abra um novo chamado.
+`;
+}
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -149,26 +196,20 @@ Deno.serve(async (req) => {
         // History logging failure should not block the main operation
       }
 
-      // Send notification email to the client for each status/service_type change
+      // Send notification email to the client for any status or service_type change
       const clientEmail = (ticket.opened_by_email || '').toLowerCase().trim();
       const hasStatusOrServiceChange = historyEntries.some(e => e.field === 'status' || e.field === 'service_type');
       if (clientEmail && hasStatusOrServiceChange) {
         const ticketNumber = ticket.ticket_number || '';
         const changesSummary = historyEntries.map(e => e.description).join('\n');
-        const clientBody = `Olá,
+        const clientBody = buildClientMessage(
+          ticket,
+          updated.status || status,
+          service_type || ticket.service_type,
+          changesSummary
+        );
 
-Ha uma atualizacao no seu chamado na TEC.IN MSP.
-
-TICKET: ${ticketNumber}
-ASSUNTO: ${ticket.subject}
-STATUS ATUAL: ${STATUS_LABELS[updated.status] || updated.status || '—'}
-
-ALTERACOES:
-${changesSummary}
-
----
-Acompanhe pelo painel do cliente ou pelo aplicativo mobile da TEC.IN MSP.
-`;
+        const currentStatusLabel = STATUS_LABELS[updated.status] || updated.status || 'Atualizacao';
 
         try {
           await fetch('https://api.resend.com/emails', {
@@ -180,7 +221,7 @@ Acompanhe pelo painel do cliente ou pelo aplicativo mobile da TEC.IN MSP.
             body: JSON.stringify({
               from: 'TEC.IN MSP <noreply@tecinmsp.com.br>',
               to: clientEmail,
-              subject: `[${ticketNumber}] Atualizacao: ${ticket.subject}`,
+              subject: `[${ticketNumber}] ${currentStatusLabel}: ${ticket.subject}`,
               text: clientBody,
             }),
           });
