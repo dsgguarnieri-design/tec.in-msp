@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
-import { X, Loader2, Wrench, Pencil, Download, Cpu, HardDrive, MemoryStick, MapPin, Calendar, Tag, Network, Monitor, Server, Laptop, Shield, Printer, Wifi, Box, Clock, CheckCircle2, AlertCircle, Plus, User, Link2, ChevronDown, ChevronRight, Package } from "lucide-react";
+import { X, Loader2, Wrench, Pencil, Download, Cpu, HardDrive, MemoryStick, MapPin, Calendar, Tag, Network, Monitor, Server, Laptop, Shield, Printer, Wifi, Box, Clock, CheckCircle2, AlertCircle, Plus, User, Link2, ChevronDown, ChevronRight, Package, RefreshCw } from "lucide-react";
 
 const TYPE_ICONS = {
   "Servidor": Server,
@@ -44,6 +44,7 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
   const [maintenances, setMaintenances] = useState([]);
   const [loadingMaint, setLoadingMaint] = useState(true);
   const [showPrograms, setShowPrograms] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     const loadMaintenances = async () => {
@@ -64,6 +65,18 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
     const unsub = base44.entities.AssetMaintenance.subscribe(() => loadMaintenances());
     return unsub;
   }, [asset.id]);
+
+  const handleRefreshNow = async () => {
+    setRefreshing(true);
+    try {
+      await base44.entities.Asset.update(asset.id, { refresh_requested: true });
+      toast({ title: "Atualização solicitada", description: "O agente irá atualizar os dados em até 10 minutos." });
+    } catch (err) {
+      toast({ title: "Erro", description: err.message || "Tente novamente.", variant: "destructive" });
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const TypeIcon = TYPE_ICONS[asset.asset_type] || Box;
   const warrantyStatus = isWarrantyExpiring(asset.warranty_expiration);
@@ -277,6 +290,17 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
               {generatingAgent ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
               Gerar Agente
             </button>
+            {asset.registered_by_agent && (
+              <button
+                onClick={handleRefreshNow}
+                disabled={refreshing}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md border border-primary text-primary text-sm font-semibold hover:bg-primary/10 transition-colors disabled:opacity-50"
+                title="Solicita atualização imediata dos dados pelo agente"
+              >
+                {refreshing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                Atualizar
+              </button>
+            )}
           </div>
         )}
       </div>

@@ -53,10 +53,10 @@ Deno.serve(async (req) => {
       // Atualizar ativo existente — preserva linked_user_email se já definido
       const existingAsset = existing[0];
       const updateData = { ...assetData };
-      // Não sobrescrever linked_user_email definido manualmente pelo admin
       if (existingAsset.linked_user_email) {
         updateData.linked_user_email = existingAsset.linked_user_email;
       }
+      updateData.refresh_requested = false;
       asset = await base44.asServiceRole.entities.Asset.update(existingAsset.id, updateData);
     } else {
       // Criar novo ativo
