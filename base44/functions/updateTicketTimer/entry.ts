@@ -1,5 +1,62 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 
+const STATUS_LABELS = {
+  open: 'Aberto',
+  in_progress: 'Em Andamento',
+  service_completed: 'Serviço Concluído',
+  reopened: 'Reaberto',
+  resolved: 'Resolvido',
+  closed: 'Fechado',
+};
+
+const statusMessages = {
+  in_progress: 'Nosso tecnico iniciou o atendimento do seu chamado. Em breve voce recebera mais informacoes sobre o andamento do servico. Caso precise interagir, utilize o painel do cliente ou o aplicativo mobile.',
+  service_completed: 'O servico solicitado foi concluido pelo nosso tecnico. Por favor, acesse o painel do cliente ou o aplicativo mobile para revisar e confirmar se a solucao atendeu as suas necessidades. Se tudo estiver correto, finalize o atendimento; caso contrario, voce pode reabrir o chamado.',
+};
+
+async function sendClientEmail(ticket, newStatus) {
+  const clientEmail = (ticket.opened_by_email || '').toLowerCase().trim();
+  if (!clientEmail) return;
+
+  const ticketNumber = ticket.ticket_number || '';
+  const subject = ticket.subject || '';
+  const currentStatusLabel = STATUS_LABELS[newStatus] || newStatus || '—';
+  const guidance = statusMessages[newStatus] || 'Ha uma atualizacao no seu chamado. Acompanhe pelo painel do cliente ou pelo aplicativo mobile da TEC.IN MSP.';
+
+  const body = `Ola,
+
+Ha uma atualizacao no seu chamado na TEC.IN MSP.
+
+TICKET: ${ticketNumber}
+ASSUNTO: ${subject}
+STATUS ATUAL: ${currentStatusLabel}
+
+${guidance}
+
+---
+Acompanhe pelo painel do cliente (intranet) ou pelo aplicativo mobile da TEC.IN MSP.
+Em caso de duvidas, responda a este e-mail ou abra um novo chamado.
+`;
+
+  try {
+    await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${Deno.env.get('RESEND_API_KEY')}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: 'TEC.IN MSP <noreply@tecinmsp.com.br>',
+        to: clientEmail,
+        subject: `[${ticketNumber}] ${currentStatusLabel}: ${subject}`,
+        text: body,
+      }),
+    });
+  } catch (e) {
+    // Email notification failure should not block the main operation
+  }
+}
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -87,6 +144,32 @@ Deno.serve(async (req) => {
     }
 
     const updated = await base44.asServiceRole.entities.SupportTicket.update(ticketId, updateData);
+
+    // Send notification email to the client if the status changed
+    const oldStatus = ticket.status;
+    const newStatus = updateData.status;
+    if (newStatus && newStatus !== oldStatus) {
+      await sendClientEmail(ticket, newStatus);
+
+      // Log history entry for status change
+      try {
+        await base44.asServiceRole.entities.TicketHistory.create({
+          ticket_id: ticketId,
+          ticket_number: ticket.ticket_number || '',
+          action: 'status_changed',
+          field: 'status',
+          old_value: oldStatus || '',
+          new_value: newStatus,
+          description: `Status alterado de "${STATUS_LABELS[oldStatus] || oldStatus || '—'}" para "${STATUS_LABELS[newStatus] || newStatus}"`,
+          user_name: user.full_name || user.email || 'Sistema',
+          user_email: user.email || '',
+          user_role: user.role || 'system',
+          shared_with: ticket.shared_with || [],
+        });
+      } catch (e) {
+        // History logging failure should not block the main operation
+      }
+    }
 
     return Response.json({ success: true, ticket: updated });
   } catch (error) {
