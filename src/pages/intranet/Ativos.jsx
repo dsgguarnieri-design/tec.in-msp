@@ -1,0 +1,375 @@
+import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
+import { toast } from "@/components/ui/use-toast";
+import { formatDateTime } from "@/utils/formatDate";
+import {
+  Plus, Loader2, Server, Monitor, Laptop, Network, Wifi, Shield,
+  HardDrive, Printer, Box, Search, Download, Ban, Cpu, AlertTriangle,
+  CheckCircle2, Bot, Filter, ChevronLeft, ChevronRight
+} from "lucide-react";
+import AssetForm from "@/components/tecin/AssetForm";
+import AssetMaintenanceForm from "@/components/tecin/AssetMaintenanceForm";
+import AssetDetailPanel from "@/components/tecin/AssetDetailPanel";
+
+const TYPE_ICONS = {
+  "Servidor": Server,
+  "Workstation": Monitor,
+  "Notebook": Laptop,
+  "Switch": Network,
+  "Roteador": Wifi,
+  "Firewall": Shield,
+  "NAS": HardDrive,
+  "Impressora": Printer,
+  "Outro": Box,
+};
+
+const STATUS_CONFIG = {
+  online: { label: "Online", className: "bg-green-100 text-green-700", dot: "bg-green-500" },
+  offline: { label: "Offline", className: "bg-slate-100 text-slate-600", dot: "bg-slate-400" },
+  warning: { label: "Atenção", className: "bg-amber-100 text-amber-700", dot: "bg-amber-500" },
+};
+
+const ASSET_TYPES = ["Servidor", "Workstation", "Notebook", "Switch", "Roteador", "Firewall", "NAS", "Impressora", "Outro"];
+
+function isWarrantyAlert(warrantyStr) {
+  if (!warrantyStr) return false;
+  const expiry = new Date(warrantyStr + "T00:00:00Z");
+  if (isNaN(expiry.getTime())) return false;
+  const diffDays = Math.ceil((expiry.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+  return diffDays <= 30;
+}
+
+export default function Ativos() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
+  const isGestor = user?.role === "gestor";
+  const canAccess = isAdmin || isGestor;
+
+  const [assets, setAssets] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [filters, setFilters] = useState({ client_id: "", asset_type: "", status: "", search: "" });
+  const [selectedAsset, setSelectedAsset] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [editingAsset, setEditingAsset] = useState(null);
+  const [showMaintenance, setShowMaintenance] = useState(false);
+  const [generatingAgent, setGeneratingAgent] = useState(false);
+  const [currentPage, setCurrentPage] = useState(0);
+  const pageSize = 15;
+
+  const loadAll = useCallback(async () => {
+    try {
+      const [assetList, clientList] = await Promise.all([
+        base44.entities.Asset.list("-updated_date", 500),
+        base44.entities.Client.list("-updated_date", 200),
+      ]);
+      setAssets(assetList);
+      setClients(clientList);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadAll(); }, [loadAll]);
+
+  useEffect(() => {
+    const unsub = base44.entities.Asset.subscribe(() => loadAll());
+    return unsub;
+  }, [loadAll]);
+
+  const clientMap = useMemo(() => {
+    const map = {};
+    clients.forEach(c => { map[c.id] = c; });
+    return map;
+  }, [clients]);
+
+  const filtered = useMemo(() => {
+    return assets.filter(a => {
+      if (filters.client_id && a.client_id !== filters.client_id) return false;
+      if (filters.asset_type && a.asset_type !== filters.asset_type) return false;
+      if (filters.status && a.status !== filters.status) return false;
+      if (filters.search) {
+        const q = filters.search.toLowerCase();
+        const matches =
+          (a.hostname || "").toLowerCase().includes(q) ||
+          (a.ip_local || "").toLowerCase().includes(q) ||
+          (a.operating_system || "").toLowerCase().includes(q) ||
+          (a.serial_number || "").toLowerCase().includes(q);
+        if (!matches) return false;
+      }
+      return true;
+    });
+  }, [assets, filters]);
+
+  const stats = useMemo(() => ({
+    total: assets.length,
+    online: assets.filter(a => a.status === "online").length,
+    agentRegistered: assets.filter(a => a.registered_by_agent).length,
+    warrantyAlerts: assets.filter(a => isWarrantyAlert(a.warranty_expiration)).length,
+  }), [assets]);
+
+  const totalPages = Math.ceil(filtered.length / pageSize);
+  const clampedPage = Math.min(currentPage, Math.max(0, totalPages - 1));
+  const pagedAssets = filtered.slice(clampedPage * pageSize, clampedPage * pageSize + pageSize);
+
+  const handleGenerateAgent = async (clientId, clientName) => {
+    if (!clientId) {
+      toast({ title: "Selecione uma empresa", description: "Selecione uma empresa no filtro para gerar o agente.", variant: "destructive" });
+      return;
+    }
+    setGeneratingAgent(true);
+    try {
+      const res = await base44.functions.invoke("generateAgentScript", { client_id: clientId });
+      if (res.data?.error) throw new Error(res.data.error);
+      const script = res.data?.script;
+      if (!script) throw new Error("Script vazio recebido do endpoint.");
+
+      const blob = new Blob([script], { type: "text/plain" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `agente-tecin-${(clientName || "cliente").replace(/\s+/g, "-").toLowerCase()}.ps1`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast({ title: "Agente gerado", description: "O script PowerShell foi baixado." });
+    } catch (err) {
+      toast({ title: "Erro ao gerar agente", description: err.message || "Tente novamente.", variant: "destructive" });
+    } finally {
+      setGeneratingAgent(false);
+    }
+  };
+
+  if (!canAccess) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-center">
+        <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
+          <Ban className="w-8 h-8 text-destructive" />
+        </div>
+        <h2 className="text-xl font-heading font-bold text-foreground">Acesso Negado</h2>
+        <p className="text-sm text-foreground/50 mt-1 max-w-sm">
+          Você não tem permissão para acessar a gestão de ativos. Esta área é restrita a administradores e gestores.
+        </p>
+      </div>
+    );
+  }
+
+  const selectedClient = filters.client_id ? clientMap[filters.client_id] : null;
+
+  const StatCard = ({ icon: Icon, label, value, color }) => (
+    <div className="bg-white rounded-xl border border-border p-4 flex items-center gap-3">
+      <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${color}`}>
+        <Icon className="w-5 h-5" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-xs text-foreground/50 truncate">{label}</p>
+        <p className="text-xl font-heading font-bold text-foreground">{value}</p>
+      </div>
+    </div>
+  );
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
+        <div>
+          <div className="font-mono-tech text-xs text-primary tracking-widest mb-0.5">// ATIVOS</div>
+          <h1 className="text-2xl font-heading font-bold text-foreground">Gestão de Ativos</h1>
+        </div>
+        {isAdmin && (
+          <button
+            onClick={() => { setEditingAsset(null); setShowForm(true); }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
+          >
+            <Plus className="w-4 h-4" /> Novo Ativo
+          </button>
+        )}
+      </div>
+
+      {/* Summary cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+        <StatCard icon={Cpu} label="Total de Ativos" value={stats.total} color="bg-primary/10 text-primary" />
+        <StatCard icon={CheckCircle2} label="Ativos Online" value={stats.online} color="bg-green-100 text-green-700" />
+        <StatCard icon={Bot} label="Registrados pelo Agente" value={stats.agentRegistered} color="bg-blue-100 text-blue-700" />
+        <StatCard icon={AlertTriangle} label="Alertas de Garantia" value={stats.warrantyAlerts} color="bg-amber-100 text-amber-700" />
+      </div>
+
+      {/* Filters */}
+      <div className="bg-white rounded-xl border border-border p-4 mb-4">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Filter className="w-4 h-4 text-foreground/40 shrink-0" />
+          <div className="relative flex-1 min-w-[180px]">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/30" />
+            <input
+              value={filters.search}
+              onChange={e => { setFilters(prev => ({ ...prev, search: e.target.value })); setCurrentPage(0); }}
+              placeholder="Buscar por hostname, IP, SO..."
+              className="w-full pl-8 pr-3 py-1.5 text-sm rounded-md border border-input bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+            />
+          </div>
+          <select
+            value={filters.client_id}
+            onChange={e => { setFilters(prev => ({ ...prev, client_id: e.target.value })); setCurrentPage(0); }}
+            className="text-sm rounded-md border border-input bg-background px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+          >
+            <option value="">Todas as empresas</option>
+            {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <select
+            value={filters.asset_type}
+            onChange={e => { setFilters(prev => ({ ...prev, asset_type: e.target.value })); setCurrentPage(0); }}
+            className="text-sm rounded-md border border-input bg-background px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+          >
+            <option value="">Todos os tipos</option>
+            {ASSET_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+          <select
+            value={filters.status}
+            onChange={e => { setFilters(prev => ({ ...prev, status: e.target.value })); setCurrentPage(0); }}
+            className="text-sm rounded-md border border-input bg-background px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+          >
+            <option value="">Todos os status</option>
+            <option value="online">Online</option>
+            <option value="offline">Offline</option>
+            <option value="warning">Atenção</option>
+          </select>
+          {isAdmin && (
+            <button
+              onClick={() => handleGenerateAgent(filters.client_id, selectedClient?.name)}
+              disabled={generatingAgent}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-foreground text-white text-sm font-semibold hover:bg-foreground/90 transition-colors disabled:opacity-50"
+              title={selectedClient ? `Gerar agente para ${selectedClient.name}` : "Selecione uma empresa primeiro"}
+            >
+              {generatingAgent ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              Gerar Agente
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="bg-white rounded-xl border border-border overflow-hidden">
+        {loading ? (
+          <div className="text-center py-12 text-sm text-foreground/50">
+            <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-foreground/30" />
+            Carregando ativos...
+          </div>
+        ) : pagedAssets.length === 0 ? (
+          <div className="text-center py-12">
+            <Cpu className="w-10 h-10 text-foreground/20 mx-auto mb-2" />
+            <p className="text-sm text-foreground/50">Nenhum ativo encontrado.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border bg-secondary/30">
+                  <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5">Tipo</th>
+                  <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5">Hostname</th>
+                  <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden md:table-cell">Empresa</th>
+                  <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden lg:table-cell">Sistema</th>
+                  <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden lg:table-cell">IP Local</th>
+                  <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5">Status</th>
+                  <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden md:table-cell">Atualizado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pagedAssets.map(asset => {
+                  const TypeIcon = TYPE_ICONS[asset.asset_type] || Box;
+                  const client = clientMap[asset.client_id];
+                  return (
+                    <tr
+                      key={asset.id}
+                      onClick={() => setSelectedAsset(asset)}
+                      className="border-b border-border last:border-0 hover:bg-secondary/30 cursor-pointer transition-colors"
+                    >
+                      <td className="px-4 py-3">
+                        <div className="w-8 h-8 rounded-lg bg-secondary/50 flex items-center justify-center">
+                          <TypeIcon className="w-4 h-4 text-foreground/60" />
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-foreground">{asset.hostname}</span>
+                          {asset.registered_by_agent && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium shrink-0">Agente</span>
+                          )}
+                        </div>
+                        <span className="text-xs text-foreground/40 md:hidden">{client?.name || "—"}</span>
+                      </td>
+                      <td className="px-4 py-3 hidden md:table-cell text-foreground/70">{client?.name || "—"}</td>
+                      <td className="px-4 py-3 hidden lg:table-cell text-foreground/70">{asset.operating_system || "—"}</td>
+                      <td className="px-4 py-3 hidden lg:table-cell font-mono-tech text-xs text-foreground/70">{asset.ip_local || "—"}</td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-flex items-center gap-1.5 text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_CONFIG[asset.status]?.className}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${STATUS_CONFIG[asset.status]?.dot}`} />
+                          {STATUS_CONFIG[asset.status]?.label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 hidden md:table-cell text-xs text-foreground/50">{formatDateTime(asset.updated_date)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-center gap-2 p-3 border-t border-border">
+            <button
+              onClick={() => setCurrentPage(Math.max(0, clampedPage - 1))}
+              disabled={clampedPage === 0}
+              className="p-1.5 rounded-md border border-border hover:border-primary hover:text-primary transition-colors disabled:opacity-30"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <span className="text-sm text-foreground/60 px-2">{clampedPage + 1} / {totalPages}</span>
+            <button
+              onClick={() => setCurrentPage(Math.min(totalPages - 1, clampedPage + 1))}
+              disabled={clampedPage === totalPages - 1}
+              className="p-1.5 rounded-md border border-border hover:border-primary hover:text-primary transition-colors disabled:opacity-30"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Modals */}
+      {showForm && (
+        <AssetForm
+          asset={editingAsset}
+          clients={clients}
+          onClose={() => { setShowForm(false); setEditingAsset(null); }}
+          onSave={() => { setShowForm(false); setEditingAsset(null); loadAll(); }}
+        />
+      )}
+
+      {showMaintenance && selectedAsset && (
+        <AssetMaintenanceForm
+          asset={selectedAsset}
+          onClose={() => setShowMaintenance(false)}
+          onSave={() => { setShowMaintenance(false); }}
+        />
+      )}
+
+      {selectedAsset && !showForm && !showMaintenance && (
+        <AssetDetailPanel
+          asset={selectedAsset}
+          client={clientMap[selectedAsset.client_id]}
+          isAdmin={isAdmin}
+          generatingAgent={generatingAgent}
+          onEdit={() => { setEditingAsset(selectedAsset); setSelectedAsset(null); setShowForm(true); }}
+          onAddMaintenance={() => setShowMaintenance(true)}
+          onGenerateAgent={() => handleGenerateAgent(selectedAsset.client_id, clientMap[selectedAsset.client_id]?.name)}
+          onClose={() => setSelectedAsset(null)}
+        />
+      )}
+    </div>
+  );
+}

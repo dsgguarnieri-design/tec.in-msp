@@ -18,6 +18,7 @@ const Artigos = lazy(() => import('./pages/Artigos'));
 const ArtigoDetalhe = lazy(() => import('./pages/ArtigoDetalhe'));
 const IntranetLayout = lazy(() => import('./components/tecin/IntranetLayout'));
 const IntranetDashboard = lazy(() => import('./pages/intranet/IntranetDashboard'));
+const Ativos = lazy(() => import('./pages/intranet/Ativos'));
 const ClientDetail = lazy(() => import('./pages/intranet/ClientDetail'));
 const ShareManager = lazy(() => import('./pages/intranet/ShareManager'));
 const UserManagement = lazy(() => import('./pages/intranet/UserManagement'));
@@ -78,6 +79,7 @@ const AuthenticatedApp = () => {
       <Route path="/artigos/:slug" element={<ArtigoDetalhe />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
         <Route element={<MobileLayout />}>
+          <Route path="/m/ativos" element={<Ativos />} />
           <Route path="/m" element={<MobileDashboard />} />
           <Route path="/m/clientes/:id" element={<MobileClientDetail />} />
           <Route path="/m/fila" element={<MobileServiceQueue />} />
@@ -87,6 +89,7 @@ const AuthenticatedApp = () => {
         </Route>
         <Route element={<IntranetLayout />}>
           <Route path="/intranet" element={<IntranetDashboard />} />
+          <Route path="/intranet/ativos" element={<Ativos />} />
           <Route path="/intranet/clientes/:id" element={<ClientDetail />} />
           <Route path="/intranet/compartilhar" element={<ShareManager />} />
           <Route path="/intranet/usuarios" element={<UserManagement />} />

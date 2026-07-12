@@ -1,0 +1,129 @@
+{
+  "name": "Asset",
+  "type": "object",
+  "properties": {
+    "hostname": {
+      "type": "string",
+      "description": "Nome do host do ativo"
+    },
+    "client_id": {
+      "type": "string",
+      "description": "ID da empresa (Client) vinculada ao ativo"
+    },
+    "asset_type": {
+      "type": "string",
+      "enum": [
+        "Servidor",
+        "Workstation",
+        "Notebook",
+        "Switch",
+        "Roteador",
+        "Firewall",
+        "NAS",
+        "Impressora",
+        "Outro"
+      ],
+      "default": "Workstation",
+      "description": "Tipo do ativo"
+    },
+    "operating_system": {
+      "type": "string",
+      "description": "Sistema operacional"
+    },
+    "ip_local": {
+      "type": "string",
+      "description": "Endere\u00e7o IP local"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "online",
+        "offline",
+        "warning"
+      ],
+      "default": "offline",
+      "description": "Status do ativo"
+    },
+    "registered_by_agent": {
+      "type": "boolean",
+      "default": false,
+      "description": "Se foi registrado automaticamente pelo agente"
+    },
+    "manufacturer": {
+      "type": "string",
+      "description": "Fabricante"
+    },
+    "model": {
+      "type": "string",
+      "description": "Modelo"
+    },
+    "serial_number": {
+      "type": "string",
+      "description": "N\u00famero de s\u00e9rie"
+    },
+    "cpu": {
+      "type": "string",
+      "description": "Processador"
+    },
+    "ram": {
+      "type": "string",
+      "description": "Mem\u00f3ria RAM"
+    },
+    "disk": {
+      "type": "string",
+      "description": "Armazenamento"
+    },
+    "location": {
+      "type": "string",
+      "description": "Localiza\u00e7\u00e3o f\u00edsica"
+    },
+    "warranty_expiration": {
+      "type": "string",
+      "format": "date",
+      "description": "Data de expira\u00e7\u00e3o da garantia"
+    },
+    "agent_version": {
+      "type": "string",
+      "description": "Vers\u00e3o do agente instalado"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Observa\u00e7\u00f5es"
+    }
+  },
+  "required": [
+    "hostname",
+    "client_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gestor"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

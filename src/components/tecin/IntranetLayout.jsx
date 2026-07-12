@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
 import { isMobileDevice } from "@/utils/isMobile";
-import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell } from "lucide-react";
+import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu } from "lucide-react";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
 
@@ -75,6 +75,10 @@ export default function IntranetLayout() {
                 <span className="hidden sm:inline">Assistente</span>
               </Link>
             )}
+            <Link to="/intranet/ativos" className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">
+              <Cpu className="w-4 h-4" />
+              <span className="hidden sm:inline">Ativos</span>
+            </Link>
             {isAdmin && (
               <>
                 <button

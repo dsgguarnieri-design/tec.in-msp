@@ -3,7 +3,7 @@ import { Outlet, Link, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
-import { LogOut, ExternalLink, Home, ListOrdered, Bot, Menu, X, Share2, Users, Clock, User, Bell } from "lucide-react";
+import { LogOut, ExternalLink, Home, ListOrdered, Bot, Menu, X, Share2, Users, Clock, User, Bell, Cpu } from "lucide-react";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
 
@@ -128,6 +128,10 @@ export default function MobileLayout() {
                   <span className="text-sm text-foreground">Assistente</span>
                 </Link>
               )}
+              <Link to="/m/ativos" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
+                <Cpu className="w-4 h-4 text-foreground/60" />
+                <span className="text-sm text-foreground">Ativos</span>
+              </Link>
               {isAdmin && (
                 <Link to="/m/compartilhar" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <Share2 className="w-4 h-4 text-foreground/60" />

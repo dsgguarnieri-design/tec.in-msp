@@ -1,0 +1,226 @@
+import React, { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
+import { toast } from "@/components/ui/use-toast";
+import { formatDateTime } from "@/utils/formatDate";
+import { X, Loader2, Wrench, Pencil, Download, Cpu, HardDrive, MemoryStick, MapPin, Calendar, Tag, Network, Monitor, Server, Laptop, Shield, Printer, Wifi, Box, Clock, CheckCircle2, AlertCircle, Plus } from "lucide-react";
+
+const TYPE_ICONS = {
+  "Servidor": Server,
+  "Workstation": Monitor,
+  "Notebook": Laptop,
+  "Switch": Network,
+  "Roteador": Wifi,
+  "Firewall": Shield,
+  "NAS": HardDrive,
+  "Impressora": Printer,
+  "Outro": Box,
+};
+
+const STATUS_CONFIG = {
+  online: { label: "Online", className: "bg-green-100 text-green-700" },
+  offline: { label: "Offline", className: "bg-slate-100 text-slate-600" },
+  warning: { label: "Atenção", className: "bg-amber-100 text-amber-700" },
+};
+
+const MAINT_STATUS_CONFIG = {
+  scheduled: { label: "Agendada", className: "bg-blue-100 text-blue-700", icon: Clock },
+  in_progress: { label: "Em andamento", className: "bg-amber-100 text-amber-700", icon: Loader2 },
+  completed: { label: "Concluída", className: "bg-green-100 text-green-700", icon: CheckCircle2 },
+};
+
+function isWarrantyExpiring(warrantyStr) {
+  if (!warrantyStr) return null;
+  const expiry = new Date(warrantyStr + "T00:00:00Z");
+  if (isNaN(expiry.getTime())) return null;
+  const now = new Date();
+  const diffDays = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  if (diffDays < 0) return "expired";
+  if (diffDays <= 30) return "expiring";
+  return "ok";
+}
+
+export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAddMaintenance, onGenerateAgent, generatingAgent, onClose }) {
+  const [maintenances, setMaintenances] = useState([]);
+  const [loadingMaint, setLoadingMaint] = useState(true);
+
+  useEffect(() => {
+    const loadMaintenances = async () => {
+      try {
+        const list = await base44.entities.AssetMaintenance.filter(
+          { asset_id: asset.id },
+          "-performed_date",
+          200
+        );
+        setMaintenances(list);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setLoadingMaint(false);
+      }
+    };
+    loadMaintenances();
+    const unsub = base44.entities.AssetMaintenance.subscribe(() => loadMaintenances());
+    return unsub;
+  }, [asset.id]);
+
+  const TypeIcon = TYPE_ICONS[asset.asset_type] || Box;
+  const warrantyStatus = isWarrantyExpiring(asset.warranty_expiration);
+
+  const DetailRow = ({ icon: Icon, label, value }) => (
+    <div className="flex items-center gap-2.5 py-1.5">
+      <Icon className="w-4 h-4 text-foreground/40 shrink-0" />
+      <span className="text-xs text-foreground/50 w-32 shrink-0">{label}</span>
+      <span className="text-sm text-foreground font-medium truncate">{value || "—"}</span>
+    </div>
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-foreground/40 backdrop-blur-sm" onClick={onClose}>
+      <div className="w-full max-w-lg bg-white h-full overflow-y-auto shadow-2xl flex flex-col" onClick={e => e.stopPropagation()}>
+        {/* Header */}
+        <div className="sticky top-0 z-10 bg-white border-b border-border p-5 shrink-0">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                <TypeIcon className="w-5 h-5 text-primary" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-lg font-heading font-bold text-foreground truncate">{asset.hostname}</h3>
+                <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_CONFIG[asset.status]?.className}`}>
+                    {STATUS_CONFIG[asset.status]?.label}
+                  </span>
+                  <span className="text-xs text-foreground/50">{asset.asset_type}</span>
+                  {asset.registered_by_agent && (
+                    <span className="text-xs px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">Agente</span>
+                  )}
+                </div>
+              </div>
+            </div>
+            <button onClick={onClose} className="p-2 rounded-md hover:bg-secondary transition-colors shrink-0">
+              <X className="w-5 h-5 text-foreground/50" />
+            </button>
+          </div>
+        </div>
+
+        {/* Content */}
+        <div className="flex-1 p-5 space-y-6">
+          {/* Details */}
+          <div>
+            <h4 className="text-xs font-heading font-bold text-foreground/60 uppercase tracking-wider mb-3">Informações</h4>
+            <div className="rounded-lg border border-border divide-y divide-border">
+              <div className="px-3 py-1">
+                <DetailRow icon={Tag} label="Empresa" value={client?.name} />
+                <DetailRow icon={Monitor} label="Sistema" value={asset.operating_system} />
+                <DetailRow icon={Network} label="IP Local" value={asset.ip_local} />
+              </div>
+              <div className="px-3 py-1">
+                <DetailRow icon={Cpu} label="Processador" value={asset.cpu} />
+                <DetailRow icon={MemoryStick} label="Memória RAM" value={asset.ram} />
+                <DetailRow icon={HardDrive} label="Armazenamento" value={asset.disk} />
+              </div>
+              <div className="px-3 py-1">
+                <DetailRow icon={Tag} label="Fabricante" value={asset.manufacturer} />
+                <DetailRow icon={Tag} label="Modelo" value={asset.model} />
+                <DetailRow icon={Tag} label="N° de Série" value={asset.serial_number} />
+                <DetailRow icon={MapPin} label="Localização" value={asset.location} />
+                <DetailRow icon={Calendar} label="Garantia" value={asset.warranty_expiration ? new Date(asset.warranty_expiration + "T00:00:00Z").toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—"} />
+              </div>
+            </div>
+            {warrantyStatus === "expired" && (
+              <div className="flex items-center gap-1.5 mt-2 text-xs text-destructive font-semibold">
+                <AlertCircle className="w-3.5 h-3.5" /> Garantia expirada
+              </div>
+            )}
+            {warrantyStatus === "expiring" && (
+              <div className="flex items-center gap-1.5 mt-2 text-xs text-amber-600 font-semibold">
+                <AlertCircle className="w-3.5 h-3.5" /> Garantia expira em até 30 dias
+              </div>
+            )}
+            {asset.agent_version && (
+              <div className="mt-2">
+                <DetailRow icon={Cpu} label="Versão Agente" value={asset.agent_version} />
+              </div>
+            )}
+            {asset.notes && (
+              <div className="mt-3 p-3 rounded-lg bg-secondary/30 border border-border">
+                <p className="text-xs text-foreground/50 mb-1">Observações</p>
+                <p className="text-sm text-foreground whitespace-pre-wrap">{asset.notes}</p>
+              </div>
+            )}
+          </div>
+
+          {/* Maintenance History */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h4 className="text-xs font-heading font-bold text-foreground/60 uppercase tracking-wider">Histórico de Manutenções</h4>
+              {isAdmin && (
+                <button
+                  onClick={onAddMaintenance}
+                  className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary font-medium transition-colors"
+                >
+                  <Plus className="w-3 h-3" /> Registrar
+                </button>
+              )}
+            </div>
+            {loadingMaint ? (
+              <div className="text-center py-4 text-sm text-foreground/40">
+                <Loader2 className="w-4 h-4 animate-spin mx-auto mb-1" />
+              </div>
+            ) : maintenances.length === 0 ? (
+              <p className="text-sm text-foreground/40 text-center py-4">Nenhuma manutenção registrada.</p>
+            ) : (
+              <div className="space-y-2">
+                {maintenances.map(m => {
+                  const MaintIcon = MAINT_STATUS_CONFIG[m.status]?.icon || Clock;
+                  return (
+                    <div key={m.id} className="rounded-lg border border-border p-3">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Wrench className="w-3.5 h-3.5 text-foreground/40 shrink-0" />
+                          <span className="text-sm font-medium text-foreground truncate">{m.maintenance_type}</span>
+                        </div>
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium shrink-0 ${MAINT_STATUS_CONFIG[m.status]?.className}`}>
+                          {MAINT_STATUS_CONFIG[m.status]?.label}
+                        </span>
+                      </div>
+                      <p className="text-sm text-foreground/70 mb-1">{m.description}</p>
+                      <div className="flex items-center gap-3 text-xs text-foreground/40">
+                        {m.performed_date && (
+                          <span>{new Date(m.performed_date + "T00:00:00Z").toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</span>
+                        )}
+                        {m.technician && <span>· {m.technician}</span>}
+                        {m.cost != null && <span>· R$ {Number(m.cost).toFixed(2)}</span>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Footer actions (admin) */}
+        {isAdmin && (
+          <div className="sticky bottom-0 bg-white border-t border-border p-4 flex gap-2 shrink-0">
+            <button
+              onClick={onEdit}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm text-foreground/70 hover:border-primary hover:text-primary font-medium transition-colors"
+            >
+              <Pencil className="w-4 h-4" /> Editar
+            </button>
+            <button
+              onClick={onGenerateAgent}
+              disabled={generatingAgent}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
+            >
+              {generatingAgent ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              Gerar Agente
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
