@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
 
     const apiUrl = 'https://app.base44.com/api/agents/6a4d89288dd55d4cb8d5d419/functions/registerAssetFromAgent';
 
-    const script = buildInstallerScript(client_id, clientName, clientCompany, apiUrl);
+    const script = buildBatInstaller(client_id, clientName, clientCompany, apiUrl);
 
     return Response.json({ success: true, script });
   } catch (error) {
@@ -35,22 +35,36 @@ Deno.serve(async (req) => {
   }
 });
 
-function buildInstallerScript(clientId, clientName, clientCompany, apiUrl) {
-  // PowerShell script built as an array of lines to avoid backtick/template-literal conflicts
-  const lines = [
+function buildBatInstaller(clientId, clientName, clientCompany, apiUrl) {
+  // .bat header: extracts embedded PS1 to temp (no Mark-of-the-Web), unblocks, runs with bypass
+  const batHeader = [
+    '@echo off',
+    'chcp 65001 >nul',
+    ':: ============================================================',
+    ':: TEC.IN MSP - Agente de Inventario (Instalador .BAT)',
+    ':: Empresa: ' + clientName + ' (' + clientCompany + ')',
+    ':: ============================================================',
+    ':: Este arquivo .bat extrai e executa o agente PowerShell embutido.',
+    ':: Remove o bloqueio do Windows (Mark of the Web) automaticamente.',
+    '::',
+    ':: Se o Windows exibir "O Windows protegeu o seu PC":',
+    '::   1. Clique em "Mais informacoes"',
+    '::   2. Clique em "Executar mesmo assim"',
+    ':: ============================================================',
+    '',
+    'powershell -ExecutionPolicy Bypass -NoProfile -Command "$f=$env:TEMP+\'\\\\tecin_agent.ps1\'; $c=Get-Content -Raw \'%~f0\'; $m=$c -split \'___PS1START___\'; if($m.Length -gt 1){ Set-Content -Path $f -Value $m[1] -Encoding UTF8; Unblock-File -LiteralPath $f -ErrorAction SilentlyContinue; & $f; Remove-Item $f -Force -ErrorAction SilentlyContinue }"',
+    'pause',
+    'exit /b',
+    '___PS1START___',
+    '',
+  ].join('\n');
+
+  // PowerShell script (same as before, runs from temp file so no MOTW block)
+  const ps1Lines = [
     '# ============================================================',
-    '# TEC.IN MSP - Agente de Inventario (Instalador)',
+    '# TEC.IN MSP - Agente de Inventario',
     '# Empresa: ' + clientName + ' (' + clientCompany + ')',
     '# Client ID: ' + clientId,
-    '# ============================================================',
-    '# Este script:',
-    '#   1. Coleta informacoes de hardware/software do equipamento',
-    '#   2. Envia o inventario para a TEC.IN MSP automaticamente',
-    '#   3. Instala uma tarefa agendada que roda em segundo plano a cada 6 horas',
-    '#',
-    '# Como executar:',
-    '#   Botao direito > Executar com PowerShell',
-    '#   (ou: powershell -ExecutionPolicy Bypass -File "este_arquivo.ps1")',
     '# ============================================================',
     '',
     '# --- Auto-elevacao para Administrador ---',
@@ -65,7 +79,6 @@ function buildInstallerScript(clientId, clientName, clientCompany, apiUrl) {
     'Write-Host ""',
     'Write-Host "========================================" -ForegroundColor Cyan',
     'Write-Host " TEC.IN MSP - Agente de Inventario" -ForegroundColor Cyan',
-    'Write-Host " Instalador" -ForegroundColor Cyan',
     'Write-Host "========================================" -ForegroundColor Cyan',
     'Write-Host " Empresa: ' + clientName + '" -ForegroundColor White',
     'Write-Host ""',
@@ -75,10 +88,8 @@ function buildInstallerScript(clientId, clientName, clientCompany, apiUrl) {
     '# ============================================================',
     'function Collect-Inventory {',
     '    $hostname = $env:COMPUTERNAME',
-    '',
     '    $osInfo = Get-CimInstance Win32_OperatingSystem',
     '    $operatingSystem = ($osInfo.Caption + " " + $osInfo.Version).Trim()',
-    '',
     '    $osCaption = $osInfo.Caption',
     '    $isServer = $osCaption -match "Server"',
     '    $battery = Get-CimInstance Win32_Battery',
@@ -90,30 +101,23 @@ function buildInstallerScript(clientId, clientName, clientCompany, apiUrl) {
     '    } else {',
     '        $assetType = "Workstation"',
     '    }',
-    '',
     '    $networkAdapters = Get-NetIPConfiguration | Where-Object { $null -ne $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq "Up" }',
     '    $ipLocal = ($networkAdapters | Select-Object -First 1).IPv4Address.IPAddress',
     '    if (-not $ipLocal) {',
     '        $ipLocal = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.PrefixOrigin -eq "Dhcp" -or $_.PrefixOrigin -eq "Manual" } | Select-Object -First 1).IPAddress',
     '    }',
-    '',
     '    $cs = Get-CimInstance Win32_ComputerSystem',
     '    $manufacturer = $cs.Manufacturer',
     '    $model = $cs.Model',
-    '',
     '    $bios = Get-CimInstance Win32_BIOS',
     '    $serialNumber = $bios.SerialNumber',
-    '',
     '    $cpuInfo = Get-CimInstance Win32_Processor',
     '    $cpu = ($cpuInfo | Select-Object -First 1).Name',
-    '',
     '    $totalRAM = [math]::Round($cs.TotalPhysicalMemory / 1GB, 0)',
     '    $ram = "$totalRAM GB"',
-    '',
     '    $disks = Get-CimInstance Win32_DiskDrive',
     '    $diskSizes = $disks | ForEach-Object { [math]::Round($_.Size / 1GB, 0).ToString() + "GB" }',
     '    $disk = ($diskSizes -join " + ")',
-    '',
     '    return @{',
     '        client_id         = "' + clientId + '"',
     '        hostname          = $hostname',
@@ -185,43 +189,11 @@ function buildInstallerScript(clientId, clientName, clientCompany, apiUrl) {
     '$agentScriptPath = Join-Path $installDir "agente-tecin.ps1"',
     'Copy-Item -Path $PSCommandPath -Destination $agentScriptPath -Force',
     '',
-    '# Criar script de coleta silenciosa',
-    '$collectorLines = @(',
-    '    "$ErrorActionPreference = \'SilentlyContinue\'"',
-    '    "$hostname = $env:COMPUTERNAME"',
-    '    "$osInfo = Get-CimInstance Win32_OperatingSystem"',
-    '    "$operatingSystem = ($osInfo.Caption + \' \' + $osInfo.Version).Trim()"',
-    '    "$isServer = $osInfo.Caption -match \'Server\'"',
-    '    "$battery = Get-CimInstance Win32_Battery"',
-    '    "$isNotebook = $null -ne $battery"',
-    '    "if ($isServer) { $assetType = \'Servidor\' } elseif ($isNotebook) { $assetType = \'Notebook\' } else { $assetType = \'Workstation\' }"',
-    '    "$netAdapters = Get-NetIPConfiguration | Where-Object { $null -ne $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq \'Up\' }"',
-    '    "$ipLocal = ($netAdapters | Select-Object -First 1).IPv4Address.IPAddress"',
-    '    "if (-not $ipLocal) { $ipLocal = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.PrefixOrigin -eq \'Dhcp\' -or $_.PrefixOrigin -eq \'Manual\' } | Select-Object -First 1).IPAddress }"',
-    '    "$cs = Get-CimInstance Win32_ComputerSystem"',
-    '    "$manufacturer = $cs.Manufacturer"',
-    '    "$model = $cs.Model"',
-    '    "$bios = Get-CimInstance Win32_BIOS"',
-    '    "$serialNumber = $bios.SerialNumber"',
-    '    "$cpuInfo = Get-CimInstance Win32_Processor"',
-    '    "$cpu = ($cpuInfo | Select-Object -First 1).Name"',
-    '    "$totalRAM = [math]::Round($cs.TotalPhysicalMemory / 1GB, 0)"',
-    '    "$ram = \'$totalRAM GB\'"',
-    '    "$disks = Get-CimInstance Win32_DiskDrive"',
-    '    "$diskSizes = $disks | ForEach-Object { [math]::Round($_.Size / 1GB, 0).ToString() + \'GB\' }"',
-    '    "$disk = ($diskSizes -join \' + \')"',
-    '    "$asset = @{ client_id=\'' + clientId + '\'; hostname=$hostname; asset_type=$assetType; operating_system=$operatingSystem; ip_local=$ipLocal; manufacturer=$manufacturer; model=$model; serial_number=$serialNumber; cpu=$cpu; ram=$ram; disk=$disk; agent_version=\'2.0.0\'; collected_at=(Get-Date).ToString(\'yyyy-MM-ddTHH:mm:ssZ\') }"',
-    '    "$json = $asset | ConvertTo-Json -Depth 3"',
-    '    "try { Invoke-RestMethod -Uri \'' + apiUrl + '\' -Method POST -ContentType \'application/json\' -Body $json -TimeoutSec 30 | Out-Null } catch {}"',
-    ')',
-    '$collectorPath = Join-Path $installDir "coleta-tecin.ps1"',
-    '$collectorLines | Out-File -FilePath $collectorPath -Encoding UTF8',
-    '',
     '# Remover tarefa existente e criar nova',
     '$taskName = "TECIN_MSP_Agente_Inventario"',
     'Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue',
     '',
-    '$action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -WindowStyle Hidden -File $collectorPath"',
+    '$action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -WindowStyle Hidden -File $agentScriptPath"',
     '$trigger1 = New-ScheduledTaskTrigger -AtLogOn',
     '$trigger2 = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Hours 6) -RepetitionDuration (New-TimeSpan -Days 3650)',
     '$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 10)',
@@ -243,9 +215,7 @@ function buildInstallerScript(clientId, clientName, clientCompany, apiUrl) {
     'Write-Host "   Unregister-ScheduledTask -TaskName \'TECIN_MSP_Agente_Inventario\' -Confirm:$false" -ForegroundColor DarkGray',
     'Write-Host "   Remove-Item \'C:\\Program Files\\TECIN-MSP\' -Recurse -Force" -ForegroundColor DarkGray',
     'Write-Host ""',
-    'Write-Host " Pressione qualquer tecla para fechar..." -ForegroundColor DarkGray',
-    '$null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")',
   ];
 
-  return lines.join('\n');
+  return batHeader + ps1Lines.join('\n');
 }

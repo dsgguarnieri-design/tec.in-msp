@@ -127,16 +127,16 @@ export default function Ativos() {
       const script = res.data?.script;
       if (!script) throw new Error("Script vazio recebido do endpoint.");
 
-      const blob = new Blob([script], { type: "text/plain" });
+      const blob = new Blob([script], { type: "application/octet-stream" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `agente-tecin-${(clientName || "cliente").replace(/\s+/g, "-").toLowerCase()}.ps1`;
+      a.download = `agente-tecin-${(clientName || "cliente").replace(/\s+/g, "-").toLowerCase()}.bat`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      toast({ title: "Agente gerado", description: "O script PowerShell foi baixado." });
+      toast({ title: "Agente gerado!", description: "Baixou o .bat. Se o Windows bloquear: 'Mais informações' > 'Executar mesmo assim'." });
     } catch (err) {
       toast({ title: "Erro ao gerar agente", description: err.message || "Tente novamente.", variant: "destructive" });
     } finally {
