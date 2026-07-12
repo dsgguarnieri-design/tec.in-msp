@@ -97,28 +97,22 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "description": "Nome da interface"
+            "type": "string"
           },
           "description": {
-            "type": "string",
-            "description": "Descri\u00e7\u00e3o da placa"
+            "type": "string"
           },
           "ip_address": {
-            "type": "string",
-            "description": "Endere\u00e7o IPv4"
+            "type": "string"
           },
           "mac_address": {
-            "type": "string",
-            "description": "Endere\u00e7o MAC"
+            "type": "string"
           },
           "status": {
-            "type": "string",
-            "description": "Status do adaptador"
+            "type": "string"
           },
           "link_speed": {
-            "type": "string",
-            "description": "Velocidade do link"
+            "type": "string"
           }
         }
       }
@@ -130,20 +124,16 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "description": "Nome do programa"
+            "type": "string"
           },
           "version": {
-            "type": "string",
-            "description": "Vers\u00e3o"
+            "type": "string"
           },
           "publisher": {
-            "type": "string",
-            "description": "Editor/Fabricante"
+            "type": "string"
           },
           "install_date": {
-            "type": "string",
-            "description": "Data de instala\u00e7\u00e3o"
+            "type": "string"
           }
         }
       }
@@ -160,6 +150,11 @@
       "type": "boolean",
       "default": false,
       "description": "Sinaliza que o admin solicitou atualiza\u00e7\u00e3o imediata dos dados pelo agente"
+    },
+    "removal_requested": {
+      "type": "boolean",
+      "default": false,
+      "description": "Sinaliza que o admin solicitou a remo\u00e7\u00e3o do agente da m\u00e1quina"
     }
   },
   "required": [

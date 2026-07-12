@@ -27,8 +27,9 @@ Deno.serve(async (req) => {
 
     const apiUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/registerAssetFromAgent';
     const checkUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/checkRefreshRequest';
+    const confirmUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/confirmAgentRemoval';
 
-    const script = buildBatInstaller(client_id, clientName, clientCompany, apiUrl, checkUrl);
+    const script = buildBatInstaller(client_id, clientName, clientCompany, apiUrl, checkUrl, confirmUrl);
 
     return Response.json({ success: true, script });
   } catch (error) {
@@ -36,7 +37,7 @@ Deno.serve(async (req) => {
   }
 });
 
-function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl) {
+function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl, confirmUrl) {
   const batHeader = [
     '@echo off',
     'chcp 65001 >nul',
@@ -53,7 +54,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
 
   const ps1Lines = [
     '# ============================================================',
-    '# TEC.IN MSP - Agente de Inventario v2.2.0',
+    '# TEC.IN MSP - Agente de Inventario v2.3.0',
     '# Empresa: ' + clientName + ' (' + clientCompany + ')',
     '# Client ID: ' + clientId,
     '# ============================================================',
@@ -164,7 +165,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
     '        cpu                = $cpu',
     '        ram                = $ram',
     '        disk               = $disk',
-    '        agent_version      = "2.2.0"',
+    '        agent_version      = "2.3.0"',
     '        collected_at       = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssZ")',
     '    }',
     '}',
@@ -184,13 +185,21 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
     '}',
     '',
     '# ============================================================',
-    '# MODO: Verificacao de atualizacao solicitada (-CheckRefresh)',
+    '# MODO: Verificacao de atualizacao/remocao (-CheckRefresh)',
     '# Executado a cada 10 minutos pela tarefa agendada leve',
     '# ============================================================',
     'if ($CheckRefresh) {',
     '    $checkBody = @{ hostname = $env:COMPUTERNAME; client_id = "' + clientId + '" } | ConvertTo-Json',
     '    try {',
     '        $response = Invoke-RestMethod -Uri "' + checkUrl + '" -Method POST -ContentType "application/json" -Body $checkBody -TimeoutSec 15',
+    '        if ($response.removal -eq $true) {',
+    '            $removeBody = @{ hostname = $env:COMPUTERNAME; client_id = "' + clientId + '" } | ConvertTo-Json',
+    '            try { Invoke-RestMethod -Uri "' + confirmUrl + '" -Method POST -ContentType "application/json" -Body $removeBody -TimeoutSec 15 } catch { }',
+    '            Unregister-ScheduledTask -TaskName "TECIN_MSP_Agente_Inventario" -Confirm:$false -ErrorAction SilentlyContinue',
+    '            Unregister-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -Confirm:$false -ErrorAction SilentlyContinue',
+    "            Start-Process cmd.exe -ArgumentList '/c timeout /t 3 & rmdir /s /q \"C:\\Program Files\\TECIN-MSP\"' -WindowStyle Hidden",
+    '            exit',
+    '        }',
     '        if ($response.refresh -eq $true) {',
     '            $asset = Collect-Inventory',
     '            Send-Inventory -AssetData $asset | Out-Null',
