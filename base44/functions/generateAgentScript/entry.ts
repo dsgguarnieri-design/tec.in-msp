@@ -21,12 +21,13 @@ Deno.serve(async (req) => {
       return Response.json({ success: false, error: 'client_id é obrigatório' }, { status: 200 });
     }
 
-    // Buscar dados do cliente para embeddar no script
     const client = await base44.entities.Client.get(client_id).catch(() => null);
     const clientName = client?.name || 'Cliente';
     const clientCompany = client?.company || clientName;
 
-    const script = buildPowerShellScript(client_id, clientName, clientCompany);
+    const apiUrl = 'https://app.base44.com/api/agents/6a4d89288dd55d4cb8d5d419/functions/registerAssetFromAgent';
+
+    const script = buildInstallerScript(client_id, clientName, clientCompany, apiUrl);
 
     return Response.json({ success: true, script });
   } catch (error) {
@@ -34,125 +35,217 @@ Deno.serve(async (req) => {
   }
 });
 
-function buildPowerShellScript(clientId, clientName, clientCompany) {
-  return `# ============================================================
-# TEC.IN MSP - Agente de Inventario de Ativos
-# Empresa: ${clientName} (${clientCompany})
-# Client ID: ${clientId}
-# ============================================================
-# Este script coleta informacoes de hardware e software do equipamento
-# e salva um arquivo JSON na area de trabalho para envio a TEC.IN MSP.
-# Execute como Administrador para obter todas as informacoes.
-# ============================================================
+function buildInstallerScript(clientId, clientName, clientCompany, apiUrl) {
+  // PowerShell script built as an array of lines to avoid backtick/template-literal conflicts
+  const lines = [
+    '# ============================================================',
+    '# TEC.IN MSP - Agente de Inventario (Instalador)',
+    '# Empresa: ' + clientName + ' (' + clientCompany + ')',
+    '# Client ID: ' + clientId,
+    '# ============================================================',
+    '# Este script:',
+    '#   1. Coleta informacoes de hardware/software do equipamento',
+    '#   2. Envia o inventario para a TEC.IN MSP automaticamente',
+    '#   3. Instala uma tarefa agendada que roda em segundo plano a cada 6 horas',
+    '#',
+    '# Como executar:',
+    '#   Botao direito > Executar com PowerShell',
+    '#   (ou: powershell -ExecutionPolicy Bypass -File "este_arquivo.ps1")',
+    '# ============================================================',
+    '',
+    '# --- Auto-elevacao para Administrador ---',
+    'if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {',
+    '    Write-Host "Solicitando privilegios de administrador..." -ForegroundColor Yellow',
+    '    Start-Process powershell.exe "-ExecutionPolicy Bypass -File $PSCommandPath" -Verb RunAs',
+    '    exit',
+    '}',
+    '',
+    '$ErrorActionPreference = "SilentlyContinue"',
+    '',
+    'Write-Host ""',
+    'Write-Host "========================================" -ForegroundColor Cyan',
+    'Write-Host " TEC.IN MSP - Agente de Inventario" -ForegroundColor Cyan',
+    'Write-Host " Instalador" -ForegroundColor Cyan',
+    'Write-Host "========================================" -ForegroundColor Cyan',
+    'Write-Host " Empresa: ' + clientName + '" -ForegroundColor White',
+    'Write-Host ""',
+    '',
+    '# ============================================================',
+    '# FUNCAO: Coletar inventario',
+    '# ============================================================',
+    'function Collect-Inventory {',
+    '    $hostname = $env:COMPUTERNAME',
+    '',
+    '    $osInfo = Get-CimInstance Win32_OperatingSystem',
+    '    $operatingSystem = ($osInfo.Caption + " " + $osInfo.Version).Trim()',
+    '',
+    '    $osCaption = $osInfo.Caption',
+    '    $isServer = $osCaption -match "Server"',
+    '    $battery = Get-CimInstance Win32_Battery',
+    '    $isNotebook = $null -ne $battery',
+    '    if ($isServer) {',
+    '        $assetType = "Servidor"',
+    '    } elseif ($isNotebook) {',
+    '        $assetType = "Notebook"',
+    '    } else {',
+    '        $assetType = "Workstation"',
+    '    }',
+    '',
+    '    $networkAdapters = Get-NetIPConfiguration | Where-Object { $null -ne $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq "Up" }',
+    '    $ipLocal = ($networkAdapters | Select-Object -First 1).IPv4Address.IPAddress',
+    '    if (-not $ipLocal) {',
+    '        $ipLocal = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.PrefixOrigin -eq "Dhcp" -or $_.PrefixOrigin -eq "Manual" } | Select-Object -First 1).IPAddress',
+    '    }',
+    '',
+    '    $cs = Get-CimInstance Win32_ComputerSystem',
+    '    $manufacturer = $cs.Manufacturer',
+    '    $model = $cs.Model',
+    '',
+    '    $bios = Get-CimInstance Win32_BIOS',
+    '    $serialNumber = $bios.SerialNumber',
+    '',
+    '    $cpuInfo = Get-CimInstance Win32_Processor',
+    '    $cpu = ($cpuInfo | Select-Object -First 1).Name',
+    '',
+    '    $totalRAM = [math]::Round($cs.TotalPhysicalMemory / 1GB, 0)',
+    '    $ram = "$totalRAM GB"',
+    '',
+    '    $disks = Get-CimInstance Win32_DiskDrive',
+    '    $diskSizes = $disks | ForEach-Object { [math]::Round($_.Size / 1GB, 0).ToString() + "GB" }',
+    '    $disk = ($diskSizes -join " + ")',
+    '',
+    '    return @{',
+    '        client_id         = "' + clientId + '"',
+    '        hostname          = $hostname',
+    '        asset_type        = $assetType',
+    '        operating_system  = $operatingSystem',
+    '        ip_local          = $ipLocal',
+    '        manufacturer      = $manufacturer',
+    '        model             = $model',
+    '        serial_number     = $serialNumber',
+    '        cpu               = $cpu',
+    '        ram               = $ram',
+    '        disk              = $disk',
+    '        agent_version     = "2.0.0"',
+    '        collected_at      = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssZ")',
+    '    }',
+    '}',
+    '',
+    '# ============================================================',
+    '# FUNCAO: Enviar inventario para a API da TEC.IN MSP',
+    '# ============================================================',
+    'function Send-Inventory {',
+    '    param($AssetData)',
+    '    $json = $AssetData | ConvertTo-Json -Depth 3',
+    '    try {',
+    '        $response = Invoke-RestMethod -Uri "' + apiUrl + '" -Method POST -ContentType "application/json" -Body $json -TimeoutSec 30',
+    '        return $response',
+    '    } catch {',
+    '        Write-Host "Erro ao enviar dados: $_" -ForegroundColor Red',
+    '        return $null',
+    '    }',
+    '}',
+    '',
+    '# ============================================================',
+    '# PASSO 1: Coletar e enviar inventario agora',
+    '# ============================================================',
+    'Write-Host "[1/3] Coletando informacoes do equipamento..." -ForegroundColor Yellow',
+    '$asset = Collect-Inventory',
+    'Write-Host "   Hostname: $($asset.hostname)" -ForegroundColor White',
+    'Write-Host "   Tipo: $($asset.asset_type)" -ForegroundColor White',
+    'Write-Host "   SO: $($asset.operating_system)" -ForegroundColor White',
+    'Write-Host "   IP: $($asset.ip_local)" -ForegroundColor White',
+    'Write-Host "   CPU: $($asset.cpu)" -ForegroundColor White',
+    'Write-Host "   RAM: $($asset.ram)" -ForegroundColor White',
+    'Write-Host ""',
+    'Write-Host "[2/3] Enviando inventario para TEC.IN MSP..." -ForegroundColor Yellow',
+    '$result = Send-Inventory -AssetData $asset',
+    'if ($result -and $result.success) {',
+    '    Write-Host "   Inventario enviado com sucesso!" -ForegroundColor Green',
+    '    if ($result.asset_id) {',
+    '        Write-Host "   ID do ativo: $($result.asset_id)" -ForegroundColor Green',
+    '    }',
+    '} else {',
+    '    Write-Host "   Aviso: nao foi possivel enviar agora (o agente tentara novamente)." -ForegroundColor Yellow',
+    '    Write-Host "   Erro: $($result.error)" -ForegroundColor DarkGray',
+    '}',
+    '',
+    '# ============================================================',
+    '# PASSO 3: Instalar tarefa agendada para rodar em segundo plano',
+    '# ============================================================',
+    'Write-Host ""',
+    'Write-Host "[3/3] Instalando agente em segundo plano..." -ForegroundColor Yellow',
+    '',
+    '$installDir = "C:\\Program Files\\TECIN-MSP"',
+    'if (-not (Test-Path $installDir)) {',
+    '    New-Item -ItemType Directory -Path $installDir -Force | Out-Null',
+    '}',
+    '',
+    '# Copiar este script para o diretorio de instalacao',
+    '$agentScriptPath = Join-Path $installDir "agente-tecin.ps1"',
+    'Copy-Item -Path $PSCommandPath -Destination $agentScriptPath -Force',
+    '',
+    '# Criar script de coleta silenciosa',
+    '$collectorLines = @(',
+    '    "$ErrorActionPreference = \'SilentlyContinue\'"',
+    '    "$hostname = $env:COMPUTERNAME"',
+    '    "$osInfo = Get-CimInstance Win32_OperatingSystem"',
+    '    "$operatingSystem = ($osInfo.Caption + \' \' + $osInfo.Version).Trim()"',
+    '    "$isServer = $osInfo.Caption -match \'Server\'"',
+    '    "$battery = Get-CimInstance Win32_Battery"',
+    '    "$isNotebook = $null -ne $battery"',
+    '    "if ($isServer) { $assetType = \'Servidor\' } elseif ($isNotebook) { $assetType = \'Notebook\' } else { $assetType = \'Workstation\' }"',
+    '    "$netAdapters = Get-NetIPConfiguration | Where-Object { $null -ne $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq \'Up\' }"',
+    '    "$ipLocal = ($netAdapters | Select-Object -First 1).IPv4Address.IPAddress"',
+    '    "if (-not $ipLocal) { $ipLocal = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.PrefixOrigin -eq \'Dhcp\' -or $_.PrefixOrigin -eq \'Manual\' } | Select-Object -First 1).IPAddress }"',
+    '    "$cs = Get-CimInstance Win32_ComputerSystem"',
+    '    "$manufacturer = $cs.Manufacturer"',
+    '    "$model = $cs.Model"',
+    '    "$bios = Get-CimInstance Win32_BIOS"',
+    '    "$serialNumber = $bios.SerialNumber"',
+    '    "$cpuInfo = Get-CimInstance Win32_Processor"',
+    '    "$cpu = ($cpuInfo | Select-Object -First 1).Name"',
+    '    "$totalRAM = [math]::Round($cs.TotalPhysicalMemory / 1GB, 0)"',
+    '    "$ram = \'$totalRAM GB\'"',
+    '    "$disks = Get-CimInstance Win32_DiskDrive"',
+    '    "$diskSizes = $disks | ForEach-Object { [math]::Round($_.Size / 1GB, 0).ToString() + \'GB\' }"',
+    '    "$disk = ($diskSizes -join \' + \')"',
+    '    "$asset = @{ client_id=\'' + clientId + '\'; hostname=$hostname; asset_type=$assetType; operating_system=$operatingSystem; ip_local=$ipLocal; manufacturer=$manufacturer; model=$model; serial_number=$serialNumber; cpu=$cpu; ram=$ram; disk=$disk; agent_version=\'2.0.0\'; collected_at=(Get-Date).ToString(\'yyyy-MM-ddTHH:mm:ssZ\') }"',
+    '    "$json = $asset | ConvertTo-Json -Depth 3"',
+    '    "try { Invoke-RestMethod -Uri \'' + apiUrl + '\' -Method POST -ContentType \'application/json\' -Body $json -TimeoutSec 30 | Out-Null } catch {}"',
+    ')',
+    '$collectorPath = Join-Path $installDir "coleta-tecin.ps1"',
+    '$collectorLines | Out-File -FilePath $collectorPath -Encoding UTF8',
+    '',
+    '# Remover tarefa existente e criar nova',
+    '$taskName = "TECIN_MSP_Agente_Inventario"',
+    'Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue',
+    '',
+    '$action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -WindowStyle Hidden -File $collectorPath"',
+    '$trigger1 = New-ScheduledTaskTrigger -AtLogOn',
+    '$trigger2 = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Hours 6) -RepetitionDuration (New-TimeSpan -Days 3650)',
+    '$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 10)',
+    'Register-ScheduledTask -TaskName $taskName -Action $action -Trigger @($trigger1, $trigger2) -Settings $settings -Description "Agente de inventario TEC.IN MSP - coleta e envia dados a cada 6 horas" -Force | Out-Null',
+    '',
+    'Write-Host "   Agente instalado em: $installDir" -ForegroundColor Green',
+    'Write-Host "   Tarefa agendada: $taskName" -ForegroundColor Green',
+    'Write-Host "   Frequencia: a cada 6 horas + ao iniciar sessao" -ForegroundColor White',
+    'Write-Host ""',
+    'Write-Host "========================================" -ForegroundColor Cyan',
+    'Write-Host " Instalacao concluida!" -ForegroundColor Green',
+    'Write-Host "========================================" -ForegroundColor Cyan',
+    'Write-Host ""',
+    'Write-Host " O agente esta rodando em segundo plano." -ForegroundColor White',
+    'Write-Host " Os dados do equipamento apareceram automaticamente" -ForegroundColor White',
+    'Write-Host " no painel da TEC.IN MSP." -ForegroundColor White',
+    'Write-Host ""',
+    'Write-Host " Para desinstalar:" -ForegroundColor DarkGray',
+    'Write-Host "   Unregister-ScheduledTask -TaskName \'TECIN_MSP_Agente_Inventario\' -Confirm:$false" -ForegroundColor DarkGray',
+    'Write-Host "   Remove-Item \'C:\\Program Files\\TECIN-MSP\' -Recurse -Force" -ForegroundColor DarkGray',
+    'Write-Host ""',
+    'Write-Host " Pressione qualquer tecla para fechar..." -ForegroundColor DarkGray',
+    '$null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")',
+  ];
 
-$ErrorActionPreference = "SilentlyContinue"
-
-Write-Host ""
-Write-Host "========================================" -ForegroundColor Cyan
-Write-Host " TEC.IN MSP - Agente de Inventario" -ForegroundColor Cyan
-Write-Host "========================================" -ForegroundColor Cyan
-Write-Host " Empresa: ${clientName}" -ForegroundColor White
-Write-Host ""
-
-# --- Hostname ---
-$hostname = $env:COMPUTERNAME
-
-# --- Sistema Operacional ---
-$osInfo = Get-CimInstance Win32_OperatingSystem
-$operatingSystem = ($osInfo.Caption + " " + $osInfo.Version).Trim()
-
-# --- Tipo de Ativo ---
-$osCaption = $osInfo.Caption
-$isServer = $osCaption -match "Server"
-$battery = Get-CimInstance Win32_Battery
-$isNotebook = $null -ne $battery
-if ($isServer) {
-    $assetType = "Servidor"
-} elseif ($isNotebook) {
-    $assetType = "Notebook"
-} else {
-    $assetType = "Workstation"
-}
-
-# --- IP Local ---
-$networkAdapters = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -ne $null -and $_.NetAdapter.Status -eq "Up" }
-$ipLocal = ($networkAdapters | Select-Object -First 1).IPv4Address.IPAddress
-if (-not $ipLocal) {
-    $ipLocal = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.PrefixOrigin -eq "Dhcp" -or $_.PrefixOrigin -eq "Manual" } | Select-Object -First 1).IPAddress
-}
-
-# --- Fabricante e Modelo ---
-$cs = Get-CimInstance Win32_ComputerSystem
-$manufacturer = $cs.Manufacturer
-$model = $cs.Model
-
-# --- Numero de Serie ---
-$bios = Get-CimInstance Win32_BIOS
-$serialNumber = $bios.SerialNumber
-
-# --- Processador ---
-$cpuInfo = Get-CimInstance Win32_Processor
-$cpu = ($cpuInfo | Select-Object -First 1).Name
-
-# --- Memoria RAM ---
-$totalRAM = [math]::Round($cs.TotalPhysicalMemory / 1GB, 0)
-$ram = "$totalRAM GB"
-
-# --- Armazenamento ---
-$disks = Get-CimInstance Win32_DiskDrive
-$diskSizes = $disks | ForEach-Object { [math]::Round($_.Size / 1GB, 0).ToString() + "GB" }
-$disk = ($diskSizes -join " + ")
-
-# --- Montar objeto ---
-$asset = [PSCustomObject]@{
-    client_id         = "${clientId}"
-    hostname          = $hostname
-    asset_type        = $assetType
-    operating_system  = $operatingSystem
-    ip_local          = $ipLocal
-    manufacturer      = $manufacturer
-    model             = $model
-    serial_number     = $serialNumber
-    cpu               = $cpu
-    ram               = $ram
-    disk              = $disk
-    collected_at      = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssZ")
-    agent_version     = "1.0.0"
-}
-
-# --- Salvar arquivo JSON na area de trabalho ---
-$desktopPath = [Environment]::GetFolderPath("Desktop")
-$fileName = "inventario-$hostname-$(Get-Date -Format 'yyyyMMdd').json"
-$filePath = Join-Path $desktopPath $fileName
-
-$asset | ConvertTo-Json -Depth 3 | Out-File -FilePath $filePath -Encoding UTF8
-
-Write-Host " Coleta concluida com sucesso!" -ForegroundColor Green
-Write-Host ""
-Write-Host " Resumo do inventario:" -ForegroundColor Yellow
-Write-Host "   Hostname:       $hostname" -ForegroundColor White
-Write-Host "   Tipo:           $assetType" -ForegroundColor White
-Write-Host "   Sistema:        $operatingSystem" -ForegroundColor White
-Write-Host "   IP Local:       $ipLocal" -ForegroundColor White
-Write-Host "   Fabricante:     $manufacturer" -ForegroundColor White
-Write-Host "   Modelo:         $model" -ForegroundColor White
-Write-Host "   Serial:         $serialNumber" -ForegroundColor White
-Write-Host "   Processador:    $cpu" -ForegroundColor White
-Write-Host "   RAM:            $ram" -ForegroundColor White
-Write-Host "   Disco(s):       $disk" -ForegroundColor White
-Write-Host ""
-Write-Host " Arquivo salvo em:" -ForegroundColor Yellow
-Write-Host "   $filePath" -ForegroundColor White
-Write-Host ""
-Write-Host " Envie este arquivo para suporte@tecinmsp.com.br" -ForegroundColor Cyan
-Write-Host " ou pelo painel do cliente da TEC.IN MSP." -ForegroundColor Cyan
-Write-Host ""
-Write-Host "========================================" -ForegroundColor Cyan
-Write-Host ""
-
-# Copiar caminho para a area de transferencia
-$filePath | Set-Clipboard
-Write-Host " Caminho do arquivo copiado para a area de transferencia." -ForegroundColor Green
-Write-Host ""
-`;
+  return lines.join('\n');
 }
