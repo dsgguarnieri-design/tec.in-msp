@@ -40,12 +40,13 @@ export default function MobileServiceQueue() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [openTix, inProgressTix, clientList] = await Promise.all([
+      const [openTix, inProgressTix, reopenedTix, clientList] = await Promise.all([
         base44.entities.SupportTicket.filter({ status: "open" }, "-created_date", 200),
         base44.entities.SupportTicket.filter({ status: "in_progress" }, "-created_date", 200),
+        base44.entities.SupportTicket.filter({ status: "reopened" }, "-created_date", 200),
         base44.entities.Client.list("-updated_date", 200),
       ]);
-      setTickets([...openTix, ...inProgressTix]);
+      setTickets([...openTix, ...inProgressTix, ...reopenedTix]);
       setClients(clientList);
     } catch (err) {
       console.error(err);
