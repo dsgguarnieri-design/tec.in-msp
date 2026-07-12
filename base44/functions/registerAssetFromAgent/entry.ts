@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
 Deno.serve(async (req) => {
   try {
@@ -11,6 +11,7 @@ Deno.serve(async (req) => {
     const {
       client_id, hostname, asset_type, operating_system, ip_local,
       manufacturer, model, serial_number, cpu, ram, disk, agent_version, collected_at,
+      network_adapters, installed_programs, logged_in_user,
     } = await req.json();
 
     if (!client_id || !hostname) {
@@ -42,12 +43,21 @@ Deno.serve(async (req) => {
       disk: disk || '',
       agent_version: agent_version || '',
       notes: collected_at ? `Ultima coleta do agente: ${collected_at}` : '',
+      network_adapters: Array.isArray(network_adapters) ? network_adapters : [],
+      installed_programs: Array.isArray(installed_programs) ? installed_programs : [],
+      logged_in_user: logged_in_user || '',
     };
 
     let asset;
     if (existing && existing.length > 0) {
-      // Atualizar ativo existente
-      asset = await base44.asServiceRole.entities.Asset.update(existing[0].id, assetData);
+      // Atualizar ativo existente — preserva linked_user_email se já definido
+      const existingAsset = existing[0];
+      const updateData = { ...assetData };
+      // Não sobrescrever linked_user_email definido manualmente pelo admin
+      if (existingAsset.linked_user_email) {
+        updateData.linked_user_email = existingAsset.linked_user_email;
+      }
+      asset = await base44.asServiceRole.entities.Asset.update(existingAsset.id, updateData);
     } else {
       // Criar novo ativo
       asset = await base44.asServiceRole.entities.Asset.create(assetData);

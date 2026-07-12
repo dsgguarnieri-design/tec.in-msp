@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/use-toast";
-import { X, Loader2, Save } from "lucide-react";
+import { X, Loader2, Save, User, Link2 } from "lucide-react";
 
 const ASSET_TYPES = ["Servidor", "Workstation", "Notebook", "Switch", "Roteador", "Firewall", "NAS", "Impressora", "Outro"];
 const STATUS_OPTIONS = [
@@ -27,8 +27,11 @@ export default function AssetForm({ asset, clients, onSave, onClose }) {
     location: "",
     warranty_expiration: "",
     notes: "",
+    linked_user_email: "",
+    logged_in_user: "",
   });
   const [saving, setSaving] = useState(false);
+  const [users, setUsers] = useState([]);
 
   useEffect(() => {
     if (asset) {
@@ -48,9 +51,15 @@ export default function AssetForm({ asset, clients, onSave, onClose }) {
         location: asset.location || "",
         warranty_expiration: asset.warranty_expiration || "",
         notes: asset.notes || "",
+        linked_user_email: asset.linked_user_email || "",
+        logged_in_user: asset.logged_in_user || "",
       });
     }
   }, [asset]);
+
+  useEffect(() => {
+    base44.entities.User.list("-created_date", 200).then(setUsers).catch(() => {});
+  }, []);
 
   const handleChange = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
 
@@ -153,6 +162,21 @@ export default function AssetForm({ asset, clients, onSave, onClose }) {
             <div>
               <label className={labelClass}>Garantia expira em</label>
               <input type="date" value={form.warranty_expiration} onChange={e => handleChange("warranty_expiration", e.target.value)} className={inputClass} disabled={saving} />
+            </div>
+          </div>
+
+          {/* Vinculação de usuário */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border">
+            <div>
+              <label className={labelClass + " flex items-center gap-1"}><User className="w-3 h-3" /> Usuário Windows (agente)</label>
+              <input value={form.logged_in_user} onChange={e => handleChange("logged_in_user", e.target.value)} className={inputClass} placeholder="Coletado automaticamente pelo agente" disabled={saving} />
+            </div>
+            <div>
+              <label className={labelClass + " flex items-center gap-1"}><Link2 className="w-3 h-3" /> Vincular usuário do painel</label>
+              <select value={form.linked_user_email} onChange={e => handleChange("linked_user_email", e.target.value)} className={inputClass} disabled={saving}>
+                <option value="">Nenhum usuário vinculado</option>
+                {users.map(u => <option key={u.id} value={u.email}>{u.full_name || u.email} — {u.email}</option>)}
+              </select>
             </div>
           </div>
           <div>

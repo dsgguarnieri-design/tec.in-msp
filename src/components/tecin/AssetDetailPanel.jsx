@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
-import { X, Loader2, Wrench, Pencil, Download, Cpu, HardDrive, MemoryStick, MapPin, Calendar, Tag, Network, Monitor, Server, Laptop, Shield, Printer, Wifi, Box, Clock, CheckCircle2, AlertCircle, Plus } from "lucide-react";
+import { X, Loader2, Wrench, Pencil, Download, Cpu, HardDrive, MemoryStick, MapPin, Calendar, Tag, Network, Monitor, Server, Laptop, Shield, Printer, Wifi, Box, Clock, CheckCircle2, AlertCircle, Plus, User, Link2, ChevronDown, ChevronRight, Package } from "lucide-react";
 
 const TYPE_ICONS = {
   "Servidor": Server,
@@ -43,6 +43,7 @@ function isWarrantyExpiring(warrantyStr) {
 export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAddMaintenance, onGenerateAgent, generatingAgent, onClose }) {
   const [maintenances, setMaintenances] = useState([]);
   const [loadingMaint, setLoadingMaint] = useState(true);
+  const [showPrograms, setShowPrograms] = useState(false);
 
   useEffect(() => {
     const loadMaintenances = async () => {
@@ -127,6 +128,10 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
                 <DetailRow icon={MapPin} label="Localização" value={asset.location} />
                 <DetailRow icon={Calendar} label="Garantia" value={asset.warranty_expiration ? new Date(asset.warranty_expiration + "T00:00:00Z").toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—"} />
               </div>
+              <div className="px-3 py-1">
+                <DetailRow icon={User} label="Usuário Windows" value={asset.logged_in_user} />
+                <DetailRow icon={Link2} label="Usuário do Painel" value={asset.linked_user_email} />
+              </div>
             </div>
             {warrantyStatus === "expired" && (
               <div className="flex items-center gap-1.5 mt-2 text-xs text-destructive font-semibold">
@@ -150,6 +155,60 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
               </div>
             )}
           </div>
+
+          {/* Network Adapters */}
+          {asset.network_adapters && asset.network_adapters.length > 0 && (
+            <div>
+              <h4 className="text-xs font-heading font-bold text-foreground/60 uppercase tracking-wider mb-3">Placas de Rede ({asset.network_adapters.length})</h4>
+              <div className="space-y-1.5">
+                {asset.network_adapters.map((adapter, idx) => (
+                  <div key={idx} className="rounded-lg border border-border p-2.5">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="text-sm font-medium text-foreground truncate">{adapter.name || "—"}</span>
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium shrink-0 ${adapter.status === "Up" ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-600"}`}>
+                        {adapter.status || "—"}
+                      </span>
+                    </div>
+                    {adapter.description && <p className="text-xs text-foreground/50 mb-1">{adapter.description}</p>}
+                    <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-foreground/60">
+                      {adapter.ip_address && <span className="font-mono-tech">IP: {adapter.ip_address}</span>}
+                      {adapter.mac_address && <span className="font-mono-tech">MAC: {adapter.mac_address}</span>}
+                      {adapter.link_speed && <span>{adapter.link_speed}</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Installed Programs */}
+          {asset.installed_programs && asset.installed_programs.length > 0 && (
+            <div>
+              <button
+                onClick={() => setShowPrograms(!showPrograms)}
+                className="flex items-center justify-between w-full mb-3"
+              >
+                <h4 className="text-xs font-heading font-bold text-foreground/60 uppercase tracking-wider flex items-center gap-1.5">
+                  <Package className="w-3.5 h-3.5" />
+                  Programas Instalados ({asset.installed_programs.length})
+                </h4>
+                {showPrograms ? <ChevronDown className="w-4 h-4 text-foreground/40" /> : <ChevronRight className="w-4 h-4 text-foreground/40" />}
+              </button>
+              {showPrograms && (
+                <div className="max-h-64 overflow-y-auto rounded-lg border border-border divide-y divide-border">
+                  {asset.installed_programs.map((prog, idx) => (
+                    <div key={idx} className="px-3 py-1.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="text-sm text-foreground truncate block">{prog.name}</span>
+                        {prog.publisher && <span className="text-xs text-foreground/40">{prog.publisher}</span>}
+                      </div>
+                      {prog.version && <span className="text-xs font-mono-tech text-foreground/50 shrink-0">{prog.version}</span>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Maintenance History */}
           <div>
