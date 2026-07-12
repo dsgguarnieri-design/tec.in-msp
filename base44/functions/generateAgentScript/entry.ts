@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
     const clientName = client?.name || 'Cliente';
     const clientCompany = client?.company || clientName;
 
-    const apiUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/registerAssetFromAgent';
+    const apiUrl = 'https://app.base44.com/api/agents/6a4d89288dd55d4cb8d5d419/functions/registerAssetFromAgent';
 
     const script = buildBatInstaller(client_id, clientName, clientCompany, apiUrl);
 
