@@ -75,7 +75,7 @@ export default function Navbar() {
                 activeSection ? "text-primary" : "text-foreground/70 hover:text-primary"
               }`}
             >
-              Soluções
+              Backup Gerenciado
               <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${solutionsOpen ? "rotate-180" : ""}`} />
               <span
                 className={`absolute -bottom-1.5 left-0 h-0.5 bg-primary transition-all duration-300 ${
@@ -154,7 +154,7 @@ export default function Navbar() {
               onClick={() => setSolutionsOpen(!solutionsOpen)}
               className="flex items-center justify-between w-full text-sm text-foreground/70 hover:text-primary transition-colors"
             >
-              <span>Soluções</span>
+              <span>Backup Gerenciado</span>
               <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${solutionsOpen ? "rotate-180" : ""}`} />
             </button>
             {solutionsOpen && (
