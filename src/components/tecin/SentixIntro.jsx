@@ -69,7 +69,7 @@ export default function SentixIntro() {
               <img
                 src={SENTIX_LOGO}
                 alt="Sentix IA - Gestão de TI Inteligente"
-                className="relative w-64 sm:w-80 h-auto drop-shadow-2xl"
+                className="relative w-64 sm:w-80 h-auto drop-shadow-2xl bg-white rounded-2xl p-4"
               />
               <div className="absolute -top-4 -right-4 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white shadow-lg border border-border">
                 <span className="relative flex h-2 w-2">

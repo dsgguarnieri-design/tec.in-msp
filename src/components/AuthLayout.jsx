@@ -12,7 +12,7 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
             <img
               src={LOGO_URL}
               alt="Sentix IA"
-              className="h-44 w-auto mx-auto mb-4"
+              className="h-44 w-auto mx-auto mb-4 bg-white rounded-xl p-3"
             />
           </Link>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">{title}</h1>

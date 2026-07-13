@@ -147,7 +147,7 @@ export default function SentixIA() {
                   <img
                     src={SENTIX_LOGO}
                     alt="Sentix IA - Gestão de TI Inteligente"
-                    className="relative w-72 sm:w-96 w-auto drop-shadow-2xl"
+                    className="relative w-72 sm:w-96 w-auto drop-shadow-2xl bg-white rounded-2xl p-4"
                   />
                   <div className="absolute -top-4 -right-4 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white shadow-lg border border-border">
                     <span className="relative flex h-2 w-2">
@@ -289,7 +289,7 @@ export default function SentixIA() {
             </p>
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-6 mb-10">
-              <img src={SENTIX_LOGO} alt="Sentix IA" className="h-20 w-auto" />
+              <img src={SENTIX_LOGO} alt="Sentix IA" className="h-20 w-auto bg-white rounded-lg p-2" />
               <div className="hidden sm:block">
                 <div className="w-16 h-px bg-foreground/20" />
               </div>
