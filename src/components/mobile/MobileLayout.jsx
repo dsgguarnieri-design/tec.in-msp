@@ -12,7 +12,9 @@ const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f4
 export default function MobileLayout() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const isGestor = user?.role === "gestor";
   const canManageQueue = isAdmin;
+  const canViewMonitoring = isAdmin || isGestor;
   const [showMenu, setShowMenu] = useState(false);
   const [showWarning, setShowWarning] = useState(false);
   const location = useLocation();
@@ -132,10 +134,12 @@ export default function MobileLayout() {
                 <Cpu className="w-4 h-4 text-foreground/60" />
                 <span className="text-sm text-foreground">Ativos</span>
               </Link>
-              <Link to="/m/monitoramento" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
-                <Activity className="w-4 h-4 text-foreground/60" />
-                <span className="text-sm text-foreground">Monitoramento</span>
-              </Link>
+              {canViewMonitoring && (
+                <Link to="/m/monitoramento" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
+                  <Activity className="w-4 h-4 text-foreground/60" />
+                  <span className="text-sm text-foreground">Monitoramento</span>
+                </Link>
+              )}
               {isAdmin && (
                 <Link to="/m/compartilhar" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <Share2 className="w-4 h-4 text-foreground/60" />

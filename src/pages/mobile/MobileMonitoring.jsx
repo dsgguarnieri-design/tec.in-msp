@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import SessionTable from "@/components/tecin/monitoring/SessionTable";
 import ScreenshotGallery from "@/components/tecin/monitoring/ScreenshotGallery";
 import TopUsersPanel from "@/components/tecin/monitoring/TopUsersPanel";
 import WebsiteUsagePanel from "@/components/tecin/monitoring/WebsiteUsagePanel";
-import { Loader2, Activity, Clock, Users, Cpu, Camera, Globe, ChevronDown, ChevronUp } from "lucide-react";
+import { Loader2, Activity, Clock, Users, Cpu, Camera, Globe, ChevronDown, ChevronUp, Shield } from "lucide-react";
 
 const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000;
 
@@ -32,6 +33,9 @@ function formatTotalTime(seconds) {
 }
 
 export default function MobileMonitoring() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
+  const isGestor = user?.role === "gestor";
   const [assets, setAssets] = useState([]);
   const [activities, setActivities] = useState([]);
   const [sessions, setSessions] = useState([]);
@@ -102,6 +106,15 @@ export default function MobileMonitoring() {
     return (
       <div className="flex items-center justify-center py-20">
         <Loader2 className="w-6 h-6 animate-spin text-foreground/30" />
+      </div>
+    );
+  }
+
+  if (!isAdmin && !isGestor) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-center">
+        <Shield className="w-8 h-8 text-foreground/30 mb-2" />
+        <p className="text-sm text-foreground/50">Você não tem permissão para acessar o monitoramento.</p>
       </div>
     );
   }
