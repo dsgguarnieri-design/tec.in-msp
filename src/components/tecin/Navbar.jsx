@@ -101,7 +101,7 @@ export default function Navbar() {
               />
             </button>
             {solutionsOpen && (
-              <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1 pt-1 w-56">
+              <div className="absolute top-full left-1/2 -translate-x-1/2 pt-2 w-56">
                 <div className="bg-white rounded-lg shadow-lg border border-border py-2">
                   {SOLUTION_LINKS.map((link) => {
                     const id = link.href.replace("/#", "");

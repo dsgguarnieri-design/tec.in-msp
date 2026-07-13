@@ -1,5 +1,6 @@
 import React from "react";
 import Navbar from "@/components/tecin/Navbar";
+import SentixIntro from "@/components/tecin/SentixIntro";
 import HeroClean from "@/components/tecin/HeroClean";
 import TrustBand from "@/components/tecin/TrustBand";
 import FeatureMatrix from "@/components/tecin/FeatureMatrix";
@@ -15,6 +16,7 @@ export default function LandingV2() {
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
       <main>
+        <SentixIntro />
         <HeroClean />
         <TrustBand />
         <FeatureMatrix />
