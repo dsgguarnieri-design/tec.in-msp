@@ -59,7 +59,7 @@ export default function BackupService() {
           <ShieldCheck className="w-5 h-5 text-primary" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Sentix Protect</h1>
+          <h1 className="text-2xl font-bold text-foreground">Sentix Vault</h1>
           <p className="text-sm text-foreground/50">Backup em Nuvem & Continuidade de Negócios</p>
         </div>
       </div>
