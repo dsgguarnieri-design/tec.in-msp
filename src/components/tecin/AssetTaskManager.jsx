@@ -1,0 +1,355 @@
+import React, { useState, useEffect, useRef } from "react";
+import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
+import { toast } from "@/components/ui/use-toast";
+import { Loader2, RefreshCw, XCircle, RotateCcw, Terminal, ListTree, Cog, DownloadCloud, Search, X } from "lucide-react";
+
+export default function AssetTaskManager({ asset, isAdmin }) {
+  const { user } = useAuth();
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(null);
+  const [searchProc, setSearchProc] = useState("");
+  const [searchSvc, setSearchSvc] = useState("");
+  const [activeTab, setActiveTab] = useState("processes");
+  const pollRef = useRef(null);
+
+  useEffect(() => {
+    loadTasks();
+    const unsub = base44.entities.AssetTask.subscribe(() => loadTasks());
+    return () => { unsub(); if (pollRef.current) clearInterval(pollRef.current); };
+  }, [asset.id]);
+
+  // Auto-poll while there are pending tasks
+  useEffect(() => {
+    const hasPending = tasks.some(t => t.status === "pending");
+    if (hasPending && !pollRef.current) {
+      pollRef.current = setInterval(() => loadTasks(), 5000);
+    } else if (!hasPending && pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+    return () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
+  }, [tasks]);
+
+  const loadTasks = async () => {
+    try {
+      const list = await base44.entities.AssetTask.filter(
+        { asset_id: asset.id },
+        "-created_date",
+        30
+      );
+      setTasks(list);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const createTask = async (task_type, parameters = {}) => {
+    setActionLoading(task_type);
+    try {
+      await base44.entities.AssetTask.create({
+        asset_id: asset.id,
+        hostname: asset.hostname,
+        task_type,
+        parameters,
+        status: "pending",
+        requested_by: user?.email || "",
+      });
+      toast({ title: "Tarefa enviada", description: "O agente executará em até 10 minutos." });
+      loadTasks();
+    } catch (err) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleKillProcess = async (processName, pid) => {
+    if (!window.confirm(`Encerrar "${processName}" (PID: ${pid})?`)) return;
+    setActionLoading(`kill_${pid}`);
+    try {
+      await base44.entities.AssetTask.create({
+        asset_id: asset.id,
+        hostname: asset.hostname,
+        task_type: "kill_process",
+        parameters: { process_name: processName, pid },
+        status: "pending",
+        requested_by: user?.email || "",
+      });
+      toast({ title: "Encerramento solicitado", description: `${processName} será encerrado pelo agente.` });
+      loadTasks();
+    } catch (err) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleRestartService = async (serviceName) => {
+    if (!window.confirm(`Reiniciar serviço "${serviceName}"?`)) return;
+    setActionLoading(`svc_${serviceName}`);
+    try {
+      await base44.entities.AssetTask.create({
+        asset_id: asset.id,
+        hostname: asset.hostname,
+        task_type: "restart_service",
+        parameters: { service_name: serviceName },
+        status: "pending",
+        requested_by: user?.email || "",
+      });
+      toast({ title: "Reinício solicitado", description: `${serviceName} será reiniciado pelo agente.` });
+      loadTasks();
+    } catch (err) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // Get latest results
+  const latestProcessList = tasks.find(t => t.task_type === "list_processes" && t.status === "completed");
+  const latestServiceList = tasks.find(t => t.task_type === "list_services" && t.status === "completed");
+  const latestWuTask = tasks.find(t => t.task_type === "windows_update" && (t.status === "completed" || t.status === "failed"));
+
+  const processes = (latestProcessList?.result?.processes || []).filter(p =>
+    !searchProc || p.name?.toLowerCase().includes(searchProc.toLowerCase()) || String(p.pid).includes(searchProc)
+  );
+  const services = (latestServiceList?.result?.services || []).filter(s =>
+    !searchSvc || s.name?.toLowerCase().includes(searchSvc.toLowerCase()) || s.display_name?.toLowerCase().includes(searchSvc.toLowerCase())
+  );
+
+  const pendingCount = tasks.filter(t => t.status === "pending").length;
+
+  const tabs = [
+    { id: "processes", label: "Processos", icon: ListTree },
+    { id: "services", label: "Serviços", icon: Cog },
+    { id: "updates", label: "Atualizações", icon: DownloadCloud },
+  ];
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-3">
+        <h4 className="text-xs font-heading font-bold text-foreground/60 uppercase tracking-wider flex items-center gap-1.5">
+          <Terminal className="w-3.5 h-3.5" />
+          Gerenciador Remoto
+        </h4>
+        {pendingCount > 0 && (
+          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium flex items-center gap-1">
+            <Loader2 className="w-3 h-3 animate-spin" /> {pendingCount} pendente(s)
+          </span>
+        )}
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-1 mb-3 border-b border-border">
+        {tabs.map(tab => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${
+              activeTab === tab.id
+                ? "border-primary text-primary"
+                : "border-transparent text-foreground/50 hover:text-foreground"
+            }`}
+          >
+            <tab.icon className="w-3.5 h-3.5" />
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Processes Tab */}
+      {activeTab === "processes" && (
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <button
+              onClick={() => createTask("list_processes")}
+              disabled={actionLoading === "list_processes"}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
+            >
+              {actionLoading === "list_processes" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+              Listar Processos
+            </button>
+            {processes.length > 0 && (
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-foreground/40 absolute left-2 top-1/2 -translate-y-1/2" />
+                <input
+                  value={searchProc}
+                  onChange={e => setSearchProc(e.target.value)}
+                  placeholder="Filtrar..."
+                  className="w-full pl-7 pr-3 py-1.5 text-xs rounded-md border border-border bg-white"
+                />
+                {searchProc && (
+                  <button onClick={() => setSearchProc("")} className="absolute right-2 top-1/2 -translate-y-1/2">
+                    <X className="w-3 h-3 text-foreground/40" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          {processes.length === 0 ? (
+            <p className="text-sm text-foreground/40 text-center py-4">
+              {latestProcessList?.status === "pending" ? "Aguardando resposta do agente..." : "Clique em \"Listar Processos\" para ver os processos em execução."}
+            </p>
+          ) : (
+            <div className="max-h-64 overflow-y-auto rounded-lg border border-border">
+              <table className="w-full text-xs">
+                <thead className="sticky top-0 bg-secondary/50">
+                  <tr>
+                    <th className="text-left px-2 py-1.5 font-medium text-foreground/60">Processo</th>
+                    <th className="text-right px-2 py-1.5 font-medium text-foreground/60">PID</th>
+                    <th className="text-right px-2 py-1.5 font-medium text-foreground/60">CPU</th>
+                    <th className="text-right px-2 py-1.5 font-medium text-foreground/60">RAM</th>
+                    {isAdmin && <th className="px-2 py-1.5"></th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {processes.map((p, i) => (
+                    <tr key={i} className="hover:bg-secondary/30">
+                      <td className="px-2 py-1.5 font-medium text-foreground truncate max-w-[120px]">{p.name}</td>
+                      <td className="px-2 py-1.5 text-right font-mono-tech text-foreground/60">{p.pid}</td>
+                      <td className="px-2 py-1.5 text-right font-mono-tech text-foreground/60">{p.cpu?.toFixed(1) || "—"}</td>
+                      <td className="px-2 py-1.5 text-right font-mono-tech text-foreground/60">{p.memory_mb ? `${p.memory_mb} MB` : "—"}</td>
+                      {isAdmin && (
+                        <td className="px-2 py-1.5 text-right">
+                          <button
+                            onClick={() => handleKillProcess(p.name, p.pid)}
+                            disabled={actionLoading === `kill_${p.pid}`}
+                            className="p-1 rounded-md hover:bg-destructive/10 text-foreground/40 hover:text-destructive transition-colors disabled:opacity-50"
+                            title="Encerrar processo"
+                          >
+                            {actionLoading === `kill_${p.pid}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <XCircle className="w-3.5 h-3.5" />}
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Services Tab */}
+      {activeTab === "services" && (
+        <div>
+          <div className="flex items-center gap-2 mb-2">
+            <button
+              onClick={() => createTask("list_services")}
+              disabled={actionLoading === "list_services"}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
+            >
+              {actionLoading === "list_services" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+              Listar Serviços
+            </button>
+            {services.length > 0 && (
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-foreground/40 absolute left-2 top-1/2 -translate-y-1/2" />
+                <input
+                  value={searchSvc}
+                  onChange={e => setSearchSvc(e.target.value)}
+                  placeholder="Filtrar..."
+                  className="w-full pl-7 pr-3 py-1.5 text-xs rounded-md border border-border bg-white"
+                />
+                {searchSvc && (
+                  <button onClick={() => setSearchSvc("")} className="absolute right-2 top-1/2 -translate-y-1/2">
+                    <X className="w-3 h-3 text-foreground/40" />
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          {services.length === 0 ? (
+            <p className="text-sm text-foreground/40 text-center py-4">
+              {latestServiceList?.status === "pending" ? "Aguardando resposta do agente..." : "Clique em \"Listar Serviços\" para ver os serviços do Windows."}
+            </p>
+          ) : (
+            <div className="max-h-64 overflow-y-auto rounded-lg border border-border">
+              <table className="w-full text-xs">
+                <thead className="sticky top-0 bg-secondary/50">
+                  <tr>
+                    <th className="text-left px-2 py-1.5 font-medium text-foreground/60">Serviço</th>
+                    <th className="text-left px-2 py-1.5 font-medium text-foreground/60">Status</th>
+                    <th className="text-left px-2 py-1.5 font-medium text-foreground/60">Início</th>
+                    {isAdmin && <th className="px-2 py-1.5"></th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {services.map((s, i) => (
+                    <tr key={i} className="hover:bg-secondary/30">
+                      <td className="px-2 py-1.5 min-w-0">
+                        <p className="font-medium text-foreground truncate max-w-[120px]">{s.display_name || s.name}</p>
+                        {s.display_name && <p className="text-[10px] text-foreground/40 truncate">{s.name}</p>}
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
+                          s.status === "Running" ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-600"
+                        }`}>{s.status}</span>
+                      </td>
+                      <td className="px-2 py-1.5 text-foreground/60">{s.start_type || "—"}</td>
+                      {isAdmin && (
+                        <td className="px-2 py-1.5 text-right">
+                          <button
+                            onClick={() => handleRestartService(s.name)}
+                            disabled={actionLoading === `svc_${s.name}`}
+                            className="p-1 rounded-md hover:bg-primary/10 text-foreground/40 hover:text-primary transition-colors disabled:opacity-50"
+                            title="Reiniciar serviço"
+                          >
+                            {actionLoading === `svc_${s.name}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Windows Updates Tab */}
+      {activeTab === "updates" && (
+        <div>
+          <button
+            onClick={() => createTask("windows_update")}
+            disabled={actionLoading === "windows_update"}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 mb-3"
+          >
+            {actionLoading === "windows_update" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <DownloadCloud className="w-3.5 h-3.5" />}
+            Buscar e Instalar Atualizações
+          </button>
+          {latestWuTask && (
+            <div className="rounded-lg border border-border p-3">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                  latestWuTask.status === "completed" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
+                }`}>
+                  {latestWuTask.status === "completed" ? "Concluído" : "Falhou"}
+                </span>
+                <span className="text-xs text-foreground/40">
+                  {latestWuTask.executed_at ? new Date(latestWuTask.executed_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : ""}
+                </span>
+              </div>
+              {latestWuTask.result?.output && (
+                <pre className="text-xs text-foreground/60 whitespace-pre-wrap max-h-48 overflow-y-auto font-mono-tech">{latestWuTask.result.output}</pre>
+              )}
+              {latestWuTask.result?.message && (
+                <p className="text-sm text-foreground/70">{latestWuTask.result.message}</p>
+              )}
+            </div>
+          )}
+          {!latestWuTask && (
+            <p className="text-sm text-foreground/40 text-center py-4">
+              Clique em \"Buscar e Instalar Atualizações\" para verificar e instalar atualizações do Windows.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import RemoteAccessButton from "@/components/tecin/RemoteAccessButton";
 import AssetChatPanel from "@/components/tecin/AssetChatPanel";
 import AssetActivityPanel from "@/components/tecin/AssetActivityPanel";
+import AssetTaskManager from "@/components/tecin/AssetTaskManager";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
@@ -234,6 +235,11 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
           {/* Activity & Monitoring */}
           {asset.registered_by_agent && (
             <AssetActivityPanel asset={asset} isAdmin={isAdmin} />
+          )}
+
+          {/* Remote Task Manager - apenas admin */}
+          {asset.registered_by_agent && isAdmin && (
+            <AssetTaskManager asset={asset} isAdmin={isAdmin} />
           )}
 
           {/* Chat with machine */}
