@@ -1,0 +1,61 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
+
+Deno.serve(async (req) => {
+  try {
+    if (req.method !== 'POST') {
+      return Response.json({ success: false, error: 'Method not allowed' }, { status: 200 });
+    }
+
+    const base44 = createClientFromRequest(req);
+    const { asset_id, path } = await req.json();
+
+    if (!asset_id) {
+      return Response.json({ success: false, error: 'asset_id é obrigatório' }, { status: 200 });
+    }
+
+    const asset = await base44.asServiceRole.entities.Asset.get(asset_id).catch(() => null);
+    if (!asset) {
+      return Response.json({ success: false, error: 'Ativo não encontrado' }, { status: 200 });
+    }
+
+    // Criar tarefa de browse
+    const task = await base44.asServiceRole.entities.AssetTask.create({
+      asset_id,
+      hostname: asset.hostname || '',
+      task_type: 'browse_folders',
+      parameters: { path: path || '' },
+      status: 'pending',
+      requested_by: 'folder_explorer',
+    });
+
+    // Aguardar o agente processar (ate 90 segundos)
+    const maxAttempts = 45;
+    for (let i = 0; i < maxAttempts; i++) {
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      const updated = await base44.asServiceRole.entities.AssetTask.get(task.id).catch(() => null);
+      if (updated && updated.status === 'completed') {
+        await base44.asServiceRole.entities.AssetTask.delete(task.id).catch(() => null);
+        return Response.json({
+          success: true,
+          folders: updated.result?.folders || [],
+        }, { status: 200 });
+      }
+      if (updated && updated.status === 'failed') {
+        await base44.asServiceRole.entities.AssetTask.delete(task.id).catch(() => null);
+        return Response.json({
+          success: false,
+          error: updated.result?.message || 'Falha ao listar pastas',
+        }, { status: 200 });
+      }
+    }
+
+    // Timeout - limpar tarefa pendente
+    await base44.asServiceRole.entities.AssetTask.delete(task.id).catch(() => null);
+    return Response.json({
+      success: false,
+      error: 'Tempo limite excedido. O agente pode estar offline. Tente novamente.',
+    }, { status: 200 });
+  } catch (error) {
+    return Response.json({ success: false, error: error.message }, { status: 200 });
+  }
+});

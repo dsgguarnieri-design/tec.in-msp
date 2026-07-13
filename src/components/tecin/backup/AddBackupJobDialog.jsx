@@ -6,10 +6,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { FolderOpen } from "lucide-react";
+import FolderExplorer from "./FolderExplorer";
 
 export default function AddBackupJobDialog({ open, onOpenChange, clients, connections, assets, onCreated, editItem }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showExplorer, setShowExplorer] = useState(false);
+
+  const handleExplorerApply = (paths) => {
+    const existing = form.source_paths.split("\n").map(s => s.trim()).filter(Boolean);
+    const merged = [...new Set([...existing, ...paths])];
+    setForm({ ...form, source_paths: merged.join("\n") });
+  };
   const [form, setForm] = useState(editItem ? {
     client_id: editItem.client_id || "",
     asset_id: editItem.asset_id || "",
@@ -130,13 +139,21 @@ export default function AddBackupJobDialog({ open, onOpenChange, clients, connec
             <Input value={form.job_name} onChange={e => setForm({ ...form, job_name: e.target.value })} placeholder="Ex: Documentos - Servidor Principal" />
           </div>
           <div>
-            <Label>Pastas para Backup (uma por linha)</Label>
+            <div className="flex items-center justify-between mb-1">
+              <Label>Pastas para Backup</Label>
+              <Button type="button" variant="outline" size="sm" onClick={() => setShowExplorer(true)} disabled={!form.asset_id}>
+                <FolderOpen className="w-3.5 h-3.5 mr-1" /> Explorar
+              </Button>
+            </div>
             <textarea
               className="w-full min-h-[80px] rounded-md border border-input bg-background px-3 py-2 text-sm"
               value={form.source_paths}
               onChange={e => setForm({ ...form, source_paths: e.target.value })}
-              placeholder={"C:\\Users\\Public\\Documents\nC:\\Dados\\Sistema"}
+              placeholder={"Clique em Explorar ou digite manualmente (uma por linha)"}
             />
+            {!form.asset_id && (
+              <p className="text-xs text-foreground/40 mt-1">Selecione um ativo para explorar as pastas da máquina</p>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -239,6 +256,14 @@ export default function AddBackupJobDialog({ open, onOpenChange, clients, connec
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
         </div>
+        <FolderExplorer
+          open={showExplorer}
+          onOpenChange={setShowExplorer}
+          assetId={form.asset_id}
+          hostname={assets.find(a => a.id === form.asset_id)?.hostname}
+          selectedPaths={form.source_paths.split("\n").map(s => s.trim()).filter(Boolean)}
+          onApply={handleExplorerApply}
+        />
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
           <Button onClick={handleSubmit} disabled={loading || !form.client_id || !form.storage_connection_id || !form.job_name}>

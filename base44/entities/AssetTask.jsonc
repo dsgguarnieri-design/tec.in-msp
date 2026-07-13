@@ -18,6 +18,7 @@
         "list_services",
         "restart_service",
         "windows_update",
+        "browse_folders",
         "backup_full",
         "backup_incremental",
         "backup_baremetal",
@@ -42,6 +43,10 @@
         },
         "service_name": {
           "type": "string"
+        },
+        "path": {
+          "type": "string",
+          "description": "Caminho para listar subpastas (browse_folders). Vazio = listar drives"
         },
         "backup_job_id": {
           "type": "string"
@@ -185,6 +190,24 @@
               },
               "start_type": {
                 "type": "string"
+              }
+            }
+          }
+        },
+        "folders": {
+          "type": "array",
+          "description": "Pastas encontradas (browse_folders)",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "has_children": {
+                "type": "boolean"
               }
             }
           }
