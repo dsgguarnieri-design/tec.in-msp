@@ -83,6 +83,12 @@ export default function StorageConnectionPanel({ connections, clients, assets, o
                 {conn.bucket && <div><span className="font-medium">Bucket:</span> {conn.bucket}</div>}
                 {conn.local_path && <div><span className="font-medium">Caminho:</span> {conn.local_path}</div>}
                 {conn.smb_path && <div><span className="font-medium">Compartilhamento:</span> {conn.smb_path}</div>}
+                {conn.cloud_account_email && (
+                  <div className="flex items-center gap-1">
+                    <span className="font-medium">Conta:</span>
+                    <span className="text-primary font-medium">{conn.cloud_account_email}</span>
+                  </div>
+                )}
                 {conn.storage_used_gb != null && (
                   <div>
                     <span className="font-medium">Usado:</span> {(conn.storage_used_gb || 0).toFixed(1)} GB

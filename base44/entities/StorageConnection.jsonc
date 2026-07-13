@@ -89,6 +89,14 @@
       "type": "string",
       "description": "Refresh token para renovacao automatica do access token (OneDrive/Google Drive via OAuth)"
     },
+    "cloud_account_email": {
+      "type": "string",
+      "description": "E-mail da conta Microsoft/Google conectada via OAuth"
+    },
+    "cloud_account_name": {
+      "type": "string",
+      "description": "Nome do titular da conta conectada via OAuth"
+    },
     "storage_used_gb": {
       "type": "number",
       "default": 0,

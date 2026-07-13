@@ -37,16 +37,31 @@ Deno.serve(async (req) => {
         }, { status: 200 });
       }
 
+      let accountEmail = "";
+      let accountName = "";
+      try {
+        const meResponse = await fetch('https://graph.microsoft.com/v1.0/me', {
+          headers: { Authorization: `Bearer ${tokens.access_token}` },
+        });
+        if (meResponse.ok) {
+          const me = await meResponse.json();
+          accountEmail = me.mail || me.userPrincipalName || "";
+          accountName = me.displayName || "";
+        }
+      } catch (e) {}
+
       await base44.asServiceRole.entities.StorageConnection.update(body.state, {
         cloud_access_token: tokens.access_token,
         cloud_refresh_token: tokens.refresh_token,
+        cloud_account_email: accountEmail,
+        cloud_account_name: accountName,
         status: 'connected',
         last_test_status: 'success',
         last_test_at: new Date().toISOString(),
         last_error: '',
       }).catch(() => {});
 
-      return Response.json({ success: true }, { status: 200 });
+      return Response.json({ success: true, account_email: accountEmail, account_name: accountName }, { status: 200 });
     }
 
     // Refresh token — can be called from other backend functions (service role)
