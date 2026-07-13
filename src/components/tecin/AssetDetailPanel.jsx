@@ -88,8 +88,8 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
   const handleRefreshNow = async () => {
     setRefreshing(true);
     try {
-      await base44.entities.Asset.update(asset.id, { refresh_requested: true });
-      toast({ title: "Atualização solicitada", description: "O agente irá atualizar os dados em até 10 minutos." });
+      await base44.entities.Asset.update(asset.id, { refresh_requested: true, status: 'online' });
+      toast({ title: "Atualização solicitada", description: "O agente irá atualizar os dados (incluindo versão) em até 10 minutos. Ativo marcado como disponível." });
     } catch (err) {
       toast({ title: "Erro", description: err.message || "Tente novamente.", variant: "destructive" });
     } finally {
@@ -228,8 +228,8 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
             )}
           </div>
 
-          {/* Remote Access */}
-          <RemoteAccessButton asset={asset} />
+          {/* Remote Access - apenas admin */}
+          {isAdmin && <RemoteAccessButton asset={asset} />}
 
           {/* Activity & Monitoring */}
           {asset.registered_by_agent && (

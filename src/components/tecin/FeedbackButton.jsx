@@ -36,7 +36,7 @@ export default function FeedbackButton({ variant = "menu" }) {
       <button onClick={() => setOpen(true)} className={triggerClass}>
         <MessageSquare className={variant === "header" ? "w-4 h-4" : "w-4 h-4 text-foreground/60"} />
         <span className={variant === "header" ? "hidden sm:inline" : "text-sm text-foreground"}>
-          Feedback do Sistema
+          Feedback
         </span>
       </button>
 
