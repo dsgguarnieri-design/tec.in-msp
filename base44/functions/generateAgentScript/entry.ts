@@ -1287,6 +1287,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
     '                            $agentScriptPathUpd = Join-Path $installDirUpd "agente-tecin.ps1"',
     '                            Set-Content -Path $agentScriptPathUpd -Value $ps1Content -Force -Encoding UTF8',
     '                            Start-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -ErrorAction SilentlyContinue',
+    '                            Start-Process -FilePath "powershell.exe" -ArgumentList "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$agentScriptPathUpd`" -Silent" -WindowStyle Hidden -ErrorAction SilentlyContinue',
     '                            exit',
     '                        }',
     '                    }',
