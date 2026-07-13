@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
 import { Upload, Loader2 } from "lucide-react";
 
-const EMPTY = { name: "", company: "", phone: "", email: "", observations: "", status: "active", logo_url: "" };
+const EMPTY = { name: "", company: "", phone: "", email: "", observations: "", status: "active", contract_type: "avulsa", logo_url: "" };
 
 export default function ClientForm({ client, open, onOpenChange, onSaved }) {
   const [form, setForm] = useState(EMPTY);
@@ -44,6 +44,7 @@ export default function ClientForm({ client, open, onOpenChange, onSaved }) {
         email: form.email,
         observations: form.observations,
         status: form.status,
+        contract_type: form.contract_type,
         logo_url: form.logo_url || "",
       };
       if (client) {
@@ -127,12 +128,21 @@ export default function ClientForm({ client, open, onOpenChange, onSaved }) {
             <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Observações</label>
             <textarea name="observations" value={form.observations} onChange={handleChange} rows={3} className={`${inputCls} resize-none`} placeholder="Anotações sobre a empresa..." />
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Status</label>
-            <select name="status" value={form.status} onChange={handleChange} className={inputCls}>
-              <option value="active">Ativo</option>
-              <option value="inactive">Inativo</option>
-            </select>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Tipo de Contratação</label>
+              <select name="contract_type" value={form.contract_type} onChange={handleChange} className={inputCls}>
+                <option value="contrato">Contrato (Recorrente)</option>
+                <option value="avulsa">Avulsa (Por demanda)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Status</label>
+              <select name="status" value={form.status} onChange={handleChange} className={inputCls}>
+                <option value="active">Ativo</option>
+                <option value="inactive">Inativo</option>
+              </select>
+            </div>
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>

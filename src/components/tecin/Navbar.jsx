@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Menu, X, Lock, ChevronDown } from "lucide-react";
+import { Menu, X, Lock, ChevronDown, Sparkles } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
@@ -68,18 +68,14 @@ export default function Navbar() {
           {/* Sentix IA - primeiro */}
           <Link
             to={SENTIX_LINK.to}
-            className={`text-sm transition-colors font-medium tracking-wide relative ${
+            className={`liquid-fill relative inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold tracking-wide transition-colors ${
               location.pathname === SENTIX_LINK.to
-                ? "text-primary"
-                : "text-foreground/70 hover:text-primary"
+                ? "bg-foreground text-white"
+                : "bg-foreground/5 text-foreground hover:bg-foreground/10"
             }`}
           >
+            <Sparkles className="w-3.5 h-3.5 text-primary" />
             {SENTIX_LINK.label}
-            <span
-              className={`absolute -bottom-1.5 left-0 h-0.5 bg-primary transition-all duration-300 ${
-                location.pathname === SENTIX_LINK.to ? "w-full opacity-100" : "w-0 opacity-0"
-              }`}
-            />
           </Link>
           {/* Backup Gerenciado Dropdown */}
           <div
@@ -169,12 +165,13 @@ export default function Navbar() {
           <Link
             to={SENTIX_LINK.to}
             onClick={() => setMobileOpen(false)}
-            className={`text-sm transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md text-sm font-semibold transition-colors ${
               location.pathname === SENTIX_LINK.to
-                ? "text-primary font-semibold"
-                : "text-foreground/70 hover:text-primary"
+                ? "bg-foreground text-white"
+                : "bg-foreground/5 text-foreground hover:bg-foreground/10"
             }`}
           >
+            <Sparkles className="w-3.5 h-3.5 text-primary" />
             {SENTIX_LINK.label}
           </Link>
           {/* Backup Gerenciado - expansível no mobile */}

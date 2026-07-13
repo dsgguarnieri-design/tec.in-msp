@@ -33,6 +33,15 @@
       ],
       "default": "active"
     },
+    "contract_type": {
+      "type": "string",
+      "enum": [
+        "contrato",
+        "avulsa"
+      ],
+      "default": "avulsa",
+      "description": "Tipo de contrata\u00e7\u00e3o: contrato recorrente ou avulsa (por demanda)"
+    },
     "shared_with": {
       "type": "array",
       "items": {
