@@ -59,7 +59,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
 
   const ps1Lines = [
     '# ============================================================',
-    '# TEC.IN MSP - Agente de Inventario v3.12.0',
+    '# TEC.IN MSP - Agente de Inventario v3.13.0',
     '# Empresa: ' + clientName + ' (' + clientCompany + ')',
     '# Client ID: ' + clientId,
     '# ============================================================',
@@ -259,7 +259,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
     '        disk               = $disk',
     '        disks              = $diskInfo',
     '        ram_modules        = $ramModules',
-    '        agent_version      = "3.12.0"',
+    '        agent_version      = "3.13.0"',
     '        collected_at       = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssZ")',
     '        public_ip          = $geoInfo.public_ip',
     '        geo_city           = $geoInfo.city',

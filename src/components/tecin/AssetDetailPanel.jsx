@@ -90,7 +90,7 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
     setRefreshing(true);
     try {
       await base44.entities.Asset.update(asset.id, { refresh_requested: true, status: 'online' });
-      toast({ title: "Atualização solicitada", description: "O agente irá atualizar os dados (incluindo versão) em até 10 minutos. Ativo marcado como disponível." });
+      toast({ title: "Atualização solicitada", description: "O agente irá coletar e enviar os dados atualizados em até 1 minuto (versões 3.13+). Ativo marcado como disponível." });
     } catch (err) {
       toast({ title: "Erro", description: err.message || "Tente novamente.", variant: "destructive" });
     } finally {
@@ -219,6 +219,12 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
             {asset.agent_version && (
               <div className="mt-2">
                 <DetailRow icon={Cpu} label="Versão Agente" value={asset.agent_version} />
+                {asset.agent_version && asset.agent_version < "3.13.0" && (
+                  <div className="flex items-center gap-1.5 mt-1.5 text-xs text-amber-600 font-semibold bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>Versão desatualizada — o auto-update não funciona nesta versão. Clique em "Gerar Agente" e reinstale na máquina.</span>
+                  </div>
+                )}
               </div>
             )}
             {asset.notes && (
