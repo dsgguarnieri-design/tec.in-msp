@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
       return Response.json({ success: false, error: 'client_id e hostname sao obrigatorios' }, { status: 200 });
     }
 
-    // Determinar status: se tem IP local, considera online
+    const now = new Date().toISOString();
     const status = ip_local ? 'online' : 'offline';
 
     // Buscar ativo existente pelo hostname + client_id (atualizar) ou criar novo
@@ -35,6 +35,7 @@ Deno.serve(async (req) => {
       ip_local: ip_local || '',
       status,
       registered_by_agent: true,
+      last_seen_at: now,
       manufacturer: manufacturer || '',
       model: model || '',
       serial_number: serial_number || '',

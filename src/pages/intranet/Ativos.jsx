@@ -32,6 +32,20 @@ const STATUS_CONFIG = {
 
 const ASSET_TYPES = ["Servidor", "Workstation", "Notebook", "Switch", "Roteador", "Firewall", "NAS", "Impressora", "Outro"];
 
+const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutos
+
+function getEffectiveStatus(asset) {
+  if (asset.last_seen_at) {
+    const lastSeen = new Date(asset.last_seen_at);
+    if (!isNaN(lastSeen.getTime())) {
+      const elapsed = Date.now() - lastSeen.getTime();
+      if (elapsed <= HEARTBEAT_TIMEOUT_MS) return "online";
+      return "offline";
+    }
+  }
+  return asset.status || "offline";
+}
+
 function isWarrantyAlert(warrantyStr) {
   if (!warrantyStr) return false;
   const expiry = new Date(warrantyStr + "T00:00:00Z");
@@ -56,6 +70,7 @@ export default function Ativos() {
   const [showMaintenance, setShowMaintenance] = useState(false);
   const [generatingAgent, setGeneratingAgent] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
+  const [, setTick] = useState(0);
   const pageSize = 15;
 
   const loadAll = useCallback(async () => {
@@ -77,7 +92,8 @@ export default function Ativos() {
 
   useEffect(() => {
     const unsub = base44.entities.Asset.subscribe(() => loadAll());
-    return unsub;
+    const interval = setInterval(() => setTick(t => t + 1), 60000);
+    return () => { unsub(); clearInterval(interval); };
   }, [loadAll]);
 
   const clientMap = useMemo(() => {
@@ -90,7 +106,7 @@ export default function Ativos() {
     return assets.filter(a => {
       if (filters.client_id && a.client_id !== filters.client_id) return false;
       if (filters.asset_type && a.asset_type !== filters.asset_type) return false;
-      if (filters.status && a.status !== filters.status) return false;
+      if (filters.status && getEffectiveStatus(a) !== filters.status) return false;
       if (filters.search) {
         const q = filters.search.toLowerCase();
         const matches =
@@ -106,7 +122,7 @@ export default function Ativos() {
 
   const stats = useMemo(() => ({
     total: assets.length,
-    online: assets.filter(a => a.status === "online").length,
+    online: assets.filter(a => getEffectiveStatus(a) === "online").length,
     agentRegistered: assets.filter(a => a.registered_by_agent).length,
     warrantyAlerts: assets.filter(a => isWarrantyAlert(a.warranty_expiration)).length,
   }), [assets]);
@@ -280,6 +296,7 @@ export default function Ativos() {
                 {pagedAssets.map(asset => {
                   const TypeIcon = TYPE_ICONS[asset.asset_type] || Box;
                   const client = clientMap[asset.client_id];
+                  const effStatus = getEffectiveStatus(asset);
                   return (
                     <tr
                       key={asset.id}
@@ -304,9 +321,9 @@ export default function Ativos() {
                       <td className="px-4 py-3 hidden lg:table-cell text-foreground/70">{asset.operating_system || "—"}</td>
                       <td className="px-4 py-3 hidden lg:table-cell font-mono-tech text-xs text-foreground/70">{asset.ip_local || "—"}</td>
                       <td className="px-4 py-3">
-                        <span className={`inline-flex items-center gap-1.5 text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_CONFIG[asset.status]?.className}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${STATUS_CONFIG[asset.status]?.dot}`} />
-                          {STATUS_CONFIG[asset.status]?.label}
+                        <span className={`inline-flex items-center gap-1.5 text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_CONFIG[effStatus]?.className}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${STATUS_CONFIG[effStatus]?.dot}`} />
+                          {STATUS_CONFIG[effStatus]?.label}
                         </span>
                       </td>
                       <td className="px-4 py-3 hidden md:table-cell text-xs text-foreground/50">{formatDateTime(asset.updated_date)}</td>

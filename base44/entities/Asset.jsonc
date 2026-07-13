@@ -44,6 +44,11 @@
       "default": "offline",
       "description": "Status do ativo"
     },
+    "last_seen_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "\u00daltima vez que o agente comunicou (heartbeat)"
+    },
     "registered_by_agent": {
       "type": "boolean",
       "default": false,

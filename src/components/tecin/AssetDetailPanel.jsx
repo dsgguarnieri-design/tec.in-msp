@@ -23,6 +23,20 @@ const STATUS_CONFIG = {
   warning: { label: "Atenção", className: "bg-amber-100 text-amber-700" },
 };
 
+const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000;
+
+function getEffectiveStatus(asset) {
+  if (asset.last_seen_at) {
+    const lastSeen = new Date(asset.last_seen_at);
+    if (!isNaN(lastSeen.getTime())) {
+      const elapsed = Date.now() - lastSeen.getTime();
+      if (elapsed <= HEARTBEAT_TIMEOUT_MS) return "online";
+      return "offline";
+    }
+  }
+  return asset.status || "offline";
+}
+
 const MAINT_STATUS_CONFIG = {
   scheduled: { label: "Agendada", className: "bg-blue-100 text-blue-700", icon: Clock },
   in_progress: { label: "Em andamento", className: "bg-amber-100 text-amber-700", icon: Loader2 },
@@ -93,6 +107,7 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
     }
   };
 
+  const effStatus = getEffectiveStatus(asset);
   const TypeIcon = TYPE_ICONS[asset.asset_type] || Box;
   const warrantyStatus = isWarrantyExpiring(asset.warranty_expiration);
 
@@ -117,8 +132,8 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
               <div className="min-w-0">
                 <h3 className="text-lg font-heading font-bold text-foreground truncate">{asset.hostname}</h3>
                 <div className="flex items-center gap-2 flex-wrap mt-0.5">
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_CONFIG[asset.status]?.className}`}>
-                    {STATUS_CONFIG[asset.status]?.label}
+                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_CONFIG[effStatus]?.className}`}>
+                    {STATUS_CONFIG[effStatus]?.label}
                   </span>
                   <span className="text-xs text-foreground/50">{asset.asset_type}</span>
                   {asset.registered_by_agent && (
@@ -159,6 +174,9 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
               <div className="px-3 py-1">
                 <DetailRow icon={User} label="Usuário Windows" value={asset.logged_in_user} />
                 <DetailRow icon={Link2} label="Usuário do Painel" value={asset.linked_user_email} />
+                {asset.last_seen_at && (
+                  <DetailRow icon={Clock} label="Visto por último" value={formatDateTime(asset.last_seen_at)} />
+                )}
               </div>
             </div>
             {warrantyStatus === "expired" && (

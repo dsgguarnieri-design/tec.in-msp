@@ -20,6 +20,13 @@ Deno.serve(async (req) => {
     }
 
     const asset = existing[0];
+    const now = new Date().toISOString();
+
+    // Heartbeat: atualiza last_seen_at em toda verificação
+    await base44.asServiceRole.entities.Asset.update(asset.id, {
+      last_seen_at: now,
+      status: 'online',
+    });
 
     if (asset.removal_requested) {
       return Response.json({ refresh: false, removal: true }, { status: 200 });
