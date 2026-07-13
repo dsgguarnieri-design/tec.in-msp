@@ -32,11 +32,8 @@ Deno.serve(async (req) => {
       return Response.json({ messages: [] }, { status: 200 });
     }
 
-    // Marcar como entregues
-    const messageIds = undelivered.map((m) => m.id);
-    await base44.asServiceRole.entities.AssetChatMessage.bulkUpdate(
-      messageIds.map((id) => ({ id, delivered_to_agent: true }))
-    );
+    // NAO marcar como entregue aqui - o agente confirma apos exibir o popup (confirmChatDelivery)
+    // Isso evita que mensagens fiquem "Entregue" se o monitor rodar como SYSTEM (sem GUI)
 
     // Atualizar heartbeat do ativo (presenca em tempo real)
     await base44.asServiceRole.entities.Asset.update(asset.id, {

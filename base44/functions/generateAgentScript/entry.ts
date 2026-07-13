@@ -30,9 +30,10 @@ Deno.serve(async (req) => {
     const confirmUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/confirmAgentRemoval';
     const chatPollUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/pollAssetChat';
     const chatReplyUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/replyAssetChat';
+    const chatConfirmUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/confirmChatDelivery';
 
     const rustdeskServer = Deno.env.get("RUSTDESK_SERVER") || "";
-    const chatMonitorB64 = buildChatMonitorBase64(client_id, chatPollUrl, chatReplyUrl);
+    const chatMonitorB64 = buildChatMonitorBase64(client_id, chatPollUrl, chatReplyUrl, chatConfirmUrl);
     const script = buildBatInstaller(client_id, clientName, clientCompany, apiUrl, checkUrl, confirmUrl, rustdeskServer, chatMonitorB64);
 
     return Response.json({ success: true, script });
@@ -607,7 +608,14 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
     '            $asset = Collect-Inventory',
     '            Send-Inventory -AssetData $asset | Out-Null',
     '        }',
-    '        # Self-heal: garantir monitor de chat rodando como usuario logado (nao SYSTEM)',
+    '        # Sempre atualizar o script do monitor de chat para a versao mais recente',
+'        $installDir2 = "C:\\Program Files\\TECIN-MSP"',
+'        if (Test-Path $installDir2) {',
+'            $chatScriptPath2 = Join-Path $installDir2 "chat-monitor.ps1"',
+'            $chatB64Val = "' + chatMonitorB64 + '"',
+'            [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($chatB64Val)) | Set-Content -Path $chatScriptPath2 -Force -Encoding UTF8',
+'        }',
+'        # Self-heal: garantir monitor de chat rodando como usuario logado (nao SYSTEM)',
     '        $chatTaskInfo = Get-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -ErrorAction SilentlyContinue',
     '        $needChatFix = $false',
     '        if (-not $chatTaskInfo) {',
@@ -755,7 +763,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
   return batHeader + '\r\n' + ps1Lines.join('\n');
 }
 
-function buildChatMonitorBase64(clientId, pollUrl, replyUrl) {
+function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
   const lines = [
     '# TEC.IN MSP - Monitor de Chat',
     '# Exibe mensagens do painel em popup no canto da tela',
@@ -763,6 +771,7 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl) {
     '',
     '$pollUrl = "' + pollUrl + '"',
     '$replyUrl = "' + replyUrl + '"',
+    '$confirmUrl = "' + confirmUrl + '"',
     '$hostname = $env:COMPUTERNAME',
     '$clientId = "' + clientId + '"',
     '',
@@ -840,6 +849,11 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl) {
     '                $btnClose.Add_Click({ $form.Close() })',
     '                $form.Controls.Add($btnClose)',
     '                $form.ShowDialog() | Out-Null',
+    '                # Confirmar entrega apos exibir o popup',
+    '                try {',
+    '                    $confirmBody = @{ message_ids = @($msg.id) } | ConvertTo-Json',
+    '                    Invoke-RestMethod -Uri $confirmUrl -Method POST -ContentType "application/json" -Body $confirmBody -TimeoutSec 10',
+    '                } catch { }',
     '            }',
     '        }',
     '    } catch { }',
