@@ -12,6 +12,7 @@ const NAV_LINKS = [
 ];
 
 const PAGE_LINKS = [
+  { label: "Sentix IA", to: "/sentix-ia" },
   { label: "Soluções de TI", to: "/servicos" },
   { label: "Artigos", to: "/artigos" },
   { label: "Sobre", to: "/sobre" },

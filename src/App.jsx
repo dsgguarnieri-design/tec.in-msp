@@ -11,6 +11,7 @@ import ScrollToTop from './components/ScrollToTop';
 // Landing page loads eagerly — it's the most visited route
 import LandingV2 from './pages/LandingV2';
 // All other pages are code-split for faster initial load
+const SentixIA = lazy(() => import('./pages/SentixIA'));
 const Servicos = lazy(() => import('./pages/Servicos'));
 const Sobre = lazy(() => import('./pages/Sobre'));
 const Contato = lazy(() => import('./pages/Contato'));
@@ -72,6 +73,7 @@ const AuthenticatedApp = () => {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/" element={<LandingV2 />} />
+      <Route path="/sentix-ia" element={<SentixIA />} />
       <Route path="/servicos" element={<Servicos />} />
       <Route path="/sobre" element={<Sobre />} />
       <Route path="/contato" element={<Contato />} />
