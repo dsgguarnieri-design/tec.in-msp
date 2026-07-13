@@ -272,6 +272,9 @@
           "user_condition": {
             "role": "gestor"
           }
+        },
+        {
+          "data.linked_user_email": "{{user.email}}"
         }
       ]
     },
