@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 
-const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/e0e49cf70_generated_image.png";
+const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/a8a429621_generated_image.png";
 
 export default function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
   return (
