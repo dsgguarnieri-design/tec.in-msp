@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
 import { isMobileDevice } from "@/utils/isMobile";
-import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound, Settings, ChevronDown, User as UserIcon, Activity } from "lucide-react";
+import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound, Settings, ChevronDown, User as UserIcon, Activity, ShieldCheck } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
 import ChangePasswordModal from "@/components/tecin/ChangePasswordModal";
@@ -72,6 +72,12 @@ export default function IntranetLayout() {
               <Link to="/intranet/monitoramento" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Activity className="w-4 h-4" />
                 <span className="hidden md:inline">Monitoramento</span>
+              </Link>
+            )}
+            {canViewMonitoring && (
+              <Link to="/intranet/backup" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+                <ShieldCheck className="w-4 h-4" />
+                <span className="hidden md:inline">Backup</span>
               </Link>
             )}
             {isAdmin && (

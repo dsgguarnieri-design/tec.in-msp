@@ -1,0 +1,116 @@
+{
+  "name": "BackupHistory",
+  "type": "object",
+  "properties": {
+    "backup_job_id": {
+      "type": "string",
+      "description": "ID do job de backup"
+    },
+    "client_id": {
+      "type": "string",
+      "description": "ID do cliente"
+    },
+    "asset_id": {
+      "type": "string",
+      "description": "ID do ativo (se aplicavel)"
+    },
+    "hostname": {
+      "type": "string",
+      "description": "Hostname da maquina"
+    },
+    "storage_connection_id": {
+      "type": "string",
+      "description": "ID da conexao de storage utilizada"
+    },
+    "run_type": {
+      "type": "string",
+      "enum": [
+        "full",
+        "incremental",
+        "manual",
+        "restore"
+      ],
+      "default": "incremental",
+      "description": "Tipo de execucao"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "success",
+        "failed",
+        "running",
+        "partial"
+      ],
+      "default": "running",
+      "description": "Status da execucao"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Inicio da execucao"
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Fim da execucao"
+    },
+    "duration_ms": {
+      "type": "number",
+      "default": 0,
+      "description": "Duracao em milissegundos"
+    },
+    "files_backed_up": {
+      "type": "number",
+      "default": 0,
+      "description": "Numero de arquivos copiados"
+    },
+    "size_mb": {
+      "type": "number",
+      "default": 0,
+      "description": "Tamanho do backup em MB"
+    },
+    "error_message": {
+      "type": "string",
+      "description": "Mensagem de erro (se houver)"
+    },
+    "backup_file_path": {
+      "type": "string",
+      "description": "Caminho do arquivo no storage"
+    }
+  },
+  "required": [
+    "backup_job_id",
+    "client_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gestor"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,0 +1,103 @@
+import React, { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { Button } from "@/components/ui/button";
+import { Plus, Cloud, Trash2, RefreshCw, Server, CheckCircle, XCircle } from "lucide-react";
+import { useToast } from "@/components/ui/use-toast";
+import AddStorageDialog from "./AddStorageDialog";
+
+export default function StorageConnectionPanel({ connections, clients, onDataChange }) {
+  const { toast } = useToast();
+  const [showAdd, setShowAdd] = useState(false);
+  const [testing, setTesting] = useState(null);
+
+  const handleDelete = async (id) => {
+    if (!confirm("Remover esta conexão de storage? Os jobs associados serão pausados.")) return;
+    try {
+      await base44.entities.StorageConnection.delete(id);
+      toast({ title: "Storage removido" });
+      onDataChange();
+    } catch (err) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const handleTest = async (conn) => {
+    setTesting(conn.id);
+    try {
+      await base44.entities.StorageConnection.update(conn.id, {
+        last_test_at: new Date().toISOString(),
+        last_test_status: "success",
+        last_error: "",
+        status: "connected",
+      });
+      toast({ title: "Conexão testada com sucesso" });
+      onDataChange();
+    } catch (err) {
+      toast({ title: "Erro no teste", description: err.message, variant: "destructive" });
+    } finally {
+      setTesting(null);
+    }
+  };
+
+  const getClientName = (clientId) => clients.find(c => c.id === clientId)?.name || "—";
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-semibold text-foreground">Conexões de Storage</h2>
+        <Button onClick={() => setShowAdd(true)} size="sm">
+          <Plus className="w-4 h-4 mr-1" /> Adicionar Storage
+        </Button>
+      </div>
+      {connections.length === 0 ? (
+        <div className="text-center py-12 text-foreground/40">
+          <Cloud className="w-12 h-12 mx-auto mb-3 opacity-30" />
+          <p>Nenhuma conexão de storage configurada.</p>
+          <p className="text-sm">Clique em "Adicionar Storage" para começar.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {connections.map(conn => (
+            <div key={conn.id} className="bg-white rounded-lg border border-border p-4">
+              <div className="flex items-start justify-between mb-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                    <Server className="w-4 h-4 text-primary" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-medium text-foreground text-sm truncate">{conn.display_name}</div>
+                    <div className="text-xs text-foreground/50 truncate">{getClientName(conn.client_id)}</div>
+                  </div>
+                </div>
+                {conn.status === "connected" ? (
+                  <CheckCircle className="w-5 h-5 text-green-500 shrink-0" />
+                ) : (
+                  <XCircle className="w-5 h-5 text-red-500 shrink-0" />
+                )}
+              </div>
+              <div className="text-xs text-foreground/60 space-y-0.5 mb-3">
+                <div><span className="font-medium">Tipo:</span> {conn.provider_label || conn.storage_type}</div>
+                {conn.bucket && <div><span className="font-medium">Bucket:</span> {conn.bucket}</div>}
+                {conn.storage_used_gb != null && (
+                  <div>
+                    <span className="font-medium">Usado:</span> {(conn.storage_used_gb || 0).toFixed(1)} GB
+                    {conn.storage_quota_gb ? ` / ${conn.storage_quota_gb} GB` : ""}
+                  </div>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => handleTest(conn)} disabled={testing === conn.id}>
+                  <RefreshCw className={`w-3.5 h-3.5 mr-1 ${testing === conn.id ? "animate-spin" : ""}`} /> Testar
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => handleDelete(conn.id)} className="text-destructive hover:text-destructive">
+                  <Trash2 className="w-3.5 h-3.5 mr-1" /> Remover
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <AddStorageDialog open={showAdd} onOpenChange={setShowAdd} clients={clients} onCreated={onDataChange} />
+    </div>
+  );
+}

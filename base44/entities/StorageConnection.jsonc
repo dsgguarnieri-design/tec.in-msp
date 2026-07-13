@@ -1,0 +1,126 @@
+{
+  "name": "StorageConnection",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "description": "ID do cliente vinculado"
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Nome amigavel para identificacao"
+    },
+    "storage_type": {
+      "type": "string",
+      "enum": [
+        "s3_compatible",
+        "tecin_managed",
+        "onedrive",
+        "gdrive",
+        "dropbox"
+      ],
+      "description": "Tipo de armazenamento em nuvem"
+    },
+    "provider_label": {
+      "type": "string",
+      "description": "Rotulo do provedor (ex: Wasabi, Backblaze B2, AWS S3)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "connected",
+        "error",
+        "disconnected"
+      ],
+      "default": "connected",
+      "description": "Status da conexao"
+    },
+    "endpoint": {
+      "type": "string",
+      "description": "Endpoint S3 (ex: s3.wasabisys.com)"
+    },
+    "region": {
+      "type": "string",
+      "description": "Regiao do bucket"
+    },
+    "bucket": {
+      "type": "string",
+      "description": "Nome do bucket/container"
+    },
+    "access_key_id": {
+      "type": "string",
+      "description": "Chave de acesso S3"
+    },
+    "secret_access_key": {
+      "type": "string",
+      "description": "Chave secreta S3"
+    },
+    "subfolder": {
+      "type": "string",
+      "description": "Subpasta base dentro do bucket"
+    },
+    "storage_used_gb": {
+      "type": "number",
+      "default": 0,
+      "description": "Armazenamento utilizado em GB"
+    },
+    "storage_quota_gb": {
+      "type": "number",
+      "description": "Cota contratada em GB (plano TEC.IN Managed)"
+    },
+    "last_test_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_test_status": {
+      "type": "string",
+      "enum": [
+        "success",
+        "failed"
+      ]
+    },
+    "last_error": {
+      "type": "string"
+    },
+    "connected_by": {
+      "type": "string",
+      "description": "E-mail do admin que configurou"
+    }
+  },
+  "required": [
+    "client_id",
+    "display_name",
+    "storage_type"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gestor"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

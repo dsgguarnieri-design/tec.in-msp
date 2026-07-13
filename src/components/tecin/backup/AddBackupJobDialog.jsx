@@ -1,0 +1,159 @@
+import React, { useState } from "react";
+import { base44 } from "@/api/base44Client";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+
+export default function AddBackupJobDialog({ open, onOpenChange, clients, connections, assets, onCreated }) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [form, setForm] = useState({
+    client_id: "",
+    asset_id: "",
+    storage_connection_id: "",
+    job_name: "",
+    source_paths: "",
+    schedule: "daily",
+    backup_type: "incremental",
+    encryption_enabled: true,
+    encryption_password: "",
+    retention_days: 30,
+  });
+
+  const filteredConnections = connections.filter(c => c.client_id === form.client_id);
+  const filteredAssets = assets.filter(a => a.client_id === form.client_id);
+
+  const handleSubmit = async () => {
+    if (!form.client_id || !form.storage_connection_id || !form.job_name) return;
+    setLoading(true);
+    setError("");
+    try {
+      const asset = form.asset_id ? assets.find(a => a.id === form.asset_id) : null;
+      await base44.entities.BackupJob.create({
+        client_id: form.client_id,
+        asset_id: form.asset_id || null,
+        hostname: asset?.hostname || null,
+        storage_connection_id: form.storage_connection_id,
+        job_name: form.job_name,
+        source_paths: form.source_paths.split("\n").map(s => s.trim()).filter(Boolean),
+        schedule: form.schedule,
+        backup_type: form.backup_type,
+        encryption_enabled: form.encryption_enabled,
+        encryption_password: form.encryption_password || undefined,
+        retention_days: form.retention_days,
+        status: "active",
+        last_run_status: "never",
+        total_backup_size_mb: 0,
+        last_run_size_mb: 0,
+      });
+      onCreated();
+      onOpenChange(false);
+      setForm({ ...form, job_name: "", source_paths: "", asset_id: "", storage_connection_id: "", encryption_password: "" });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Novo Job de Backup</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div>
+            <Label>Cliente</Label>
+            <Select value={form.client_id} onValueChange={v => setForm({ ...form, client_id: v, asset_id: "", storage_connection_id: "" })}>
+              <SelectTrigger><SelectValue placeholder="Selecione o cliente" /></SelectTrigger>
+              <SelectContent>
+                {clients.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Storage</Label>
+            <Select value={form.storage_connection_id} onValueChange={v => setForm({ ...form, storage_connection_id: v })} disabled={!form.client_id}>
+              <SelectTrigger><SelectValue placeholder="Selecione o storage" /></SelectTrigger>
+              <SelectContent>
+                {filteredConnections.map(c => <SelectItem key={c.id} value={c.id}>{c.display_name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Ativo (opcional)</Label>
+            <Select value={form.asset_id} onValueChange={v => setForm({ ...form, asset_id: v })} disabled={!form.client_id}>
+              <SelectTrigger><SelectValue placeholder="Sem ativo vinculado" /></SelectTrigger>
+              <SelectContent>
+                {filteredAssets.map(a => <SelectItem key={a.id} value={a.id}>{a.hostname}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Nome do Job</Label>
+            <Input value={form.job_name} onChange={e => setForm({ ...form, job_name: e.target.value })} placeholder="Ex: Documentos - Servidor Principal" />
+          </div>
+          <div>
+            <Label>Pastas para Backup (uma por linha)</Label>
+            <textarea
+              className="w-full min-h-[80px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+              value={form.source_paths}
+              onChange={e => setForm({ ...form, source_paths: e.target.value })}
+              placeholder={"C:\\Users\\Public\\Documents\nC:\\Dados\\Sistema"}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>Agendamento</Label>
+              <Select value={form.schedule} onValueChange={v => setForm({ ...form, schedule: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="hourly">A cada hora</SelectItem>
+                  <SelectItem value="every_6h">A cada 6 horas</SelectItem>
+                  <SelectItem value="daily">Diário</SelectItem>
+                  <SelectItem value="weekly">Semanal</SelectItem>
+                  <SelectItem value="monthly">Mensal</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Tipo</Label>
+              <Select value={form.backup_type} onValueChange={v => setForm({ ...form, backup_type: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="incremental">Incremental</SelectItem>
+                  <SelectItem value="full">Completo</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div>
+            <Label>Retenção (dias)</Label>
+            <Input type="number" value={form.retention_days} onChange={e => setForm({ ...form, retention_days: Number(e.target.value) })} />
+          </div>
+          <div className="flex items-center gap-2">
+            <Switch checked={form.encryption_enabled} onCheckedChange={v => setForm({ ...form, encryption_enabled: v })} />
+            <Label>Criptografar backups</Label>
+          </div>
+          {form.encryption_enabled && (
+            <div>
+              <Label>Senha de Criptografia</Label>
+              <Input type="password" value={form.encryption_password} onChange={e => setForm({ ...form, encryption_password: e.target.value })} placeholder="Deixe vazio para gerar automático" />
+            </div>
+          )}
+          {error && <p className="text-sm text-destructive">{error}</p>}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
+          <Button onClick={handleSubmit} disabled={loading || !form.client_id || !form.storage_connection_id || !form.job_name}>
+            {loading ? "Criando..." : "Criar Job"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

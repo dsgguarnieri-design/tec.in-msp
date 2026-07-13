@@ -1,0 +1,87 @@
+import React, { useState, useEffect, useCallback } from "react";
+import { base44 } from "@/api/base44Client";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ShieldCheck, Cloud, HardDrive, History as HistoryIcon } from "lucide-react";
+import BackupSummaryCards from "@/components/tecin/backup/BackupSummaryCards";
+import StorageConnectionPanel from "@/components/tecin/backup/StorageConnectionPanel";
+import BackupJobPanel from "@/components/tecin/backup/BackupJobPanel";
+import BackupHistoryPanel from "@/components/tecin/backup/BackupHistoryPanel";
+
+export default function BackupService() {
+  const [connections, setConnections] = useState([]);
+  const [jobs, setJobs] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [assets, setAssets] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadData = useCallback(async () => {
+    try {
+      const [conns, jbs, hist, clts, asts] = await Promise.all([
+        base44.entities.StorageConnection.list("-created_date", 500),
+        base44.entities.BackupJob.list("-created_date", 500),
+        base44.entities.BackupHistory.list("-started_at", 100),
+        base44.entities.Client.list("-created_date", 500),
+        base44.entities.Asset.list("-updated_date", 500),
+      ]);
+      setConnections(conns || []);
+      setJobs(jbs || []);
+      setHistory(hist || []);
+      setClients(clts || []);
+      setAssets(asts || []);
+    } catch (err) {
+      // silent
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+    const unsub1 = base44.entities.StorageConnection.subscribe(() => loadData());
+    const unsub2 = base44.entities.BackupJob.subscribe(() => loadData());
+    const unsub3 = base44.entities.BackupHistory.subscribe(() => loadData());
+    return () => { unsub1(); unsub2(); unsub3(); };
+  }, [loadData]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <div className="w-8 h-8 border-4 border-secondary border-t-primary rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="flex items-center gap-3 mb-6">
+        <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+          <ShieldCheck className="w-5 h-5 text-primary" />
+        </div>
+        <div>
+          <h1 className="text-2xl font-bold text-foreground">Sentix Protect</h1>
+          <p className="text-sm text-foreground/50">Backup em Nuvem & Continuidade de Negócios</p>
+        </div>
+      </div>
+
+      <BackupSummaryCards connections={connections} jobs={jobs} history={history} />
+
+      <Tabs defaultValue="storage" className="w-full">
+        <TabsList className="grid w-full grid-cols-3 mb-4 max-w-md">
+          <TabsTrigger value="storage"><Cloud className="w-4 h-4 mr-1.5" /> Storage</TabsTrigger>
+          <TabsTrigger value="jobs"><HardDrive className="w-4 h-4 mr-1.5" /> Jobs</TabsTrigger>
+          <TabsTrigger value="history"><HistoryIcon className="w-4 h-4 mr-1.5" /> Histórico</TabsTrigger>
+        </TabsList>
+        <TabsContent value="storage">
+          <StorageConnectionPanel connections={connections} clients={clients} onDataChange={loadData} />
+        </TabsContent>
+        <TabsContent value="jobs">
+          <BackupJobPanel jobs={jobs} clients={clients} connections={connections} assets={assets} onDataChange={loadData} />
+        </TabsContent>
+        <TabsContent value="history">
+          <BackupHistoryPanel history={history} jobs={jobs} clients={clients} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

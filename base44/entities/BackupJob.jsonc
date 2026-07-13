@@ -1,0 +1,144 @@
+{
+  "name": "BackupJob",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "description": "ID do cliente vinculado"
+    },
+    "asset_id": {
+      "type": "string",
+      "description": "ID do ativo vinculado (null se cliente so de backup)"
+    },
+    "hostname": {
+      "type": "string",
+      "description": "Hostname da maquina (se vinculado a ativo)"
+    },
+    "storage_connection_id": {
+      "type": "string",
+      "description": "ID da conexao de storage"
+    },
+    "job_name": {
+      "type": "string",
+      "description": "Nome do job de backup"
+    },
+    "source_paths": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Pastas/arquivos para backup"
+    },
+    "schedule": {
+      "type": "string",
+      "enum": [
+        "hourly",
+        "every_6h",
+        "daily",
+        "weekly",
+        "monthly"
+      ],
+      "default": "daily",
+      "description": "Frequencia do backup"
+    },
+    "backup_type": {
+      "type": "string",
+      "enum": [
+        "full",
+        "incremental"
+      ],
+      "default": "incremental",
+      "description": "Tipo de backup"
+    },
+    "encryption_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Se o backup sera criptografado"
+    },
+    "encryption_password": {
+      "type": "string",
+      "description": "Senha de criptografia dos backups"
+    },
+    "retention_days": {
+      "type": "number",
+      "default": 30,
+      "description": "Dias de retencao dos backups antigos"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "paused",
+        "error"
+      ],
+      "default": "active",
+      "description": "Status do job"
+    },
+    "last_run_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Ultima execucao"
+    },
+    "last_run_status": {
+      "type": "string",
+      "enum": [
+        "success",
+        "failed",
+        "running",
+        "never"
+      ],
+      "default": "never",
+      "description": "Status da ultima execucao"
+    },
+    "last_run_size_mb": {
+      "type": "number",
+      "default": 0,
+      "description": "Tamanho do ultimo backup em MB"
+    },
+    "total_backup_size_mb": {
+      "type": "number",
+      "default": 0,
+      "description": "Tamanho total acumulado em MB"
+    },
+    "created_by": {
+      "type": "string",
+      "description": "E-mail do admin que criou"
+    }
+  },
+  "required": [
+    "client_id",
+    "storage_connection_id",
+    "job_name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gestor"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
