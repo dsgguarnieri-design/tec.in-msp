@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { ShieldCheck, Cloud, HardDrive, History as HistoryIcon, Download, BarChart3, Users, Globe } from "lucide-react";
+import { ShieldCheck, Cloud, HardDrive, History as HistoryIcon, Download, BarChart3, Users, Globe, ScrollText } from "lucide-react";
 import { exportToCSV } from "@/utils/exportCSV";
 import BackupSummaryCards from "@/components/tecin/backup/BackupSummaryCards";
 import StorageConnectionPanel from "@/components/tecin/backup/StorageConnectionPanel";
@@ -11,6 +11,7 @@ import BackupHistoryPanel from "@/components/tecin/backup/BackupHistoryPanel";
 import BackupSlaPanel from "@/components/tecin/backup/BackupSlaPanel";
 import PartnerPanel from "@/components/tecin/backup/PartnerPanel";
 import SaaSSourcePanel from "@/components/tecin/backup/SaaSSourcePanel";
+import AuditLogPanel from "@/components/tecin/backup/AuditLogPanel";
 
 export default function BackupService() {
   const [connections, setConnections] = useState([]);
@@ -20,11 +21,12 @@ export default function BackupService() {
   const [assets, setAssets] = useState([]);
   const [partners, setPartners] = useState([]);
   const [saasSources, setSaasSources] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const loadData = useCallback(async () => {
     try {
-      const [conns, jbs, hist, clts, asts, prtnrs, saas] = await Promise.all([
+      const [conns, jbs, hist, clts, asts, prtnrs, saas, audit] = await Promise.all([
         base44.entities.StorageConnection.list("-created_date", 500),
         base44.entities.BackupJob.list("-created_date", 500),
         base44.entities.BackupHistory.list("-started_at", 100),
@@ -32,6 +34,7 @@ export default function BackupService() {
         base44.entities.Asset.list("-updated_date", 500),
         base44.entities.Partner.list("-created_date", 500),
         base44.entities.SaaSSource.list("-created_date", 500),
+        base44.entities.AuditLog.list("-created_date", 200),
       ]);
       setConnections(conns || []);
       setJobs(jbs || []);
@@ -40,6 +43,7 @@ export default function BackupService() {
       setAssets(asts || []);
       setPartners(prtnrs || []);
       setSaasSources(saas || []);
+      setAuditLogs(audit || []);
     } catch (err) {
       // silent
     } finally {
@@ -53,7 +57,8 @@ export default function BackupService() {
     const unsub2 = base44.entities.BackupJob.subscribe(() => loadData());
     const unsub3 = base44.entities.BackupHistory.subscribe(() => loadData());
     const unsub4 = base44.entities.SaaSSource.subscribe(() => loadData());
-    return () => { unsub1(); unsub2(); unsub3(); unsub4(); };
+    const unsub5 = base44.entities.AuditLog.subscribe(() => loadData());
+    return () => { unsub1(); unsub2(); unsub3(); unsub4(); unsub5(); };
   }, [loadData]);
 
   if (loading) {
@@ -100,10 +105,11 @@ export default function BackupService() {
       <BackupSummaryCards connections={connections} jobs={jobs} history={history} />
 
       <Tabs defaultValue="storage" className="w-full">
-        <TabsList className="grid w-full grid-cols-6 mb-4 max-w-2xl">
+        <TabsList className="grid w-full grid-cols-7 mb-4 max-w-3xl">
           <TabsTrigger value="storage"><Cloud className="w-4 h-4 mr-1.5" /> Storage</TabsTrigger>
           <TabsTrigger value="jobs"><HardDrive className="w-4 h-4 mr-1.5" /> Jobs</TabsTrigger>
           <TabsTrigger value="saas"><Globe className="w-4 h-4 mr-1.5" /> SaaS</TabsTrigger>
+          <TabsTrigger value="audit"><ScrollText className="w-4 h-4 mr-1.5" /> Auditoria</TabsTrigger>
           <TabsTrigger value="history"><HistoryIcon className="w-4 h-4 mr-1.5" /> Histórico</TabsTrigger>
           <TabsTrigger value="sla"><BarChart3 className="w-4 h-4 mr-1.5" /> SLA</TabsTrigger>
           <TabsTrigger value="partners"><Users className="w-4 h-4 mr-1.5" /> Parceiros</TabsTrigger>
@@ -116,6 +122,9 @@ export default function BackupService() {
         </TabsContent>
         <TabsContent value="saas">
           <SaaSSourcePanel sources={saasSources} clients={clients} connections={connections} onDataChange={loadData} />
+        </TabsContent>
+        <TabsContent value="audit">
+          <AuditLogPanel logs={auditLogs} clients={clients} />
         </TabsContent>
         <TabsContent value="history">
           <BackupHistoryPanel history={history} jobs={jobs} clients={clients} onDataChange={loadData} />

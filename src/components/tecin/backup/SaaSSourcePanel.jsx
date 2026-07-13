@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
-import { Cloud, Plus, Trash2, Play, Link2, Mail, Files, MessageSquare, HardDrive } from "lucide-react";
+import { Cloud, Plus, Trash2, Play, Link2, Mail, Files, MessageSquare, HardDrive, ShieldCheck } from "lucide-react";
 import AddSaaSSourceDialog from "./AddSaaSSourceDialog";
 
 const PROVIDER_CONFIG = {
@@ -32,6 +32,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
   const [showAdd, setShowAdd] = useState(false);
   const [backing, setBacking] = useState(null);
   const [consenting, setConsenting] = useState(null);
+  const [verifying, setVerifying] = useState(null);
   const { toast } = useToast();
 
   const getClientName = (clientId) => clients.find(c => c.id === clientId)?.name || "—";
@@ -68,6 +69,23 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
       toast({ title: "Erro", description: e.message, variant: "destructive" });
     } finally {
       setBacking(null);
+    }
+  };
+
+  const handleVerify = async (source) => {
+    setVerifying(source.id);
+    try {
+      const resp = await base44.functions.invoke("verifySaaSBackup", { source_id: source.id });
+      if (resp.data?.success) {
+        toast({ title: "Verificação concluída", description: `${resp.data.verified} fonte(s) verificada(s)` });
+        onDataChange();
+      } else {
+        toast({ title: "Erro", description: resp.data?.error || "Falha na verificação", variant: "destructive" });
+      }
+    } catch (e) {
+      toast({ title: "Erro", description: e.message, variant: "destructive" });
+    } finally {
+      setVerifying(null);
     }
   };
 
@@ -134,12 +152,20 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
                   {source.items_backed_up > 0 && (
                     <div><span className="font-medium">Itens:</span> {source.items_backed_up} • {source.storage_used_mb?.toFixed(1) || 0} MB</div>
                   )}
+                  {source.last_verified_at && (
+                    <div><span className="font-medium">Verificação:</span> {new Date(source.last_verified_at).toLocaleString("pt-BR")}</div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5">
                   <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${BACKUP_STATUS_STYLES[source.last_backup_status] || ""}`}>
                     {source.last_backup_status}
                   </span>
+                  {source.last_verify_status && source.last_verify_status !== "never" && (
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${source.last_verify_status === "success" ? "bg-teal-100 text-teal-700" : "bg-red-100 text-red-700"}`}>
+                      {source.last_verify_status === "success" ? "íntegro" : "corrompido"}
+                    </span>
+                  )}
                   {source.last_error && (
                     <span className="text-xs text-red-500 truncate flex-1" title={source.last_error}>{source.last_error}</span>
                   )}
@@ -153,6 +179,9 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
                   )}
                   <Button size="sm" variant="default" className="h-7 text-xs" disabled={backing === source.id} onClick={() => handleBackup(source)}>
                     <Play className="w-3 h-3 mr-1" /> {backing === source.id ? "Executando…" : "Backup agora"}
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={verifying === source.id} onClick={() => handleVerify(source)}>
+                    <ShieldCheck className="w-3 h-3 mr-1" /> {verifying === source.id ? "…" : "Verificar"}
                   </Button>
                   <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto text-red-500" onClick={() => handleDelete(source)}>
                     <Trash2 className="w-3 h-3" />
