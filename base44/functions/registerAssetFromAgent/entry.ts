@@ -13,6 +13,7 @@ Deno.serve(async (req) => {
       manufacturer, model, serial_number, cpu, ram, disk, agent_version, collected_at,
       network_adapters, installed_programs, disks, ram_modules, logged_in_user,
       rustdesk_id, rustdesk_password,
+      public_ip, geo_city, geo_region, geo_country, geo_lat, geo_lng,
     } = await req.json();
 
     if (!client_id || !hostname) {
@@ -52,6 +53,12 @@ Deno.serve(async (req) => {
       logged_in_user: logged_in_user || '',
       rustdesk_id: rustdesk_id || '',
       rustdesk_password: rustdesk_password || '',
+      public_ip: public_ip || '',
+      geo_city: geo_city || '',
+      geo_region: geo_region || '',
+      geo_country: geo_country || '',
+      geo_lat: typeof geo_lat === 'number' ? geo_lat : null,
+      geo_lng: typeof geo_lng === 'number' ? geo_lng : null,
     };
 
     let asset;

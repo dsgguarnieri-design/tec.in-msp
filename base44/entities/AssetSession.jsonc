@@ -1,0 +1,69 @@
+{
+  "name": "AssetSession",
+  "type": "object",
+  "properties": {
+    "asset_id": {
+      "type": "string",
+      "description": "ID do ativo vinculado"
+    },
+    "hostname": {
+      "type": "string",
+      "description": "Hostname da maquina"
+    },
+    "username": {
+      "type": "string",
+      "description": "Usuario Windows logado"
+    },
+    "login_time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Momento de inicio da sessao"
+    },
+    "logout_time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Momento de fim da sessao (null se ainda ativa)"
+    },
+    "duration_ms": {
+      "type": "number",
+      "default": 0,
+      "description": "Duracao da sessao em milissegundos"
+    }
+  },
+  "required": [
+    "asset_id",
+    "username",
+    "login_time"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gestor"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

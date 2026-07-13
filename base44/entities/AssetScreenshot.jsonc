@@ -1,0 +1,71 @@
+{
+  "name": "AssetScreenshot",
+  "type": "object",
+  "properties": {
+    "asset_id": {
+      "type": "string",
+      "description": "ID do ativo vinculado"
+    },
+    "hostname": {
+      "type": "string",
+      "description": "Hostname da maquina"
+    },
+    "file_url": {
+      "type": "string",
+      "description": "URL da imagem capturada"
+    },
+    "requested_by": {
+      "type": "string",
+      "description": "E-mail do admin que solicitou"
+    },
+    "requested_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Quando a captura foi solicitada"
+    },
+    "captured_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Quando a captura foi realizada pelo agente"
+    },
+    "username": {
+      "type": "string",
+      "description": "Usuario Windows logado no momento"
+    }
+  },
+  "required": [
+    "asset_id",
+    "file_url"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gestor"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

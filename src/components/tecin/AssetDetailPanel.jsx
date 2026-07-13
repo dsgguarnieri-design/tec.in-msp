@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import RemoteAccessButton from "@/components/tecin/RemoteAccessButton";
 import AssetChatPanel from "@/components/tecin/AssetChatPanel";
+import AssetActivityPanel from "@/components/tecin/AssetActivityPanel";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
@@ -223,6 +224,11 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
 
           {/* Remote Access */}
           <RemoteAccessButton asset={asset} />
+
+          {/* Activity & Monitoring */}
+          {asset.registered_by_agent && (
+            <AssetActivityPanel asset={asset} isAdmin={isAdmin} />
+          )}
 
           {/* Chat with machine */}
           <AssetChatPanel asset={asset} isAdmin={isAdmin} />

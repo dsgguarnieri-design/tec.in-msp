@@ -1,0 +1,86 @@
+{
+  "name": "AssetActivity",
+  "type": "object",
+  "properties": {
+    "asset_id": {
+      "type": "string",
+      "description": "ID do ativo vinculado"
+    },
+    "hostname": {
+      "type": "string",
+      "description": "Hostname da maquina"
+    },
+    "username": {
+      "type": "string",
+      "description": "Usuario Windows logado"
+    },
+    "app_name": {
+      "type": "string",
+      "description": "Nome do processo/aplicativo"
+    },
+    "window_title": {
+      "type": "string",
+      "description": "Titulo da janela ativa"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "application",
+        "website"
+      ],
+      "default": "application",
+      "description": "Tipo de atividade: aplicativo ou site web"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Inicio do uso"
+    },
+    "ended_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Fim do uso"
+    },
+    "duration_seconds": {
+      "type": "number",
+      "default": 0,
+      "description": "Duracao em segundos"
+    }
+  },
+  "required": [
+    "asset_id",
+    "app_name",
+    "started_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gestor"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

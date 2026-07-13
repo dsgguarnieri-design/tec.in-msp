@@ -32,7 +32,7 @@
     },
     "ip_local": {
       "type": "string",
-      "description": "Endere\u00e7o IP local principal"
+      "description": "Endereco IP local principal"
     },
     "status": {
       "type": "string",
@@ -249,6 +249,49 @@
     "rustdesk_password": {
       "type": "string",
       "description": "Senha permanente do RustDesk para acesso remoto nao assistido"
+    },
+    "public_ip": {
+      "type": "string",
+      "description": "Endereco IP publico (coletado pelo agente para geolocalizacao)"
+    },
+    "geo_city": {
+      "type": "string",
+      "description": "Cidade aproximada baseada no IP publico"
+    },
+    "geo_region": {
+      "type": "string",
+      "description": "Estado/regiao aproximada baseada no IP publico"
+    },
+    "geo_country": {
+      "type": "string",
+      "description": "Pais baseado no IP publico"
+    },
+    "geo_lat": {
+      "type": "number",
+      "description": "Latitude aproximada"
+    },
+    "geo_lng": {
+      "type": "number",
+      "description": "Longitude aproximada"
+    },
+    "screenshot_requested": {
+      "type": "boolean",
+      "default": false,
+      "description": "Sinaliza que o admin solicitou uma captura de tela"
+    },
+    "screenshot_requested_by": {
+      "type": "string",
+      "description": "E-mail do admin que solicitou a captura de tela"
+    },
+    "screenshot_requested_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Quando a captura de tela foi solicitada"
+    },
+    "activity_monitoring_enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Se o monitoramento de atividade (apps/sites) esta ativo neste ativo"
     }
   },
   "required": [

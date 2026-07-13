@@ -29,11 +29,13 @@ Deno.serve(async (req) => {
     });
 
     if (asset.removal_requested) {
-      return Response.json({ refresh: false, removal: true, pending_uninstalls: [] }, { status: 200 });
+      return Response.json({ refresh: false, removal: true, pending_uninstalls: [], screenshot_requested: false, activity_monitoring_enabled: false }, { status: 200 });
     }
 
     const pending = Array.isArray(asset.pending_uninstalls) ? asset.pending_uninstalls : [];
     const hasRefresh = asset.refresh_requested;
+    const hasScreenshot = asset.screenshot_requested;
+    const activityEnabled = asset.activity_monitoring_enabled !== false;
 
     if (pending.length > 0 || hasRefresh) {
       await base44.asServiceRole.entities.Asset.update(asset.id, {
@@ -44,10 +46,12 @@ Deno.serve(async (req) => {
         refresh: hasRefresh,
         removal: false,
         pending_uninstalls: pending.map(p => p.name || p),
+        screenshot_requested: hasScreenshot,
+        activity_monitoring_enabled: activityEnabled,
       }, { status: 200 });
     }
 
-    return Response.json({ refresh: false, removal: false, pending_uninstalls: [] }, { status: 200 });
+    return Response.json({ refresh: false, removal: false, pending_uninstalls: [], screenshot_requested: hasScreenshot, activity_monitoring_enabled: activityEnabled }, { status: 200 });
   } catch (error) {
     return Response.json({ refresh: false, removal: false, pending_uninstalls: [], error: error.message }, { status: 200 });
   }
