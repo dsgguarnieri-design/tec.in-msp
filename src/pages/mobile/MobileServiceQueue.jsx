@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, RefreshCw } from "lucide-react";
+import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, RefreshCw, Plus } from "lucide-react";
 import TicketTimer from "@/components/tecin/TicketTimer";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import ServiceHistory from "@/components/tecin/ServiceHistory";
+import AdminCreateTicketForm from "@/components/tecin/AdminCreateTicketForm";
 
 const PRIORITY_WEIGHT = { "Crítica": 4, "Alta": 3, "Média": 2, "Baixa": 1 };
 const PRIORITY_CONFIG = {
@@ -36,6 +37,7 @@ export default function MobileServiceQueue() {
   const [currentPage, setCurrentPage] = useState(0);
   const [avgRating, setAvgRating] = useState(null);
   const [totalRatings, setTotalRatings] = useState(0);
+  const [showCreateTicket, setShowCreateTicket] = useState(false);
   const pageSize = 10;
 
   const loadAll = useCallback(async () => {
@@ -141,9 +143,14 @@ export default function MobileServiceQueue() {
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-0.5">// FILA</div>
           <h1 className="text-xl font-heading font-bold text-foreground">Atendimentos</h1>
         </div>
-        <button onClick={() => setShowHistory(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-border text-foreground/70 text-xs font-medium">
-          <History className="w-3.5 h-3.5" /> Histórico
-        </button>
+        <div className="flex items-center gap-2">
+          <button onClick={() => setShowCreateTicket(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-primary text-white text-xs font-medium">
+            <Plus className="w-3.5 h-3.5" /> Novo
+          </button>
+          <button onClick={() => setShowHistory(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-border text-foreground/70 text-xs font-medium">
+            <History className="w-3.5 h-3.5" /> Histórico
+          </button>
+        </div>
       </div>
 
       {/* Stats */}
@@ -235,6 +242,14 @@ export default function MobileServiceQueue() {
           <span className="text-sm text-foreground/60">{clampedPage + 1}/{totalPages}</span>
           <button onClick={() => setCurrentPage(Math.min(totalPages - 1, clampedPage + 1))} disabled={clampedPage === totalPages - 1} className="px-3 py-1.5 rounded-md border border-border text-sm disabled:opacity-30">Próximo</button>
         </div>
+      )}
+
+      {showCreateTicket && (
+        <AdminCreateTicketForm
+          clients={clients}
+          onClose={() => setShowCreateTicket(false)}
+          onTicketCreated={() => { setShowCreateTicket(false); loadAll(); }}
+        />
       )}
 
       {selectedTicket && (
