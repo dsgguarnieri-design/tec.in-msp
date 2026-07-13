@@ -8,6 +8,10 @@ export default function RemoteAccessButton({ asset, compact = false }) {
   if (!asset?.rustdesk_id) return null;
 
   const handleConnect = () => {
+    if (asset.rustdesk_password) {
+      navigator.clipboard.writeText(asset.rustdesk_password);
+      toast({ title: "Senha copiada!", description: "Cole (Ctrl+V) quando o RustDesk pedir a senha." });
+    }
     window.location.href = `rustdesk:${asset.rustdesk_id}`;
   };
 
