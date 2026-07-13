@@ -79,7 +79,7 @@ export default function BackupService() {
           <BackupJobPanel jobs={jobs} clients={clients} connections={connections} assets={assets} onDataChange={loadData} />
         </TabsContent>
         <TabsContent value="history">
-          <BackupHistoryPanel history={history} jobs={jobs} clients={clients} />
+          <BackupHistoryPanel history={history} jobs={jobs} clients={clients} onDataChange={loadData} />
         </TabsContent>
       </Tabs>
     </div>

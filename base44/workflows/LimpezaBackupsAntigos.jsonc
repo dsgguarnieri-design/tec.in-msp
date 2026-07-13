@@ -1,0 +1,45 @@
+{
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 4 * * *",
+      "one_time_date": null,
+      "timezone": "America/Sao_Paulo",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "cleanup_old_backups",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "cleanup": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "cleanupOldBackups",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Limpar backups antigos",
+            "description": "Remove arquivos S3 e registros expirados"
+          }
+        }
+      }
+    ]
+  },
+  "description": "Remove backups que excedem o periodo de retencao definido em cada job (executa diariamente as 04:00)",
+  "name": "Limpeza de Backups Antigos"
+}

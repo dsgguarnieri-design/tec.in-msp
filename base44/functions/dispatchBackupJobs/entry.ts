@@ -118,6 +118,7 @@ Deno.serve(async (req) => {
           encryption_enabled: job.encryption_enabled !== false,
           encryption_password: job.encryption_password || '',
           backup_type: backupType,
+          last_backup_at: job.last_run_at || '',
           retention_days: job.retention_days || 30,
         },
         requested_by: isManual ? (body?.requested_by || 'manual') : 'system',
