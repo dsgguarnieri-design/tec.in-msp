@@ -29,6 +29,7 @@ const MobileLayout = lazy(() => import('./components/mobile/MobileLayout'));
 const MobileDashboard = lazy(() => import('./pages/mobile/MobileDashboard'));
 const MobileClientDetail = lazy(() => import('./pages/mobile/MobileClientDetail'));
 const MobileServiceQueue = lazy(() => import('./pages/mobile/MobileServiceQueue'));
+const MobileMonitoring = lazy(() => import('./pages/mobile/MobileMonitoring'));
 const MobileAgentChat = lazy(() => import('./pages/mobile/MobileAgentChat'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
@@ -86,6 +87,7 @@ const AuthenticatedApp = () => {
           <Route path="/m" element={<MobileDashboard />} />
           <Route path="/m/clientes/:id" element={<MobileClientDetail />} />
           <Route path="/m/fila" element={<MobileServiceQueue />} />
+          <Route path="/m/monitoramento" element={<MobileMonitoring />} />
           <Route path="/m/assistente" element={<MobileAgentChat />} />
           <Route path="/m/compartilhar" element={<ShareManager />} />
           <Route path="/m/usuarios" element={<UserManagement />} />
