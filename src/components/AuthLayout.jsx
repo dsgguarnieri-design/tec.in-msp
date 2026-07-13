@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 
-const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
+const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/018cc1bde_generated_image.png";
 
 export default function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
   return (
@@ -11,7 +11,7 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
           <Link to="/" className="inline-block">
             <img
               src={LOGO_URL}
-              alt="TEC.IN MSP"
+              alt="Sentix IA"
               className="h-44 w-auto mx-auto mb-4"
             />
           </Link>
