@@ -1,0 +1,65 @@
+{
+  "name": "AuditLog",
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "Tipo de acao auditada (ex: saas_backup_started, saas_backup_success, saas_backup_failed, saas_backup_verified, restore_requested, storage_deleted)"
+    },
+    "entity_type": {
+      "type": "string",
+      "description": "Tipo de entidade afetada (ex: SaaSSource, BackupJob, StorageConnection, BackupHistory)"
+    },
+    "entity_id": {
+      "type": "string",
+      "description": "ID da entidade afetada"
+    },
+    "client_id": {
+      "type": "string",
+      "description": "ID do cliente vinculado (se aplicavel)"
+    },
+    "description": {
+      "type": "string",
+      "description": "Descricao legivel da acao realizada"
+    },
+    "user_email": {
+      "type": "string",
+      "description": "E-mail do usuario que executou a acao (ou system para automatizacoes)"
+    },
+    "user_role": {
+      "type": "string",
+      "description": "Papel do usuario (admin, gestor, system)"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Dados adicionais contextuais da acao",
+      "properties": {}
+    }
+  },
+  "required": [
+    "action",
+    "description"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

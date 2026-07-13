@@ -77,6 +77,21 @@
       "default": 0,
       "description": "Armazenamento utilizado em MB"
     },
+    "last_verified_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Ultima verificacao de integridade"
+    },
+    "last_verify_status": {
+      "type": "string",
+      "enum": [
+        "success",
+        "failed",
+        "never"
+      ],
+      "default": "never",
+      "description": "Status da ultima verificacao de integridade"
+    },
     "last_error": {
       "type": "string"
     },

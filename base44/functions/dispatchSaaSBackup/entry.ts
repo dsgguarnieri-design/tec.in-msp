@@ -50,6 +50,17 @@ Deno.serve(async (req) => {
           last_error: ''
         });
 
+        await base44.asServiceRole.entities.AuditLog.create({
+          action: 'saas_backup_started',
+          entity_type: 'SaaSSource',
+          entity_id: source.id,
+          client_id: source.client_id,
+          description: `Backup SaaS iniciado: ${source.provider} (${source.display_name || source.tenant_id})`,
+          user_email: user.email || 'system',
+          user_role: user.role || 'admin',
+          metadata: { provider: source.provider, tenant_id: source.tenant_id }
+        }).catch(() => {});
+
         const now = new Date();
         const history = await base44.asServiceRole.entities.BackupHistory.create({
           backup_job_id: source.id,
@@ -97,6 +108,17 @@ Deno.serve(async (req) => {
           last_error: ''
         });
 
+        await base44.asServiceRole.entities.AuditLog.create({
+          action: 'saas_backup_success',
+          entity_type: 'SaaSSource',
+          entity_id: source.id,
+          client_id: source.client_id,
+          description: `Backup SaaS concluido: ${backupResult.items_count} itens, ${backupResult.size_mb} MB`,
+          user_email: user.email || 'system',
+          user_role: user.role || 'admin',
+          metadata: { items_count: backupResult.items_count, size_mb: backupResult.size_mb, provider: source.provider }
+        }).catch(() => {});
+
         results.push({
           source_id: source.id,
           provider: source.provider,
@@ -108,6 +130,16 @@ Deno.serve(async (req) => {
         await base44.asServiceRole.entities.SaaSSource.update(source.id, {
           last_backup_status: 'failed',
           last_error: error.message
+        }).catch(() => {});
+        await base44.asServiceRole.entities.AuditLog.create({
+          action: 'saas_backup_failed',
+          entity_type: 'SaaSSource',
+          entity_id: source.id,
+          client_id: source.client_id,
+          description: `Backup SaaS falhou: ${error.message}`,
+          user_email: user.email || 'system',
+          user_role: user.role || 'admin',
+          metadata: { error: error.message, provider: source.provider }
         }).catch(() => {});
         results.push({
           source_id: source.id,

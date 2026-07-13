@@ -1,0 +1,45 @@
+{
+  "description": "Verifica integridade dos backups SaaS todos os domingos \u00e0s 03:30 \u2014 baixa um arquivo aleat\u00f3rio do storage, descriptografa se necess\u00e1rio e valida que n\u00e3o est\u00e1 corrompido",
+  "name": "Verifica\u00e7\u00e3o Semanal de Integridade SaaS",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "30 3 * * 0",
+      "one_time_date": null,
+      "timezone": "America/Sao_Paulo",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "verificar_integridade_saas",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "verify_saas_backups": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "verifySaaSBackup",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Verificar Integridade SaaS",
+            "description": "Download + decrypt + validate \u2014 domingos 03:30 BRT"
+          }
+        }
+      }
+    ]
+  }
+}
