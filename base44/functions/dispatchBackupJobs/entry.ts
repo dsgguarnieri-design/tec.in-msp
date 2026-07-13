@@ -73,9 +73,9 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      // Para OneDrive, obter token fresco do connector OAuth
+      // Para OneDrive: usar token manual se definido, senão obter do connector OAuth
       let cloudAccessToken = storage.cloud_access_token || '';
-      if (storage.storage_type === 'onedrive') {
+      if (storage.storage_type === 'onedrive' && !cloudAccessToken) {
         try {
           const conn = await base44.asServiceRole.connectors.getConnection('one_drive');
           cloudAccessToken = conn?.access_token || '';

@@ -148,9 +148,7 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
       }
       if (isCloud) {
         payload.subfolder = form.subfolder;
-        if (!isOneDrive) {
-          payload.cloud_access_token = form.cloud_access_token;
-        }
+        payload.cloud_access_token = form.cloud_access_token;
       }
       if (editItem) {
         await base44.entities.StorageConnection.update(editItem.id, payload);
@@ -273,10 +271,17 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
           )}
 
           {isOneDrive && (
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-              <p className="text-sm text-blue-900">O backup será enviado para o OneDrive via integração OAuth da TEC.IN.</p>
-              <p className="text-xs text-blue-700 mt-1">Nenhuma credencial adicional é necessária — o token é obtido automaticamente.</p>
-            </div>
+            <>
+              <div>
+                <Label>Token de Acesso Microsoft Graph (opcional)</Label>
+                <Input type="password" value={form.cloud_access_token} onChange={e => setForm({ ...form, cloud_access_token: e.target.value })} placeholder="EwA..." />
+                <p className="text-xs text-foreground/50 mt-1">Deixe vazio para usar o OneDrive padrão da TEC.IN (OAuth). Preencha para conectar uma conta diferente.</p>
+              </div>
+              <div>
+                <Label>Pasta no OneDrive (opcional)</Label>
+                <Input value={form.subfolder} onChange={e => setForm({ ...form, subfolder: e.target.value })} placeholder="Backups/Cliente" />
+              </div>
+            </>
           )}
 
           {isGDrive && (
