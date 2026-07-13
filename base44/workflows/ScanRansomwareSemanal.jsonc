@@ -1,0 +1,44 @@
+{
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 4 * * 0",
+      "one_time_date": null,
+      "timezone": "America/Sao_Paulo",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "name": "Scan Anti-Ransomware Semanal",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "scan_ransomware_semanal",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_scan": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "detectRansomware"
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Scan anti-ransomware",
+            "description": "Entropia + anomalias"
+          }
+        }
+      }
+    ]
+  },
+  "description": "Verificacao semanal de ransomware em todos os backups SaaS (entropia + anomalias)"
+}

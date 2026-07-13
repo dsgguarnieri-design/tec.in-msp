@@ -34,6 +34,15 @@
       "type": "string",
       "description": "ID da StorageConnection de destino do backup"
     },
+    "secondary_storage_connection_id": {
+      "type": "string",
+      "description": "ID da conexao de storage secundaria para replicacao DR (multi-regiao)"
+    },
+    "dr_replication_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Se a replicacao para storage secundario (DR multi-regiao) esta ativa"
+    },
     "encryption_enabled": {
       "type": "boolean",
       "default": true,
@@ -91,6 +100,36 @@
       ],
       "default": "never",
       "description": "Status da ultima verificacao de integridade"
+    },
+    "last_ransomware_scan_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Ultima verificacao de ransomware"
+    },
+    "last_ransomware_status": {
+      "type": "string",
+      "enum": [
+        "clean",
+        "suspicious",
+        "never"
+      ],
+      "default": "never",
+      "description": "Status do ultimo scan anti-ransomware"
+    },
+    "last_dr_test_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Ultimo teste de disaster recovery"
+    },
+    "last_dr_test_status": {
+      "type": "string",
+      "enum": [
+        "success",
+        "failed",
+        "never"
+      ],
+      "default": "never",
+      "description": "Status do ultimo teste de DR"
     },
     "last_error": {
       "type": "string"

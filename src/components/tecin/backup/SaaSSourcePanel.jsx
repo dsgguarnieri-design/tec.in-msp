@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
-import { Cloud, Plus, Trash2, Play, Link2, Mail, Files, MessageSquare, HardDrive, ShieldCheck } from "lucide-react";
+import { Cloud, Plus, Trash2, Play, Link2, Mail, Files, MessageSquare, HardDrive, ShieldCheck, Bug } from "lucide-react";
 import AddSaaSSourceDialog from "./AddSaaSSourceDialog";
 
 const PROVIDER_CONFIG = {
@@ -33,6 +33,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
   const [backing, setBacking] = useState(null);
   const [consenting, setConsenting] = useState(null);
   const [verifying, setVerifying] = useState(null);
+  const [scanning, setScanning] = useState(null);
   const { toast } = useToast();
 
   const getClientName = (clientId) => clients.find(c => c.id === clientId)?.name || "—";
@@ -69,6 +70,28 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
       toast({ title: "Erro", description: e.message, variant: "destructive" });
     } finally {
       setBacking(null);
+    }
+  };
+
+  const handleScanRansomware = async (source) => {
+    setScanning(source.id);
+    try {
+      const resp = await base44.functions.invoke("detectRansomware", { source_id: source.id });
+      if (resp.data?.success) {
+        const result = resp.data.results?.find(r => r.source_id === source.id);
+        if (result?.suspicious) {
+          toast({ title: "⚠️ Ransomware suspeito!", description: result.threats?.join("; "), variant: "destructive" });
+        } else {
+          toast({ title: "Scan concluído", description: "Nenhuma anomalia detectada" });
+        }
+        onDataChange();
+      } else {
+        toast({ title: "Erro", description: resp.data?.error || "Falha no scan", variant: "destructive" });
+      }
+    } catch (e) {
+      toast({ title: "Erro", description: e.message, variant: "destructive" });
+    } finally {
+      setScanning(null);
     }
   };
 
@@ -155,6 +178,9 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
                   {source.last_verified_at && (
                     <div><span className="font-medium">Verificação:</span> {new Date(source.last_verified_at).toLocaleString("pt-BR")}</div>
                   )}
+                  {source.last_ransomware_scan_at && (
+                    <div><span className="font-medium">Scan ransomware:</span> {new Date(source.last_ransomware_scan_at).toLocaleString("pt-BR")}</div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5">
@@ -164,6 +190,11 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
                   {source.last_verify_status && source.last_verify_status !== "never" && (
                     <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${source.last_verify_status === "success" ? "bg-teal-100 text-teal-700" : "bg-red-100 text-red-700"}`}>
                       {source.last_verify_status === "success" ? "íntegro" : "corrompido"}
+                    </span>
+                  )}
+                  {source.last_ransomware_status && source.last_ransomware_status !== "never" && (
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${source.last_ransomware_status === "clean" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+                      {source.last_ransomware_status === "clean" ? "limpo" : "⚠ suspeito"}
                     </span>
                   )}
                   {source.last_error && (
@@ -182,6 +213,9 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
                   </Button>
                   <Button size="sm" variant="outline" className="h-7 text-xs" disabled={verifying === source.id} onClick={() => handleVerify(source)}>
                     <ShieldCheck className="w-3 h-3 mr-1" /> {verifying === source.id ? "…" : "Verificar"}
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={scanning === source.id} onClick={() => handleScanRansomware(source)}>
+                    <Bug className="w-3 h-3 mr-1" /> {scanning === source.id ? "…" : "Scan"}
                   </Button>
                   <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto text-red-500" onClick={() => handleDelete(source)}>
                     <Trash2 className="w-3 h-3" />

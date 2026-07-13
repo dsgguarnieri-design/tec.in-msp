@@ -44,6 +44,12 @@ Deno.serve(async (req) => {
           throw new Error('Storage de destino nao encontrado');
         }
 
+        let secondaryStorage = null;
+        if (source.dr_replication_enabled && source.secondary_storage_connection_id) {
+          secondaryStorage = await base44.asServiceRole.entities.StorageConnection
+            .get(source.secondary_storage_connection_id).catch(() => null);
+        }
+
         await base44.asServiceRole.entities.SaaSSource.update(source.id, {
           last_backup_status: 'running',
           last_backup_at: new Date().toISOString(),
@@ -76,10 +82,10 @@ Deno.serve(async (req) => {
         let backupResult;
         switch (source.provider) {
           case 'onedrive':
-            backupResult = await backupOneDrive(token, storage, source);
+            backupResult = await backupOneDrive(token, storage, source, secondaryStorage);
             break;
           case 'exchange_mail':
-            backupResult = await backupExchangeMail(token, storage, source);
+            backupResult = await backupExchangeMail(token, storage, source, secondaryStorage);
             break;
           case 'sharepoint':
             throw new Error('Backup SharePoint sera implementado na proxima fase');
@@ -203,7 +209,7 @@ async function graphGet(accessToken, path) {
 // ============================================================
 // Backup OneDrive (todos os usuarios do tenant)
 // ============================================================
-async function backupOneDrive(accessToken, storage, source) {
+async function backupOneDrive(accessToken, storage, source, secondaryStorage) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/onedrive/${source.tenant_id}/${datePart}`;
   let itemsCount = 0;
@@ -236,7 +242,7 @@ async function backupOneDrive(accessToken, storage, source) {
           const userEmail = (u.mail || u.userPrincipalName || u.id).replace(/[^a-zA-Z0-9@._-]/g, '_');
           const objectKey = `${basePath}/${userEmail}/${item.name}`;
 
-          const uploaded = await uploadWithOptionalEncryption(storage, objectKey, fileData, source);
+          const uploaded = await uploadWithOptionalEncryption(storage, objectKey, fileData, source, secondaryStorage);
 
           if (uploaded) {
             itemsCount++;
@@ -261,7 +267,7 @@ async function backupOneDrive(accessToken, storage, source) {
 // ============================================================
 // Backup Exchange Mail (todos os usuarios do tenant)
 // ============================================================
-async function backupExchangeMail(accessToken, storage, source) {
+async function backupExchangeMail(accessToken, storage, source, secondaryStorage) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/exchange_mail/${source.tenant_id}/${datePart}`;
   let itemsCount = 0;
@@ -391,7 +397,7 @@ async function encryptData(plaintext, password) {
   return result.buffer;
 }
 
-async function uploadWithOptionalEncryption(storage, objectKey, fileData, source) {
+async function uploadWithOptionalEncryption(storage, objectKey, fileData, source, secondaryStorage) {
   let dataToUpload = fileData;
   let finalObjectKey = objectKey;
 
@@ -400,9 +406,19 @@ async function uploadWithOptionalEncryption(storage, objectKey, fileData, source
     finalObjectKey = objectKey + '.enc';
   }
 
-  return s3Upload(
+  const primaryOk = await s3Upload(
     storage.endpoint, storage.region, storage.bucket,
     storage.access_key_id, storage.secret_access_key,
     finalObjectKey, dataToUpload
   );
+
+  if (secondaryStorage && primaryOk) {
+    await s3Upload(
+      secondaryStorage.endpoint, secondaryStorage.region, secondaryStorage.bucket,
+      secondaryStorage.access_key_id, secondaryStorage.secret_access_key,
+      finalObjectKey, dataToUpload
+    ).catch(() => {});
+  }
+
+  return primaryOk;
 }
