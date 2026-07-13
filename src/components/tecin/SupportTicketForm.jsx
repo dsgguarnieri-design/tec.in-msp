@@ -42,10 +42,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
     if (!open || !client?.id) return;
     setLoadingAssets(true);
     base44.entities.Asset.filter({ client_id: client.id }, "-updated_date", 200)
-      .then((list) => {
-        const myAssets = list.filter(a => a.linked_user_email === user?.email);
-        setAssets(myAssets);
-      })
+      .then(setAssets)
       .catch(() => setAssets([]))
       .finally(() => setLoadingAssets(false));
   }, [open, client?.id, user?.email]);
@@ -220,7 +217,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
                   </div>
                 ) : assets.length === 0 ? (
                   <div className="text-xs text-foreground/40 px-3 py-2 border border-input rounded-md bg-secondary/20">
-                    Nenhuma máquina vinculada ao seu usuário
+                    Nenhuma máquina cadastrada para esta empresa
                   </div>
                 ) : (
                   <select
