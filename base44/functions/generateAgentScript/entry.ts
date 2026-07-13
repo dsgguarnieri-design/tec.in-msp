@@ -7,23 +7,18 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch(() => null);
-
-    if (!user) {
-      return Response.json({ success: false, error: 'Não autorizado' }, { status: 200 });
-    }
-    if (user.role !== 'admin') {
-      return Response.json({ success: false, error: 'Acesso restrito a administradores' }, { status: 200 });
-    }
-
     const { client_id } = await req.json();
+
     if (!client_id) {
       return Response.json({ success: false, error: 'client_id é obrigatório' }, { status: 200 });
     }
 
-    const client = await base44.entities.Client.get(client_id).catch(() => null);
-    const clientName = client?.name || 'Cliente';
-    const clientCompany = client?.company || clientName;
+    const client = await base44.asServiceRole.entities.Client.get(client_id).catch(() => null);
+    if (!client) {
+      return Response.json({ success: false, error: 'Cliente não encontrado' }, { status: 200 });
+    }
+    const clientName = client.name || 'Cliente';
+    const clientCompany = client.company || clientName;
 
     const apiUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/registerAssetFromAgent';
     const checkUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/checkRefreshRequest';
@@ -32,11 +27,12 @@ Deno.serve(async (req) => {
     const chatReplyUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/replyAssetChat';
     const chatConfirmUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/confirmChatDelivery';
     const submitActivityUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/submitAssetActivity';
+    const updateUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/generateAgentScript';
 
     const rustdeskServer = Deno.env.get("RUSTDESK_SERVER") || "";
     const chatMonitorB64 = buildChatMonitorBase64(client_id, chatPollUrl, chatReplyUrl, chatConfirmUrl);
     const activityMonitorB64 = buildActivityMonitorBase64(client_id, submitActivityUrl);
-    const script = buildBatInstaller(client_id, clientName, clientCompany, apiUrl, checkUrl, confirmUrl, rustdeskServer, chatMonitorB64, activityMonitorB64);
+    const script = buildBatInstaller(client_id, clientName, clientCompany, apiUrl, checkUrl, confirmUrl, rustdeskServer, chatMonitorB64, activityMonitorB64, updateUrl);
 
     return Response.json({ success: true, script });
   } catch (error) {
@@ -44,7 +40,7 @@ Deno.serve(async (req) => {
   }
 });
 
-function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl, confirmUrl, rustdeskServer, chatMonitorB64, activityMonitorB64) {
+function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl, confirmUrl, rustdeskServer, chatMonitorB64, activityMonitorB64, updateUrl) {
   const batHeader = [
     '@echo off',
     'chcp 65001 >nul',
@@ -643,6 +639,28 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
     '    $checkBody = @{ hostname = $env:COMPUTERNAME; client_id = "' + clientId + '" } | ConvertTo-Json',
     '    try {',
     '        $response = Invoke-RestMethod -Uri "' + checkUrl + '" -Method POST -ContentType "application/json" -Body $checkBody -TimeoutSec 15',
+    '        # Auto-update: baixar e aplicar novo script se a versao do servidor for diferente',
+    '        if ($response.latest_agent_version -and $response.latest_agent_version -ne "3.4.0") {',
+    '            try {',
+    '                $updateBody = @{ client_id = "' + clientId + '" } | ConvertTo-Json',
+    '                $updateResp = Invoke-RestMethod -Uri "' + updateUrl + '" -Method POST -ContentType "application/json" -Body $updateBody -TimeoutSec 60',
+    '                if ($updateResp.success -and $updateResp.script) {',
+    '                    $batContent = $updateResp.script',
+    '                    $marker = "exit /b"',
+    '                    $markerIdx = $batContent.IndexOf($marker)',
+    '                    if ($markerIdx -ge 0) {',
+    '                        $ps1Content = $batContent.Substring($markerIdx + $marker.Length).TrimStart("`r", "`n")',
+    '                        $installDirUpd = "C:\\Program Files\\TECIN-MSP"',
+    '                        if (Test-Path $installDirUpd) {',
+    '                            $agentScriptPathUpd = Join-Path $installDirUpd "agente-tecin.ps1"',
+    '                            Set-Content -Path $agentScriptPathUpd -Value $ps1Content -Force -Encoding UTF8',
+    '                            Start-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -ErrorAction SilentlyContinue',
+    '                            exit',
+    '                        }',
+    '                    }',
+    '                }',
+    '            } catch { }',
+    '        }',
     '        if ($response.removal -eq $true) {',
     '            $removeBody = @{ hostname = $env:COMPUTERNAME; client_id = "' + clientId + '" } | ConvertTo-Json',
     '            try { Invoke-RestMethod -Uri "' + confirmUrl + '" -Method POST -ContentType "application/json" -Body $removeBody -TimeoutSec 15 } catch { }',
