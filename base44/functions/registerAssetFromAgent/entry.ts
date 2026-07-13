@@ -73,6 +73,31 @@ Deno.serve(async (req) => {
     } else {
       // Criar novo ativo
       asset = await base44.asServiceRole.entities.Asset.create(assetData);
+
+      // Healing: relinkar tickets que apontam para ativos inexistentes do mesmo cliente
+      // (ocorre quando o agente é reinstalado e o ativo antigo foi removido/recriado)
+      try {
+        const clientTickets = await base44.asServiceRole.entities.SupportTicket.filter(
+          { client_id },
+          '-created_date',
+          200
+        );
+        for (const t of clientTickets) {
+          if (!t.asset_id) continue;
+          // Verificar se o asset_id do ticket ainda existe
+          let assetExists = true;
+          try {
+            await base44.asServiceRole.entities.Asset.get(t.asset_id);
+          } catch {
+            assetExists = false;
+          }
+          if (!assetExists) {
+            await base44.asServiceRole.entities.SupportTicket.update(t.id, { asset_id: asset.id });
+          }
+        }
+      } catch (healErr) {
+        // Non-blocking: nao falhar o registro se o healing falhar
+      }
     }
 
     return Response.json({ success: true, asset_id: asset.id });
