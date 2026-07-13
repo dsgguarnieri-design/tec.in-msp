@@ -28,9 +28,12 @@ Deno.serve(async (req) => {
     const apiUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/registerAssetFromAgent';
     const checkUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/checkRefreshRequest';
     const confirmUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/confirmAgentRemoval';
+    const chatPollUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/pollAssetChat';
+    const chatReplyUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/replyAssetChat';
 
     const rustdeskServer = Deno.env.get("RUSTDESK_SERVER") || "";
-    const script = buildBatInstaller(client_id, clientName, clientCompany, apiUrl, checkUrl, confirmUrl, rustdeskServer);
+    const chatMonitorB64 = buildChatMonitorBase64(client_id, chatPollUrl, chatReplyUrl);
+    const script = buildBatInstaller(client_id, clientName, clientCompany, apiUrl, checkUrl, confirmUrl, rustdeskServer, chatMonitorB64);
 
     return Response.json({ success: true, script });
   } catch (error) {
@@ -38,7 +41,7 @@ Deno.serve(async (req) => {
   }
 });
 
-function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl, confirmUrl, rustdeskServer) {
+function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl, confirmUrl, rustdeskServer, chatMonitorB64) {
   const batHeader = [
     '@echo off',
     'chcp 65001 >nul',
@@ -586,6 +589,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
     '            try { Invoke-RestMethod -Uri "' + confirmUrl + '" -Method POST -ContentType "application/json" -Body $removeBody -TimeoutSec 15 } catch { }',
     '            Unregister-ScheduledTask -TaskName "TECIN_MSP_Agente_Inventario" -Confirm:$false -ErrorAction SilentlyContinue',
     '            Unregister-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -Confirm:$false -ErrorAction SilentlyContinue',
+    '            Unregister-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -Confirm:$false -ErrorAction SilentlyContinue',
     "            Start-Process cmd.exe -ArgumentList '/c timeout /t 3 & rmdir /s /q \"C:\\Program Files\\TECIN-MSP\"' -WindowStyle Hidden",
     '            exit',
     '        }',
@@ -682,6 +686,18 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
     '$settingsCheck = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 5)',
     '$principalCheck = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest',
     'Register-ScheduledTask -TaskName $taskNameCheck -Action $actionCheck -Trigger $triggerCheck -Settings $settingsCheck -Principal $principalCheck -Description "TEC.IN MSP - verifica solicitacoes de atualizacao a cada 10 minutos" -Force | Out-Null',
+'',
+'# --- Tarefa 3: Monitor de chat (popup de mensagens do painel) ---',
+'$chatScriptPath = Join-Path $installDir "chat-monitor.ps1"',
+'$chatB64 = "' + chatMonitorB64 + '"',
+'[System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($chatB64)) | Set-Content -Path $chatScriptPath -Force -Encoding UTF8',
+'$taskNameChat = "TECIN_MSP_Chat_Monitor"',
+'Unregister-ScheduledTask -TaskName $taskNameChat -Confirm:$false -ErrorAction SilentlyContinue',
+'$actionChat = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -WindowStyle Hidden -File `"$chatScriptPath`""',
+'$triggerChat = New-ScheduledTaskTrigger -AtLogOn',
+'$settingsChat = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Days 3650)',
+'Register-ScheduledTask -TaskName $taskNameChat -Action $actionChat -Trigger $triggerChat -Settings $settingsChat -Description "TEC.IN MSP - monitor de chat (exibe mensagens do painel)" -Force | Out-Null',
+'Write-Host "   Monitor de chat instalado." -ForegroundColor Green',
     '',
     'Write-Host "   Agente instalado em: $installDir" -ForegroundColor Green',
     'Write-Host "   Tarefa 1: $taskName (a cada 6 horas)" -ForegroundColor Green',
@@ -698,9 +714,110 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
     'Write-Host " Para desinstalar:" -ForegroundColor DarkGray',
     'Write-Host "   Unregister-ScheduledTask -TaskName \'TECIN_MSP_Agente_Inventario\' -Confirm:$false" -ForegroundColor DarkGray',
     'Write-Host "   Unregister-ScheduledTask -TaskName \'TECIN_MSP_Check_Refresh\' -Confirm:$false" -ForegroundColor DarkGray',
+    'Write-Host "   Unregister-ScheduledTask -TaskName \'TECIN_MSP_Chat_Monitor\' -Confirm:$false" -ForegroundColor DarkGray',
     'Write-Host "   Remove-Item \'C:\\Program Files\\TECIN-MSP\' -Recurse -Force" -ForegroundColor DarkGray',
     'Write-Host ""',
   ];
 
   return batHeader + '\r\n' + ps1Lines.join('\n');
+}
+
+function buildChatMonitorBase64(clientId, pollUrl, replyUrl) {
+  const lines = [
+    '# TEC.IN MSP - Monitor de Chat',
+    '# Exibe mensagens do painel em popup no canto da tela',
+    '$ErrorActionPreference = "SilentlyContinue"',
+    '',
+    '$pollUrl = "' + pollUrl + '"',
+    '$replyUrl = "' + replyUrl + '"',
+    '$hostname = $env:COMPUTERNAME',
+    '$clientId = "' + clientId + '"',
+    '',
+    'Add-Type -AssemblyName System.Windows.Forms',
+    'Add-Type -AssemblyName System.Drawing',
+    '',
+    'while ($true) {',
+    '    try {',
+    '        $body = @{ hostname = $hostname; client_id = $clientId } | ConvertTo-Json',
+    '        $response = Invoke-RestMethod -Uri $pollUrl -Method POST -ContentType "application/json" -Body $body -TimeoutSec 10',
+    '        if ($response.messages -and $response.messages.Count -gt 0) {',
+    '            foreach ($msg in $response.messages) {',
+    '                $form = New-Object System.Windows.Forms.Form',
+    '                $form.Text = "TEC.IN MSP"',
+    '                $form.Size = New-Object System.Drawing.Size(370, 260)',
+    '                $form.StartPosition = "Manual"',
+    '                $screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea',
+    '                $form.Location = New-Object System.Drawing.Point($screen.Right - 380, $screen.Bottom - 270)',
+    '                $form.TopMost = $true',
+    '                $form.FormBorderStyle = "FixedDialog"',
+    '                $form.MaximizeBox = $false',
+    '                $form.MinimizeBox = $false',
+    '                $form.BackColor = [System.Drawing.Color]::White',
+    '                $headerPanel = New-Object System.Windows.Forms.Panel',
+    '                $headerPanel.Location = New-Object System.Drawing.Point(0, 0)',
+    '                $headerPanel.Size = New-Object System.Drawing.Size(370, 40)',
+    '                $headerPanel.BackColor = [System.Drawing.Color]::FromArgb(230, 71, 41)',
+    '                $form.Controls.Add($headerPanel)',
+    '                $headerLabel = New-Object System.Windows.Forms.Label',
+    '                $headerLabel.Text = "  TEC.IN MSP - Mensagem"',
+    '                $headerLabel.Font = New-Object System.Drawing.Font("Segoe UI", 10, [System.Drawing.FontStyle]::Bold)',
+    '                $headerLabel.Location = New-Object System.Drawing.Point(0, 8)',
+    '                $headerLabel.Size = New-Object System.Drawing.Size(370, 25)',
+    '                $headerLabel.ForeColor = [System.Drawing.Color]::White',
+    '                $headerLabel.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft',
+    '                $headerPanel.Controls.Add($headerLabel)',
+    '                $msgLabel = New-Object System.Windows.Forms.Label',
+    '                $msgLabel.Text = $msg.content',
+    '                $msgLabel.Font = New-Object System.Drawing.Font("Segoe UI", 9)',
+    '                $msgLabel.Location = New-Object System.Drawing.Point(12, 50)',
+    '                $msgLabel.Size = New-Object System.Drawing.Size(345, 70)',
+    '                $msgLabel.ForeColor = [System.Drawing.Color]::FromArgb(30, 58, 80)',
+    '                $form.Controls.Add($msgLabel)',
+    '                $textBox = New-Object System.Windows.Forms.TextBox',
+    '                $textBox.Location = New-Object System.Drawing.Point(12, 130)',
+    '                $textBox.Size = New-Object System.Drawing.Size(345, 60)',
+    '                $textBox.Multiline = $true',
+    '                $textBox.ScrollBars = "Vertical"',
+    '                $textBox.Font = New-Object System.Drawing.Font("Segoe UI", 9)',
+    '                $form.Controls.Add($textBox)',
+    '                $btnReply = New-Object System.Windows.Forms.Button',
+    '                $btnReply.Text = "Responder"',
+    '                $btnReply.Location = New-Object System.Drawing.Point(215, 198)',
+    '                $btnReply.Size = New-Object System.Drawing.Size(140, 25)',
+    '                $btnReply.BackColor = [System.Drawing.Color]::FromArgb(230, 71, 41)',
+    '                $btnReply.ForeColor = [System.Drawing.Color]::White',
+    '                $btnReply.FlatStyle = "Flat"',
+    '                $btnReply.Font = New-Object System.Drawing.Font("Segoe UI", 9, [System.Drawing.FontStyle]::Bold)',
+    '                $btnReply.Add_Click({',
+    '                    if ($textBox.Text.Trim().Length -gt 0) {',
+    '                        try {',
+    '                            $replyBody = @{ hostname = $hostname; client_id = $clientId; content = $textBox.Text.Trim(); author_name = $env:USERNAME } | ConvertTo-Json',
+    '                            Invoke-RestMethod -Uri $replyUrl -Method POST -ContentType "application/json" -Body $replyBody -TimeoutSec 10',
+    '                        } catch { }',
+    '                    }',
+    '                    $form.Close()',
+    '                })',
+    '                $form.Controls.Add($btnReply)',
+    '                $btnClose = New-Object System.Windows.Forms.Button',
+    '                $btnClose.Text = "Fechar"',
+    '                $btnClose.Location = New-Object System.Drawing.Point(12, 198)',
+    '                $btnClose.Size = New-Object System.Drawing.Size(140, 25)',
+    '                $btnClose.FlatStyle = "Flat"',
+    '                $btnClose.Font = New-Object System.Drawing.Font("Segoe UI", 9)',
+    '                $btnClose.Add_Click({ $form.Close() })',
+    '                $form.Controls.Add($btnClose)',
+    '                $form.ShowDialog() | Out-Null',
+    '            }',
+    '        }',
+    '    } catch { }',
+    '    Start-Sleep -Seconds 30',
+    '}',
+  ];
+  const content = lines.join('\r\n');
+  const bytes = new TextEncoder().encode(content);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
 }

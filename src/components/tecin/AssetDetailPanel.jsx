@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import RemoteAccessButton from "@/components/tecin/RemoteAccessButton";
+import AssetChatPanel from "@/components/tecin/AssetChatPanel";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
@@ -222,6 +223,9 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
 
           {/* Remote Access */}
           <RemoteAccessButton asset={asset} />
+
+          {/* Chat with machine */}
+          <AssetChatPanel asset={asset} isAdmin={isAdmin} />
 
           {/* RAM Modules */}
           {asset.ram_modules && asset.ram_modules.length > 0 && (
