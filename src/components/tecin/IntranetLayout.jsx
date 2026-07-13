@@ -15,6 +15,8 @@ const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f4
 export default function IntranetLayout() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const isGestor = user?.role === "gestor";
+  const canViewMonitoring = isAdmin || isGestor;
   const [showWarning, setShowWarning] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const navigate = useNavigate();
@@ -60,14 +62,18 @@ export default function IntranetLayout() {
               <LayoutDashboard className="w-4 h-4" />
               <span className="hidden md:inline">Painel</span>
             </Link>
-            <Link to="/intranet/ativos" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
-              <Cpu className="w-4 h-4" />
-              <span className="hidden md:inline">Ativos</span>
-            </Link>
-            <Link to="/intranet/monitoramento" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
-              <Activity className="w-4 h-4" />
-              <span className="hidden md:inline">Monitoramento</span>
-            </Link>
+            {canViewMonitoring && (
+              <Link to="/intranet/ativos" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+                <Cpu className="w-4 h-4" />
+                <span className="hidden md:inline">Ativos</span>
+              </Link>
+            )}
+            {canViewMonitoring && (
+              <Link to="/intranet/monitoramento" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+                <Activity className="w-4 h-4" />
+                <span className="hidden md:inline">Monitoramento</span>
+              </Link>
+            )}
             {isAdmin && (
               <Link to="/intranet/assistente" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Bot className="w-4 h-4" />
