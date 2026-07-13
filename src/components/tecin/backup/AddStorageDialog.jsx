@@ -45,12 +45,27 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
   }, [open, editItem]);
 
   useEffect(() => {
-    const handleMessage = (event) => {
-      if (event.data?.type === "onedrive_oauth_success") {
-        setOauthLoading(false);
-        toast({ title: "OneDrive conectado!", description: "Conta Microsoft vinculada com sucesso." });
-        onCreated();
-        onOpenChange(false);
+    const handleMessage = async (event) => {
+      if (event.data?.type === "onedrive_oauth_callback") {
+        try {
+          const res = await base44.functions.invoke("onedriveOAuth", {
+            action: "exchangeCode",
+            code: event.data.code,
+            state: event.data.state,
+            redirect_uri: window.location.origin + "/oauth-callback",
+          });
+          if (res.data?.success) {
+            setOauthLoading(false);
+            toast({ title: "OneDrive conectado!", description: "Conta Microsoft vinculada com sucesso." });
+            onCreated();
+            onOpenChange(false);
+          } else {
+            throw new Error(res.data?.error || "Erro ao trocar código por token.");
+          }
+        } catch (err) {
+          setOauthLoading(false);
+          setError(err.message || "Erro ao conectar conta Microsoft.");
+        }
       } else if (event.data?.type === "onedrive_oauth_error") {
         setOauthLoading(false);
         setError(event.data.error || "Erro ao conectar conta Microsoft.");
