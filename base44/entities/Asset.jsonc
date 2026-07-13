@@ -216,6 +216,13 @@
       "type": "string",
       "description": "E-mail do usuario do painel vinculado ao ativo"
     },
+    "shared_with": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Lista de e-mails de usuarios que podem visualizar este ativo (espelha o shared_with da empresa)"
+    },
     "refresh_requested": {
       "type": "boolean",
       "default": false,
@@ -312,9 +319,7 @@
           }
         },
         {
-          "user_condition": {
-            "role": "gestor"
-          }
+          "data.shared_with": "{{user.email}}"
         },
         {
           "data.linked_user_email": "{{user.email}}"
