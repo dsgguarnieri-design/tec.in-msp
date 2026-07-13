@@ -204,11 +204,7 @@ async function backupOneDrive(accessToken, storage, source) {
           const userEmail = (u.mail || u.userPrincipalName || u.id).replace(/[^a-zA-Z0-9@._-]/g, '_');
           const objectKey = `${basePath}/${userEmail}/${item.name}`;
 
-          const uploaded = await s3Upload(
-            storage.endpoint, storage.region, storage.bucket,
-            storage.access_key_id, storage.secret_access_key,
-            objectKey, fileData
-          );
+          const uploaded = await uploadWithOptionalEncryption(storage, objectKey, fileData, source);
 
           if (uploaded) {
             itemsCount++;
@@ -263,11 +259,7 @@ async function backupExchangeMail(accessToken, storage, source) {
           const fileName = `${safeSubject}_${msg.id.slice(-8)}.eml`;
           const objectKey = `${basePath}/${userEmail}/${fileName}`;
 
-          const uploaded = await s3Upload(
-            storage.endpoint, storage.region, storage.bucket,
-            storage.access_key_id, storage.secret_access_key,
-            objectKey, mimeData
-          );
+          const uploaded = await uploadWithOptionalEncryption(storage, objectKey, mimeData, source);
 
           if (uploaded) {
             itemsCount++;
@@ -349,4 +341,36 @@ async function hmacSha256(key, data) {
 
 function bufToHex(buf) {
   return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// ============================================================
+// Criptografia AES-256-CBC (mesmo padrao do agente Windows)
+// IV (16 bytes) + ciphertext, chave derivada via SHA-256 da senha
+// ============================================================
+async function encryptData(plaintext, password) {
+  const encoder = new TextEncoder();
+  const keyHash = await crypto.subtle.digest('SHA-256', encoder.encode(password));
+  const iv = crypto.getRandomValues(new Uint8Array(16));
+  const cryptoKey = await crypto.subtle.importKey('raw', keyHash, { name: 'AES-CBC' }, false, ['encrypt']);
+  const ciphertext = await crypto.subtle.encrypt({ name: 'AES-CBC', iv }, cryptoKey, plaintext);
+  const result = new Uint8Array(iv.length + ciphertext.byteLength);
+  result.set(iv, 0);
+  result.set(new Uint8Array(ciphertext), iv.length);
+  return result.buffer;
+}
+
+async function uploadWithOptionalEncryption(storage, objectKey, fileData, source) {
+  let dataToUpload = fileData;
+  let finalObjectKey = objectKey;
+
+  if (source.encryption_enabled && source.encryption_password) {
+    dataToUpload = await encryptData(fileData, source.encryption_password);
+    finalObjectKey = objectKey + '.enc';
+  }
+
+  return s3Upload(
+    storage.endpoint, storage.region, storage.bucket,
+    storage.access_key_id, storage.secret_access_key,
+    finalObjectKey, dataToUpload
+  );
 }

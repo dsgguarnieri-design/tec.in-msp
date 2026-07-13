@@ -1,0 +1,45 @@
+{
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "backup_diario_saas",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "dispatch_saas_backup": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "dispatchSaaSBackup",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Backup SaaS Di\u00e1rio",
+            "description": "OneDrive, Exchange, SharePoint \u2014 02:00 BRT"
+          }
+        }
+      }
+    ]
+  },
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 2 * * *",
+      "one_time_date": null,
+      "timezone": "America/Sao_Paulo",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "name": "Backup Di\u00e1rio SaaS (Cloud-to-Cloud)",
+  "description": "Executa backup autom\u00e1tico di\u00e1rio \u00e0s 02:00 de todas as fontes SaaS conectadas (OneDrive, Exchange, SharePoint) para o storage de destino com criptografia AES-256"
+}

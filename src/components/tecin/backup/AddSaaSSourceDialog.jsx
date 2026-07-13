@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/use-toast";
 
 const PROVIDERS = [
@@ -24,6 +25,8 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
     admin_consent_email: "",
     display_name: "",
     destination_storage_id: "",
+    encryption_enabled: true,
+    encryption_password: "",
   });
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
@@ -33,6 +36,10 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
   const handleSubmit = async () => {
     if (!form.client_id || !form.provider || !form.destination_storage_id || !form.tenant_id) {
       toast({ title: "Preencha todos os campos obrigatórios", variant: "destructive" });
+      return;
+    }
+    if (form.encryption_enabled && !form.encryption_password) {
+      toast({ title: "Defina a senha de criptografia", variant: "destructive" });
       return;
     }
     setSaving(true);
@@ -118,6 +125,30 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
               </SelectContent>
             </Select>
           </div>
+
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div>
+              <Label className="text-xs">Criptografia AES-256</Label>
+              <p className="text-xs text-foreground/40">Cifra arquivos antes do upload ao storage</p>
+            </div>
+            <Switch
+              checked={form.encryption_enabled}
+              onCheckedChange={v => setForm(f => ({ ...f, encryption_enabled: v }))}
+            />
+          </div>
+
+          {form.encryption_enabled && (
+            <div>
+              <Label className="text-xs">Senha de Criptografia *</Label>
+              <Input
+                type="password"
+                placeholder="Senha para cifrar/decifrar backups"
+                value={form.encryption_password}
+                onChange={e => setForm(f => ({ ...f, encryption_password: e.target.value }))}
+              />
+              <p className="text-xs text-foreground/40 mt-1">Guarde esta senha em local seguro — sem ela, o restore é impossível</p>
+            </div>
+          )}
 
           <div>
             <Label className="text-xs">Nome de Identificação (opcional)</Label>
