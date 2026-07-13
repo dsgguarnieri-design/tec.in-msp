@@ -14,6 +14,13 @@ Deno.serve(async (req) => {
       return Response.json(emptyResp, { status: 200 });
     }
 
+    // Expirar tarefas pendentes há mais de 15 minutos (agente offline ou sem suporte)
+    const timeoutThreshold = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    await base44.asServiceRole.entities.AssetTask.updateMany(
+      { status: 'pending', created_date: { $lt: timeoutThreshold } },
+      { $set: { status: 'failed', result: { success: false, message: 'Tempo limite excedido - agente nao respondeu' }, executed_at: new Date().toISOString() } }
+    );
+
     // Buscar tarefas pendentes para este hostname
     const pending = await base44.asServiceRole.entities.AssetTask.filter(
       { hostname, status: 'pending' },
