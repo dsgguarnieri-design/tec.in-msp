@@ -7,7 +7,7 @@ import AssetTaskManager from "@/components/tecin/AssetTaskManager";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
-import { X, Loader2, Wrench, Pencil, Download, Cpu, HardDrive, MemoryStick, MapPin, Calendar, Tag, Network, Monitor, Server, Laptop, Shield, Printer, Wifi, Box, Clock, CheckCircle2, AlertCircle, Plus, User, Link2, ChevronDown, ChevronRight, Package, RefreshCw, Trash2 } from "lucide-react";
+import { X, Loader2, Wrench, Pencil, Download, Cpu, HardDrive, MemoryStick, MapPin, Calendar, Tag, Network, Monitor, Server, Laptop, Shield, Printer, Wifi, Box, Clock, CheckCircle2, AlertCircle, Plus, User, Link2, ChevronDown, ChevronRight, Package, RefreshCw, Trash2, Layers } from "lucide-react";
 
 const TYPE_ICONS = {
   "Servidor": Server,
@@ -223,6 +223,17 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
                   <div className="flex items-center gap-1.5 mt-1.5 text-xs text-amber-600 font-semibold bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1.5">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>Versão desatualizada — o auto-update não funciona nesta versão. Clique em "Gerar Agente" e reinstale na máquina.</span>
+                  </div>
+                )}
+              </div>
+            )}
+            {(asset.is_virtual_machine || (Array.isArray(asset.virtualization_software) && asset.virtualization_software.length > 0)) && (
+              <div className="mt-2">
+                <DetailRow icon={Layers} label="Virtualização" value={asset.is_virtual_machine ? `Máquina Virtual (${asset.vm_hypervisor || "hipervisor desconhecido"})` : "Máquina física"} />
+                {Array.isArray(asset.virtualization_software) && asset.virtualization_software.length > 0 && (
+                  <div className="flex items-start gap-1.5 mt-1.5 text-xs text-purple-700 font-medium bg-purple-50 border border-purple-200 rounded-md px-2.5 py-1.5">
+                    <Layers className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>Software de virtualização instalado: {asset.virtualization_software.join(", ")}</span>
                   </div>
                 )}
               </div>

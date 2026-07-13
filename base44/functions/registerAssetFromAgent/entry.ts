@@ -14,6 +14,7 @@ Deno.serve(async (req) => {
       network_adapters, installed_programs, disks, ram_modules, logged_in_user,
       rustdesk_id, rustdesk_password,
       public_ip, geo_city, geo_region, geo_country, geo_lat, geo_lng,
+      is_virtual_machine, vm_hypervisor, virtualization_software,
     } = await req.json();
 
     if (!client_id || !hostname) {
@@ -67,6 +68,9 @@ Deno.serve(async (req) => {
       geo_lat: typeof geo_lat === 'number' ? geo_lat : null,
       geo_lng: typeof geo_lng === 'number' ? geo_lng : null,
       shared_with: clientSharedWith,
+      is_virtual_machine: is_virtual_machine === true,
+      vm_hypervisor: vm_hypervisor || '',
+      virtualization_software: Array.isArray(virtualization_software) ? virtualization_software : [],
     };
 
     let asset;

@@ -6,7 +6,7 @@ import { formatDateTime } from "@/utils/formatDate";
 import {
   Plus, Loader2, Server, Monitor, Laptop, Network, Wifi, Shield,
   HardDrive, Printer, Box, Search, Download, Ban, Cpu, AlertTriangle,
-  CheckCircle2, Bot, Filter, ChevronLeft, ChevronRight, FileText
+  CheckCircle2, Bot, Filter, ChevronLeft, ChevronRight, FileText, Layers
 } from "lucide-react";
 import AssetForm from "@/components/tecin/AssetForm";
 import AssetMaintenanceForm from "@/components/tecin/AssetMaintenanceForm";
@@ -65,7 +65,7 @@ export default function Ativos() {
   const [assets, setAssets] = useState([]);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState({ client_id: "", asset_type: "", status: "", search: "" });
+  const [filters, setFilters] = useState({ client_id: "", asset_type: "", status: "", vm_filter: "", search: "" });
   const [selectedAsset, setSelectedAsset] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [editingAsset, setEditingAsset] = useState(null);
@@ -110,6 +110,9 @@ export default function Ativos() {
       if (filters.client_id && a.client_id !== filters.client_id) return false;
       if (filters.asset_type && a.asset_type !== filters.asset_type) return false;
       if (filters.status && getEffectiveStatus(a) !== filters.status) return false;
+      if (filters.vm_filter === "is_vm" && !a.is_virtual_machine) return false;
+      if (filters.vm_filter === "has_vm_sw" && !(Array.isArray(a.virtualization_software) && a.virtualization_software.length > 0)) return false;
+      if (filters.vm_filter === "physical" && a.is_virtual_machine) return false;
       if (filters.search) {
         const q = filters.search.toLowerCase();
         const matches =
@@ -128,6 +131,7 @@ export default function Ativos() {
     online: assets.filter(a => getEffectiveStatus(a) === "online").length,
     agentRegistered: assets.filter(a => a.registered_by_agent).length,
     warrantyAlerts: assets.filter(a => isWarrantyAlert(a.warranty_expiration)).length,
+    vmCount: assets.filter(a => a.is_virtual_machine || (Array.isArray(a.virtualization_software) && a.virtualization_software.length > 0)).length,
   }), [assets]);
 
   const totalPages = Math.ceil(filtered.length / pageSize);
@@ -227,6 +231,9 @@ export default function Ativos() {
                     RAM: a.ram,
                     Armazenamento: a.disk,
                     Usuario_Windows: a.logged_in_user,
+                    Eh_VM: a.is_virtual_machine ? "Sim" : "Não",
+                    Hipervisor: a.vm_hypervisor || "",
+                    SW_Virtualizacao: Array.isArray(a.virtualization_software) ? a.virtualization_software.join("; ") : "",
                     Status: getEffectiveStatus(a),
                     RustDesk_ID: a.rustdesk_id || "",
                     Versao_Agente: a.agent_version,
@@ -252,11 +259,12 @@ export default function Ativos() {
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
         <StatCard icon={Cpu} label="Total de Ativos" value={stats.total} color="bg-primary/10 text-primary" />
         <StatCard icon={CheckCircle2} label="Ativos Online" value={stats.online} color="bg-green-100 text-green-700" />
         <StatCard icon={Bot} label="Registrados pelo Agente" value={stats.agentRegistered} color="bg-blue-100 text-blue-700" />
         <StatCard icon={AlertTriangle} label="Alertas de Garantia" value={stats.warrantyAlerts} color="bg-amber-100 text-amber-700" />
+        <StatCard icon={Layers} label="VMs / Virtualização" value={stats.vmCount} color="bg-purple-100 text-purple-700" />
       </div>
 
       {/* Filters */}
@@ -297,6 +305,16 @@ export default function Ativos() {
             <option value="online">Online</option>
             <option value="offline">Offline</option>
             <option value="warning">Atenção</option>
+          </select>
+          <select
+            value={filters.vm_filter}
+            onChange={e => { setFilters(prev => ({ ...prev, vm_filter: e.target.value })); setCurrentPage(0); }}
+            className="text-sm rounded-md border border-input bg-background px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+          >
+            <option value="">Físico e VM</option>
+            <option value="is_vm">É VM</option>
+            <option value="has_vm_sw">Tem SW Virtualização</option>
+            <option value="physical">Apenas Físico</option>
           </select>
           {isAdmin && (
             <button
@@ -355,10 +373,20 @@ export default function Ativos() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-medium text-foreground">{asset.hostname}</span>
                           {asset.registered_by_agent && (
                             <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium shrink-0">Agente</span>
+                          )}
+                          {asset.is_virtual_machine && (
+                            <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-medium shrink-0" title={`VM: ${asset.vm_hypervisor || "Hipervisor desconhecido"}`}>
+                              <Layers className="w-2.5 h-2.5" /> VM {asset.vm_hypervisor ? `· ${asset.vm_hypervisor}` : ""}
+                            </span>
+                          )}
+                          {!asset.is_virtual_machine && Array.isArray(asset.virtualization_software) && asset.virtualization_software.length > 0 && (
+                            <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-medium shrink-0" title={asset.virtualization_software.join(", ")}>
+                              <Layers className="w-2.5 h-2.5" /> Virtualização
+                            </span>
                           )}
                         </div>
                         <span className="text-xs text-foreground/40 md:hidden">{client?.name || "—"}</span>

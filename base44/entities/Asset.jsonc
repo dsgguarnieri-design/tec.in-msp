@@ -299,6 +299,22 @@
       "type": "boolean",
       "default": true,
       "description": "Se o monitoramento de atividade (apps/sites) esta ativo neste ativo"
+    },
+    "is_virtual_machine": {
+      "type": "boolean",
+      "default": false,
+      "description": "Se o ativo e uma maquina virtual (detectado pelo agente)"
+    },
+    "vm_hypervisor": {
+      "type": "string",
+      "description": "Hipervisor detectado se a maquina for VM (VMware, VirtualBox, Hyper-V, KVM/QEMU, Xen, etc.)"
+    },
+    "virtualization_software": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Software de virtualizacao instalado no ativo (VMware Workstation, VirtualBox, Hyper-V, etc.)"
     }
   },
   "required": [
