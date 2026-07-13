@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 
-const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/018cc1bde_generated_image.png";
+const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/f2f12c298_generated_image.png";
 
 export default function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
   return (
@@ -12,7 +12,7 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
             <img
               src={LOGO_URL}
               alt="Sentix IA"
-              className="h-44 w-auto mx-auto mb-4 bg-white rounded-xl p-3"
+              className="h-56 w-auto mx-auto mb-4"
             />
           </Link>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">{title}</h1>
