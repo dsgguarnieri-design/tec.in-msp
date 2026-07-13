@@ -1,0 +1,45 @@
+{
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 3 * * *",
+      "one_time_date": null,
+      "timezone": "America/Sao_Paulo",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "name": "Backup Di\u00e1rio para OneDrive",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "backup_diario_onedrive",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "run_backup": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "backupToOnedrive",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Gerar backup e enviar ao OneDrive",
+            "description": "Exporta todas as entities para JSON e faz upload"
+          }
+        }
+      }
+    ]
+  },
+  "description": "Exporta todos os dados das entities (clientes, ativos, chamados, etc.) e envia como JSON para o OneDrive diariamente \u00e0s 03:00 como prote\u00e7\u00e3o contra falha de provedor."
+}
