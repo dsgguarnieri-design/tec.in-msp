@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ShieldCheck, Cloud, HardDrive, History as HistoryIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ShieldCheck, Cloud, HardDrive, History as HistoryIcon, Download } from "lucide-react";
+import { exportToCSV } from "@/utils/exportCSV";
 import BackupSummaryCards from "@/components/tecin/backup/BackupSummaryCards";
 import StorageConnectionPanel from "@/components/tecin/backup/StorageConnectionPanel";
 import BackupJobPanel from "@/components/tecin/backup/BackupJobPanel";
@@ -52,16 +54,37 @@ export default function BackupService() {
     );
   }
 
+  const handleExportCSV = () => {
+    const data = history.map(h => ({
+      Job: jobs.find(j => j.id === h.backup_job_id)?.job_name || "",
+      Cliente: clients.find(c => c.id === h.client_id)?.name || "",
+      Hostname: h.hostname || "",
+      Status: h.status || "",
+      Tipo: h.run_type || "",
+      Inicio: h.started_at ? new Date(h.started_at).toLocaleString("pt-BR") : "",
+      Duracao_ms: h.duration_ms || 0,
+      Tamanho_MB: h.size_mb || 0,
+      Arquivo: h.backup_file_path || "",
+      Erro: h.error_message || "",
+    }));
+    exportToCSV(data, `relatorio-backups-${new Date().toISOString().slice(0, 10)}`);
+  };
+
   return (
     <div>
-      <div className="flex items-center gap-3 mb-6">
-        <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-          <ShieldCheck className="w-5 h-5 text-primary" />
+      <div className="flex items-center justify-between gap-3 mb-6">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+            <ShieldCheck className="w-5 h-5 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">Sentix Vault</h1>
+            <p className="text-sm text-foreground/50">Backup em Nuvem & Continuidade de Negócios</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Sentix Vault</h1>
-          <p className="text-sm text-foreground/50">Backup em Nuvem & Continuidade de Negócios</p>
-        </div>
+        <Button variant="outline" size="sm" onClick={handleExportCSV} disabled={history.length === 0}>
+          <Download className="w-4 h-4 mr-1.5" /> Exportar CSV
+        </Button>
       </div>
 
       <BackupSummaryCards connections={connections} jobs={jobs} history={history} />

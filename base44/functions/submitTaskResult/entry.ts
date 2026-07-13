@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
               backup_file_path: params.backup_file_path || null,
             }).catch(() => null);
           }
-        } else {
+        } else if (task.task_type !== 'backup_verify') {
           // Backup normal: atualizar historico e job existentes
           const historyId = params.backup_history_id;
           if (historyId) {
@@ -89,6 +89,56 @@ Deno.serve(async (req) => {
           }
         }
       } catch (e) { /* nao falhar o submit por erro de historico */ }
+
+      // Enviar e-mail de alerta se backup falhou (nao restore nem verify)
+      if (backupStatus === 'failed' && task.task_type !== 'backup_restore' && task.task_type !== 'backup_verify') {
+        try {
+          const job = jobId ? await base44.asServiceRole.entities.BackupJob.get(jobId).catch(() => null) : null;
+          const client = job?.client_id ? await base44.asServiceRole.entities.Client.get(job.client_id).catch(() => null) : null;
+          const users = await base44.asServiceRole.entities.User.list('-created_date', 50);
+          const adminEmails = users.filter(u => u.role === 'admin' && u.email).map(u => u.email);
+          const errorMsg = result?.message || result?.error || 'Erro desconhecido';
+          const subject = `[Sentix Vault] FALHA: ${job?.job_name || 'Backup'} - ${client?.name || ''}`;
+          const body = [
+            'Um backup falhou durante a execução.',
+            '',
+            `Job: ${job?.job_name || 'N/A'}`,
+            `Cliente: ${client?.name || 'N/A'}`,
+            `Hostname: ${task.hostname || 'N/A'}`,
+            `Erro: ${errorMsg}`,
+            '',
+            'Acesse o painel Sentix Vault para verificar.',
+          ].join('\n');
+          for (const email of adminEmails) {
+            await base44.asServiceRole.integrations.Core.SendEmail({ to: email, subject, body }).catch(() => null);
+          }
+        } catch (e) { /* nao falhar o submit por erro de email */ }
+      }
+
+      // Enviar e-mail se verificacao de integridade falhou
+      if (backupStatus === 'failed' && task.task_type === 'backup_verify') {
+        try {
+          const job = jobId ? await base44.asServiceRole.entities.BackupJob.get(jobId).catch(() => null) : null;
+          const client = job?.client_id ? await base44.asServiceRole.entities.Client.get(job.client_id).catch(() => null) : null;
+          const users = await base44.asServiceRole.entities.User.list('-created_date', 50);
+          const adminEmails = users.filter(u => u.role === 'admin' && u.email).map(u => u.email);
+          const subject = `[Sentix Vault] CORROMPIDO: ${job?.job_name || 'Backup'} - ${client?.name || ''}`;
+          const body = [
+            'ALERTA: Verificação de integridade falhou!',
+            '',
+            `Job: ${job?.job_name || 'N/A'}`,
+            `Cliente: ${client?.name || 'N/A'}`,
+            `Hostname: ${task.hostname || 'N/A'}`,
+            `Arquivo: ${task.parameters?.backup_file_path || 'N/A'}`,
+            `Erro: ${result?.message || 'Backup corrompido ou indisponível'}`,
+            '',
+            'O backup pode estar corrompido. Acesse o painel para verificar.',
+          ].join('\n');
+          for (const email of adminEmails) {
+            await base44.asServiceRole.integrations.Core.SendEmail({ to: email, subject, body }).catch(() => null);
+          }
+        } catch (e) { /* nao falhar o submit */ }
+      }
     }
 
     return Response.json({ success: true }, { status: 200 });

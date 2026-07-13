@@ -12,7 +12,7 @@ Deno.serve(async (req) => {
       return Response.json({ success: false, error: 'Não autorizado' }, { status: 200 });
     }
 
-    const { history_id } = await req.json();
+    const { history_id, restore_selected_files } = await req.json();
     if (!history_id) {
       return Response.json({ success: false, error: 'history_id é obrigatório' }, { status: 200 });
     }
@@ -59,6 +59,7 @@ Deno.serve(async (req) => {
         encryption_enabled: job?.encryption_enabled !== false,
         encryption_password: job?.encryption_password || '',
         restore_path: '',
+        restore_selected_files: restore_selected_files || [],
       },
       requested_by: user.email || 'admin',
     });

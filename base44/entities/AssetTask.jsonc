@@ -20,7 +20,8 @@
         "windows_update",
         "backup_full",
         "backup_incremental",
-        "backup_restore"
+        "backup_restore",
+        "backup_verify"
       ],
       "description": "Tipo de tarefa remota"
     },
@@ -91,12 +92,42 @@
             "incremental"
           ]
         },
+        "last_backup_at": {
+          "type": "string",
+          "description": "Timestamp do ultimo backup (para incremental)"
+        },
         "retention_days": {
           "type": "number"
         },
         "backup_file_path": {
           "type": "string",
           "description": "Caminho do arquivo a restaurar (backup_restore)"
+        },
+        "restore_path": {
+          "type": "string",
+          "description": "Caminho base para restauracao (default: C:\\RestoredBackup)"
+        },
+        "restore_selected_files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Lista de arquivos/pastas especificos para restore granular (vazio = tudo)"
+        },
+        "database_backup_enabled": {
+          "type": "boolean",
+          "description": "Se deve incluir dump de banco de dados"
+        },
+        "database_type": {
+          "type": "string",
+          "enum": [
+            "sqlserver",
+            "mysql",
+            "postgresql"
+          ]
+        },
+        "database_connection_string": {
+          "type": "string"
         }
       }
     },
@@ -175,6 +206,10 @@
         "duration_ms": {
           "type": "number",
           "description": "Duracao em milissegundos (backup)"
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "Se o backup foi verificado com sucesso (backup_verify)"
         }
       }
     },

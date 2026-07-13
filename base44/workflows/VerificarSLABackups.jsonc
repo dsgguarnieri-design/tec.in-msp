@@ -1,0 +1,45 @@
+{
+  "name": "Verificar SLA de Backups",
+  "description": "Verifica se ha backups atrasados ou falhos e envia alertas por e-mail aos administradores (executa a cada hora)",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 * * * *",
+      "one_time_date": null,
+      "timezone": "America/Sao_Paulo",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "check_backup_sla",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "check_sla": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "checkBackupSla",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Verificar SLA de backups",
+            "description": "Envia alertas de backups atrasados ou falhos"
+          }
+        }
+      }
+    ]
+  }
+}

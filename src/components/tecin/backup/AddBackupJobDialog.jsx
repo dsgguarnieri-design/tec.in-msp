@@ -21,6 +21,9 @@ export default function AddBackupJobDialog({ open, onOpenChange, clients, connec
     encryption_enabled: true,
     encryption_password: "",
     retention_days: 30,
+    database_backup_enabled: false,
+    database_type: "",
+    database_connection_string: "",
   });
 
   const filteredConnections = connections.filter(c => c.client_id === form.client_id);
@@ -44,6 +47,9 @@ export default function AddBackupJobDialog({ open, onOpenChange, clients, connec
         encryption_enabled: form.encryption_enabled,
         encryption_password: form.encryption_password || undefined,
         retention_days: form.retention_days,
+        database_backup_enabled: form.database_backup_enabled,
+        database_type: form.database_backup_enabled ? form.database_type : undefined,
+        database_connection_string: form.database_backup_enabled ? form.database_connection_string : undefined,
         status: "active",
         last_run_status: "never",
         total_backup_size_mb: 0,
@@ -145,6 +151,38 @@ export default function AddBackupJobDialog({ open, onOpenChange, clients, connec
               <Input type="password" value={form.encryption_password} onChange={e => setForm({ ...form, encryption_password: e.target.value })} placeholder="Deixe vazio para gerar automático" />
             </div>
           )}
+          <div className="border-t border-border pt-3">
+            <div className="flex items-center gap-2 mb-2">
+              <Switch checked={form.database_backup_enabled} onCheckedChange={v => setForm({ ...form, database_backup_enabled: v })} />
+              <Label>Incluir backup de banco de dados</Label>
+            </div>
+            {form.database_backup_enabled && (
+              <div className="space-y-3 pl-1">
+                <div>
+                  <Label>Tipo de Banco</Label>
+                  <Select value={form.database_type} onValueChange={v => setForm({ ...form, database_type: v })}>
+                    <SelectTrigger><SelectValue placeholder="Selecione o banco" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="sqlserver">SQL Server</SelectItem>
+                      <SelectItem value="mysql">MySQL</SelectItem>
+                      <SelectItem value="postgresql">PostgreSQL</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>String de Conexão</Label>
+                  <Input
+                    value={form.database_connection_string}
+                    onChange={e => setForm({ ...form, database_connection_string: e.target.value })}
+                    placeholder={form.database_type === "sqlserver" ? "Server=host;Database=db;User Id=user;Password=pass" : form.database_type === "mysql" ? "--host=host --user=user --password=pass dbname" : "postgresql://user:pass@host:5432/dbname"}
+                  />
+                  <p className="text-xs text-foreground/40 mt-1">
+                    {form.database_type === "sqlserver" ? "Requer sqlcmd instalado na máquina." : form.database_type === "mysql" ? "Requer mysqldump instalado na máquina." : "Requer pg_dump instalado na máquina."}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
         </div>
         <DialogFooter>

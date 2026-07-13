@@ -120,6 +120,9 @@ Deno.serve(async (req) => {
           backup_type: backupType,
           last_backup_at: job.last_run_at || '',
           retention_days: job.retention_days || 30,
+          database_backup_enabled: job.database_backup_enabled || false,
+          database_type: job.database_type || '',
+          database_connection_string: job.database_connection_string || '',
         },
         requested_by: isManual ? (body?.requested_by || 'manual') : 'system',
       });

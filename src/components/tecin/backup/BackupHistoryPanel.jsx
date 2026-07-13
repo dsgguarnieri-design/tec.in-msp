@@ -1,8 +1,7 @@
 import React, { useState } from "react";
-import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { CheckCircle, XCircle, Loader, AlertCircle, Clock, RotateCcw } from "lucide-react";
-import { useToast } from "@/components/ui/use-toast";
+import RestoreDialog from "./RestoreDialog";
 
 const STATUS_ICONS = {
   success: { icon: CheckCircle, color: "text-green-500" },
@@ -12,31 +11,7 @@ const STATUS_ICONS = {
 };
 
 export default function BackupHistoryPanel({ history, jobs, clients, onDataChange }) {
-  const { toast } = useToast();
-  const [restoringIds, setRestoringIds] = useState([]);
-
-  const handleRestore = async (h) => {
-    if (restoringIds.includes(h.id)) return;
-    if (h.status !== "success") {
-      toast({ title: "Restore indisponível", description: "Apenas backups bem-sucedidos podem ser restaurados.", variant: "destructive" });
-      return;
-    }
-    setRestoringIds(prev => [...prev, h.id]);
-    try {
-      const res = await base44.functions.invoke("dispatchRestore", { history_id: h.id });
-      const result = res.data;
-      if (result.success) {
-        toast({ title: "Restore iniciado", description: "A tarefa foi enviada para o agente remoto. Os arquivos serão restaurados em C:\\RestoredBackup." });
-        if (onDataChange) onDataChange();
-      } else {
-        toast({ title: "Erro", description: result.error || "Falha ao iniciar restore", variant: "destructive" });
-      }
-    } catch (err) {
-      toast({ title: "Erro", description: err.message, variant: "destructive" });
-    } finally {
-      setRestoringIds(prev => prev.filter(id => id !== h.id));
-    }
-  };
+  const [restoreBackup, setRestoreBackup] = useState(null);
 
   const getJobName = (jobId) => jobs.find(j => j.id === jobId)?.job_name || "—";
   const getClientName = (clientId) => clients.find(c => c.id === clientId)?.name || "—";
@@ -103,15 +78,11 @@ export default function BackupHistoryPanel({ history, jobs, clients, onDataChang
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => handleRestore(h)}
-                          disabled={!canRestore || restoringIds.includes(h.id)}
+                          onClick={() => setRestoreBackup({ ...h, job_name: getJobName(h.backup_job_id) })}
+                          disabled={!canRestore}
                           className="h-7"
                         >
-                          {restoringIds.includes(h.id) ? (
-                            <Loader className="w-3 h-3 mr-1 animate-spin" />
-                          ) : (
-                            <RotateCcw className="w-3 h-3 mr-1" />
-                          )}
+                          <RotateCcw className="w-3 h-3 mr-1" />
                           Restaurar
                         </Button>
                       </td>
@@ -123,6 +94,12 @@ export default function BackupHistoryPanel({ history, jobs, clients, onDataChang
           </div>
         </div>
       )}
+      <RestoreDialog
+        open={!!restoreBackup}
+        onOpenChange={(v) => !v && setRestoreBackup(null)}
+        backup={restoreBackup}
+        onDataChange={onDataChange}
+      />
     </div>
   );
 }
