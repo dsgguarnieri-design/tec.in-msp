@@ -14,7 +14,7 @@ Deno.serve(async (req) => {
     const {
       clientId, clientName, clientCompany, clientEmail, clientPhone,
       sharedWith, category, priority, subject, description,
-      userName, userEmail, userPhone, attachments,
+      userName, userEmail, userPhone, attachments, assetId,
     } = await req.json();
 
     if (!subject || !description || !clientId) {
@@ -25,16 +25,20 @@ Deno.serve(async (req) => {
       return Response.json({ success: false, error: 'E-mail do solicitante é obrigatório' }, { status: 200 });
     }
 
-    // STEP 1: Verify the requester's email matches a registered user
-    const registeredUsers = await base44.asServiceRole.entities.User.filter({ email: userEmail });
-    if (!registeredUsers || registeredUsers.length === 0) {
-      return Response.json({
-        success: false,
-        error: 'CHAMADO REJEITADO: O e-mail "' + userEmail + '" NAO corresponde a nenhum usuario cadastrado no sistema. O chamado NAO foi criado. Avise o cliente que apenas usuarios com conta ativa no painel da TEC.IN MSP podem abrir chamados. Peca para o cliente confirmar o e-mail exato usado no cadastro.'
-      }, { status: 200 });
-    }
+    const isAdminCreated = user && user.role === 'admin';
+    let registeredUser = null;
 
-    const registeredUser = registeredUsers[0];
+    if (!isAdminCreated) {
+      // STEP 1: Verify the requester's email matches a registered user
+      const registeredUsers = await base44.asServiceRole.entities.User.filter({ email: userEmail });
+      if (!registeredUsers || registeredUsers.length === 0) {
+        return Response.json({
+          success: false,
+          error: 'CHAMADO REJEITADO: O e-mail "' + userEmail + '" NAO corresponde a nenhum usuario cadastrado no sistema. O chamado NAO foi criado. Avise o cliente que apenas usuarios com conta ativa no painel da TEC.IN MSP podem abrir chamados. Peca para o cliente confirmar o e-mail exato usado no cadastro.'
+        }, { status: 200 });
+      }
+      registeredUser = registeredUsers[0];
+    }
 
     // STEP 2: Verify the client (company) exists and is active
     let clientRecord = null;
@@ -69,11 +73,13 @@ Deno.serve(async (req) => {
     const isClientEmail = clientEmailNormalized === requesterEmailNormalized;
     const isSharedWith = sharedWithList.some(e => (e || '').toLowerCase().trim() === requesterEmailNormalized);
 
-    if (!isClientEmail && !isSharedWith) {
-      return Response.json({
-        success: false,
-        error: 'CHAMADO REJEITADO: O e-mail "' + userEmail + '" esta cadastrado mas NAO esta vinculado a empresa "' + clientRecord.name + '". O chamado NAO foi criado. Peca para o cliente confirmar a empresa correta ou solicitar acesso ao administrador.'
-      }, { status: 200 });
+    if (!isAdminCreated) {
+      if (!isClientEmail && !isSharedWith) {
+        return Response.json({
+          success: false,
+          error: 'CHAMADO REJEITADO: O e-mail "' + userEmail + '" esta cadastrado mas NAO esta vinculado a empresa "' + clientRecord.name + '". O chamado NAO foi criado. Peca para o cliente confirmar a empresa correta ou solicitar acesso ao administrador.'
+        }, { status: 200 });
+      }
     }
 
     // Generate unique ticket number: #YYYY-XXXXXX (last 6 chars of uuid)
@@ -90,11 +96,12 @@ Deno.serve(async (req) => {
       subject,
       description,
       status: 'open',
-      opened_by_name: userName || registeredUser.full_name || registeredUser.email,
+      opened_by_name: userName || registeredUser?.full_name || registeredUser?.email || userEmail,
       opened_by_email: userEmail,
-      opened_by_phone: userPhone || registeredUser.phone || '',
+      opened_by_phone: userPhone || registeredUser?.phone || '',
       attachments: attachments || [],
       shared_with: sharedWith || sharedWithList,
+      asset_id: assetId || '',
     });
 
     // Log ticket creation in history
@@ -107,7 +114,7 @@ Deno.serve(async (req) => {
         old_value: '',
         new_value: 'open',
         description: `Chamado criado — Categoria: ${category || 'Outro'} · Prioridade: ${priority || 'Média'} · Assunto: ${subject}`,
-        user_name: userName || registeredUser.full_name || registeredUser.email,
+        user_name: userName || registeredUser?.full_name || registeredUser?.email || userEmail,
         user_email: userEmail,
         user_role: user ? user.role : 'client',
         shared_with: sharedWith || sharedWithList,
@@ -134,7 +141,7 @@ Deno.serve(async (req) => {
             service_type: null,
             assigned_technician: null,
             satisfaction_rating: null,
-            opened_by_name: userName || registeredUser.full_name || registeredUser.email,
+            opened_by_name: userName || registeredUser?.full_name || registeredUser?.email || userEmail,
             opened_by_email: userEmail,
             opened_by_phone: userPhone || '',
             client_name: clientRecord.name,

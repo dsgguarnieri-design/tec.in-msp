@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, ChevronLeft, ChevronRight, RefreshCw, Plus } from "lucide-react";
+import AdminCreateTicketForm from "@/components/tecin/AdminCreateTicketForm";
 import TicketTimer from "@/components/tecin/TicketTimer";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import ServiceHistory from "@/components/tecin/ServiceHistory";
@@ -46,6 +47,7 @@ export default function ServiceQueuePanel() {
   const [currentPage, setCurrentPage] = useState(0);
   const [avgRating, setAvgRating] = useState(null);
   const [totalRatings, setTotalRatings] = useState(0);
+  const [showCreateTicket, setShowCreateTicket] = useState(false);
 
   const loadAll = useCallback(async () => {
     try {
@@ -176,6 +178,13 @@ export default function ServiceQueuePanel() {
             title={pageSize === 10 ? "Mostrar 20 por página" : "Voltar para 10 por página"}
           >
             {pageSize === 10 ? "20/página" : "10/página"}
+          </button>
+          <button
+            onClick={() => setShowCreateTicket(true)}
+            className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md bg-primary text-white hover:bg-primary/90 font-medium transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Novo Chamado
           </button>
           <button
             onClick={() => setShowHistory(true)}
@@ -340,6 +349,14 @@ export default function ServiceQueuePanel() {
             setSelectedTicket(null);
             loadAll();
           }}
+        />
+      )}
+
+      {showCreateTicket && (
+        <AdminCreateTicketForm
+          clients={clients}
+          onClose={() => setShowCreateTicket(false)}
+          onTicketCreated={() => { setShowCreateTicket(false); loadAll(); }}
         />
       )}
 

@@ -109,6 +109,10 @@
       "type": "string",
       "description": "Telefone de quem abriu o chamado"
     },
+    "asset_id": {
+      "type": "string",
+      "description": "ID do ativo (m\u00e1quina) vinculado ao chamado"
+    },
     "attachments": {
       "type": "array",
       "items": {

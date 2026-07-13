@@ -55,6 +55,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
   const [ratingLoading, setRatingLoading] = useState(false);
   const [messageAttachments, setMessageAttachments] = useState([]);
   const [uploadingMsgFiles, setUploadingMsgFiles] = useState(false);
+  const [linkedAsset, setLinkedAsset] = useState(null);
   const messagesEndRef = useRef(null);
   const msgFileInputRef = useRef(null);
 
@@ -97,6 +98,13 @@ export default function TicketConversation({ ticket, client, onClose }) {
     });
     return unsubscribe;
   }, [ticket.id]);
+
+  useEffect(() => {
+    if (!ticket.asset_id) { setLinkedAsset(null); return; }
+    base44.entities.Asset.get(ticket.asset_id)
+      .then(setLinkedAsset)
+      .catch(() => setLinkedAsset(null));
+  }, [ticket.asset_id]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -425,6 +433,23 @@ export default function TicketConversation({ ticket, client, onClose }) {
                 {currentTicket.opened_by_phone && (
                   <span><strong>Telefone:</strong> {currentTicket.opened_by_phone}</span>
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* Linked asset info */}
+          {linkedAsset && (
+            <div className="rounded-lg bg-secondary/30 border border-border px-4 py-3">
+              <div className="text-xs font-semibold text-foreground/60 mb-1.5 flex items-center gap-1">
+                <Monitor className="w-3 h-3" /> Máquina Vinculada
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-foreground/70">
+                <span><strong>Hostname:</strong> {linkedAsset.hostname}</span>
+                {linkedAsset.ip_local && <span><strong>IP:</strong> {linkedAsset.ip_local}</span>}
+                {linkedAsset.operating_system && <span><strong>SO:</strong> {linkedAsset.operating_system}</span>}
+                {linkedAsset.cpu && <span><strong>CPU:</strong> {linkedAsset.cpu}</span>}
+                {linkedAsset.ram && <span><strong>RAM:</strong> {linkedAsset.ram}</span>}
+                {linkedAsset.logged_in_user && <span><strong>Usuário:</strong> {linkedAsset.logged_in_user}</span>}
               </div>
             </div>
           )}
