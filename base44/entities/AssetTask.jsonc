@@ -17,13 +17,20 @@
         "kill_process",
         "list_services",
         "restart_service",
-        "windows_update"
+        "windows_update",
+        "backup_full",
+        "backup_incremental",
+        "backup_restore"
       ],
       "description": "Tipo de tarefa remota"
     },
+    "backup_job_id": {
+      "type": "string",
+      "description": "ID do BackupJob vinculado (apenas tarefas de backup)"
+    },
     "parameters": {
       "type": "object",
-      "description": "Parametros da tarefa (process_name, pid, service_name, etc.)",
+      "description": "Parametros da tarefa (process_name, pid, service_name, backup_*, etc.)",
       "properties": {
         "process_name": {
           "type": "string"
@@ -33,6 +40,63 @@
         },
         "service_name": {
           "type": "string"
+        },
+        "backup_job_id": {
+          "type": "string",
+          "description": "ID do job de backup"
+        },
+        "backup_history_id": {
+          "type": "string",
+          "description": "ID do registro de historico a atualizar ao concluir"
+        },
+        "storage_type": {
+          "type": "string",
+          "description": "Tipo de storage (s3_compatible, onedrive, etc.)"
+        },
+        "endpoint": {
+          "type": "string"
+        },
+        "region": {
+          "type": "string"
+        },
+        "bucket": {
+          "type": "string"
+        },
+        "access_key_id": {
+          "type": "string"
+        },
+        "secret_access_key": {
+          "type": "string"
+        },
+        "subfolder": {
+          "type": "string"
+        },
+        "source_paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Pastas/arquivos para backup"
+        },
+        "encryption_enabled": {
+          "type": "boolean"
+        },
+        "encryption_password": {
+          "type": "string"
+        },
+        "backup_type": {
+          "type": "string",
+          "enum": [
+            "full",
+            "incremental"
+          ]
+        },
+        "retention_days": {
+          "type": "number"
+        },
+        "backup_file_path": {
+          "type": "string",
+          "description": "Caminho do arquivo a restaurar (backup_restore)"
         }
       }
     },
@@ -95,6 +159,22 @@
         },
         "message": {
           "type": "string"
+        },
+        "files_backed_up": {
+          "type": "number",
+          "description": "Numero de arquivos copiados (backup)"
+        },
+        "size_mb": {
+          "type": "number",
+          "description": "Tamanho do backup em MB"
+        },
+        "backup_file_path": {
+          "type": "string",
+          "description": "Caminho do arquivo no storage (backup)"
+        },
+        "duration_ms": {
+          "type": "number",
+          "description": "Duracao em milissegundos (backup)"
         }
       }
     },
