@@ -8,7 +8,7 @@ import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell,
 import FeedbackButton from "@/components/tecin/FeedbackButton";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
 
-const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/018cc1bde_generated_image.png";
+const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/f2f12c298_generated_image.png";
 
 export default function IntranetLayout() {
   const { user } = useAuth();
@@ -46,7 +46,7 @@ export default function IntranetLayout() {
         <div className="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
           <div className="flex items-center gap-4">
             <Link to="/" className="flex items-center gap-3">
-              <img src={LOGO_URL} alt="Sentix IA" className="h-32 sm:h-36 lg:h-44 w-auto transition-all duration-300 bg-white rounded-xl px-2 py-1" />
+              <img src={LOGO_URL} alt="Sentix IA" className="h-24 sm:h-28 lg:h-32 w-auto transition-all duration-300" />
             </Link>
             <div className="hidden sm:block border-l border-border pl-4">
               <div className="font-mono-tech text-xs text-primary tracking-widest">// SENTIX IA</div>
