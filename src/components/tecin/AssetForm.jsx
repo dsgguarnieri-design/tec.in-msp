@@ -71,11 +71,13 @@ export default function AssetForm({ asset, clients, onSave, onClose }) {
     }
     setSaving(true);
     try {
+      const selectedClient = clients.find(c => c.id === form.client_id);
+      const payload = { ...form, shared_with: selectedClient?.shared_with || [] };
       if (asset) {
-        await base44.entities.Asset.update(asset.id, form);
+        await base44.entities.Asset.update(asset.id, payload);
         toast({ title: "Ativo atualizado", description: `${form.hostname} foi atualizado com sucesso.` });
       } else {
-        await base44.entities.Asset.create(form);
+        await base44.entities.Asset.create(payload);
         toast({ title: "Ativo criado", description: `${form.hostname} foi cadastrado com sucesso.` });
       }
       onSave();

@@ -88,6 +88,12 @@ export default function ShareManager() {
               nts.map((n) => ({ id: n.id, shared_with: u.shared_with }))
             );
           }
+          const asts = await base44.entities.Asset.filter({ client_id: u.id }, "-created_date", 500);
+          if (asts.length > 0) {
+            await base44.entities.Asset.bulkUpdate(
+              asts.map((a) => ({ id: a.id, shared_with: u.shared_with }))
+            );
+          }
         }
         const updated = clients.map((c) => {
           const u = updates.find((x) => x.id === c.id);

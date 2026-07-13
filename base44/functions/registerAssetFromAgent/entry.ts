@@ -29,6 +29,13 @@ Deno.serve(async (req) => {
       hostname,
     });
 
+    // Buscar shared_with da empresa para espelhar no ativo
+    let clientSharedWith = [];
+    try {
+      const client = await base44.asServiceRole.entities.Client.get(client_id);
+      clientSharedWith = Array.isArray(client?.shared_with) ? client.shared_with : [];
+    } catch { }
+
     const assetData = {
       client_id,
       hostname,
@@ -59,6 +66,7 @@ Deno.serve(async (req) => {
       geo_country: geo_country || '',
       geo_lat: typeof geo_lat === 'number' ? geo_lat : null,
       geo_lng: typeof geo_lng === 'number' ? geo_lng : null,
+      shared_with: clientSharedWith,
     };
 
     let asset;
