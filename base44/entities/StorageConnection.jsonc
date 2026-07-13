@@ -85,6 +85,10 @@
       "type": "string",
       "description": "Token de acesso para Dropbox/Google Drive (OneDrive usa connector OAuth)"
     },
+    "cloud_refresh_token": {
+      "type": "string",
+      "description": "Refresh token para renovacao automatica do access token (OneDrive/Google Drive via OAuth)"
+    },
     "storage_used_gb": {
       "type": "number",
       "default": 0,

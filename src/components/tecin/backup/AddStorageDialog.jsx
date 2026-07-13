@@ -1,11 +1,11 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, Monitor } from "lucide-react";
+import { Download, Monitor, CheckCircle } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 
 const PROVIDER_PRESETS = {
@@ -35,6 +35,30 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [downloadingInstaller, setDownloadingInstaller] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState(false);
+  const [savedStorageId, setSavedStorageId] = useState(null);
+
+  useEffect(() => {
+    if (open) {
+      setSavedStorageId(editItem?.id || null);
+    }
+  }, [open, editItem]);
+
+  useEffect(() => {
+    const handleMessage = (event) => {
+      if (event.data?.type === "onedrive_oauth_success") {
+        setOauthLoading(false);
+        toast({ title: "OneDrive conectado!", description: "Conta Microsoft vinculada com sucesso." });
+        onCreated();
+        onOpenChange(false);
+      } else if (event.data?.type === "onedrive_oauth_error") {
+        setOauthLoading(false);
+        setError(event.data.error || "Erro ao conectar conta Microsoft.");
+      }
+    };
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, [onCreated, onOpenChange]);
   const [form, setForm] = useState(editItem ? {
     client_id: editItem.client_id || "",
     asset_id: editItem.asset_id || "external",
@@ -112,6 +136,40 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
     }
   };
 
+  const handleOneDriveOAuth = async () => {
+    if (!form.client_id || !form.display_name) return;
+    setOauthLoading(true);
+    setError("");
+    try {
+      const payload = {
+        client_id: form.client_id,
+        asset_id: isExternal ? null : form.asset_id,
+        display_name: form.display_name,
+        storage_type: "onedrive",
+        provider_label: "Microsoft OneDrive",
+        status: "disconnected",
+        subfolder: form.subfolder || "",
+        connected_by: "",
+      };
+      let storageId = editItem?.id || savedStorageId;
+      if (storageId) {
+        await base44.entities.StorageConnection.update(storageId, payload);
+      } else {
+        const created = await base44.entities.StorageConnection.create(payload);
+        storageId = created.id;
+        setSavedStorageId(storageId);
+      }
+      const res = await base44.functions.invoke("onedriveOAuth", { action: "getAuthUrl", storage_id: storageId });
+      const authUrl = res.data?.authUrl;
+      if (!authUrl) throw new Error("Não foi possível obter a URL de autenticação.");
+      window.open(authUrl, "onedrive_oauth", "width=600,height=700");
+      setTimeout(() => setOauthLoading(false), 300000);
+    } catch (err) {
+      setOauthLoading(false);
+      setError(err.message || "Erro ao conectar conta Microsoft.");
+    }
+  };
+
   const handleSubmit = async () => {
     if (!form.client_id || !form.display_name) return;
     setLoading(true);
@@ -150,8 +208,9 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
         payload.subfolder = form.subfolder;
         payload.cloud_access_token = form.cloud_access_token;
       }
-      if (editItem) {
-        await base44.entities.StorageConnection.update(editItem.id, payload);
+      const existingId = editItem?.id || savedStorageId;
+      if (existingId) {
+        await base44.entities.StorageConnection.update(existingId, payload);
       } else {
         await base44.entities.StorageConnection.create(payload);
       }
@@ -273,9 +332,20 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
           {isOneDrive && (
             <>
               <div>
-                <Label>Token de Acesso Microsoft Graph (opcional)</Label>
-                <Input type="password" value={form.cloud_access_token} onChange={e => setForm({ ...form, cloud_access_token: e.target.value })} placeholder="EwA..." />
-                <p className="text-xs text-foreground/50 mt-1">Deixe vazio para usar o OneDrive padrão da TEC.IN (OAuth). Preencha para conectar uma conta diferente.</p>
+                {form.cloud_access_token ? (
+                  <div className="flex items-center gap-2 bg-green-50 border border-green-200 rounded-lg p-3">
+                    <CheckCircle className="w-5 h-5 text-green-600 shrink-0" />
+                    <span className="text-sm text-green-900 font-medium flex-1">Conta Microsoft conectada</span>
+                    <Button size="sm" variant="outline" onClick={handleOneDriveOAuth} disabled={oauthLoading}>
+                      {oauthLoading ? "Conectando..." : "Reconectar"}
+                    </Button>
+                  </div>
+                ) : (
+                  <Button variant="outline" className="w-full justify-start" onClick={handleOneDriveOAuth} disabled={oauthLoading || !form.client_id || !form.display_name}>
+                    {oauthLoading ? "Aguarde..." : "Conectar Conta Microsoft"}
+                  </Button>
+                )}
+                <p className="text-xs text-foreground/50 mt-1">Faça login com e-mail e senha da sua conta Microsoft para conectar o OneDrive automaticamente. O token é renovado sozinho.</p>
               </div>
               <div>
                 <Label>Pasta no OneDrive (opcional)</Label>

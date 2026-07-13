@@ -73,8 +73,31 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      // Para OneDrive: usar token manual se definido, senão obter do connector OAuth
+      // Para OneDrive: refresh token se disponível, senão usar token existente, senão connector OAuth
       let cloudAccessToken = storage.cloud_access_token || '';
+      if (storage.storage_type === 'onedrive' && storage.cloud_refresh_token) {
+        try {
+          const refreshRes = await fetch('https://login.microsoftonline.com/common/oauth2/v2.0/token', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+              client_id: Deno.env.get('ONEDRIVE_CLIENT_ID'),
+              client_secret: Deno.env.get('ONEDRIVE_CLIENT_SECRET'),
+              refresh_token: storage.cloud_refresh_token,
+              grant_type: 'refresh_token',
+              scope: 'Files.ReadWrite.All offline_access User.Read',
+            }),
+          });
+          const tokens = await refreshRes.json();
+          if (tokens.access_token) {
+            cloudAccessToken = tokens.access_token;
+            await base44.asServiceRole.entities.StorageConnection.update(storage.id, {
+              cloud_access_token: tokens.access_token,
+              cloud_refresh_token: tokens.refresh_token || storage.cloud_refresh_token,
+            });
+          }
+        } catch (e) { /* refresh failed, fallback below */ }
+      }
       if (storage.storage_type === 'onedrive' && !cloudAccessToken) {
         try {
           const conn = await base44.asServiceRole.connectors.getConnection('one_drive');
