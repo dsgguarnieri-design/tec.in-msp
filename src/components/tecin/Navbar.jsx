@@ -11,8 +11,9 @@ const SOLUTION_LINKS = [
   { label: "Conformidade", href: "/#conformidade" },
 ];
 
+const SENTIX_LINK = { label: "Sentix IA", to: "/sentix-ia" };
+
 const PAGE_LINKS = [
-  { label: "Sentix IA", to: "/sentix-ia" },
   { label: "Soluções de TI", to: "/servicos" },
   { label: "Artigos", to: "/artigos" },
   { label: "Sobre", to: "/sobre" },
@@ -64,7 +65,23 @@ export default function Navbar() {
         </Link>
 
         <nav className="hidden lg:flex items-center gap-8 mx-auto">
-          {/* Soluções Dropdown */}
+          {/* Sentix IA - primeiro */}
+          <Link
+            to={SENTIX_LINK.to}
+            className={`text-sm transition-colors font-medium tracking-wide relative ${
+              location.pathname === SENTIX_LINK.to
+                ? "text-primary"
+                : "text-foreground/70 hover:text-primary"
+            }`}
+          >
+            {SENTIX_LINK.label}
+            <span
+              className={`absolute -bottom-1.5 left-0 h-0.5 bg-primary transition-all duration-300 ${
+                location.pathname === SENTIX_LINK.to ? "w-full opacity-100" : "w-0 opacity-0"
+              }`}
+            />
+          </Link>
+          {/* Backup Gerenciado Dropdown */}
           <div
             className="relative"
             onMouseEnter={() => setSolutionsOpen(true)}
@@ -148,7 +165,19 @@ export default function Navbar() {
 
       {mobileOpen && (
         <div className="lg:hidden bg-white/95 backdrop-blur-md mt-3 mx-4 rounded-lg p-6 flex flex-col gap-4 shadow-lg border border-border">
-          {/* Soluções - expandível no mobile */}
+          {/* Sentix IA - primeiro */}
+          <Link
+            to={SENTIX_LINK.to}
+            onClick={() => setMobileOpen(false)}
+            className={`text-sm transition-colors ${
+              location.pathname === SENTIX_LINK.to
+                ? "text-primary font-semibold"
+                : "text-foreground/70 hover:text-primary"
+            }`}
+          >
+            {SENTIX_LINK.label}
+          </Link>
+          {/* Backup Gerenciado - expansível no mobile */}
           <div>
             <button
               onClick={() => setSolutionsOpen(!solutionsOpen)}

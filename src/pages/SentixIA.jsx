@@ -9,7 +9,7 @@ import Navbar from "@/components/tecin/Navbar";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
 import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 
-const SENTIX_LOGO = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/6b030d0cb_generated_image.png";
+const SENTIX_LOGO = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/394589e7b_generated_image.png";
 const TECIN_LOGO = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
 const POWER_MATRIX = [
