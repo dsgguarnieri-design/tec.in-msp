@@ -6,11 +6,12 @@ import { formatDateTime } from "@/utils/formatDate";
 import {
   Plus, Loader2, Server, Monitor, Laptop, Network, Wifi, Shield,
   HardDrive, Printer, Box, Search, Download, Ban, Cpu, AlertTriangle,
-  CheckCircle2, Bot, Filter, ChevronLeft, ChevronRight
+  CheckCircle2, Bot, Filter, ChevronLeft, ChevronRight, FileText
 } from "lucide-react";
 import AssetForm from "@/components/tecin/AssetForm";
 import AssetMaintenanceForm from "@/components/tecin/AssetMaintenanceForm";
 import AssetDetailPanel from "@/components/tecin/AssetDetailPanel";
+import AssetReportModal from "@/components/tecin/AssetReportModal";
 
 const TYPE_ICONS = {
   "Servidor": Server,
@@ -68,6 +69,7 @@ export default function Ativos() {
   const [showForm, setShowForm] = useState(false);
   const [editingAsset, setEditingAsset] = useState(null);
   const [showMaintenance, setShowMaintenance] = useState(false);
+  const [showReport, setShowReport] = useState(false);
   const [generatingAgent, setGeneratingAgent] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
   const [, setTick] = useState(0);
@@ -195,14 +197,24 @@ export default function Ativos() {
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-0.5">// ATIVOS</div>
           <h1 className="text-2xl font-heading font-bold text-foreground">Gestão de Ativos</h1>
         </div>
-        {isAdmin && (
-          <button
-            onClick={() => { setEditingAsset(null); setShowForm(true); }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
-          >
-            <Plus className="w-4 h-4" /> Novo Ativo
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {canAccess && (
+            <button
+              onClick={() => setShowReport(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors"
+            >
+              <FileText className="w-4 h-4" /> Gerar Relatório
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              onClick={() => { setEditingAsset(null); setShowForm(true); }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
+            >
+              <Plus className="w-4 h-4" /> Novo Ativo
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Summary cards */}
@@ -372,6 +384,14 @@ export default function Ativos() {
           asset={selectedAsset}
           onClose={() => setShowMaintenance(false)}
           onSave={() => { setShowMaintenance(false); }}
+        />
+      )}
+
+      {showReport && (
+        <AssetReportModal
+          assets={filtered}
+          clients={clients}
+          onClose={() => setShowReport(false)}
         />
       )}
 
