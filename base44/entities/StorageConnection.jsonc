@@ -6,6 +6,10 @@
       "type": "string",
       "description": "ID do cliente vinculado"
     },
+    "asset_id": {
+      "type": "string",
+      "description": "ID do ativo vinculado (opcional - storage dedicado a uma maquina especifica)"
+    },
     "display_name": {
       "type": "string",
       "description": "Nome amigavel para identificacao"
@@ -17,7 +21,9 @@
         "tecin_managed",
         "onedrive",
         "gdrive",
-        "dropbox"
+        "dropbox",
+        "local",
+        "smb_share"
       ],
       "description": "Tipo de armazenamento em nuvem"
     },
@@ -57,7 +63,27 @@
     },
     "subfolder": {
       "type": "string",
-      "description": "Subpasta base dentro do bucket"
+      "description": "Subpasta base dentro do bucket/nuvem"
+    },
+    "local_path": {
+      "type": "string",
+      "description": "Caminho local para backup (ex: D:\\Backups)"
+    },
+    "smb_path": {
+      "type": "string",
+      "description": "Caminho UNC do compartilhamento (ex: \\\\server\\share)"
+    },
+    "smb_username": {
+      "type": "string",
+      "description": "Usuario para acesso ao compartilhamento SMB"
+    },
+    "smb_password": {
+      "type": "string",
+      "description": "Senha para acesso ao compartilhamento SMB"
+    },
+    "cloud_access_token": {
+      "type": "string",
+      "description": "Token de acesso para Dropbox/Google Drive (OneDrive usa connector OAuth)"
     },
     "storage_used_gb": {
       "type": "number",

@@ -5,7 +5,7 @@ import { Plus, Cloud, Trash2, RefreshCw, Server, CheckCircle, XCircle } from "lu
 import { useToast } from "@/components/ui/use-toast";
 import AddStorageDialog from "./AddStorageDialog";
 
-export default function StorageConnectionPanel({ connections, clients, onDataChange }) {
+export default function StorageConnectionPanel({ connections, clients, assets, onDataChange }) {
   const { toast } = useToast();
   const [showAdd, setShowAdd] = useState(false);
   const [testing, setTesting] = useState(null);
@@ -40,6 +40,7 @@ export default function StorageConnectionPanel({ connections, clients, onDataCha
   };
 
   const getClientName = (clientId) => clients.find(c => c.id === clientId)?.name || "—";
+  const getAssetName = (assetId) => assets?.find(a => a.id === assetId)?.hostname || "—";
 
   return (
     <div>
@@ -77,7 +78,10 @@ export default function StorageConnectionPanel({ connections, clients, onDataCha
               </div>
               <div className="text-xs text-foreground/60 space-y-0.5 mb-3">
                 <div><span className="font-medium">Tipo:</span> {conn.provider_label || conn.storage_type}</div>
+                {conn.asset_id && <div><span className="font-medium">Máquina:</span> {getAssetName(conn.asset_id)}</div>}
                 {conn.bucket && <div><span className="font-medium">Bucket:</span> {conn.bucket}</div>}
+                {conn.local_path && <div><span className="font-medium">Caminho:</span> {conn.local_path}</div>}
+                {conn.smb_path && <div><span className="font-medium">Compartilhamento:</span> {conn.smb_path}</div>}
                 {conn.storage_used_gb != null && (
                   <div>
                     <span className="font-medium">Usado:</span> {(conn.storage_used_gb || 0).toFixed(1)} GB
@@ -97,7 +101,7 @@ export default function StorageConnectionPanel({ connections, clients, onDataCha
           ))}
         </div>
       )}
-      <AddStorageDialog open={showAdd} onOpenChange={setShowAdd} clients={clients} onCreated={onDataChange} />
+      <AddStorageDialog open={showAdd} onOpenChange={setShowAdd} clients={clients} assets={assets || []} onCreated={onDataChange} />
     </div>
   );
 }

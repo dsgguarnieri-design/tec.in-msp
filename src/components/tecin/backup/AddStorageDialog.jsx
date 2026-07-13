@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Download, Monitor } from "lucide-react";
+import { toast } from "@/components/ui/use-toast";
 
 const PROVIDER_PRESETS = {
   "Wasabi": { endpoint: "s3.wasabisys.com", region: "us-east-1" },
@@ -19,11 +21,23 @@ const PROVIDER_PRESETS = {
   "MinIO (Self-hosted)": { endpoint: "", region: "us-east-1" },
 };
 
-export default function AddStorageDialog({ open, onOpenChange, clients, onCreated }) {
+const STORAGE_TYPES = [
+  { value: "s3_compatible", label: "S3-Compatible (Wasabi, B2, AWS)" },
+  { value: "tecin_managed", label: "Armazenamento TEC.IN (Gerenciado)" },
+  { value: "onedrive", label: "Microsoft OneDrive" },
+  { value: "gdrive", label: "Google Drive" },
+  { value: "dropbox", label: "Dropbox" },
+  { value: "local", label: "Disco Local" },
+  { value: "smb_share", label: "Compartilhamento de Rede (SMB)" },
+];
+
+export default function AddStorageDialog({ open, onOpenChange, clients, assets, onCreated }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [downloadingInstaller, setDownloadingInstaller] = useState(false);
   const [form, setForm] = useState({
     client_id: "",
+    asset_id: "external",
     display_name: "",
     storage_type: "s3_compatible",
     provider_label: "Wasabi",
@@ -34,10 +48,51 @@ export default function AddStorageDialog({ open, onOpenChange, clients, onCreate
     secret_access_key: "",
     subfolder: "",
     storage_quota_gb: 100,
+    local_path: "",
+    smb_path: "",
+    smb_username: "",
+    smb_password: "",
+    cloud_access_token: "",
   });
 
   const isS3 = form.storage_type === "s3_compatible";
   const isManaged = form.storage_type === "tecin_managed";
+  const isLocal = form.storage_type === "local";
+  const isSmb = form.storage_type === "smb_share";
+  const isOneDrive = form.storage_type === "onedrive";
+  const isGDrive = form.storage_type === "gdrive";
+  const isDropbox = form.storage_type === "dropbox";
+  const isCloud = isOneDrive || isGDrive || isDropbox;
+  const isExternal = form.asset_id === "external";
+
+  const clientAssets = assets.filter(a => a.client_id === form.client_id);
+
+  const handleDownloadInstaller = async () => {
+    if (!form.client_id) return;
+    setDownloadingInstaller(true);
+    setError("");
+    try {
+      const client = clients.find(c => c.id === form.client_id);
+      const res = await base44.functions.invoke("generateAgentScript", { client_id: form.client_id });
+      if (res.data?.error) throw new Error(res.data.error);
+      const script = res.data?.script;
+      if (!script) throw new Error("Script vazio recebido.");
+      const blob = new Blob([script], { type: "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `instalador-backup-${(client?.name || "cliente").replace(/\s+/g, "-").toLowerCase()}.bat`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast({ title: "Instalador baixado!", description: "Execute na máquina externa para registrá-la." });
+    } catch (err) {
+      setError(err.message || "Erro ao gerar instalador.");
+    } finally {
+      setDownloadingInstaller(false);
+    }
+  };
 
   const handleSubmit = async () => {
     if (!form.client_id || !form.display_name) return;
@@ -46,9 +101,10 @@ export default function AddStorageDialog({ open, onOpenChange, clients, onCreate
     try {
       const payload = {
         client_id: form.client_id,
+        asset_id: isExternal ? null : form.asset_id,
         display_name: form.display_name,
         storage_type: form.storage_type,
-        provider_label: isManaged ? "TEC.IN Managed" : form.provider_label,
+        provider_label: isManaged ? "TEC.IN Managed" : (isS3 ? form.provider_label : STORAGE_TYPES.find(t => t.value === form.storage_type)?.label || ""),
         status: "connected",
         connected_by: "",
       };
@@ -64,10 +120,24 @@ export default function AddStorageDialog({ open, onOpenChange, clients, onCreate
         payload.storage_quota_gb = form.storage_quota_gb;
         payload.storage_used_gb = 0;
       }
+      if (isLocal) {
+        payload.local_path = form.local_path;
+      }
+      if (isSmb) {
+        payload.smb_path = form.smb_path;
+        payload.smb_username = form.smb_username;
+        payload.smb_password = form.smb_password;
+      }
+      if (isCloud) {
+        payload.subfolder = form.subfolder;
+        if (!isOneDrive) {
+          payload.cloud_access_token = form.cloud_access_token;
+        }
+      }
       await base44.entities.StorageConnection.create(payload);
       onCreated();
       onOpenChange(false);
-      setForm({ ...form, display_name: "", bucket: "", access_key_id: "", secret_access_key: "", subfolder: "" });
+      setForm({ ...form, display_name: "", bucket: "", access_key_id: "", secret_access_key: "", subfolder: "", local_path: "", smb_path: "", smb_username: "", smb_password: "", cloud_access_token: "" });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -84,27 +154,56 @@ export default function AddStorageDialog({ open, onOpenChange, clients, onCreate
         <div className="space-y-3">
           <div>
             <Label>Cliente</Label>
-            <Select value={form.client_id} onValueChange={v => setForm({ ...form, client_id: v })}>
+            <Select value={form.client_id} onValueChange={v => setForm({ ...form, client_id: v, asset_id: "external" })}>
               <SelectTrigger><SelectValue placeholder="Selecione o cliente" /></SelectTrigger>
               <SelectContent>
                 {clients.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
+
+          {form.client_id && (
+            <div>
+              <Label>Máquina (Ativo)</Label>
+              <Select value={form.asset_id} onValueChange={v => setForm({ ...form, asset_id: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="external">Máquina externa (fora dos ativos)</SelectItem>
+                  {clientAssets.map(a => <SelectItem key={a.id} value={a.id}>{a.hostname}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {isExternal && form.client_id && (
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 flex items-center gap-3">
+              <Monitor className="w-5 h-5 text-amber-600 shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm text-amber-900 font-medium">Máquina externa</p>
+                <p className="text-xs text-amber-700">Baixe o instalador e execute na máquina para registrá-la como ativo.</p>
+              </div>
+              <Button size="sm" variant="outline" onClick={handleDownloadInstaller} disabled={downloadingInstaller}>
+                <Download className="w-3.5 h-3.5 mr-1" />
+                {downloadingInstaller ? "Gerando..." : "Baixar Instalador"}
+              </Button>
+            </div>
+          )}
+
           <div>
             <Label>Nome de Identificação</Label>
-            <Input value={form.display_name} onChange={e => setForm({ ...form, display_name: e.target.value })} placeholder="Ex: Backup Wasabi - Cliente X" />
+            <Input value={form.display_name} onChange={e => setForm({ ...form, display_name: e.target.value })} placeholder="Ex: Backup Wasabi - Servidor" />
           </div>
+
           <div>
             <Label>Tipo de Storage</Label>
             <Select value={form.storage_type} onValueChange={v => setForm({ ...form, storage_type: v })}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="s3_compatible">S3-Compatible (Wasabi, Backblaze B2, AWS)</SelectItem>
-                <SelectItem value="tecin_managed">Armazenamento TEC.IN (Gerenciado)</SelectItem>
+                {STORAGE_TYPES.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
+
           {isS3 && (
             <>
               <div>
@@ -144,12 +243,75 @@ export default function AddStorageDialog({ open, onOpenChange, clients, onCreate
               </div>
             </>
           )}
+
           {isManaged && (
             <div>
               <Label>Cota em GB</Label>
               <Input type="number" value={form.storage_quota_gb} onChange={e => setForm({ ...form, storage_quota_gb: Number(e.target.value) })} />
             </div>
           )}
+
+          {isOneDrive && (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+              <p className="text-sm text-blue-900">O backup será enviado para o OneDrive via integração OAuth da TEC.IN.</p>
+              <p className="text-xs text-blue-700 mt-1">Nenhuma credencial adicional é necessária — o token é obtido automaticamente.</p>
+            </div>
+          )}
+
+          {isGDrive && (
+            <>
+              <div>
+                <Label>Token de Acesso (Bearer Token)</Label>
+                <Input type="password" value={form.cloud_access_token} onChange={e => setForm({ ...form, cloud_access_token: e.target.value })} placeholder="ya29..." />
+                <p className="text-xs text-foreground/50 mt-1">Gere um token em console.developers.google.com com escopo drive.file</p>
+              </div>
+              <div>
+                <Label>Pasta no Google Drive (opcional)</Label>
+                <Input value={form.subfolder} onChange={e => setForm({ ...form, subfolder: e.target.value })} placeholder="Backups/Cliente" />
+              </div>
+            </>
+          )}
+
+          {isDropbox && (
+            <>
+              <div>
+                <Label>Token de Acesso (Dropbox)</Label>
+                <Input type="password" value={form.cloud_access_token} onChange={e => setForm({ ...form, cloud_access_token: e.target.value })} placeholder="sl.B..." />
+              </div>
+              <div>
+                <Label>Pasta no Dropbox (opcional)</Label>
+                <Input value={form.subfolder} onChange={e => setForm({ ...form, subfolder: e.target.value })} placeholder="Backups/Cliente" />
+              </div>
+            </>
+          )}
+
+          {isLocal && (
+            <div>
+              <Label>Caminho Local</Label>
+              <Input value={form.local_path} onChange={e => setForm({ ...form, local_path: e.target.value })} placeholder="D:\Backups" />
+              <p className="text-xs text-foreground/50 mt-1">O backup será salvo localmente na máquina onde o agente está instalado.</p>
+            </div>
+          )}
+
+          {isSmb && (
+            <>
+              <div>
+                <Label>Caminho UNC do Compartilhamento</Label>
+                <Input value={form.smb_path} onChange={e => setForm({ ...form, smb_path: e.target.value })} placeholder="\\servidor\backups" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Usuário (opcional)</Label>
+                  <Input value={form.smb_username} onChange={e => setForm({ ...form, smb_username: e.target.value })} />
+                </div>
+                <div>
+                  <Label>Senha (opcional)</Label>
+                  <Input type="password" value={form.smb_password} onChange={e => setForm({ ...form, smb_password: e.target.value })} />
+                </div>
+              </div>
+            </>
+          )}
+
           {error && <p className="text-sm text-destructive">{error}</p>}
         </div>
         <DialogFooter>

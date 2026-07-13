@@ -73,6 +73,15 @@ Deno.serve(async (req) => {
         continue;
       }
 
+      // Para OneDrive, obter token fresco do connector OAuth
+      let cloudAccessToken = storage.cloud_access_token || '';
+      if (storage.storage_type === 'onedrive') {
+        try {
+          const conn = await base44.asServiceRole.connectors.getConnection('one_drive');
+          cloudAccessToken = conn?.access_token || '';
+        } catch (e) { /* OneDrive connector indisponivel */ }
+      }
+
       // Buscar asset para obter hostname
       const asset = await base44.asServiceRole.entities.Asset
         .get(job.asset_id).catch(() => null);
@@ -123,6 +132,11 @@ Deno.serve(async (req) => {
           database_backup_enabled: job.database_backup_enabled || false,
           database_type: job.database_type || '',
           database_connection_string: job.database_connection_string || '',
+          local_path: storage.local_path || '',
+          smb_path: storage.smb_path || '',
+          smb_username: storage.smb_username || '',
+          smb_password: storage.smb_password || '',
+          cloud_access_token: cloudAccessToken || '',
         },
         requested_by: isManual ? (body?.requested_by || 'manual') : 'system',
       });

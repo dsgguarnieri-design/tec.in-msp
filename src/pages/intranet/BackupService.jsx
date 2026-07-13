@@ -103,7 +103,7 @@ export default function BackupService() {
           <TabsTrigger value="partners"><Users className="w-4 h-4 mr-1.5" /> Parceiros</TabsTrigger>
         </TabsList>
         <TabsContent value="storage">
-          <StorageConnectionPanel connections={connections} clients={clients} onDataChange={loadData} />
+          <StorageConnectionPanel connections={connections} clients={clients} assets={assets} onDataChange={loadData} />
         </TabsContent>
         <TabsContent value="jobs">
           <BackupJobPanel jobs={jobs} clients={clients} connections={connections} assets={assets} onDataChange={loadData} />
