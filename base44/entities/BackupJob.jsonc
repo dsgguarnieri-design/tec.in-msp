@@ -6,6 +6,10 @@
       "type": "string",
       "description": "ID do cliente vinculado"
     },
+    "partner_id": {
+      "type": "string",
+      "description": "ID do parceiro white-label (opcional)"
+    },
     "asset_id": {
       "type": "string",
       "description": "ID do ativo vinculado (null se cliente so de backup)"
@@ -45,7 +49,8 @@
       "type": "string",
       "enum": [
         "full",
-        "incremental"
+        "incremental",
+        "baremetal"
       ],
       "default": "incremental",
       "description": "Tipo de backup"
@@ -62,7 +67,36 @@
     "retention_days": {
       "type": "number",
       "default": 30,
-      "description": "Dias de retencao dos backups antigos"
+      "description": "Dias de retencao (politica simple)"
+    },
+    "retention_policy": {
+      "type": "string",
+      "enum": [
+        "simple",
+        "tiered"
+      ],
+      "default": "simple",
+      "description": "Politica de retencao: simples ou em camadas (GFS)"
+    },
+    "retention_daily_days": {
+      "type": "number",
+      "default": 7,
+      "description": "Dias de retencao para backups diarios (tiered)"
+    },
+    "retention_weekly_weeks": {
+      "type": "number",
+      "default": 4,
+      "description": "Semanas de retencao para backups semanais (tiered)"
+    },
+    "retention_monthly_months": {
+      "type": "number",
+      "default": 12,
+      "description": "Meses de retencao para backups mensais (tiered)"
+    },
+    "retry_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Numero de retries ja executados para a ultima falha"
     },
     "database_backup_enabled": {
       "type": "boolean",

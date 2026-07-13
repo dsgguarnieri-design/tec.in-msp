@@ -1,0 +1,98 @@
+{
+  "name": "Partner",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Nome do parceiro/revendedor"
+    },
+    "company": {
+      "type": "string",
+      "description": "Raz\u00e3o social"
+    },
+    "email": {
+      "type": "string",
+      "description": "E-mail de contato do parceiro"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "logo_url": {
+      "type": "string",
+      "description": "URL do logo do parceiro (white-label)"
+    },
+    "primary_color": {
+      "type": "string",
+      "default": "#1e3a50",
+      "description": "Cor prim\u00e1ria do tema white-label"
+    },
+    "accent_color": {
+      "type": "string",
+      "default": "#e64729",
+      "description": "Cor de destaque do tema white-label"
+    },
+    "subdomain": {
+      "type": "string",
+      "description": "Subdom\u00ednio do painel white-label (ex: parceiro.sentix.com)"
+    },
+    "storage_quota_gb": {
+      "type": "number",
+      "default": 0,
+      "description": "Cota total de storage em GB"
+    },
+    "storage_used_gb": {
+      "type": "number",
+      "default": 0,
+      "description": "Storage utilizado em GB"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "inactive",
+        "suspended"
+      ],
+      "default": "active"
+    },
+    "notes": {
+      "type": "string"
+    },
+    "created_by": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gestor"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

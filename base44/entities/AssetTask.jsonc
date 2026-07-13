@@ -20,6 +20,7 @@
         "windows_update",
         "backup_full",
         "backup_incremental",
+        "backup_baremetal",
         "backup_restore",
         "backup_verify"
       ],
@@ -31,7 +32,7 @@
     },
     "parameters": {
       "type": "object",
-      "description": "Parametros da tarefa (process_name, pid, service_name, backup_*, etc.)",
+      "description": "Parametros da tarefa",
       "properties": {
         "process_name": {
           "type": "string"
@@ -43,16 +44,13 @@
           "type": "string"
         },
         "backup_job_id": {
-          "type": "string",
-          "description": "ID do job de backup"
+          "type": "string"
         },
         "backup_history_id": {
-          "type": "string",
-          "description": "ID do registro de historico a atualizar ao concluir"
+          "type": "string"
         },
         "storage_type": {
-          "type": "string",
-          "description": "Tipo de storage (s3_compatible, onedrive, etc.)"
+          "type": "string"
         },
         "endpoint": {
           "type": "string"
@@ -76,8 +74,7 @@
           "type": "array",
           "items": {
             "type": "string"
-          },
-          "description": "Pastas/arquivos para backup"
+          }
         },
         "encryption_enabled": {
           "type": "boolean"
@@ -89,34 +86,30 @@
           "type": "string",
           "enum": [
             "full",
-            "incremental"
+            "incremental",
+            "baremetal"
           ]
         },
         "last_backup_at": {
-          "type": "string",
-          "description": "Timestamp do ultimo backup (para incremental)"
+          "type": "string"
         },
         "retention_days": {
           "type": "number"
         },
         "backup_file_path": {
-          "type": "string",
-          "description": "Caminho do arquivo a restaurar (backup_restore)"
+          "type": "string"
         },
         "restore_path": {
-          "type": "string",
-          "description": "Caminho base para restauracao (default: C:\\RestoredBackup)"
+          "type": "string"
         },
         "restore_selected_files": {
           "type": "array",
           "items": {
             "type": "string"
-          },
-          "description": "Lista de arquivos/pastas especificos para restore granular (vazio = tudo)"
+          }
         },
         "database_backup_enabled": {
-          "type": "boolean",
-          "description": "Se deve incluir dump de banco de dados"
+          "type": "boolean"
         },
         "database_type": {
           "type": "string",
@@ -128,6 +121,17 @@
         },
         "database_connection_string": {
           "type": "string"
+        },
+        "baremetal_volumes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Volumes especificos para baremetal (vazio = todos criticos)"
+        },
+        "is_retry": {
+          "type": "boolean",
+          "description": "Se esta tarefa e um retry automatico"
         }
       }
     },
@@ -139,7 +143,7 @@
         "failed"
       ],
       "default": "pending",
-      "description": "Status da execucao da tarefa"
+      "description": "Status da execucao"
     },
     "result": {
       "type": "object",
@@ -192,24 +196,30 @@
           "type": "string"
         },
         "files_backed_up": {
-          "type": "number",
-          "description": "Numero de arquivos copiados (backup)"
+          "type": "number"
         },
         "size_mb": {
-          "type": "number",
-          "description": "Tamanho do backup em MB"
+          "type": "number"
         },
         "backup_file_path": {
-          "type": "string",
-          "description": "Caminho do arquivo no storage (backup)"
+          "type": "string"
         },
         "duration_ms": {
-          "type": "number",
-          "description": "Duracao em milissegundos (backup)"
+          "type": "number"
         },
         "verified": {
-          "type": "boolean",
-          "description": "Se o backup foi verificado com sucesso (backup_verify)"
+          "type": "boolean"
+        },
+        "baremetal_volumes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Volumes incluidos no baremetal backup"
+        },
+        "baremetal_shadow_copy": {
+          "type": "string",
+          "description": "ID do shadow copy criado"
         }
       }
     },
