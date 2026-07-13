@@ -888,6 +888,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
     '                }',
     '            }',
     '        } catch { }',
+    '    } catch { }',
     '    exit',
     '}',
     '',
