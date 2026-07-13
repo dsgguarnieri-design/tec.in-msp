@@ -20,6 +20,7 @@ const ArtigoDetalhe = lazy(() => import('./pages/ArtigoDetalhe'));
 const IntranetLayout = lazy(() => import('./components/tecin/IntranetLayout'));
 const IntranetDashboard = lazy(() => import('./pages/intranet/IntranetDashboard'));
 const Ativos = lazy(() => import('./pages/intranet/Ativos'));
+const MonitoringDashboard = lazy(() => import('./pages/intranet/MonitoringDashboard'));
 const ClientDetail = lazy(() => import('./pages/intranet/ClientDetail'));
 const ShareManager = lazy(() => import('./pages/intranet/ShareManager'));
 const UserManagement = lazy(() => import('./pages/intranet/UserManagement'));
@@ -92,6 +93,7 @@ const AuthenticatedApp = () => {
         <Route element={<IntranetLayout />}>
           <Route path="/intranet" element={<IntranetDashboard />} />
           <Route path="/intranet/ativos" element={<Ativos />} />
+          <Route path="/intranet/monitoramento" element={<MonitoringDashboard />} />
           <Route path="/intranet/clientes/:id" element={<ClientDetail />} />
           <Route path="/intranet/compartilhar" element={<ShareManager />} />
           <Route path="/intranet/usuarios" element={<UserManagement />} />
