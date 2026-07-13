@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from "react";
-import { Menu, X, Lock } from "lucide-react";
+import { Menu, X, Lock, ChevronDown } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
-const NAV_LINKS = [
+const SOLUTION_LINKS = [
   { label: "Plataforma", href: "/#plataforma" },
   { label: "Segurança", href: "/#seguranca" },
   { label: "Recuperação", href: "/#recuperacao" },
@@ -22,6 +22,7 @@ const PAGE_LINKS = [
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [solutionsOpen, setSolutionsOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("");
   const location = useLocation();
 
@@ -31,7 +32,7 @@ export default function Navbar() {
 
       const triggerLine = window.innerHeight * 0.4;
       let current = "";
-      for (const link of NAV_LINKS) {
+      for (const link of SOLUTION_LINKS) {
         const id = link.href.replace("/#", "");
         const el = document.getElementById(id);
         if (!el) continue;
@@ -63,28 +64,49 @@ export default function Navbar() {
         </Link>
 
         <nav className="hidden lg:flex items-center gap-8 mx-auto">
-          {NAV_LINKS.map((link) => {
-            const id = link.href.replace("/#", "");
-            const isActive = activeSection === id;
-            return (
-              <Link
-                key={link.href}
-                to={link.href}
-                className={`text-sm transition-colors font-medium tracking-wide relative ${
-                  isActive
-                    ? "text-primary"
-                    : "text-foreground/70 hover:text-primary"
+          {/* Soluções Dropdown */}
+          <div
+            className="relative"
+            onMouseEnter={() => setSolutionsOpen(true)}
+            onMouseLeave={() => setSolutionsOpen(false)}
+          >
+            <button
+              className={`flex items-center gap-1 text-sm transition-colors font-medium tracking-wide relative ${
+                activeSection ? "text-primary" : "text-foreground/70 hover:text-primary"
+              }`}
+            >
+              Soluções
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${solutionsOpen ? "rotate-180" : ""}`} />
+              <span
+                className={`absolute -bottom-1.5 left-0 h-0.5 bg-primary transition-all duration-300 ${
+                  activeSection ? "w-full opacity-100" : "w-0 opacity-0"
                 }`}
-              >
-                {link.label}
-                <span
-                  className={`absolute -bottom-1.5 left-0 h-0.5 bg-primary transition-all duration-300 ${
-                    isActive ? "w-full opacity-100" : "w-0 opacity-0"
-                  }`}
-                />
-              </Link>
-            );
-          })}
+              />
+            </button>
+            {solutionsOpen && (
+              <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1 pt-1 w-56">
+                <div className="bg-white rounded-lg shadow-lg border border-border py-2">
+                  {SOLUTION_LINKS.map((link) => {
+                    const id = link.href.replace("/#", "");
+                    const isActive = activeSection === id;
+                    return (
+                      <Link
+                        key={link.href}
+                        to={link.href}
+                        className={`flex items-center px-4 py-2 text-sm transition-colors ${
+                          isActive
+                            ? "text-primary font-semibold bg-primary/5"
+                            : "text-foreground/70 hover:text-primary hover:bg-secondary/50"
+                        }`}
+                      >
+                        {link.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
           {PAGE_LINKS.map((link) => {
             const isActive = location.pathname === link.to;
             return (
@@ -126,16 +148,30 @@ export default function Navbar() {
 
       {mobileOpen && (
         <div className="lg:hidden bg-white/95 backdrop-blur-md mt-3 mx-4 rounded-lg p-6 flex flex-col gap-4 shadow-lg border border-border">
-          {NAV_LINKS.map((link) => (
-            <Link
-              key={link.href}
-              to={link.href}
-              onClick={() => setMobileOpen(false)}
-              className="text-sm text-foreground/70 hover:text-primary transition-colors"
+          {/* Soluções - expandível no mobile */}
+          <div>
+            <button
+              onClick={() => setSolutionsOpen(!solutionsOpen)}
+              className="flex items-center justify-between w-full text-sm text-foreground/70 hover:text-primary transition-colors"
             >
-              {link.label}
-            </Link>
-          ))}
+              <span>Soluções</span>
+              <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${solutionsOpen ? "rotate-180" : ""}`} />
+            </button>
+            {solutionsOpen && (
+              <div className="mt-2 ml-3 flex flex-col gap-2 border-l border-border pl-3">
+                {SOLUTION_LINKS.map((link) => (
+                  <Link
+                    key={link.href}
+                    to={link.href}
+                    onClick={() => setMobileOpen(false)}
+                    className="text-sm text-foreground/60 hover:text-primary transition-colors"
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
           {PAGE_LINKS.map((link) => (
             <Link
               key={link.to}
