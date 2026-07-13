@@ -130,10 +130,12 @@ export default function MobileLayout() {
                   <span className="text-sm text-foreground">Assistente</span>
                 </Link>
               )}
-              <Link to="/m/ativos" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
-                <Cpu className="w-4 h-4 text-foreground/60" />
-                <span className="text-sm text-foreground">Ativos</span>
-              </Link>
+              {canViewMonitoring && (
+                <Link to="/m/ativos" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
+                  <Cpu className="w-4 h-4 text-foreground/60" />
+                  <span className="text-sm text-foreground">Ativos</span>
+                </Link>
+              )}
               {canViewMonitoring && (
                 <Link to="/m/monitoramento" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <Activity className="w-4 h-4 text-foreground/60" />
