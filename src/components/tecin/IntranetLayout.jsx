@@ -4,8 +4,9 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
 import { isMobileDevice } from "@/utils/isMobile";
-import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu } from "lucide-react";
+import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound } from "lucide-react";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
+import ChangePasswordModal from "@/components/tecin/ChangePasswordModal";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/f2f12c298_generated_image.png";
@@ -14,6 +15,7 @@ export default function IntranetLayout() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const [showWarning, setShowWarning] = useState(false);
+  const [showChangePassword, setShowChangePassword] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -93,6 +95,10 @@ export default function IntranetLayout() {
               </>
             )}
             <FeedbackButton variant="header" />
+            <button onClick={() => setShowChangePassword(true)} className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">
+              <KeyRound className="w-4 h-4" />
+              <span className="hidden sm:inline">Senha</span>
+            </button>
             <Link to="/" className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">
               <ExternalLink className="w-4 h-4" />
               <span className="hidden sm:inline">Ver site</span>
@@ -107,6 +113,7 @@ export default function IntranetLayout() {
       <main className="max-w-7xl mx-auto px-6 py-8">
         <Outlet />
       </main>
+      <ChangePasswordModal open={showChangePassword} onOpenChange={setShowChangePassword} />
 
       {showWarning && (
         <div className="fixed bottom-6 right-6 z-50 max-w-sm bg-white rounded-lg border border-primary/30 shadow-lg p-4 flex items-start gap-3">
