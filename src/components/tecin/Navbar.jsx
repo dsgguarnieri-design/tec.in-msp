@@ -11,6 +11,9 @@ const SOLUTION_LINKS = [
   { label: "Conformidade", href: "/#conformidade" },
 ];
 
+const HERO_SECTION_ID = "hero-backup";
+const HERO_HREF = `/#${HERO_SECTION_ID}`;
+
 const SENTIX_LINK = { label: "Sentix IA", to: "/sentix-ia" };
 
 const PAGE_LINKS = [
@@ -33,8 +36,8 @@ export default function Navbar() {
 
       const triggerLine = window.innerHeight * 0.4;
       let current = "";
-      for (const link of SOLUTION_LINKS) {
-        const id = link.href.replace("/#", "");
+      const trackedIds = [HERO_SECTION_ID, ...SOLUTION_LINKS.map((l) => l.href.replace("/#", ""))];
+      for (const id of trackedIds) {
         const el = document.getElementById(id);
         if (!el) continue;
         const rect = el.getBoundingClientRect();
@@ -83,7 +86,8 @@ export default function Navbar() {
             onMouseEnter={() => setSolutionsOpen(true)}
             onMouseLeave={() => setSolutionsOpen(false)}
           >
-            <button
+            <Link
+              to={HERO_HREF}
               className={`flex items-center gap-1 text-sm transition-colors font-medium tracking-wide relative ${
                 activeSection ? "text-primary" : "text-foreground/70 hover:text-primary"
               }`}
@@ -95,7 +99,7 @@ export default function Navbar() {
                   activeSection ? "w-full opacity-100" : "w-0 opacity-0"
                 }`}
               />
-            </button>
+            </Link>
             {solutionsOpen && (
               <div className="absolute top-full left-1/2 -translate-x-1/2 pt-2 w-56">
                 <div className="bg-white rounded-lg shadow-lg border border-border py-2">
@@ -176,13 +180,25 @@ export default function Navbar() {
           </Link>
           {/* Backup Gerenciado - expansível no mobile */}
           <div>
-            <button
-              onClick={() => setSolutionsOpen(!solutionsOpen)}
-              className="flex items-center justify-between w-full text-sm text-foreground/70 hover:text-primary transition-colors"
-            >
-              <span>Backup Gerenciado</span>
-              <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${solutionsOpen ? "rotate-180" : ""}`} />
-            </button>
+            <div className="flex items-center justify-between w-full">
+              <Link
+                to={HERO_HREF}
+                onClick={() => setMobileOpen(false)}
+                className={`text-sm transition-colors ${
+                  activeSection === HERO_SECTION_ID
+                    ? "text-primary font-semibold"
+                    : "text-foreground/70 hover:text-primary"
+                }`}
+              >
+                Backup Gerenciado
+              </Link>
+              <button
+                onClick={() => setSolutionsOpen(!solutionsOpen)}
+                className="text-foreground/70 hover:text-primary transition-colors"
+              >
+                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${solutionsOpen ? "rotate-180" : ""}`} />
+              </button>
+            </div>
             {solutionsOpen && (
               <div className="mt-2 ml-3 flex flex-col gap-2 border-l border-border pl-3">
                 {SOLUTION_LINKS.map((link) => (
