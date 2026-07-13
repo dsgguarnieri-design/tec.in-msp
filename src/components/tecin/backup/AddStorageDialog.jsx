@@ -159,7 +159,7 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
         storageId = created.id;
         setSavedStorageId(storageId);
       }
-      const res = await base44.functions.invoke("onedriveOAuth", { action: "getAuthUrl", storage_id: storageId });
+      const res = await base44.functions.invoke("onedriveOAuth", { action: "getAuthUrl", storage_id: storageId, redirect_uri: window.location.origin + "/oauth-callback" });
       const authUrl = res.data?.authUrl;
       if (!authUrl) throw new Error("Não foi possível obter a URL de autenticação.");
       window.open(authUrl, "onedrive_oauth", "width=600,height=700");
