@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "3.4.0";
+const LATEST_AGENT_VERSION = "3.5.0";
 
 Deno.serve(async (req) => {
   const emptyResp = { refresh: false, removal: false, pending_uninstalls: [], screenshot_requested: false, activity_monitoring_enabled: false, latest_agent_version: LATEST_AGENT_VERSION };
