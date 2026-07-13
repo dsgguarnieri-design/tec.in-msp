@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { formatDateTime, formatDate } from "@/utils/formatDate";
 
 const TEC_LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
+const SENTIX_LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/018cc1bde_generated_image.png";
 
 const STATUS_LABELS = {
   online: "Online",
@@ -65,8 +66,7 @@ export async function exportAssetsPDF({ assets, clients, reportType, clientName 
 
   // Load logos
   const tecLogo = await loadImageAsDataUrl(TEC_LOGO_URL);
-  const selectedClient = assets.length > 0 ? clientMap[assets[0].client_id] : null;
-  const clientLogo = selectedClient?.logo_url ? await loadImageAsDataUrl(selectedClient.logo_url) : null;
+  const sentixLogo = await loadImageAsDataUrl(SENTIX_LOGO_URL);
 
   let y = margin;
 
@@ -87,19 +87,14 @@ export async function exportAssetsPDF({ assets, clients, reportType, clientName 
     doc.text("TEC.IN MSP", margin, 22);
   }
 
-  if (clientLogo) {
+  if (sentixLogo) {
     const maxH = 20;
     const maxW = 55;
-    const ratio = clientLogo.width / clientLogo.height;
+    const ratio = sentixLogo.width / sentixLogo.height;
     let h = maxH;
     let w = h * ratio;
     if (w > maxW) { w = maxW; h = w / ratio; }
-    doc.addImage(clientLogo.dataUrl, "PNG", pageWidth - margin - w, 10, w, h);
-  } else if (selectedClient?.name) {
-    doc.setFontSize(13);
-    doc.setTextColor(...NAVY);
-    doc.setFont("helvetica", "bold");
-    doc.text(selectedClient.name, pageWidth - margin, 22, { align: "right" });
+    doc.addImage(sentixLogo.dataUrl, "PNG", pageWidth - margin - w, 10, w, h);
   }
 
   y = 50;
@@ -111,7 +106,7 @@ export async function exportAssetsPDF({ assets, clients, reportType, clientName 
   doc.text(reportTitle, margin, y);
   y += 8;
 
-  const subtitleParts = [clientName || selectedClient?.name || "Todas as empresas"];
+  const subtitleParts = [clientName || "Todas as empresas"];
   subtitleParts.push(`${assets.length} ativo(s)`);
   subtitleParts.push(formatDateTime(new Date().toISOString()));
 
