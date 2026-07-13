@@ -17,14 +17,27 @@ const PROVIDERS = [
   { value: "gmail", label: "Gmail (Workspace)" },
 ];
 
-export default function AddSaaSSourceDialog({ clients, connections, onClose, onSaved }) {
-  const [form, setForm] = useState({
+export default function AddSaaSSourceDialog({ clients, connections, onClose, onSaved, editItem }) {
+  const [form, setForm] = useState(editItem ? {
+    client_id: editItem.client_id || "",
+    provider: editItem.provider || "onedrive",
+    tenant_id: editItem.tenant_id || "",
+    admin_consent_email: editItem.admin_consent_email || "",
+    display_name: editItem.display_name || "",
+    destination_storage_id: editItem.destination_storage_id || "",
+    secondary_storage_connection_id: editItem.secondary_storage_connection_id || "",
+    dr_replication_enabled: editItem.dr_replication_enabled || false,
+    encryption_enabled: editItem.encryption_enabled ?? true,
+    encryption_password: editItem.encryption_password || "",
+  } : {
     client_id: "",
     provider: "onedrive",
     tenant_id: "",
     admin_consent_email: "",
     display_name: "",
     destination_storage_id: "",
+    secondary_storage_connection_id: "",
+    dr_replication_enabled: false,
     encryption_enabled: true,
     encryption_password: "",
   });
@@ -45,13 +58,17 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
     setSaving(true);
     try {
       const providerLabel = PROVIDERS.find(p => p.value === form.provider)?.label || form.provider;
-      await base44.entities.SaaSSource.create({
+      const sourceData = {
         ...form,
         display_name: form.display_name || providerLabel,
-        status: "connected",
-        connected_by: "",
-      });
-      toast({ title: "Fonte SaaS adicionada", description: "Solicite o consentimento do admin do tenant para ativar." });
+      };
+      if (editItem) {
+        await base44.entities.SaaSSource.update(editItem.id, sourceData);
+        toast({ title: "Fonte SaaS atualizada" });
+      } else {
+        await base44.entities.SaaSSource.create({ ...sourceData, status: "connected", connected_by: "" });
+        toast({ title: "Fonte SaaS adicionada", description: "Solicite o consentimento do admin do tenant para ativar." });
+      }
       onSaved();
     } catch (e) {
       toast({ title: "Erro", description: e.message, variant: "destructive" });
@@ -64,7 +81,7 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Adicionar Fonte SaaS</DialogTitle>
+          <DialogTitle>{editItem ? "Editar Fonte SaaS" : "Adicionar Fonte SaaS"}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-3">
@@ -158,12 +175,38 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
               onChange={e => setForm(f => ({ ...f, display_name: e.target.value }))}
             />
           </div>
+
+          <div className="border-t pt-3 space-y-3">
+            <div className="flex items-center justify-between rounded-lg border p-3">
+              <div>
+                <Label className="text-xs">Replicação DR (Multi-região)</Label>
+                <p className="text-xs text-foreground/40">Replica backups para um storage secundário</p>
+              </div>
+              <Switch
+                checked={form.dr_replication_enabled}
+                onCheckedChange={v => setForm(f => ({ ...f, dr_replication_enabled: v }))}
+              />
+            </div>
+            {form.dr_replication_enabled && (
+              <div>
+                <Label className="text-xs">Storage Secundário (DR)</Label>
+                <Select value={form.secondary_storage_connection_id} onValueChange={v => setForm(f => ({ ...f, secondary_storage_connection_id: v }))}>
+                  <SelectTrigger><SelectValue placeholder="Selecione o storage de DR" /></SelectTrigger>
+                  <SelectContent>
+                    {filteredConnections.filter(c => c.id !== form.destination_storage_id).map(c => (
+                      <SelectItem key={c.id} value={c.id}>{c.display_name} ({c.storage_type})</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
         </div>
 
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>Cancelar</Button>
           <Button disabled={saving} onClick={handleSubmit}>
-            {saving ? "Salvando…" : "Adicionar"}
+            {saving ? "Salvando…" : editItem ? "Salvar Alterações" : "Adicionar"}
           </Button>
         </DialogFooter>
       </DialogContent>

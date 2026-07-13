@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { Plus, HardDrive, Pause, Play, Trash2, Clock, Shield, Zap, Loader } from "lucide-react";
+import { Plus, HardDrive, Pause, Play, Trash2, Clock, Shield, Zap, Loader, Pencil } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import AddBackupJobDialog from "./AddBackupJobDialog";
 
@@ -29,6 +29,7 @@ const LAST_RUN_STYLES = {
 export default function BackupJobPanel({ jobs, clients, connections, assets, onDataChange }) {
   const { toast } = useToast();
   const [showAdd, setShowAdd] = useState(false);
+  const [editItem, setEditItem] = useState(null);
   const [runningJobIds, setRunningJobIds] = useState([]);
 
   const handleToggle = async (job) => {
@@ -91,7 +92,7 @@ export default function BackupJobPanel({ jobs, clients, connections, assets, onD
     <div>
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-lg font-semibold text-foreground">Jobs de Backup</h2>
-        <Button onClick={() => setShowAdd(true)} size="sm">
+        <Button onClick={() => { setEditItem(null); setShowAdd(true); }} size="sm">
           <Plus className="w-4 h-4 mr-1" /> Novo Job
         </Button>
       </div>
@@ -126,6 +127,9 @@ export default function BackupJobPanel({ jobs, clients, connections, assets, onD
                 </div>
               </div>
               <div className="flex gap-2 shrink-0">
+                <Button variant="outline" size="sm" onClick={() => { setEditItem(job); setShowAdd(true); }}>
+                  <Pencil className="w-3.5 h-3.5" />
+                </Button>
                 <Button
                   size="sm"
                   onClick={() => handleRunNow(job)}
@@ -148,7 +152,16 @@ export default function BackupJobPanel({ jobs, clients, connections, assets, onD
           ))}
         </div>
       )}
-      <AddBackupJobDialog open={showAdd} onOpenChange={setShowAdd} clients={clients} connections={connections} assets={assets} onCreated={onDataChange} />
+      <AddBackupJobDialog
+        key={editItem?.id || "new"}
+        open={showAdd}
+        onOpenChange={(v) => { setShowAdd(v); if (!v) setEditItem(null); }}
+        clients={clients}
+        connections={connections}
+        assets={assets}
+        onCreated={onDataChange}
+        editItem={editItem}
+      />
     </div>
   );
 }

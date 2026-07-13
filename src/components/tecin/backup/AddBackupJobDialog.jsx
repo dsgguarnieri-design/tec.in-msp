@@ -7,10 +7,28 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 
-export default function AddBackupJobDialog({ open, onOpenChange, clients, connections, assets, onCreated }) {
+export default function AddBackupJobDialog({ open, onOpenChange, clients, connections, assets, onCreated, editItem }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(editItem ? {
+    client_id: editItem.client_id || "",
+    asset_id: editItem.asset_id || "",
+    storage_connection_id: editItem.storage_connection_id || "",
+    job_name: editItem.job_name || "",
+    source_paths: (editItem.source_paths || []).join("\n"),
+    schedule: editItem.schedule || "daily",
+    backup_type: editItem.backup_type || "incremental",
+    encryption_enabled: editItem.encryption_enabled ?? true,
+    encryption_password: editItem.encryption_password || "",
+    retention_days: editItem.retention_days || 30,
+    retention_policy: editItem.retention_policy || "simple",
+    retention_daily_days: editItem.retention_daily_days || 7,
+    retention_weekly_weeks: editItem.retention_weekly_weeks || 4,
+    retention_monthly_months: editItem.retention_monthly_months || 12,
+    database_backup_enabled: editItem.database_backup_enabled || false,
+    database_type: editItem.database_type || "",
+    database_connection_string: editItem.database_connection_string || "",
+  } : {
     client_id: "",
     asset_id: "",
     storage_connection_id: "",
@@ -39,7 +57,7 @@ export default function AddBackupJobDialog({ open, onOpenChange, clients, connec
     setError("");
     try {
       const asset = form.asset_id ? assets.find(a => a.id === form.asset_id) : null;
-      await base44.entities.BackupJob.create({
+      const jobData = {
         client_id: form.client_id,
         asset_id: form.asset_id || null,
         hostname: asset?.hostname || null,
@@ -58,14 +76,14 @@ export default function AddBackupJobDialog({ open, onOpenChange, clients, connec
         database_backup_enabled: form.database_backup_enabled,
         database_type: form.database_backup_enabled ? form.database_type : undefined,
         database_connection_string: form.database_backup_enabled ? form.database_connection_string : undefined,
-        status: "active",
-        last_run_status: "never",
-        total_backup_size_mb: 0,
-        last_run_size_mb: 0,
-      });
+      };
+      if (editItem) {
+        await base44.entities.BackupJob.update(editItem.id, jobData);
+      } else {
+        await base44.entities.BackupJob.create({ ...jobData, status: "active", last_run_status: "never", total_backup_size_mb: 0, last_run_size_mb: 0 });
+      }
       onCreated();
       onOpenChange(false);
-      setForm({ ...form, job_name: "", source_paths: "", asset_id: "", storage_connection_id: "", encryption_password: "" });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -77,7 +95,7 @@ export default function AddBackupJobDialog({ open, onOpenChange, clients, connec
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Novo Job de Backup</DialogTitle>
+          <DialogTitle>{editItem ? "Editar Job" : "Novo Job de Backup"}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div>
@@ -224,7 +242,7 @@ export default function AddBackupJobDialog({ open, onOpenChange, clients, connec
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
           <Button onClick={handleSubmit} disabled={loading || !form.client_id || !form.storage_connection_id || !form.job_name}>
-            {loading ? "Criando..." : "Criar Job"}
+            {loading ? "Salvando..." : editItem ? "Salvar Alterações" : "Criar Job"}
           </Button>
         </DialogFooter>
       </DialogContent>

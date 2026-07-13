@@ -31,11 +31,29 @@ const STORAGE_TYPES = [
   { value: "smb_share", label: "Compartilhamento de Rede (SMB)" },
 ];
 
-export default function AddStorageDialog({ open, onOpenChange, clients, assets, onCreated }) {
+export default function AddStorageDialog({ open, onOpenChange, clients, assets, onCreated, editItem }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [downloadingInstaller, setDownloadingInstaller] = useState(false);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(editItem ? {
+    client_id: editItem.client_id || "",
+    asset_id: editItem.asset_id || "external",
+    display_name: editItem.display_name || "",
+    storage_type: editItem.storage_type || "s3_compatible",
+    provider_label: editItem.provider_label || "Wasabi",
+    endpoint: editItem.endpoint || "s3.wasabisys.com",
+    region: editItem.region || "us-east-1",
+    bucket: editItem.bucket || "",
+    access_key_id: editItem.access_key_id || "",
+    secret_access_key: editItem.secret_access_key || "",
+    subfolder: editItem.subfolder || "",
+    storage_quota_gb: editItem.storage_quota_gb || 100,
+    local_path: editItem.local_path || "",
+    smb_path: editItem.smb_path || "",
+    smb_username: editItem.smb_username || "",
+    smb_password: editItem.smb_password || "",
+    cloud_access_token: editItem.cloud_access_token || "",
+  } : {
     client_id: "",
     asset_id: "external",
     display_name: "",
@@ -134,10 +152,13 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
           payload.cloud_access_token = form.cloud_access_token;
         }
       }
-      await base44.entities.StorageConnection.create(payload);
+      if (editItem) {
+        await base44.entities.StorageConnection.update(editItem.id, payload);
+      } else {
+        await base44.entities.StorageConnection.create(payload);
+      }
       onCreated();
       onOpenChange(false);
-      setForm({ ...form, display_name: "", bucket: "", access_key_id: "", secret_access_key: "", subfolder: "", local_path: "", smb_path: "", smb_username: "", smb_password: "", cloud_access_token: "" });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -149,7 +170,7 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Adicionar Storage</DialogTitle>
+          <DialogTitle>{editItem ? "Editar Storage" : "Adicionar Storage"}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div>
@@ -317,7 +338,7 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
           <Button onClick={handleSubmit} disabled={loading || !form.client_id || !form.display_name}>
-            {loading ? "Conectando..." : "Conectar Storage"}
+            {loading ? "Salvando..." : editItem ? "Salvar Alterações" : "Conectar Storage"}
           </Button>
         </DialogFooter>
       </DialogContent>

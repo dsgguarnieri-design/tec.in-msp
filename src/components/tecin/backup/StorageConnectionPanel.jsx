@@ -1,13 +1,14 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { Plus, Cloud, Trash2, RefreshCw, Server, CheckCircle, XCircle } from "lucide-react";
+import { Plus, Cloud, Trash2, RefreshCw, Server, CheckCircle, XCircle, Pencil } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import AddStorageDialog from "./AddStorageDialog";
 
 export default function StorageConnectionPanel({ connections, clients, assets, onDataChange }) {
   const { toast } = useToast();
   const [showAdd, setShowAdd] = useState(false);
+  const [editItem, setEditItem] = useState(null);
   const [testing, setTesting] = useState(null);
 
   const handleDelete = async (id) => {
@@ -46,7 +47,7 @@ export default function StorageConnectionPanel({ connections, clients, assets, o
     <div>
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-lg font-semibold text-foreground">Conexões de Storage</h2>
-        <Button onClick={() => setShowAdd(true)} size="sm">
+        <Button onClick={() => { setEditItem(null); setShowAdd(true); }} size="sm">
           <Plus className="w-4 h-4 mr-1" /> Adicionar Storage
         </Button>
       </div>
@@ -90,6 +91,9 @@ export default function StorageConnectionPanel({ connections, clients, assets, o
                 )}
               </div>
               <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => { setEditItem(conn); setShowAdd(true); }}>
+                  <Pencil className="w-3.5 h-3.5 mr-1" /> Editar
+                </Button>
                 <Button variant="outline" size="sm" onClick={() => handleTest(conn)} disabled={testing === conn.id}>
                   <RefreshCw className={`w-3.5 h-3.5 mr-1 ${testing === conn.id ? "animate-spin" : ""}`} /> Testar
                 </Button>
@@ -101,7 +105,15 @@ export default function StorageConnectionPanel({ connections, clients, assets, o
           ))}
         </div>
       )}
-      <AddStorageDialog open={showAdd} onOpenChange={setShowAdd} clients={clients} assets={assets || []} onCreated={onDataChange} />
+      <AddStorageDialog
+        key={editItem?.id || "new"}
+        open={showAdd}
+        onOpenChange={(v) => { setShowAdd(v); if (!v) setEditItem(null); }}
+        clients={clients}
+        assets={assets || []}
+        onCreated={onDataChange}
+        editItem={editItem}
+      />
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
-import { Cloud, Plus, Trash2, Play, Link2, Mail, Files, MessageSquare, HardDrive, ShieldCheck, Bug } from "lucide-react";
+import { Cloud, Plus, Trash2, Play, Link2, Mail, Files, MessageSquare, HardDrive, ShieldCheck, Bug, Pencil } from "lucide-react";
 import AddSaaSSourceDialog from "./AddSaaSSourceDialog";
 
 const PROVIDER_CONFIG = {
@@ -30,6 +30,7 @@ const BACKUP_STATUS_STYLES = {
 
 export default function SaaSSourcePanel({ sources, clients, connections, onDataChange }) {
   const [showAdd, setShowAdd] = useState(false);
+  const [editItem, setEditItem] = useState(null);
   const [backing, setBacking] = useState(null);
   const [consenting, setConsenting] = useState(null);
   const [verifying, setVerifying] = useState(null);
@@ -132,7 +133,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
           <h2 className="text-lg font-semibold text-foreground">Backup SaaS (Cloud-to-Cloud)</h2>
           <p className="text-sm text-foreground/50">Backup de OneDrive, Exchange, SharePoint e Google Workspace do tenant do cliente</p>
         </div>
-        <Button size="sm" onClick={() => setShowAdd(true)}>
+        <Button size="sm" onClick={() => { setEditItem(null); setShowAdd(true); }}>
           <Plus className="w-4 h-4 mr-1.5" /> Adicionar Fonte
         </Button>
       </div>
@@ -141,7 +142,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
         <Card className="p-10 text-center">
           <Cloud className="w-10 h-10 mx-auto text-foreground/20 mb-3" />
           <p className="text-foreground/50 mb-3">Nenhuma fonte SaaS conectada</p>
-          <Button size="sm" variant="outline" onClick={() => setShowAdd(true)}>
+          <Button size="sm" variant="outline" onClick={() => { setEditItem(null); setShowAdd(true); }}>
             <Plus className="w-4 h-4 mr-1.5" /> Conectar Microsoft 365 / Google Workspace
           </Button>
         </Card>
@@ -217,6 +218,9 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
                   <Button size="sm" variant="outline" className="h-7 text-xs" disabled={scanning === source.id} onClick={() => handleScanRansomware(source)}>
                     <Bug className="w-3 h-3 mr-1" /> {scanning === source.id ? "…" : "Scan"}
                   </Button>
+                  <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setEditItem(source); setShowAdd(true); }}>
+                    <Pencil className="w-3 h-3" />
+                  </Button>
                   <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto text-red-500" onClick={() => handleDelete(source)}>
                     <Trash2 className="w-3 h-3" />
                   </Button>
@@ -229,10 +233,12 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
 
       {showAdd && (
         <AddSaaSSourceDialog
+          key={editItem?.id || "new"}
           clients={clients}
           connections={connections}
-          onClose={() => setShowAdd(false)}
-          onSaved={() => { setShowAdd(false); onDataChange(); }}
+          onClose={() => { setShowAdd(false); setEditItem(null); }}
+          onSaved={() => { setShowAdd(false); setEditItem(null); onDataChange(); }}
+          editItem={editItem}
         />
       )}
     </div>
