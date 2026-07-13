@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
     const submitActivityUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/submitAssetActivity';
     const updateUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/generateAgentScript';
 
-    const rustdeskServer = Deno.env.get("RUSTDESK_SERVER") || "";
+    const rustdeskServer = "";
     const chatMonitorB64 = buildChatMonitorBase64(client_id, chatPollUrl, chatReplyUrl, chatConfirmUrl);
     const activityMonitorB64 = buildActivityMonitorBase64(client_id, submitActivityUrl);
     const script = buildBatInstaller(client_id, clientName, clientCompany, apiUrl, checkUrl, confirmUrl, rustdeskServer, chatMonitorB64, activityMonitorB64, updateUrl);
@@ -44,7 +44,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
   const batHeader = [
     '@echo off',
     'chcp 65001 >nul',
-    ':: TEC.IN MSP - Agente de Inventario v3.7.1 (Interface Grafica)',
+    ':: TEC.IN MSP - Agente de Inventario v3.7.2 (Interface Grafica)',
     ':: Se o Windows exibir "O Windows protegeu o seu PC":',
     '::   Clique em "Mais informacoes" > "Executar mesmo assim"',
     'set "PS1FILE=%TEMP%\\tecin_agent.ps1"',
@@ -57,7 +57,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
 
   const ps1Lines = [
     '# ============================================================',
-    '# TEC.IN MSP - Agente de Inventario v3.7.1',
+    '# TEC.IN MSP - Agente de Inventario v3.7.2',
     '# Empresa: ' + clientName + ' (' + clientCompany + ')',
     '# Client ID: ' + clientId,
     '# ============================================================',
@@ -257,7 +257,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
     '        disk               = $disk',
     '        disks              = $diskInfo',
     '        ram_modules        = $ramModules',
-    '        agent_version      = "3.7.1"',
+    '        agent_version      = "3.7.2"',
     '        collected_at       = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssZ")',
     '        public_ip          = $geoInfo.public_ip',
     '        geo_city           = $geoInfo.city',
@@ -673,7 +673,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
     '    try {',
     '        $response = Invoke-RestMethod -Uri "' + checkUrl + '" -Method POST -ContentType "application/json" -Body $checkBody -TimeoutSec 15',
     '        # Auto-update: baixar e aplicar novo script se a versao do servidor for diferente',
-    '        if ($response.latest_agent_version -and $response.latest_agent_version -ne "3.7.1") {',
+    '        if ($response.latest_agent_version -and $response.latest_agent_version -ne "3.7.2") {',
     '            try {',
     '                $updateBody = @{ client_id = "' + clientId + '" } | ConvertTo-Json',
     '                $updateResp = Invoke-RestMethod -Uri "' + updateUrl + '" -Method POST -ContentType "application/json" -Body $updateBody -TimeoutSec 60',
