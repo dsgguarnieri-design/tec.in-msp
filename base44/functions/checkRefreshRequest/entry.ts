@@ -1,22 +1,23 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
 Deno.serve(async (req) => {
+  const emptyResp = { refresh: false, removal: false, pending_uninstalls: [], screenshot_requested: false, activity_monitoring_enabled: false };
   try {
     if (req.method !== 'POST') {
-      return Response.json({ refresh: false, removal: false, pending_uninstalls: [] }, { status: 200 });
+      return Response.json(emptyResp, { status: 200 });
     }
 
     const base44 = createClientFromRequest(req);
     const { hostname, client_id } = await req.json();
 
     if (!hostname || !client_id) {
-      return Response.json({ refresh: false, removal: false, pending_uninstalls: [] }, { status: 200 });
+      return Response.json(emptyResp, { status: 200 });
     }
 
     const existing = await base44.asServiceRole.entities.Asset.filter({ client_id, hostname });
 
     if (!existing || existing.length === 0) {
-      return Response.json({ refresh: false, removal: false, pending_uninstalls: [] }, { status: 200 });
+      return Response.json(emptyResp, { status: 200 });
     }
 
     const asset = existing[0];
@@ -53,6 +54,6 @@ Deno.serve(async (req) => {
 
     return Response.json({ refresh: false, removal: false, pending_uninstalls: [], screenshot_requested: hasScreenshot, activity_monitoring_enabled: activityEnabled }, { status: 200 });
   } catch (error) {
-    return Response.json({ refresh: false, removal: false, pending_uninstalls: [], error: error.message }, { status: 200 });
+    return Response.json({ ...emptyResp, error: error.message }, { status: 200 });
   }
 });

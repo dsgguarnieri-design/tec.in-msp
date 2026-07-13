@@ -194,6 +194,12 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
               <div className="px-3 py-1">
                 <DetailRow icon={User} label="Usuário Windows" value={asset.logged_in_user} />
                 <DetailRow icon={Link2} label="Usuário do Painel" value={asset.linked_user_email} />
+                {asset.public_ip && (
+                  <DetailRow icon={Network} label="IP Público" value={asset.public_ip} />
+                )}
+                {asset.geo_city && (
+                  <DetailRow icon={MapPin} label="Geo-localização" value={`${asset.geo_city}${asset.geo_region ? ", " + asset.geo_region : ""}${asset.geo_country ? " — " + asset.geo_country : ""}`} />
+                )}
                 {asset.last_seen_at && (
                   <DetailRow icon={Clock} label="Visto por último" value={formatDateTime(asset.last_seen_at)} />
                 )}
