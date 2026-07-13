@@ -1,9 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
 const LATEST_AGENT_VERSION = "3.14.0";
+// Temporarily disabled to prevent broken v3.13.0 auto-update from interfering with refresh
+const PUSH_AUTO_UPDATE = false;
 
 Deno.serve(async (req) => {
-  const emptyResp = { refresh: false, removal: false, pending_uninstalls: [], screenshot_requested: false, activity_monitoring_enabled: false, latest_agent_version: LATEST_AGENT_VERSION };
+  const versionFlag = PUSH_AUTO_UPDATE ? LATEST_AGENT_VERSION : null;
+  const emptyResp = { refresh: false, removal: false, pending_uninstalls: [], screenshot_requested: false, activity_monitoring_enabled: false, latest_agent_version: versionFlag };
   try {
     if (req.method !== 'POST') {
       return Response.json(emptyResp, { status: 200 });
@@ -32,7 +35,7 @@ Deno.serve(async (req) => {
     });
 
     if (asset.removal_requested) {
-      return Response.json({ refresh: false, removal: true, pending_uninstalls: [], screenshot_requested: false, activity_monitoring_enabled: false, latest_agent_version: LATEST_AGENT_VERSION }, { status: 200 });
+      return Response.json({ refresh: false, removal: true, pending_uninstalls: [], screenshot_requested: false, activity_monitoring_enabled: false, latest_agent_version: versionFlag }, { status: 200 });
     }
 
     const pending = Array.isArray(asset.pending_uninstalls) ? asset.pending_uninstalls : [];
@@ -51,11 +54,11 @@ Deno.serve(async (req) => {
         pending_uninstalls: pending.map(p => p.name || p),
         screenshot_requested: hasScreenshot,
         activity_monitoring_enabled: activityEnabled,
-        latest_agent_version: LATEST_AGENT_VERSION,
+        latest_agent_version: versionFlag,
       }, { status: 200 });
     }
 
-    return Response.json({ refresh: false, removal: false, pending_uninstalls: [], screenshot_requested: hasScreenshot, activity_monitoring_enabled: activityEnabled, latest_agent_version: LATEST_AGENT_VERSION }, { status: 200 });
+    return Response.json({ refresh: false, removal: false, pending_uninstalls: [], screenshot_requested: hasScreenshot, activity_monitoring_enabled: activityEnabled, latest_agent_version: versionFlag }, { status: 200 });
   } catch (error) {
     return Response.json({ ...emptyResp, error: error.message }, { status: 200 });
   }
