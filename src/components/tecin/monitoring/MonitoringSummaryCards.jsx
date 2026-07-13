@@ -1,15 +1,17 @@
 import React from "react";
-import { Clock, Activity, Camera, Wifi } from "lucide-react";
+import { Clock, Activity, Camera, Wifi, Timer, UserCheck } from "lucide-react";
 
-export default function MonitoringSummaryCards({ activeSessions, activitiesToday, screenshots, onlineAssets }) {
+export default function MonitoringSummaryCards({ activeSessions, activitiesToday, screenshots, onlineAssets, totalTime, uniqueUsers }) {
   const cards = [
     { label: "Sessões Ativas", value: activeSessions, icon: Clock, color: "bg-green-100 text-green-700" },
     { label: "Atividades Hoje", value: activitiesToday, icon: Activity, color: "bg-blue-100 text-blue-700" },
+    { label: "Tempo Total", value: totalTime, icon: Timer, color: "bg-indigo-100 text-indigo-700" },
+    { label: "Usuários Únicos", value: uniqueUsers, icon: UserCheck, color: "bg-cyan-100 text-cyan-700" },
     { label: "Capturas de Tela", value: screenshots, icon: Camera, color: "bg-purple-100 text-purple-700" },
     { label: "Ativos Online", value: onlineAssets, icon: Wifi, color: "bg-primary/10 text-primary" },
   ];
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
       {cards.map((c, i) => (
         <div key={i} className="bg-white rounded-xl border border-border p-4 flex items-center gap-3">
           <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${c.color}`}>

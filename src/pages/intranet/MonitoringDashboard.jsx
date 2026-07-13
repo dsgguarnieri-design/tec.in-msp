@@ -1,11 +1,13 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import MonitoringSummaryCards from "@/components/tecin/monitoring/MonitoringSummaryCards";
 import ActivityCharts from "@/components/tecin/monitoring/ActivityCharts";
 import SessionTable from "@/components/tecin/monitoring/SessionTable";
 import ScreenshotGallery from "@/components/tecin/monitoring/ScreenshotGallery";
 import AssetGeoMap from "@/components/tecin/monitoring/AssetGeoMap";
-import { Loader2 } from "lucide-react";
+import TopUsersPanel from "@/components/tecin/monitoring/TopUsersPanel";
+import WebsiteUsagePanel from "@/components/tecin/monitoring/WebsiteUsagePanel";
+import { Loader2, Filter, Search } from "lucide-react";
 
 const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000;
 
@@ -24,12 +26,23 @@ function isToday(dateStr) {
   return new Date(dateStr).toDateString() === new Date().toDateString();
 }
 
+function formatTotalTime(seconds) {
+  if (!seconds) return "0min";
+  if (seconds < 3600) return `${Math.round(seconds / 60)}min`;
+  const h = Math.floor(seconds / 3600);
+  const m = Math.round((seconds % 3600) / 60);
+  return m > 0 ? `${h}h${m}min` : `${h}h`;
+}
+
 export default function MonitoringDashboard() {
   const [assets, setAssets] = useState([]);
   const [activities, setActivities] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [screenshots, setScreenshots] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [assetFilter, setAssetFilter] = useState("");
+  const [search, setSearch] = useState("");
+  const reloadRef = useRef(0);
 
   const loadAll = useCallback(async () => {
     try {
@@ -52,21 +65,46 @@ export default function MonitoringDashboard() {
 
   useEffect(() => {
     loadAll();
+    const debouncedReload = () => {
+      clearTimeout(reloadRef.current);
+      reloadRef.current = setTimeout(() => loadAll(), 3000);
+    };
     const unsubs = [
-      base44.entities.Asset.subscribe(() => loadAll()),
-      base44.entities.AssetActivity.subscribe(() => loadAll()),
-      base44.entities.AssetSession.subscribe(() => loadAll()),
-      base44.entities.AssetScreenshot.subscribe(() => loadAll()),
+      base44.entities.Asset.subscribe(debouncedReload),
+      base44.entities.AssetActivity.subscribe(debouncedReload),
+      base44.entities.AssetSession.subscribe(debouncedReload),
+      base44.entities.AssetScreenshot.subscribe(debouncedReload),
     ];
-    return () => unsubs.forEach(u => u && u());
+    return () => { unsubs.forEach(u => u && u()); clearTimeout(reloadRef.current); };
   }, [loadAll]);
 
-  const stats = useMemo(() => ({
-    activeSessions: sessions.filter(s => !s.logout_time).length,
-    activitiesToday: activities.filter(a => isToday(a.started_at)).length,
-    screenshots: screenshots.length,
-    onlineAssets: assets.filter(a => getEffectiveStatus(a) === "online").length,
-  }), [assets, activities, sessions, screenshots]);
+  const filteredActivities = useMemo(() => {
+    if (!assetFilter) return activities;
+    return activities.filter(a => a.asset_id === assetFilter);
+  }, [activities, assetFilter]);
+
+  const filteredSessions = useMemo(() => {
+    if (!assetFilter) return sessions;
+    return sessions.filter(s => s.asset_id === assetFilter);
+  }, [sessions, assetFilter]);
+
+  const filteredScreenshots = useMemo(() => {
+    if (!assetFilter) return screenshots;
+    return screenshots.filter(s => s.asset_id === assetFilter);
+  }, [screenshots, assetFilter]);
+
+  const stats = useMemo(() => {
+    const totalSeconds = filteredActivities.reduce((sum, a) => sum + (a.duration_seconds || 0), 0);
+    const uniqueUsers = new Set(filteredActivities.map(a => a.username).filter(Boolean)).size;
+    return {
+      activeSessions: filteredSessions.filter(s => !s.logout_time).length,
+      activitiesToday: filteredActivities.filter(a => isToday(a.started_at)).length,
+      screenshots: filteredScreenshots.length,
+      onlineAssets: assets.filter(a => getEffectiveStatus(a) === "online").length,
+      totalTime: formatTotalTime(totalSeconds),
+      uniqueUsers,
+    };
+  }, [assets, filteredActivities, filteredSessions, filteredScreenshots]);
 
   if (loading) {
     return (
@@ -78,17 +116,58 @@ export default function MonitoringDashboard() {
 
   return (
     <div>
-      <div className="mb-6">
-        <div className="font-mono-tech text-xs text-primary tracking-widest mb-0.5">// MONITORAMENTO</div>
-        <h1 className="text-2xl font-heading font-bold text-foreground">Atividades & Acessos</h1>
+      <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
+        <div>
+          <div className="font-mono-tech text-xs text-primary tracking-widest mb-0.5">// MONITORAMENTO</div>
+          <h1 className="text-2xl font-heading font-bold text-foreground">Atividades & Acessos</h1>
+        </div>
+      </div>
+
+      {/* Asset filter */}
+      <div className="bg-white rounded-xl border border-border p-3 mb-4 flex items-center gap-2 flex-wrap">
+        <Filter className="w-4 h-4 text-foreground/40 shrink-0" />
+        <div className="relative flex-1 min-w-[180px]">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/30" />
+          <input
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Buscar ativo..."
+            className="w-full pl-8 pr-3 py-1.5 text-sm rounded-md border border-input bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+          />
+        </div>
+        <select
+          value={assetFilter}
+          onChange={e => setAssetFilter(e.target.value)}
+          className="text-sm rounded-md border border-input bg-background px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors max-w-[260px]"
+        >
+          <option value="">Todos os ativos</option>
+          {assets
+            .filter(a => !search || (a.hostname || "").toLowerCase().includes(search.toLowerCase()))
+            .map(a => (
+              <option key={a.id} value={a.id}>{a.hostname}</option>
+            ))}
+        </select>
+        {assetFilter && (
+          <button
+            onClick={() => { setAssetFilter(""); setSearch(""); }}
+            className="text-xs text-primary hover:underline font-medium px-2"
+          >
+            Limpar filtro
+          </button>
+        )}
       </div>
 
       <MonitoringSummaryCards {...stats} />
-      <ActivityCharts activities={activities} />
+      <ActivityCharts activities={filteredActivities} />
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+        <SessionTable sessions={filteredSessions.slice(0, 50)} />
+        <ScreenshotGallery screenshots={filteredScreenshots} />
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
-        <SessionTable sessions={sessions.slice(0, 50)} />
-        <ScreenshotGallery screenshots={screenshots} />
+        <TopUsersPanel activities={filteredActivities} />
+        <WebsiteUsagePanel activities={filteredActivities} />
       </div>
 
       <AssetGeoMap assets={assets} />
