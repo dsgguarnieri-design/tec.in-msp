@@ -1,0 +1,115 @@
+{
+  "name": "SaaSSource",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "description": "ID do cliente vinculado"
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "onedrive",
+        "exchange_mail",
+        "sharepoint",
+        "teams",
+        "gdrive",
+        "gmail"
+      ],
+      "description": "Servico SaaS de origem do backup"
+    },
+    "tenant_id": {
+      "type": "string",
+      "description": "Microsoft tenant ID (M365) ou dominio Google Workspace"
+    },
+    "admin_consent_email": {
+      "type": "string",
+      "description": "E-mail do admin do cliente que concedeu consentimento"
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Nome amigavel para identificacao"
+    },
+    "destination_storage_id": {
+      "type": "string",
+      "description": "ID da StorageConnection de destino do backup"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "connected",
+        "error",
+        "disconnected"
+      ],
+      "default": "connected",
+      "description": "Status da conexao"
+    },
+    "last_backup_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_backup_status": {
+      "type": "string",
+      "enum": [
+        "success",
+        "failed",
+        "running",
+        "never"
+      ],
+      "default": "never"
+    },
+    "items_backed_up": {
+      "type": "number",
+      "default": 0,
+      "description": "Numero de itens backupeados"
+    },
+    "storage_used_mb": {
+      "type": "number",
+      "default": 0,
+      "description": "Armazenamento utilizado em MB"
+    },
+    "last_error": {
+      "type": "string"
+    },
+    "connected_by": {
+      "type": "string",
+      "description": "E-mail de quem configurou"
+    }
+  },
+  "required": [
+    "client_id",
+    "provider",
+    "destination_storage_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gestor"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
