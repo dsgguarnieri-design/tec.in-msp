@@ -1,5 +1,5 @@
-import React, { useState, useRef } from "react";
-import { X, LifeBuoy, Loader2, CheckCircle, Paperclip, Image as ImageIcon, Video, FileText, Trash2 } from "lucide-react";
+import React, { useState, useRef, useEffect } from "react";
+import { X, LifeBuoy, Loader2, CheckCircle, Paperclip, Image as ImageIcon, Video, FileText, Trash2, Monitor } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -33,7 +33,22 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
   const [error, setError] = useState("");
   const [attachments, setAttachments] = useState([]);
   const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [assets, setAssets] = useState([]);
+  const [assetId, setAssetId] = useState("");
+  const [loadingAssets, setLoadingAssets] = useState(false);
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!open || !client?.id) return;
+    setLoadingAssets(true);
+    base44.entities.Asset.filter({ client_id: client.id }, "-updated_date", 200)
+      .then((list) => {
+        const myAssets = list.filter(a => a.linked_user_email === user?.email);
+        setAssets(myAssets);
+      })
+      .catch(() => setAssets([]))
+      .finally(() => setLoadingAssets(false));
+  }, [open, client?.id, user?.email]);
 
   if (!open) return null;
 
@@ -46,6 +61,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
     setSuccess(false);
     setTicketNumber("");
     setAttachments([]);
+    setAssetId("");
   };
 
   const handleClose = () => {
@@ -104,6 +120,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
         userName: user?.full_name || user?.email,
         userEmail: user?.email,
         attachments,
+        assetId,
       });
       if (res.data?.error) throw new Error(res.data.error);
       setTicketNumber(res.data?.ticket_number || "");
@@ -189,6 +206,36 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
                     ))}
                   </select>
                 </div>
+              </div>
+
+              {/* Máquina vinculada (opcional) */}
+              <div>
+                <label className="flex items-center gap-1 text-xs font-semibold text-foreground/70 mb-1.5">
+                  <Monitor className="w-3 h-3" /> Máquina
+                  <span className="text-foreground/40 font-normal">(opcional)</span>
+                </label>
+                {loadingAssets ? (
+                  <div className="flex items-center gap-2 text-xs text-foreground/50 px-3 py-2 border border-input rounded-md">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" /> Carregando máquinas...
+                  </div>
+                ) : assets.length === 0 ? (
+                  <div className="text-xs text-foreground/40 px-3 py-2 border border-input rounded-md bg-secondary/20">
+                    Nenhuma máquina vinculada ao seu usuário
+                  </div>
+                ) : (
+                  <select
+                    value={assetId}
+                    onChange={(e) => setAssetId(e.target.value)}
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+                  >
+                    <option value="">Sem máquina vinculada</option>
+                    {assets.map(a => (
+                      <option key={a.id} value={a.id}>
+                        {a.hostname}{a.ip_local ? ` · ${a.ip_local}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div>
