@@ -2,12 +2,14 @@ import React, { useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { ShieldCheck, Cloud, HardDrive, History as HistoryIcon, Download } from "lucide-react";
+import { ShieldCheck, Cloud, HardDrive, History as HistoryIcon, Download, BarChart3, Users } from "lucide-react";
 import { exportToCSV } from "@/utils/exportCSV";
 import BackupSummaryCards from "@/components/tecin/backup/BackupSummaryCards";
 import StorageConnectionPanel from "@/components/tecin/backup/StorageConnectionPanel";
 import BackupJobPanel from "@/components/tecin/backup/BackupJobPanel";
 import BackupHistoryPanel from "@/components/tecin/backup/BackupHistoryPanel";
+import BackupSlaPanel from "@/components/tecin/backup/BackupSlaPanel";
+import PartnerPanel from "@/components/tecin/backup/PartnerPanel";
 
 export default function BackupService() {
   const [connections, setConnections] = useState([]);
@@ -15,22 +17,25 @@ export default function BackupService() {
   const [history, setHistory] = useState([]);
   const [clients, setClients] = useState([]);
   const [assets, setAssets] = useState([]);
+  const [partners, setPartners] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const loadData = useCallback(async () => {
     try {
-      const [conns, jbs, hist, clts, asts] = await Promise.all([
+      const [conns, jbs, hist, clts, asts, prtnrs] = await Promise.all([
         base44.entities.StorageConnection.list("-created_date", 500),
         base44.entities.BackupJob.list("-created_date", 500),
         base44.entities.BackupHistory.list("-started_at", 100),
         base44.entities.Client.list("-created_date", 500),
         base44.entities.Asset.list("-updated_date", 500),
+        base44.entities.Partner.list("-created_date", 500),
       ]);
       setConnections(conns || []);
       setJobs(jbs || []);
       setHistory(hist || []);
       setClients(clts || []);
       setAssets(asts || []);
+      setPartners(prtnrs || []);
     } catch (err) {
       // silent
     } finally {
@@ -90,10 +95,12 @@ export default function BackupService() {
       <BackupSummaryCards connections={connections} jobs={jobs} history={history} />
 
       <Tabs defaultValue="storage" className="w-full">
-        <TabsList className="grid w-full grid-cols-3 mb-4 max-w-md">
+        <TabsList className="grid w-full grid-cols-5 mb-4 max-w-2xl">
           <TabsTrigger value="storage"><Cloud className="w-4 h-4 mr-1.5" /> Storage</TabsTrigger>
           <TabsTrigger value="jobs"><HardDrive className="w-4 h-4 mr-1.5" /> Jobs</TabsTrigger>
           <TabsTrigger value="history"><HistoryIcon className="w-4 h-4 mr-1.5" /> Histórico</TabsTrigger>
+          <TabsTrigger value="sla"><BarChart3 className="w-4 h-4 mr-1.5" /> SLA</TabsTrigger>
+          <TabsTrigger value="partners"><Users className="w-4 h-4 mr-1.5" /> Parceiros</TabsTrigger>
         </TabsList>
         <TabsContent value="storage">
           <StorageConnectionPanel connections={connections} clients={clients} onDataChange={loadData} />
@@ -103,6 +110,12 @@ export default function BackupService() {
         </TabsContent>
         <TabsContent value="history">
           <BackupHistoryPanel history={history} jobs={jobs} clients={clients} onDataChange={loadData} />
+        </TabsContent>
+        <TabsContent value="sla">
+          <BackupSlaPanel />
+        </TabsContent>
+        <TabsContent value="partners">
+          <PartnerPanel partners={partners} onDataChange={loadData} />
         </TabsContent>
       </Tabs>
     </div>

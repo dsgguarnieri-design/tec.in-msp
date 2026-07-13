@@ -11,7 +11,12 @@ const PROVIDER_PRESETS = {
   "Backblaze B2": { endpoint: "s3.us-west-000.backblazeb2.com", region: "us-west-000" },
   "AWS S3": { endpoint: "s3.amazonaws.com", region: "us-east-1" },
   "Cloudflare R2": { endpoint: "<account_id>.r2.cloudflarestorage.com", region: "auto" },
-  "MinIO": { endpoint: "", region: "us-east-1" },
+  "DigitalOcean Spaces": { endpoint: "<region>.digitaloceanspaces.com", region: "nyc3" },
+  "Linode Object Storage": { endpoint: "<region>.linodeobjects.com", region: "us-east-1" },
+  "Google Cloud Storage": { endpoint: "storage.googleapis.com", region: "auto" },
+  "Vultr Object Storage": { endpoint: "<region>.vultrobjectstorage.com", region: "ewr" },
+  "Alibaba OSS": { endpoint: "oss-<region>.aliyuncs.com", region: "us-east-1" },
+  "MinIO (Self-hosted)": { endpoint: "", region: "us-east-1" },
 };
 
 export default function AddStorageDialog({ open, onOpenChange, clients, onCreated }) {

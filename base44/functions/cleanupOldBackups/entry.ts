@@ -14,6 +14,55 @@ Deno.serve(async (req) => {
 
     const allHistory = await base44.asServiceRole.entities.BackupHistory.list('-completed_at', 500);
 
+    // Group history by job for tiered retention
+    const historyByJob = new Map();
+    for (const h of allHistory) {
+      if (h.status === 'running') continue;
+      if (!historyByJob.has(h.backup_job_id)) historyByJob.set(h.backup_job_id, []);
+      historyByJob.get(h.backup_job_id).push(h);
+    }
+
+    // Pre-compute which history IDs to keep for tiered (GFS) jobs
+    const keepIds = new Set();
+    for (const [jobId, histories] of historyByJob) {
+      const job = jobMap.get(jobId);
+      if (!job || (job.retention_policy || 'simple') !== 'tiered') continue;
+
+      const dailyDays = job.retention_daily_days || 7;
+      const weeklyWeeks = job.retention_weekly_weeks || 4;
+      const monthlyMonths = job.retention_monthly_months || 12;
+
+      const sorted = [...histories].sort((a, b) => {
+        const aT = new Date(a.completed_at || a.started_at).getTime();
+        const bT = new Date(b.completed_at || b.started_at).getTime();
+        return bT - aT;
+      });
+
+      const seenWeeks = new Set();
+      const seenMonths = new Set();
+      for (const h of sorted) {
+        const completedAt = h.completed_at || h.started_at;
+        if (!completedAt) continue;
+        const ageDays = (now.getTime() - new Date(completedAt).getTime()) / (24 * 60 * 60 * 1000);
+
+        if (ageDays <= dailyDays) { keepIds.add(h.id); continue; }
+
+        const weekKey = getWeekKey(new Date(completedAt));
+        if (ageDays <= weeklyWeeks * 7 && !seenWeeks.has(weekKey)) {
+          seenWeeks.add(weekKey);
+          keepIds.add(h.id);
+          continue;
+        }
+
+        const monthKey = new Date(completedAt).toISOString().slice(0, 7);
+        if (ageDays <= monthlyMonths * 30 && !seenMonths.has(monthKey)) {
+          seenMonths.add(monthKey);
+          keepIds.add(h.id);
+          continue;
+        }
+      }
+    }
+
     let deleted = 0;
     let s3Errors = 0;
     const details = [];
@@ -22,14 +71,21 @@ Deno.serve(async (req) => {
       if (h.status === 'running') continue;
 
       const job = jobMap.get(h.backup_job_id);
+      const retentionPolicy = job?.retention_policy || 'simple';
       const retentionDays = job?.retention_days || 30;
 
       const completedAt = h.completed_at || h.started_at;
       if (!completedAt) continue;
 
-      const ageMs = now.getTime() - new Date(completedAt).getTime();
-      const ageDays = ageMs / (24 * 60 * 60 * 1000);
-      if (ageDays <= retentionDays) continue;
+      const ageDays = (now.getTime() - new Date(completedAt).getTime()) / (24 * 60 * 60 * 1000);
+
+      if (retentionPolicy === 'tiered') {
+        if (keepIds.has(h.id)) continue;
+        const dailyDays = job?.retention_daily_days || 7;
+        if (ageDays <= dailyDays) continue;
+      } else {
+        if (ageDays <= retentionDays) continue;
+      }
 
       if (h.backup_file_path && h.storage_connection_id) {
         const storage = await base44.asServiceRole.entities.StorageConnection
@@ -61,6 +117,15 @@ Deno.serve(async (req) => {
     return Response.json({ success: false, error: error.message }, { status: 200 });
   }
 });
+
+function getWeekKey(date: Date): string {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNum = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+  return `${d.getUTCFullYear()}-W${weekNum}`;
+}
 
 async function sha256Hex(data: string): Promise<string> {
   const encoder = new TextEncoder();

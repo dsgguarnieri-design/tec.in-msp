@@ -21,6 +21,10 @@ export default function AddBackupJobDialog({ open, onOpenChange, clients, connec
     encryption_enabled: true,
     encryption_password: "",
     retention_days: 30,
+    retention_policy: "simple",
+    retention_daily_days: 7,
+    retention_weekly_weeks: 4,
+    retention_monthly_months: 12,
     database_backup_enabled: false,
     database_type: "",
     database_connection_string: "",
@@ -47,6 +51,10 @@ export default function AddBackupJobDialog({ open, onOpenChange, clients, connec
         encryption_enabled: form.encryption_enabled,
         encryption_password: form.encryption_password || undefined,
         retention_days: form.retention_days,
+        retention_policy: form.retention_policy,
+        retention_daily_days: form.retention_policy === "tiered" ? form.retention_daily_days : undefined,
+        retention_weekly_weeks: form.retention_policy === "tiered" ? form.retention_weekly_weeks : undefined,
+        retention_monthly_months: form.retention_policy === "tiered" ? form.retention_monthly_months : undefined,
         database_backup_enabled: form.database_backup_enabled,
         database_type: form.database_backup_enabled ? form.database_type : undefined,
         database_connection_string: form.database_backup_enabled ? form.database_connection_string : undefined,
@@ -133,14 +141,42 @@ export default function AddBackupJobDialog({ open, onOpenChange, clients, connec
                 <SelectContent>
                   <SelectItem value="incremental">Incremental</SelectItem>
                   <SelectItem value="full">Completo</SelectItem>
+                  <SelectItem value="baremetal">Bare-Metal (Imagem de Disco)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
           <div>
-            <Label>Retenção (dias)</Label>
-            <Input type="number" value={form.retention_days} onChange={e => setForm({ ...form, retention_days: Number(e.target.value) })} />
+            <Label>Política de Retenção</Label>
+            <Select value={form.retention_policy} onValueChange={v => setForm({ ...form, retention_policy: v })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="simple">Simples (N dias)</SelectItem>
+                <SelectItem value="tiered">Em Camadas (GFS: Diário/Semanal/Mensal)</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
+          {form.retention_policy === "simple" ? (
+            <div>
+              <Label>Retenção (dias)</Label>
+              <Input type="number" value={form.retention_days} onChange={e => setForm({ ...form, retention_days: Number(e.target.value) })} />
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <Label>Diário (dias)</Label>
+                <Input type="number" value={form.retention_daily_days} onChange={e => setForm({ ...form, retention_daily_days: Number(e.target.value) })} />
+              </div>
+              <div>
+                <Label>Semanal (semanas)</Label>
+                <Input type="number" value={form.retention_weekly_weeks} onChange={e => setForm({ ...form, retention_weekly_weeks: Number(e.target.value) })} />
+              </div>
+              <div>
+                <Label>Mensal (meses)</Label>
+                <Input type="number" value={form.retention_monthly_months} onChange={e => setForm({ ...form, retention_monthly_months: Number(e.target.value) })} />
+              </div>
+            </div>
+          )}
           <div className="flex items-center gap-2">
             <Switch checked={form.encryption_enabled} onCheckedChange={v => setForm({ ...form, encryption_enabled: v })} />
             <Label>Criptografar backups</Label>

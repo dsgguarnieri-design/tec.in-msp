@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
 
       const hostname = job.hostname || asset.hostname;
       const backupType = job.backup_type || 'incremental';
-      const taskType = backupType === 'full' ? 'backup_full' : 'backup_incremental';
+      const taskType = backupType === 'full' ? 'backup_full' : backupType === 'baremetal' ? 'backup_baremetal' : 'backup_incremental';
       const runType = isManual ? 'manual' : backupType;
 
       // Criar registro de historico (running)

@@ -90,8 +90,43 @@ Deno.serve(async (req) => {
         }
       } catch (e) { /* nao falhar o submit por erro de historico */ }
 
-      // Enviar e-mail de alerta se backup falhou (nao restore nem verify)
-      if (backupStatus === 'failed' && task.task_type !== 'backup_restore' && task.task_type !== 'backup_verify') {
+      // Retry automatico: se backup falhou e ainda ha tentativas restantes
+      let suppressFailureEmail = false;
+      if (backupStatus === 'failed' && task.task_type !== 'backup_restore' && task.task_type !== 'backup_verify' && !params.is_retry) {
+        try {
+          const job = jobId ? await base44.asServiceRole.entities.BackupJob.get(jobId).catch(() => null) : null;
+          const retryCount = (job?.retry_count || 0) + 1;
+          if (retryCount <= 2) {
+            await base44.asServiceRole.entities.BackupJob.update(jobId, { retry_count: retryCount }).catch(() => null);
+            const retryHistory = await base44.asServiceRole.entities.BackupHistory.create({
+              backup_job_id: jobId,
+              client_id: job?.client_id || '',
+              asset_id: task.asset_id || '',
+              hostname: task.hostname || '',
+              storage_connection_id: job?.storage_connection_id || '',
+              run_type: params.backup_type === 'full' ? 'full' : 'incremental',
+              status: 'running',
+              started_at: new Date().toISOString(),
+            }).catch(() => null);
+            const retryParams = { ...params, is_retry: true };
+            if (retryHistory) retryParams.backup_history_id = retryHistory.id;
+            await base44.asServiceRole.entities.AssetTask.create({
+              asset_id: task.asset_id,
+              hostname: task.hostname,
+              task_type: task.task_type,
+              backup_job_id: jobId,
+              parameters: retryParams,
+              requested_by: 'system_retry',
+            }).catch(() => null);
+            suppressFailureEmail = true;
+          } else {
+            await base44.asServiceRole.entities.BackupJob.update(jobId, { retry_count: 0 }).catch(() => null);
+          }
+        } catch (e) { /* nao falhar o submit por erro de retry */ }
+      }
+
+      // Enviar e-mail de alerta se backup falhou (nao restore nem verify, nao retry suprimido)
+      if (backupStatus === 'failed' && task.task_type !== 'backup_restore' && task.task_type !== 'backup_verify' && !suppressFailureEmail) {
         try {
           const job = jobId ? await base44.asServiceRole.entities.BackupJob.get(jobId).catch(() => null) : null;
           const client = job?.client_id ? await base44.asServiceRole.entities.Client.get(job.client_id).catch(() => null) : null;
