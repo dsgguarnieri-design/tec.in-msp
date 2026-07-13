@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import RemoteAccessButton from "@/components/tecin/RemoteAccessButton";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
@@ -218,6 +219,9 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
               </div>
             )}
           </div>
+
+          {/* Remote Access */}
+          <RemoteAccessButton asset={asset} />
 
           {/* RAM Modules */}
           {asset.ram_modules && asset.ram_modules.length > 0 && (

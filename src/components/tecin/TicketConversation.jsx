@@ -6,6 +6,7 @@ import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video
 import TicketRatingModal from "@/components/tecin/TicketRatingModal";
 import TicketHistoryPanel from "@/components/tecin/TicketHistoryPanel";
 import { formatDateTime } from "@/utils/formatDate";
+import RemoteAccessButton from "@/components/tecin/RemoteAccessButton";
 
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -453,6 +454,9 @@ export default function TicketConversation({ ticket, client, onClose }) {
               </div>
             </div>
           )}
+
+          {/* Remote Access */}
+          {isAdmin && <RemoteAccessButton asset={linkedAsset} />}
 
           {/* Original ticket description */}
           <div className="flex justify-start">

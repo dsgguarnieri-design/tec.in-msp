@@ -12,6 +12,7 @@ Deno.serve(async (req) => {
       client_id, hostname, asset_type, operating_system, ip_local,
       manufacturer, model, serial_number, cpu, ram, disk, agent_version, collected_at,
       network_adapters, installed_programs, disks, ram_modules, logged_in_user,
+      rustdesk_id, rustdesk_password,
     } = await req.json();
 
     if (!client_id || !hostname) {
@@ -49,6 +50,8 @@ Deno.serve(async (req) => {
       disks: Array.isArray(disks) ? disks : [],
       ram_modules: Array.isArray(ram_modules) ? ram_modules : [],
       logged_in_user: logged_in_user || '',
+      rustdesk_id: rustdesk_id || '',
+      rustdesk_password: rustdesk_password || '',
     };
 
     let asset;
@@ -58,6 +61,12 @@ Deno.serve(async (req) => {
       const updateData = { ...assetData };
       if (existingAsset.linked_user_email) {
         updateData.linked_user_email = existingAsset.linked_user_email;
+      }
+      if (!rustdesk_id && existingAsset.rustdesk_id) {
+        updateData.rustdesk_id = existingAsset.rustdesk_id;
+      }
+      if (!rustdesk_password && existingAsset.rustdesk_password) {
+        updateData.rustdesk_password = existingAsset.rustdesk_password;
       }
       updateData.refresh_requested = false;
       asset = await base44.asServiceRole.entities.Asset.update(existingAsset.id, updateData);
