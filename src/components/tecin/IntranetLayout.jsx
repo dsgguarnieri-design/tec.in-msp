@@ -4,7 +4,8 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
 import { isMobileDevice } from "@/utils/isMobile";
-import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound } from "lucide-react";
+import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound, Settings, ChevronDown, User as UserIcon } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
 import ChangePasswordModal from "@/components/tecin/ChangePasswordModal";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
@@ -45,68 +46,85 @@ export default function IntranetLayout() {
   return (
     <div className="min-h-screen bg-secondary/20">
       <header className="sticky top-0 z-40 bg-white border-b border-border shadow-sm">
-        <div className="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link to="/" className="flex items-center gap-3">
-              <img src={LOGO_URL} alt="Sentix IA" className="h-24 sm:h-28 lg:h-32 w-auto transition-all duration-300" />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Link to="/" className="flex items-center gap-2">
+              <img src={LOGO_URL} alt="Sentix IA" className="h-10 w-auto" />
             </Link>
-            <div className="hidden sm:block border-l border-border pl-4">
-              <div className="font-mono-tech text-xs text-primary tracking-widest">// SENTIX IA</div>
+            <div className="hidden sm:block border-l border-border pl-3">
+              <div className="font-mono-tech text-[10px] text-primary tracking-widest">// SENTIX IA</div>
             </div>
           </div>
-          <nav className="flex items-center gap-5">
-            <Link to="/intranet" className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">
+          <nav className="flex items-center gap-1">
+            <Link to="/intranet" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
               <LayoutDashboard className="w-4 h-4" />
-              <span className="hidden sm:inline">Painel</span>
+              <span className="hidden md:inline">Painel</span>
             </Link>
-            {isAdmin && (
-              <Link to="/intranet/compartilhar" className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">
-                <Share2 className="w-4 h-4" />
-                <span className="hidden sm:inline">Compartilhar</span>
-              </Link>
-            )}
-            {isAdmin && (
-              <Link to="/intranet/usuarios" className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">
-                <Users className="w-4 h-4" />
-                <span className="hidden sm:inline">Usuários</span>
-              </Link>
-            )}
-            {isAdmin && (
-              <Link to="/intranet/assistente" className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">
-                <Bot className="w-4 h-4" />
-                <span className="hidden sm:inline">Assistente</span>
-              </Link>
-            )}
-            <Link to="/intranet/ativos" className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">
+            <Link to="/intranet/ativos" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
               <Cpu className="w-4 h-4" />
-              <span className="hidden sm:inline">Ativos</span>
+              <span className="hidden md:inline">Ativos</span>
             </Link>
             {isAdmin && (
-              <>
-                <button
-                  onClick={enablePush}
-                  className={`flex items-center gap-1.5 text-sm transition-colors ${pushEnabled ? "text-green-600" : "text-foreground/70 hover:text-primary"}`}
-                  title={pushEnabled ? "Notificações push ativas" : "Clique para ativar notificações push no navegador"}
-                >
-                  <Bell className="w-4 h-4" />
-                  <span className="hidden sm:inline">{pushEnabled ? "Push ON" : "Ativar Push"}</span>
-                </button>
-
-              </>
+              <Link to="/intranet/assistente" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+                <Bot className="w-4 h-4" />
+                <span className="hidden md:inline">Assistente</span>
+              </Link>
+            )}
+            {isAdmin && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+                    <Settings className="w-4 h-4" />
+                    <span className="hidden md:inline">Gerenciar</span>
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem asChild>
+                    <Link to="/intranet/compartilhar" className="cursor-pointer">
+                      <Share2 className="w-4 h-4 mr-2" /> Compartilhar
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to="/intranet/usuarios" className="cursor-pointer">
+                      <Users className="w-4 h-4 mr-2" /> Usuários
+                    </Link>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
             <FeedbackButton variant="header" />
-            <button onClick={() => setShowChangePassword(true)} className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">
-              <KeyRound className="w-4 h-4" />
-              <span className="hidden sm:inline">Senha</span>
-            </button>
-            <Link to="/" className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">
-              <ExternalLink className="w-4 h-4" />
-              <span className="hidden sm:inline">Ver site</span>
-            </Link>
-            <button onClick={handleLogout} className="flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors">
-              <LogOut className="w-4 h-4" />
-              <span className="hidden sm:inline">Sair</span>
-            </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+                  <UserIcon className="w-4 h-4" />
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                {isAdmin && (
+                  <>
+                    <DropdownMenuItem onClick={enablePush} className="cursor-pointer">
+                      <Bell className={`w-4 h-4 mr-2 ${pushEnabled ? "text-green-600" : ""}`} />
+                      {pushEnabled ? "Push ativado" : "Ativar Push"}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                <DropdownMenuItem onClick={() => setShowChangePassword(true)} className="cursor-pointer">
+                  <KeyRound className="w-4 h-4 mr-2" /> Alterar Senha
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/" className="cursor-pointer">
+                    <ExternalLink className="w-4 h-4 mr-2" /> Ver site
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-destructive focus:text-destructive">
+                  <LogOut className="w-4 h-4 mr-2" /> Sair
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </nav>
         </div>
       </header>
