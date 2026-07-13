@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { Plus, HardDrive, Pause, Play, Trash2, Clock, Shield } from "lucide-react";
+import { Plus, HardDrive, Pause, Play, Trash2, Clock, Shield, Zap, Loader } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import AddBackupJobDialog from "./AddBackupJobDialog";
 
@@ -19,9 +19,17 @@ const STATUS_STYLES = {
   error: "text-red-600 bg-red-50",
 };
 
+const LAST_RUN_STYLES = {
+  success: "text-green-600 bg-green-50",
+  failed: "text-red-600 bg-red-50",
+  running: "text-blue-600 bg-blue-50",
+  never: "text-foreground/40 bg-secondary",
+};
+
 export default function BackupJobPanel({ jobs, clients, connections, assets, onDataChange }) {
   const { toast } = useToast();
   const [showAdd, setShowAdd] = useState(false);
+  const [runningJobIds, setRunningJobIds] = useState([]);
 
   const handleToggle = async (job) => {
     const newStatus = job.status === "active" ? "paused" : "active";
@@ -42,6 +50,26 @@ export default function BackupJobPanel({ jobs, clients, connections, assets, onD
       onDataChange();
     } catch (err) {
       toast({ title: "Erro", description: err.message, variant: "destructive" });
+    }
+  };
+
+  const handleRunNow = async (job) => {
+    if (job.last_run_status === "running" || runningJobIds.includes(job.id)) return;
+    setRunningJobIds(prev => [...prev, job.id]);
+    try {
+      const res = await base44.functions.invoke("dispatchBackupJobs", { job_id: job.id });
+      const result = res.data;
+      if (result.dispatched > 0) {
+        toast({ title: "Backup iniciado", description: "Tarefa enviada para o agente remoto." });
+      } else {
+        const reason = result.details?.skipped[0]?.reason || "Job não elegível no momento";
+        toast({ title: "Backup não iniciado", description: reason, variant: "destructive" });
+      }
+      onDataChange();
+    } catch (err) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setRunningJobIds(prev => prev.filter(id => id !== job.id));
     }
   };
 
@@ -90,9 +118,25 @@ export default function BackupJobPanel({ jobs, clients, connections, assets, onD
                   <span className="flex items-center gap-0.5"><Clock className="w-3 h-3" /> {SCHEDULE_LABELS[job.schedule] || job.schedule}</span>
                   <span>Tamanho: {formatSize(job.total_backup_size_mb)}</span>
                   <span>Último: {formatDate(job.last_run_at)}</span>
+                  {job.last_run_status && job.last_run_status !== "never" && (
+                    <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full uppercase ${LAST_RUN_STYLES[job.last_run_status] || ""}`}>
+                      {job.last_run_status === "running" ? "executando" : job.last_run_status === "success" ? "ok" : "erro"}
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="flex gap-2 shrink-0">
+                <Button
+                  size="sm"
+                  onClick={() => handleRunNow(job)}
+                  disabled={job.last_run_status === "running" || runningJobIds.includes(job.id)}
+                >
+                  {runningJobIds.includes(job.id) || job.last_run_status === "running" ? (
+                    <><Loader className="w-3.5 h-3.5 mr-1 animate-spin" /> Executando</>
+                  ) : (
+                    <><Zap className="w-3.5 h-3.5 mr-1" /> Executar</>
+                  )}
+                </Button>
                 <Button variant="outline" size="sm" onClick={() => handleToggle(job)}>
                   {job.status === "active" ? <><Pause className="w-3.5 h-3.5 mr-1" /> Pausar</> : <><Play className="w-3.5 h-3.5 mr-1" /> Ativar</>}
                 </Button>
