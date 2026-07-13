@@ -60,6 +60,7 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
   const [showPrograms, setShowPrograms] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [uninstalling, setUninstalling] = useState(null);
 
   useEffect(() => {
     const loadMaintenances = async () => {
@@ -104,6 +105,22 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
       toast({ title: "Erro", description: err.message || "Tente novamente.", variant: "destructive" });
     } finally {
       setRemoving(false);
+    }
+  };
+
+  const handleUninstall = async (programName) => {
+    if (!window.confirm(`Solicitar desinstalação oculta de "${programName}"? O agente irá remover o programa na próxima verificação (até 10 minutos).`)) return;
+    setUninstalling(programName);
+    try {
+      const current = asset.pending_uninstalls || [];
+      await base44.entities.Asset.update(asset.id, {
+        pending_uninstalls: [...current, { name: programName, requested_at: new Date().toISOString() }]
+      });
+      toast({ title: "Desinstalação solicitada", description: `O agente irá remover "${programName}" na próxima verificação.` });
+    } catch (err) {
+      toast({ title: "Erro", description: err.message || "Tente novamente.", variant: "destructive" });
+    } finally {
+      setUninstalling(null);
     }
   };
 
@@ -202,6 +219,36 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
             )}
           </div>
 
+          {/* Disks */}
+          {asset.disks && asset.disks.length > 0 && (
+            <div>
+              <h4 className="text-xs font-heading font-bold text-foreground/60 uppercase tracking-wider mb-3">Discos ({asset.disks.length})</h4>
+              <div className="space-y-2">
+                {asset.disks.map((disk, idx) => (
+                  <div key={idx} className="rounded-lg border border-border p-3">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <HardDrive className="w-4 h-4 text-foreground/40 shrink-0" />
+                        <span className="text-sm font-medium text-foreground">{disk.name}</span>
+                        {disk.label && <span className="text-xs text-foreground/40">({disk.label})</span>}
+                      </div>
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium shrink-0 ${disk.type === 'NVMe' ? 'bg-purple-100 text-purple-700' : disk.type === 'SSD' ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
+                        {disk.type || 'HD'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 h-2 rounded-full bg-secondary overflow-hidden">
+                        <div className={`h-full rounded-full ${disk.used_pct > 90 ? 'bg-destructive' : disk.used_pct > 75 ? 'bg-amber-500' : 'bg-green-500'}`} style={{ width: `${disk.used_pct}%` }} />
+                      </div>
+                      <span className="text-xs text-foreground/60 shrink-0 font-mono-tech">{disk.used_pct}%</span>
+                    </div>
+                    <p className="text-xs text-foreground/50 mt-1">{disk.free_gb} GB livre de {disk.total_gb} GB</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Network Adapters */}
           {asset.network_adapters && asset.network_adapters.length > 0 && (
             <div>
@@ -244,11 +291,21 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
                 <div className="max-h-64 overflow-y-auto rounded-lg border border-border divide-y divide-border">
                   {asset.installed_programs.map((prog, idx) => (
                     <div key={idx} className="px-3 py-1.5 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <span className="text-sm text-foreground truncate block">{prog.name}</span>
                         {prog.publisher && <span className="text-xs text-foreground/40">{prog.publisher}</span>}
                       </div>
                       {prog.version && <span className="text-xs font-mono-tech text-foreground/50 shrink-0">{prog.version}</span>}
+                      {isAdmin && (
+                        <button
+                          onClick={() => handleUninstall(prog.name)}
+                          disabled={uninstalling === prog.name}
+                          className="p-1 rounded-md hover:bg-destructive/10 text-foreground/40 hover:text-destructive transition-colors shrink-0 disabled:opacity-50"
+                          title="Desinstalar oculto"
+                        >
+                          {uninstalling === prog.name ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>

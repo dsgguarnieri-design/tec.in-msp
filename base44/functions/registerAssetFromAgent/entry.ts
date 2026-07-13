@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
     const {
       client_id, hostname, asset_type, operating_system, ip_local,
       manufacturer, model, serial_number, cpu, ram, disk, agent_version, collected_at,
-      network_adapters, installed_programs, logged_in_user,
+      network_adapters, installed_programs, disks, logged_in_user,
     } = await req.json();
 
     if (!client_id || !hostname) {
@@ -46,6 +46,7 @@ Deno.serve(async (req) => {
       notes: collected_at ? `Ultima coleta do agente: ${collected_at}` : '',
       network_adapters: Array.isArray(network_adapters) ? network_adapters : [],
       installed_programs: Array.isArray(installed_programs) ? installed_programs : [],
+      disks: Array.isArray(disks) ? disks : [],
       logged_in_user: logged_in_user || '',
     };
 

@@ -76,7 +76,39 @@
     },
     "disk": {
       "type": "string",
-      "description": "Armazenamento"
+      "description": "Armazenamento (resumo)"
+    },
+    "disks": {
+      "type": "array",
+      "description": "Discos detectados pelo agente com tipo e uso",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "HD",
+              "SSD",
+              "NVMe"
+            ]
+          },
+          "total_gb": {
+            "type": "number"
+          },
+          "free_gb": {
+            "type": "number"
+          },
+          "used_pct": {
+            "type": "number"
+          }
+        }
+      }
     },
     "location": {
       "type": "string",
@@ -160,6 +192,22 @@
       "type": "boolean",
       "default": false,
       "description": "Sinaliza que o admin solicitou a remo\u00e7\u00e3o do agente da m\u00e1quina"
+    },
+    "pending_uninstalls": {
+      "type": "array",
+      "description": "Programas com desinstala\u00e7\u00e3o solicitada pelo admin",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
     }
   },
   "required": [
