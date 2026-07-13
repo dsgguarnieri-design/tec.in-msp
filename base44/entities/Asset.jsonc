@@ -74,6 +74,39 @@
       "type": "string",
       "description": "Mem\u00f3ria RAM"
     },
+    "ram_modules": {
+      "type": "array",
+      "description": "M\u00f3dulos de RAM detectados pelo agente com modelo, frequ\u00eancia e capacidade",
+      "items": {
+        "type": "object",
+        "properties": {
+          "bank": {
+            "type": "string"
+          },
+          "capacity_gb": {
+            "type": "number"
+          },
+          "speed_mhz": {
+            "type": "number"
+          },
+          "type": {
+            "type": "string"
+          },
+          "manufacturer": {
+            "type": "string"
+          },
+          "part_number": {
+            "type": "string"
+          },
+          "serial_number": {
+            "type": "string"
+          },
+          "form_factor": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "disk": {
       "type": "string",
       "description": "Armazenamento (resumo)"

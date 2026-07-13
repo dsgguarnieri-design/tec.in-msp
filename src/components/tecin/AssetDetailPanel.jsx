@@ -219,6 +219,39 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
             )}
           </div>
 
+          {/* RAM Modules */}
+          {asset.ram_modules && asset.ram_modules.length > 0 && (
+            <div>
+              <h4 className="text-xs font-heading font-bold text-foreground/60 uppercase tracking-wider mb-3">Memória RAM ({asset.ram_modules.length} módulos)</h4>
+              <div className="space-y-2">
+                {asset.ram_modules.map((mod, idx) => (
+                  <div key={idx} className="rounded-lg border border-border p-3">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <MemoryStick className="w-4 h-4 text-foreground/40 shrink-0" />
+                        <span className="text-sm font-medium text-foreground">{mod.bank || "Módulo"}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {mod.type && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-medium">{mod.type}</span>
+                        )}
+                        {mod.form_factor && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">{mod.form_factor}</span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-foreground/60">
+                      <span className="font-medium text-foreground/80">{mod.capacity_gb} GB</span>
+                      {mod.speed_mhz && <span>{mod.speed_mhz} MHz</span>}
+                      {mod.manufacturer && <span>{mod.manufacturer}</span>}
+                      {mod.part_number && <span className="font-mono-tech">{mod.part_number}</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Disks */}
           {asset.disks && asset.disks.length > 0 && (
             <div>
