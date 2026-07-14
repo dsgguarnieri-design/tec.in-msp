@@ -20,6 +20,7 @@ Deno.serve(async (req) => {
     }
 
     const asset = existing[0];
+    const now = new Date().toISOString();
 
     // Buscar mensagens nao entregues (enviadas pelo admin, ainda nao exibidas na maquina)
     const undelivered = await base44.asServiceRole.entities.AssetChatMessage.filter(
@@ -28,25 +29,35 @@ Deno.serve(async (req) => {
       50
     );
 
-    if (!undelivered || undelivered.length === 0) {
-      return Response.json({ messages: [] }, { status: 200 });
+    // Verificar se o admin solicitou refresh do inventario (piggyback no poll de chat)
+    // Isso garante que o refresh_requested seja limpo mesmo se a tarefa Check_Refresh nao estiver rodando
+    const hasRefresh = asset.refresh_requested === true;
+    const hasPendingUninstalls = Array.isArray(asset.pending_uninstalls) && asset.pending_uninstalls.length > 0;
+
+    // Sempre atualizar heartbeat (mesmo sem mensagens) para manter o ativo online
+    // Usar bulkUpdate para garantir que refresh_requested=false seja persistido
+    const bulkRecord = {
+      id: asset.id,
+      last_seen_at: now,
+      status: 'online',
+    };
+    if (hasRefresh || hasPendingUninstalls) {
+      bulkRecord.refresh_requested = false;
+      bulkRecord.pending_uninstalls = [];
     }
+    await base44.asServiceRole.entities.Asset.bulkUpdate([bulkRecord]);
 
     // NAO marcar como entregue aqui - o agente confirma apos exibir o popup (confirmChatDelivery)
     // Isso evita que mensagens fiquem "Entregue" se o monitor rodar como SYSTEM (sem GUI)
 
-    // Atualizar heartbeat do ativo (presenca em tempo real)
-    await base44.asServiceRole.entities.Asset.update(asset.id, {
-      last_seen_at: new Date().toISOString(),
-      status: 'online',
-    });
-
     return Response.json({
-      messages: undelivered.map((m) => ({
+      messages: (undelivered || []).map((m) => ({
         id: m.id,
         content: m.content,
         author_name: m.author_name || 'TEC.IN MSP',
       })),
+      refresh: hasRefresh,
+      pending_uninstalls: hasPendingUninstalls ? asset.pending_uninstalls.map((p) => p.name || p) : [],
     }, { status: 200 });
   } catch (error) {
     return Response.json({ messages: [], error: error.message }, { status: 200 });
