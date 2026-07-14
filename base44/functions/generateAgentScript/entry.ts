@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.5.5";
+const AGENT_VERSION = "4.5.6";
 
 Deno.serve(async (req) => {
   try {
@@ -1375,7 +1375,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('            }');
   L.push('        }');
   L.push('        # Health check: garantir scripts/launchers e iniciar monitores na sessao do usuario');
-  L.push('        if ($hbCounter % 36 -eq 0) {');
+  L.push('        if ($hbCounter % 12 -eq 0) {');
   L.push('            try {');
   L.push('                $startupDir = "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"');
   L.push('                $startupActivityVbs = Join-Path $startupDir "TECIN-MSP-Activity.vbs"');
@@ -1385,25 +1385,23 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('                if ((-not (Test-Path $startupActivityVbs)) -or (-not (Test-Path $startupChatVbs)) -or (-not (Test-Path $activityScriptPath)) -or (-not (Test-Path $chatScriptPath))) {');
   L.push('                    Register-AllTasks');
   L.push('                }');
-  L.push('                # Verificar se o monitor de atividade esta rodando na sessao do usuario');
+  L.push('                # Verificar se o monitor de atividade esta rodando');
   L.push('                $actRunning = $false');
   L.push('                try {');
   L.push('                    $wscriptProcs = Get-CimInstance Win32_Process -Filter "Name=\'wscript.exe\'" | Where-Object { $_.CommandLine -match "activity" -or $_.CommandLine -match "TECIN-MSP-Activity" }');
   L.push('                    if ($wscriptProcs) { $actRunning = $true }');
   L.push('                } catch { }');
-  L.push('                # Tambem checar pelo powershell rodando o activity-monitor.ps1');
   L.push('                if (-not $actRunning) {');
   L.push('                    try {');
   L.push('                        $psProcs = Get-CimInstance Win32_Process -Filter "Name=\'powershell.exe\'" | Where-Object { $_.CommandLine -match "activity-monitor" }');
   L.push('                        if ($psProcs) { $actRunning = $true }');
   L.push('                    } catch { }');
   L.push('                }');
-  L.push('                if (-not $actRunning -and (Test-Path $startupActivityVbs)) {');
-  L.push('                    $launched = Start-ProcessInUserSession -VbsPath $startupActivityVbs');
-  L.push('                    if (-not $launched) {');
-  L.push('                        # Fallback: tentar via Task Scheduler ( inicia na sessao interativa )');
-  L.push('                        Start-Process -FilePath "schtasks.exe" -ArgumentList "/run /tn `"TECIN_MSP_Activity_Monitor`"" -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null');
-  L.push('                    }');
+  L.push('                if (-not $actRunning) {');
+  L.push('                    # Metodo primario: schtasks /run (Task Scheduler inicia na sessao interativa)');
+  L.push('                    Start-Process -FilePath "schtasks.exe" -ArgumentList "/run /tn `"TECIN_MSP_Activity_Monitor`"" -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null');
+  L.push('                    # Metodo alternativo: CreateProcessAsUser via Win32 API');
+  L.push('                    if (Test-Path $startupActivityVbs) { Start-ProcessInUserSession -VbsPath $startupActivityVbs | Out-Null }');
   L.push('                }');
   L.push('                # Mesmo para o chat monitor');
   L.push('                $chatRunning = $false');
@@ -1411,11 +1409,9 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('                    $wscriptProcs2 = Get-CimInstance Win32_Process -Filter "Name=\'wscript.exe\'" | Where-Object { $_.CommandLine -match "chat" -or $_.CommandLine -match "TECIN-MSP-Chat" }');
   L.push('                    if ($wscriptProcs2) { $chatRunning = $true }');
   L.push('                } catch { }');
-  L.push('                if (-not $chatRunning -and (Test-Path $startupChatVbs)) {');
-  L.push('                    $launchedChat = Start-ProcessInUserSession -VbsPath $startupChatVbs');
-  L.push('                    if (-not $launchedChat) {');
-  L.push('                        Start-Process -FilePath "schtasks.exe" -ArgumentList "/run /tn `"TECIN_MSP_Chat_Monitor`"" -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null');
-  L.push('                    }');
+  L.push('                if (-not $chatRunning) {');
+  L.push('                    Start-Process -FilePath "schtasks.exe" -ArgumentList "/run /tn `"TECIN_MSP_Chat_Monitor`"" -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null');
+  L.push('                    if (Test-Path $startupChatVbs) { Start-ProcessInUserSession -VbsPath $startupChatVbs | Out-Null }');
   L.push('                }');
   L.push('            } catch { }');
   L.push('        }');
@@ -1742,7 +1738,7 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
 
 function buildActivityMonitorBase64(clientId, submitUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.5.5',
+    '# TEC.IN MSP - Monitor de Atividade v4.5.6',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
@@ -1753,11 +1749,8 @@ function buildActivityMonitorBase64(clientId, submitUrl) {
     '$hostname = $env:COMPUTERNAME',
     `$clientId = "${clientId}"`,
     '',
-    '# Se rodando como SYSTEM (session 0), nao ha janela interativa para monitorar',
-    '# O VBS launcher na pasta de Startup + trigger AtLogOn iniciam na sessao do usuario',
-    '$currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()',
-    'if ($currentIdentity.User.Value -eq "S-1-5-18") { exit }',
-    '',
+    '# NAO sair se rodando como SYSTEM - o schtasks /run pode iniciar na sessao 0',
+    '# Apenas nao coletara dados ate estar na sessao do usuario',
     '$mutex = New-Object System.Threading.Mutex($false, "TECIN_MSP_ActivityMonitor_Mutex")',
     'if (-not $mutex.WaitOne(0, $false)) { exit }',
     '',
