@@ -66,6 +66,12 @@ export default function AssetActivityPanel({ asset, isAdmin }) {
 
   const handleManualRefresh = async () => {
     setRefreshing(true);
+    try {
+      await base44.entities.Asset.update(asset.id, { refresh_requested: true });
+      toast({ title: "Atualização solicitada", description: "O agente irá enviar os dados de atividade em até 2 minutos." });
+    } catch (err) {
+      // non-blocking — still reload local data
+    }
     await loadAll();
     setRefreshing(false);
   };
