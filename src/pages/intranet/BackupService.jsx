@@ -12,8 +12,12 @@ import BackupSlaPanel from "@/components/tecin/backup/BackupSlaPanel";
 import PartnerPanel from "@/components/tecin/backup/PartnerPanel";
 import SaaSSourcePanel from "@/components/tecin/backup/SaaSSourcePanel";
 import AuditLogPanel from "@/components/tecin/backup/AuditLogPanel";
+import UnderConstruction from "@/components/tecin/UnderConstruction";
+import { useAuth } from "@/lib/AuthContext";
 
 export default function BackupService() {
+  const { user } = useAuth();
+  const isGestor = user?.role === "gestor";
   const [connections, setConnections] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [history, setHistory] = useState([]);
@@ -60,6 +64,15 @@ export default function BackupService() {
     const unsub5 = base44.entities.AuditLog.subscribe(() => loadData());
     return () => { unsub1(); unsub2(); unsub3(); unsub4(); unsub5(); };
   }, [loadData]);
+
+  if (isGestor) {
+    return (
+      <UnderConstruction
+        title="Em Construção"
+        message="O módulo de backup está em desenvolvimento e em breve estará disponível para gestores."
+      />
+    );
+  }
 
   if (loading) {
     return (
