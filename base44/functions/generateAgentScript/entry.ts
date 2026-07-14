@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.5.0";
+const AGENT_VERSION = "4.5.1";
 
 Deno.serve(async (req) => {
   try {
@@ -328,16 +328,48 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   // FUNCAO: Get-LoggedInUser
   // ============================================================
   L.push('# ============================================================');
-  L.push('# FUNCAO: Obter usuario logado (compativel com Windows Server)');
+  L.push('# FUNCAO: Obter usuario logado (robusto para SYSTEM context)');
   L.push('# ============================================================');
   L.push('function Get-LoggedInUser {');
+  L.push('    # Metodo 1: Win32_ComputerSystem (funciona em modo interativo)');
   L.push('    $user = (Get-CimInstance Win32_ComputerSystem).UserName');
   L.push('    if ($user) { return $user }');
+  L.push('    # Metodo 2: explorer.exe via Get-Process -IncludeUserName (robusto para SYSTEM)');
+  L.push('    try {');
+  L.push('        $explorerProc = Get-Process -Name explorer -IncludeUserName -ErrorAction SilentlyContinue | Select-Object -First 1');
+  L.push('        if ($explorerProc -and $explorerProc.UserName) { return $explorerProc.UserName }');
+  L.push('    } catch { }');
+  L.push('    # Metodo 3: explorer.exe via CIM GetOwner');
   L.push('    try {');
   L.push('        $explorer = Get-CimInstance Win32_Process -Filter "Name=\'explorer.exe\'" | Select-Object -First 1');
   L.push('        if ($explorer) {');
   L.push('            $owner = Invoke-CimMethod -InputObject $explorer -MethodName GetOwner');
   L.push('            if ($owner -and $owner.User) { return "$($owner.Domain)\\$($owner.User)" }');
+  L.push('        }');
+  L.push('    } catch { }');
+  L.push('    # Metodo 4: quser (funciona em Terminal Services / RDP)');
+  L.push('    try {');
+  L.push('        $quserOut = quser 2>$null');
+  L.push('        if ($quserOut) {');
+  L.push('            $lines = $quserOut | Select-Object -Skip 1');
+  L.push('            $activeLine = $lines | Where-Object { $_ -match "Ativo|Active" } | Select-Object -First 1');
+  L.push('            if ($activeLine) {');
+  L.push('                $parts = $activeLine -split \'\\s+\' | Where-Object { $_ }');
+  L.push('                if ($parts[1]) { return $parts[1] }');
+  L.push('            }');
+  L.push('            $firstLine = $lines | Select-Object -First 1');
+  L.push('            if ($firstLine) {');
+  L.push('                $parts = $firstLine -split \'\\s+\' | Where-Object { $_ }');
+  L.push('                if ($parts[1]) { return $parts[1] }');
+  L.push('            }');
+  L.push('        }');
+  L.push('    } catch { }');
+  L.push('    # Metodo 5: tasklist filtrando explorer.exe com usuario');
+  L.push('    try {');
+  L.push('        $taskOut = tasklist /v /fi "imagename eq explorer.exe" /fo csv 2>$null | ConvertFrom-Csv');
+  L.push('        if ($taskOut) {');
+  L.push('            $explorerTask = $taskOut | Where-Object { $_."User Name" -and $_."User Name" -ne "N/A" -and $_."User Name" -ne "" } | Select-Object -First 1');
+  L.push('            if ($explorerTask -and $explorerTask."User Name") { return $explorerTask."User Name" }');
   L.push('        }');
   L.push('    } catch { }');
   L.push('    return $null');
