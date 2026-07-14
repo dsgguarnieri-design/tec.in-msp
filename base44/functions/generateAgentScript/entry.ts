@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.5.4";
+const AGENT_VERSION = "4.5.5";
 
 Deno.serve(async (req) => {
   try {
@@ -1399,7 +1399,11 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('                    } catch { }');
   L.push('                }');
   L.push('                if (-not $actRunning -and (Test-Path $startupActivityVbs)) {');
-  L.push('                    Start-ProcessInUserSession -VbsPath $startupActivityVbs | Out-Null');
+  L.push('                    $launched = Start-ProcessInUserSession -VbsPath $startupActivityVbs');
+  L.push('                    if (-not $launched) {');
+  L.push('                        # Fallback: tentar via Task Scheduler ( inicia na sessao interativa )');
+  L.push('                        Start-Process -FilePath "schtasks.exe" -ArgumentList "/run /tn `"TECIN_MSP_Activity_Monitor`"" -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null');
+  L.push('                    }');
   L.push('                }');
   L.push('                # Mesmo para o chat monitor');
   L.push('                $chatRunning = $false');
@@ -1408,7 +1412,10 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('                    if ($wscriptProcs2) { $chatRunning = $true }');
   L.push('                } catch { }');
   L.push('                if (-not $chatRunning -and (Test-Path $startupChatVbs)) {');
-  L.push('                    Start-ProcessInUserSession -VbsPath $startupChatVbs | Out-Null');
+  L.push('                    $launchedChat = Start-ProcessInUserSession -VbsPath $startupChatVbs');
+  L.push('                    if (-not $launchedChat) {');
+  L.push('                        Start-Process -FilePath "schtasks.exe" -ArgumentList "/run /tn `"TECIN_MSP_Chat_Monitor`"" -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null');
+  L.push('                    }');
   L.push('                }');
   L.push('            } catch { }');
   L.push('        }');
@@ -1735,9 +1742,12 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
 
 function buildActivityMonitorBase64(clientId, submitUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.0.0',
+    '# TEC.IN MSP - Monitor de Atividade v4.5.5',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
+    '',
+    `Add-Type -AssemblyName System.Windows.Forms`,
+    `Add-Type -AssemblyName System.Drawing`,
     '',
     `$submitUrl = "${submitUrl}"`,
     '$hostname = $env:COMPUTERNAME',
