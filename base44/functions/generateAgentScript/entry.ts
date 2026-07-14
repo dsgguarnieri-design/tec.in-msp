@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.5.1";
+const AGENT_VERSION = "4.5.4";
 
 Deno.serve(async (req) => {
   try {
@@ -94,6 +94,32 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('');
   L.push('$ErrorActionPreference = "SilentlyContinue"');
   L.push('[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12');
+  L.push('');
+  L.push('# --- Win32 API para lancar processo na sessao interativa do usuario ---');
+  L.push('Add-Type @"');
+  L.push('using System;');
+  L.push('using System.Runtime.InteropServices;');
+  L.push('public class WTSLaunch {');
+  L.push('    [DllImport("kernel32.dll")]');
+  L.push('    public static extern uint WTSGetActiveConsoleSessionId();');
+  L.push('    [DllImport("wtsapi32.dll")]');
+  L.push('    public static extern bool WTSQueryUserToken(uint sessionId, out IntPtr token);');
+  L.push('    [DllImport("wtsapi32.dll")]');
+  L.push('    public static extern bool WTSEnumerateSessions(IntPtr hServer, int Reserved, int Version, ref IntPtr ppSessionInfo, ref int pCount);');
+  L.push('    [DllImport("wtsapi32.dll")]');
+  L.push('    public static extern void WTSFreeMemory(IntPtr pMemory);');
+  L.push('    [DllImport("advapi32.dll", SetLastError=true, CharSet=CharSet.Auto)]');
+  L.push('    public static extern bool CreateProcessAsUser(IntPtr hToken, string lpApplicationName, string lpCommandLine, IntPtr lpProcessAttributes, IntPtr lpThreadAttributes, bool bInheritHandles, uint dwCreationFlags, IntPtr lpEnvironment, string lpCurrentDirectory, ref STARTUPINFO lpStartupInfo, out PROCESS_INFORMATION lpProcessInformation);');
+  L.push('    [DllImport("kernel32.dll")]');
+  L.push('    public static extern bool CloseHandle(IntPtr handle);');
+  L.push('    [StructLayout(LayoutKind.Sequential)]');
+  L.push('    public struct WTS_SESSION_INFO { public Int32 SessionId; public string WinStation; public uint State; }');
+  L.push('    [StructLayout(LayoutKind.Sequential)]');
+  L.push('    public struct STARTUPINFO { public int cb; public string lpReserved; public string lpDesktop; public string lpTitle; public uint dwX; public uint dwY; public uint dwXSize; public uint dwYSize; public uint dwXCountChars; public uint dwYCountChars; public uint dwFillAttribute; public uint dwFlags; public ushort wShowWindow; public ushort cbReserved2; public IntPtr lpReserved2; public IntPtr hStdInput; public IntPtr hStdOutput; public IntPtr hStdError; }');
+  L.push('    [StructLayout(LayoutKind.Sequential)]');
+  L.push('    public struct PROCESS_INFORMATION { public IntPtr hProcess; public IntPtr hThread; public uint dwProcessId; public uint dwThreadId; }');
+  L.push('}');
+  L.push('"@ -ErrorAction SilentlyContinue');
   L.push('');
 
   // ============================================================
@@ -986,6 +1012,57 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('');
 
   // ============================================================
+  // FUNCAO: Start-ProcessInUserSession
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Lancar processo na sessao interativa do usuario (de SYSTEM)');
+  L.push('# ============================================================');
+  L.push('function Start-ProcessInUserSession {');
+  L.push('    param([string]$VbsPath)');
+  L.push('    try {');
+  L.push('        if (-not (Test-Path $VbsPath)) { return $false }');
+  L.push('        # Coletar todos os sessionIds ativos: console + WTS enumerados');
+  L.push('        $sessionIds = @()');
+  L.push('        $consoleId = [WTSLaunch]::WTSGetActiveConsoleSessionId()');
+  L.push('        if ($consoleId -ne 0xFFFFFFFF) { $sessionIds += $consoleId }');
+  L.push('        try {');
+  L.push('            $pSessions = [IntPtr]::Zero');
+  L.push('            $count = 0');
+  L.push('            if ([WTSLaunch]::WTSEnumerateSessions([IntPtr]::Zero, 0, 1, [ref]$pSessions, [ref]$count)) {');
+  L.push('                $structSize = [System.Runtime.InteropServices.Marshal]::SizeOf([Type][WTSLaunch+WTS_SESSION_INFO])');
+  L.push('                for ($i = 0; $i -lt $count; $i++) {');
+  L.push('                    $sessPtr = [IntPtr]::Add($pSessions, $i * $structSize)');
+  L.push('                    $sessionInfo = [System.Runtime.InteropServices.Marshal]::PtrToStructure($sessPtr, [Type][WTSLaunch+WTS_SESSION_INFO])');
+  L.push('                    # State 0 = Active');
+  L.push('                    if ($sessionInfo.State -eq 0 -and $sessionInfo.SessionId -ne 0) {');
+  L.push('                        if ($sessionIds -notcontains $sessionInfo.SessionId) { $sessionIds += $sessionInfo.SessionId }');
+  L.push('                    }');
+  L.push('                }');
+  L.push('                [WTSLaunch]::WTSFreeMemory($pSessions)');
+  L.push('            }');
+  L.push('        } catch { }');
+  L.push('        $launched = $false');
+  L.push('        foreach ($sid in $sessionIds) {');
+  L.push('            try {');
+  L.push('                $userToken = [IntPtr]::Zero');
+  L.push('                if ([WTSLaunch]::WTSQueryUserToken($sid, [ref]$userToken)) {');
+  L.push('                    $si = New-Object WTSLaunch+STARTUPINFO');
+  L.push('                    $si.cb = [System.Runtime.InteropServices.Marshal]::SizeOf($si)');
+  L.push('                    $si.lpDesktop = "winsta0\\default"');
+  L.push('                    $pi = New-Object WTSLaunch+PROCESS_INFORMATION');
+  L.push('                    $cmdLine = "wscript.exe `"$VbsPath`""');
+  L.push('                    $ok = [WTSLaunch]::CreateProcessAsUser($userToken, $null, $cmdLine, [IntPtr]::Zero, [IntPtr]::Zero, $false, 0, [IntPtr]::Zero, $null, [ref]$si, [ref]$pi)');
+  L.push('                    if ($userToken -ne [IntPtr]::Zero) { [WTSLaunch]::CloseHandle($userToken) | Out-Null }');
+  L.push('                    if ($ok) { $launched = $true }');
+  L.push('                }');
+  L.push('            } catch { }');
+  L.push('        }');
+  L.push('        return $launched');
+  L.push('    } catch { return $false }');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
   // FUNCAO: Create-VbsLauncher
   // ============================================================
   L.push('# ============================================================');
@@ -1082,6 +1159,11 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    $principalChat = New-ScheduledTaskPrincipal -UserId "BUILTIN\\Users" -LogonType Interactive');
   L.push('    Register-ScheduledTask -TaskName $taskNameChat -Action $actionChat -Trigger $triggerChat -Settings $settingsChat -Principal $principalChat -Description "TEC.IN MSP - monitor de chat" -Force | Out-Null');
   L.push('    Start-ScheduledTask -TaskName $taskNameChat -ErrorAction SilentlyContinue');
+  L.push('    # --- Copiar VBS do chat para pasta de Startup de todos os usuarios ---');
+  L.push('    $startupDir = "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"');
+  L.push('    if (-not (Test-Path $startupDir)) { New-Item -ItemType Directory -Path $startupDir -Force | Out-Null }');
+  L.push('    $startupChatVbs = Join-Path $startupDir "TECIN-MSP-Chat.vbs"');
+  L.push('    Create-VbsLauncher -Ps1Path $chatScriptPath -VbsPath $startupChatVbs');
   L.push('    # --- Tarefa 4: Monitor de atividade (apps/sites/sessoes/screenshots) ---');
   L.push('    $activityScriptPath = Join-Path $INSTALL_DIR "activity-monitor.ps1"');
   L.push(`    $activityB64 = "${activityMonitorB64}"`);
@@ -1096,6 +1178,11 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    $principalActivity = New-ScheduledTaskPrincipal -UserId "BUILTIN\\Users" -LogonType Interactive');
   L.push('    Register-ScheduledTask -TaskName $taskNameActivity -Action $actionActivity -Trigger $triggerActivity -Settings $settingsActivity -Principal $principalActivity -Description "TEC.IN MSP - monitor de atividade" -Force | Out-Null');
   L.push('    Start-ScheduledTask -TaskName $taskNameActivity -ErrorAction SilentlyContinue');
+  L.push('    # --- Copiar VBS launcher para pasta de Startup de todos os usuarios ---');
+  L.push('    $startupDir = "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"');
+  L.push('    if (-not (Test-Path $startupDir)) { New-Item -ItemType Directory -Path $startupDir -Force | Out-Null }');
+  L.push('    $startupVbs = Join-Path $startupDir "TECIN-MSP-Activity.vbs"');
+  L.push('    Create-VbsLauncher -Ps1Path $activityScriptPath -VbsPath $startupVbs');
   L.push('}');
   L.push('');
 
@@ -1287,16 +1374,41 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('                } catch { }');
   L.push('            }');
   L.push('        }');
-  L.push('        # Health check: garantir que monitores de atividade e chat estao rodando');
-  L.push('        if ($hbCounter % 60 -eq 0) {');
+  L.push('        # Health check: garantir scripts/launchers e iniciar monitores na sessao do usuario');
+  L.push('        if ($hbCounter % 36 -eq 0) {');
   L.push('            try {');
-  L.push('                $chatTask = Get-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -ErrorAction SilentlyContinue');
-  L.push('                if ($chatTask -and $chatTask.State -ne "Running") { Start-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -ErrorAction SilentlyContinue }');
-  L.push('                $actTask = Get-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -ErrorAction SilentlyContinue');
-  L.push('                if ($actTask -and $actTask.State -ne "Running") { Start-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -ErrorAction SilentlyContinue }');
-  L.push('                if (-not $actTask) {');
-  L.push('                    $activityScriptPath = Join-Path $INSTALL_DIR "activity-monitor.ps1"');
-  L.push('                    if (Test-Path $activityScriptPath) { Register-AllTasks }');
+  L.push('                $startupDir = "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"');
+  L.push('                $startupActivityVbs = Join-Path $startupDir "TECIN-MSP-Activity.vbs"');
+  L.push('                $startupChatVbs = Join-Path $startupDir "TECIN-MSP-Chat.vbs"');
+  L.push('                $activityScriptPath = Join-Path $INSTALL_DIR "activity-monitor.ps1"');
+  L.push('                $chatScriptPath = Join-Path $INSTALL_DIR "chat-monitor.ps1"');
+  L.push('                if ((-not (Test-Path $startupActivityVbs)) -or (-not (Test-Path $startupChatVbs)) -or (-not (Test-Path $activityScriptPath)) -or (-not (Test-Path $chatScriptPath))) {');
+  L.push('                    Register-AllTasks');
+  L.push('                }');
+  L.push('                # Verificar se o monitor de atividade esta rodando na sessao do usuario');
+  L.push('                $actRunning = $false');
+  L.push('                try {');
+  L.push('                    $wscriptProcs = Get-CimInstance Win32_Process -Filter "Name=\'wscript.exe\'" | Where-Object { $_.CommandLine -match "activity" -or $_.CommandLine -match "TECIN-MSP-Activity" }');
+  L.push('                    if ($wscriptProcs) { $actRunning = $true }');
+  L.push('                } catch { }');
+  L.push('                # Tambem checar pelo powershell rodando o activity-monitor.ps1');
+  L.push('                if (-not $actRunning) {');
+  L.push('                    try {');
+  L.push('                        $psProcs = Get-CimInstance Win32_Process -Filter "Name=\'powershell.exe\'" | Where-Object { $_.CommandLine -match "activity-monitor" }');
+  L.push('                        if ($psProcs) { $actRunning = $true }');
+  L.push('                    } catch { }');
+  L.push('                }');
+  L.push('                if (-not $actRunning -and (Test-Path $startupActivityVbs)) {');
+  L.push('                    Start-ProcessInUserSession -VbsPath $startupActivityVbs | Out-Null');
+  L.push('                }');
+  L.push('                # Mesmo para o chat monitor');
+  L.push('                $chatRunning = $false');
+  L.push('                try {');
+  L.push('                    $wscriptProcs2 = Get-CimInstance Win32_Process -Filter "Name=\'wscript.exe\'" | Where-Object { $_.CommandLine -match "chat" -or $_.CommandLine -match "TECIN-MSP-Chat" }');
+  L.push('                    if ($wscriptProcs2) { $chatRunning = $true }');
+  L.push('                } catch { }');
+  L.push('                if (-not $chatRunning -and (Test-Path $startupChatVbs)) {');
+  L.push('                    Start-ProcessInUserSession -VbsPath $startupChatVbs | Out-Null');
   L.push('                }');
   L.push('            } catch { }');
   L.push('        }');
@@ -1517,27 +1629,10 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
     'Add-Type -AssemblyName System.Windows.Forms',
     'Add-Type -AssemblyName System.Drawing',
     '',
-    '# Se rodando como SYSTEM, recriar tarefa como usuario logado e sair',
+    '# Se rodando como SYSTEM (session 0), nao ha desktop interativo para mostrar popups',
+    '# O VBS launcher na pasta de Startup + trigger AtLogOn iniciam na sessao do usuario',
     '$currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()',
-    'if ($currentIdentity.User.Value -eq "S-1-5-18") {',
-    '    $loggedInUser = (Get-CimInstance Win32_ComputerSystem).UserName',
-    '    if (-not $loggedInUser) {',
-    '        try {',
-    '            $explorer = Get-CimInstance Win32_Process -Filter "Name=\'explorer.exe\'" | Select-Object -First 1',
-    '            if ($explorer) {',
-    '                $owner = Invoke-CimMethod -InputObject $explorer -MethodName GetOwner',
-    '                if ($owner -and $owner.User) { $loggedInUser = "$($owner.Domain)\\$($owner.User)" }',
-    '            }',
-    '        } catch { }',
-    '    }',
-    '    $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -WindowStyle Hidden -File `$PSCommandPath"',
-    '    $trigger = New-ScheduledTaskTrigger -AtLogOn',
-    '    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Days 3650)',
-    '    $principal = New-ScheduledTaskPrincipal -UserId "BUILTIN\\Users" -LogonType Interactive',
-    '    Register-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Description "TEC.IN MSP - monitor de chat" -Force | Out-Null',
-    '    Start-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -ErrorAction SilentlyContinue',
-    '    exit',
-    '}',
+    'if ($currentIdentity.User.Value -eq "S-1-5-18") { exit }',
     '',
     '$mutex = New-Object System.Threading.Mutex($false, "TECIN_MSP_ChatMonitor_Mutex")',
     'if (-not $mutex.WaitOne(0, $false)) { exit }',
@@ -1648,26 +1743,10 @@ function buildActivityMonitorBase64(clientId, submitUrl) {
     '$hostname = $env:COMPUTERNAME',
     `$clientId = "${clientId}"`,
     '',
+    '# Se rodando como SYSTEM (session 0), nao ha janela interativa para monitorar',
+    '# O VBS launcher na pasta de Startup + trigger AtLogOn iniciam na sessao do usuario',
     '$currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()',
-    'if ($currentIdentity.User.Value -eq "S-1-5-18") {',
-    '    $loggedInUser = (Get-CimInstance Win32_ComputerSystem).UserName',
-    '    if (-not $loggedInUser) {',
-    '        try {',
-    '            $explorer = Get-CimInstance Win32_Process -Filter "Name=\'explorer.exe\'" | Select-Object -First 1',
-    '            if ($explorer) {',
-    '                $owner = Invoke-CimMethod -InputObject $explorer -MethodName GetOwner',
-    '                if ($owner -and $owner.User) { $loggedInUser = "$($owner.Domain)\\$($owner.User)" }',
-    '            }',
-    '        } catch { }',
-    '    }',
-    '    $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -WindowStyle Hidden -File `$PSCommandPath"',
-    '    $trigger = New-ScheduledTaskTrigger -AtLogOn',
-    '    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Days 3650)',
-    '    $principal = New-ScheduledTaskPrincipal -UserId "BUILTIN\\Users" -LogonType Interactive',
-    '    Register-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Description "TEC.IN MSP - monitor de atividade" -Force | Out-Null',
-    '    Start-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -ErrorAction SilentlyContinue',
-    '    exit',
-    '}',
+    'if ($currentIdentity.User.Value -eq "S-1-5-18") { exit }',
     '',
     '$mutex = New-Object System.Threading.Mutex($false, "TECIN_MSP_ActivityMonitor_Mutex")',
     'if (-not $mutex.WaitOne(0, $false)) { exit }',
