@@ -344,7 +344,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('');
 
   // ============================================================
-  // FUNCAO: Install-RustDesk
+  // FUNCAO: Install-AnyDesk
   // ============================================================
   L.push('# ============================================================');
   L.push('# FUNCAO: Instalar e configurar AnyDesk (acesso remoto)');
@@ -384,7 +384,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    Start-Sleep -Seconds 5');
   L.push('    $password = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 8 | ForEach-Object { [char]$_ })');
   L.push('    try {');
-  L.push('        $setPwdBatch = "@echo off`r`necho " + $password + " | `"" + $anydeskPath + "`" --set-password _unattended_access 2>nul"');
+  L.push('        $setPwdBatch = "@echo off`r`necho " + $password + " | `"" + $anydeskPath + "`" --set-password 2>nul"');
   L.push('        $setPwdPath = "$env:TEMP\\anydesk_setpwd.bat"');
   L.push('        Set-Content -Path $setPwdPath -Value $setPwdBatch -Force -Encoding ASCII');
   L.push('        Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$setPwdPath`"" -Wait -WindowStyle Hidden -ErrorAction SilentlyContinue');
@@ -392,10 +392,27 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('        Remove-Item $setPwdPath -Force -ErrorAction SilentlyContinue');
   L.push('    } catch { }');
   L.push('    $anydeskId = ""');
-  L.push('    for ($i = 0; $i -lt 15; $i++) {');
-  L.push('        # AnyDesk --get-id nao imprime direto no console; usar arquivo temporario');
+  L.push('    $configPaths = @(');
+  L.push('        "$env:ProgramData\\AnyDesk\\system.conf",');
+  L.push('        "$env:LOCALAPPDATA\\AnyDesk\\system.conf",');
+  L.push('        "$env:APPDATA\\AnyDesk\\system.conf"');
+  L.push('    )');
+  L.push('    for ($i = 0; $i -lt 10; $i++) {');
+  L.push('        foreach ($cfgPath in $configPaths) {');
+  L.push('            if (Test-Path $cfgPath) {');
+  L.push('                $cfgContent = Get-Content $cfgPath -ErrorAction SilentlyContinue');
+  L.push('                $idLine = $cfgContent | Where-Object { $_ -match "^ad\\.anynet\\.id\\s*=" } | Select-Object -First 1');
+  L.push('                if ($idLine) {');
+  L.push('                    $match = [regex]::Match($idLine, "(\\d{6,})")');
+  L.push('                    if ($match.Success) { $anydeskId = $match.Groups[1].Value; break }');
+  L.push('                }');
+  L.push('            }');
+  L.push('        }');
+  L.push('        if ($anydeskId) { break }');
   L.push('        $tempOut = "$env:TEMP\\anydesk_id_out.txt"');
-  L.push('        & cmd.exe /c "\"$anydeskPath\" --get-id > \"$tempOut\" 2>nul"');
+  L.push('        Remove-Item $tempOut -Force -ErrorAction SilentlyContinue');
+  L.push('        & cmd.exe /c "`"$anydeskPath`" --get-id > `"$tempOut`" 2>nul"');
+  L.push('        Start-Sleep -Seconds 2');
   L.push('        if (Test-Path $tempOut) {');
   L.push('            $idContent = (Get-Content $tempOut -Raw -ErrorAction SilentlyContinue)');
   L.push('            Remove-Item $tempOut -Force -ErrorAction SilentlyContinue');
@@ -404,9 +421,6 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('                if ($match.Success) { $anydeskId = $match.Groups[1].Value; break }');
   L.push('            }');
   L.push('        }');
-  L.push('        # Fallback: captura direta');
-  L.push('        $directId = & $anydeskPath --get-id 2>$null');
-  L.push('        if ($directId -and $directId.ToString().Trim().Length -ge 6) { $anydeskId = $directId.ToString().Trim(); break }');
   L.push('        Start-Sleep -Seconds 3');
   L.push('    }');
   L.push('    return @{ id = $anydeskId; password = $password }');
