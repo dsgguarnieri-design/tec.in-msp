@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.5.9";
+const AGENT_VERSION = "4.6.0";
 
 Deno.serve(async (req) => {
   try {
@@ -1745,7 +1745,7 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.5.9',
+    '# TEC.IN MSP - Monitor de Atividade v4.6.0',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
@@ -1834,9 +1834,26 @@ function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
     '            $ssFile = Capture-Screenshot',
     '            if ($ssFile -and (Test-Path $ssFile)) {',
     '                try {',
-    '                    $multipart = @{"hostname"=$hostname; "client_id"=$clientId; "username"=$username}',
-    '                    $form = @{ file = Get-Item -Path $ssFile }',
-    '                    Invoke-RestMethod -Uri $submitUrl -Method POST -Form $multipart -TimeoutSec 60 | Out-Null',
+    '                    $fileItem = Get-Item -Path $ssFile',
+    '                    $boundary = "tecin_" + [Guid]::NewGuid().ToString("N")',
+    '                    $LF = "`r`n"',
+    '                    $ms = New-Object System.IO.MemoryStream',
+    '                    foreach ($fld in @("hostname","client_id","username")) {',
+    '                        $val = switch ($fld) { "hostname" {$hostname} "client_id" {$clientId} default {$username} }',
+    '                        $part = "--$boundary$LF" + "Content-Disposition: form-data; name=`"$fld`"$LF$LF$val$LF"',
+    '                        $bytes = [System.Text.Encoding]::UTF8.GetBytes($part)',
+    '                        $ms.Write($bytes, 0, $bytes.Length)',
+    '                    }',
+    '                    $fileBytes = [System.IO.File]::ReadAllBytes($ssFile)',
+    '                    $fileHeader = "--$boundary$LF" + "Content-Disposition: form-data; name=`"file`"; filename=`"$($fileItem.Name)`"$LF" + "Content-Type: image/jpeg$LF$LF"',
+    '                    $hb = [System.Text.Encoding]::UTF8.GetBytes($fileHeader)',
+    '                    $ms.Write($hb, 0, $hb.Length)',
+    '                    $ms.Write($fileBytes, 0, $fileBytes.Length)',
+    '                    $endBoundary = [System.Text.Encoding]::UTF8.GetBytes("$LF--$boundary--$LF")',
+    '                    $ms.Write($endBoundary, 0, $endBoundary.Length)',
+    '                    $bodyBytes = $ms.ToArray()',
+    '                    $ms.Dispose()',
+    '                    Invoke-RestMethod -Uri $submitUrl -Method POST -ContentType "multipart/form-data; boundary=$boundary" -Body $bodyBytes -TimeoutSec 60 | Out-Null',
     '                } catch { }',
     '                Remove-Item -Path $ssFile -Force -ErrorAction SilentlyContinue',
     '            }',
