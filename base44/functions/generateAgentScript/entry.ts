@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.4.0";
+const AGENT_VERSION = "4.5.0";
 
 Deno.serve(async (req) => {
   try {
@@ -90,6 +90,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push(`$URL_TASK_POLL = "${urls.taskPoll}"`);
   L.push(`$URL_TASK_SUBMIT = "${urls.taskSubmit}"`);
   L.push(`$URL_UPDATE = "${urls.update}"`);
+  L.push(`$URL_ACTIVITY = "${urls.activity}"`);
   L.push('');
   L.push('$ErrorActionPreference = "SilentlyContinue"');
   L.push('[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12');
@@ -1107,6 +1108,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    $hbMutex = New-Object System.Threading.Mutex($false, "TECIN_MSP_Heartbeat_Mutex")');
   L.push('    if (-not $hbMutex.WaitOne(0, $false)) { exit }');
   L.push('    $hbCounter = 0');
+  L.push('    $lastSessionUser = ""');
+  L.push('    $sessionCheckCounter = 0');
   L.push('    while ($true) {');
   L.push('    $hbCounter++');
   L.push('    $checkBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
@@ -1232,6 +1235,26 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('            }');
   L.push('        }');
   L.push('    } catch { }');
+  L.push('        # Session tracking: detectar mudancas de usuario logado');
+  L.push('        $sessionCheckCounter++');
+  L.push('        if ($sessionCheckCounter -ge 12) {');
+  L.push('            $sessionCheckCounter = 0');
+  L.push('            $currentUser = Get-LoggedInUser');
+  L.push('            if ($currentUser -ne $lastSessionUser) {');
+  L.push('                $sessNow = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssZ")');
+  L.push('                try {');
+  L.push('                    if ($lastSessionUser) {');
+  L.push('                        $closeBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; username = $lastSessionUser; session = @{ logout_time = $sessNow } } | ConvertTo-Json -Depth 3');
+  L.push('                        Invoke-RestMethod -Uri $URL_ACTIVITY -Method POST -ContentType "application/json" -Body $closeBody -TimeoutSec 15 | Out-Null');
+  L.push('                    }');
+  L.push('                    if ($currentUser) {');
+  L.push('                        $startBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; username = $currentUser; session = @{ username = $currentUser; login_time = $sessNow } } | ConvertTo-Json -Depth 3');
+  L.push('                        Invoke-RestMethod -Uri $URL_ACTIVITY -Method POST -ContentType "application/json" -Body $startBody -TimeoutSec 15 | Out-Null');
+  L.push('                    }');
+  L.push('                    $lastSessionUser = $currentUser');
+  L.push('                } catch { }');
+  L.push('            }');
+  L.push('        }');
   L.push('        # Health check: garantir que monitores de atividade e chat estao rodando');
   L.push('        if ($hbCounter % 60 -eq 0) {');
   L.push('            try {');
