@@ -28,6 +28,8 @@ Deno.serve(async (req) => {
     const asset = existing[0];
     const now = new Date().toISOString();
 
+    console.log(`[CHECK_REFRESH] host=${hostname} asset_id=${asset.id} refresh=${asset.refresh_requested} pending=${JSON.stringify(asset.pending_uninstalls)} removal=${asset.removal_requested}`);
+
     if (asset.removal_requested) {
       await base44.asServiceRole.entities.Asset.update(asset.id, {
         last_seen_at: now,
@@ -53,6 +55,7 @@ Deno.serve(async (req) => {
     }
 
     await base44.asServiceRole.entities.Asset.update(asset.id, updateFields);
+    console.log(`[CHECK_REFRESH] update done: fields=${JSON.stringify(updateFields)}`);
 
     if (pending.length > 0 || hasRefresh) {
       return Response.json({
