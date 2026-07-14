@@ -37,6 +37,7 @@ const STATUS_CONFIG = {
 const ASSET_TYPES = ["Servidor", "Workstation", "Notebook", "Switch", "Roteador", "Firewall", "NAS", "Impressora", "Outro"];
 
 const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutos
+const LATEST_AGENT_VERSION = "4.3.0";
 
 function getEffectiveStatus(asset) {
   if (asset.last_seen_at) {
@@ -393,7 +394,9 @@ export default function Ativos() {
                   </th>
                   <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden lg:table-cell">Sistema</th>
                   <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden lg:table-cell">IP Local</th>
-                  <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden md:table-cell">Agente</th>
+                  <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden md:table-cell cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("agent_version")}>
+                    <span className="inline-flex items-center">Agente {sortBy === "agent_version" ? (sortDir === "asc" ? <ArrowUp className="w-3 h-3 ml-0.5 text-primary" /> : <ArrowDown className="w-3 h-3 ml-0.5 text-primary" />) : <ArrowUpDown className="w-3 h-3 ml-0.5 opacity-40" />}</span>
+                  </th>
                   <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5">Status</th>
                   <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden md:table-cell">Atualizado</th>
                 </tr>
@@ -438,8 +441,9 @@ export default function Ativos() {
                       <td className="px-4 py-3 hidden lg:table-cell font-mono-tech text-xs text-foreground/70">{asset.ip_local || "—"}</td>
                       <td className="px-4 py-3 hidden md:table-cell">
                         {asset.agent_version ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-mono-tech px-1.5 py-0.5 rounded bg-secondary/60 text-foreground/70">
+                          <span className={`inline-flex items-center gap-1 text-xs font-mono-tech px-1.5 py-0.5 rounded ${asset.agent_version !== LATEST_AGENT_VERSION ? "bg-red-100 text-red-700" : "bg-secondary/60 text-foreground/70"}`} title={asset.agent_version !== LATEST_AGENT_VERSION ? `Desatualizado (atual: v${LATEST_AGENT_VERSION})` : "Atualizado"}>
                             <Tag className="w-3 h-3" />v{asset.agent_version}
+                            {asset.agent_version !== LATEST_AGENT_VERSION && <AlertTriangle className="w-3 h-3" />}
                           </span>
                         ) : (
                           <span className="text-xs text-foreground/30">—</span>
