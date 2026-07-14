@@ -5,7 +5,8 @@ import SessionTable from "@/components/tecin/monitoring/SessionTable";
 import ScreenshotGallery from "@/components/tecin/monitoring/ScreenshotGallery";
 import TopUsersPanel from "@/components/tecin/monitoring/TopUsersPanel";
 import WebsiteUsagePanel from "@/components/tecin/monitoring/WebsiteUsagePanel";
-import { Loader2, Activity, Clock, Users, Cpu, Camera, Globe, ChevronDown, ChevronUp, Shield } from "lucide-react";
+import { Loader2, Activity, Clock, Users, Cpu, Camera, Globe, ChevronDown, ChevronUp, Shield, Monitor } from "lucide-react";
+import { toast } from "@/components/ui/use-toast";
 
 const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000;
 
@@ -42,6 +43,8 @@ export default function MobileMonitoring() {
   const [screenshots, setScreenshots] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedSection, setExpandedSection] = useState(null);
+  const [selectedAssetId, setSelectedAssetId] = useState("");
+  const [requestingScreenshot, setRequestingScreenshot] = useState(false);
   const reloadRef = useRef(0);
 
   const loadAll = useCallback(async () => {
@@ -100,6 +103,31 @@ export default function MobileMonitoring() {
 
   const toggleSection = (section) => {
     setExpandedSection(expandedSection === section ? null : section);
+  };
+
+  const handleRequestScreenshot = async () => {
+    if (!selectedAssetId) {
+      toast({ title: "Selecione um ativo", description: "Escolha qual máquina capturar.", variant: "destructive" });
+      return;
+    }
+    const asset = assets.find(a => a.id === selectedAssetId);
+    if (asset?.screenshot_requested) {
+      toast({ title: "Captura já solicitada", description: "Aguardando o agente responder." });
+      return;
+    }
+    setRequestingScreenshot(true);
+    try {
+      await base44.entities.Asset.update(selectedAssetId, {
+        screenshot_requested: true,
+        screenshot_requested_by: user?.email || "",
+        screenshot_requested_at: new Date().toISOString(),
+      });
+      toast({ title: "Captura solicitada", description: "O agente irá capturar a tela em até 10 segundos." });
+    } catch (err) {
+      toast({ title: "Erro", description: err.message || "Tente novamente.", variant: "destructive" });
+    } finally {
+      setRequestingScreenshot(false);
+    }
   };
 
   if (loading) {
@@ -224,7 +252,38 @@ export default function MobileMonitoring() {
           {expandedSection === "screenshots" ? <ChevronUp className="w-4 h-4 text-foreground/40" /> : <ChevronDown className="w-4 h-4 text-foreground/40" />}
         </button>
         {expandedSection === "screenshots" && (
-          <div className="border-t border-border">
+          <div className="border-t border-border p-3 space-y-3">
+            {isAdmin && (
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <select
+                    value={selectedAssetId}
+                    onChange={(e) => setSelectedAssetId(e.target.value)}
+                    className="flex-1 min-w-0 text-sm rounded-lg border border-border bg-white px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  >
+                    <option value="">Selecionar ativo...</option>
+                    {assets.map(a => (
+                      <option key={a.id} value={a.id}>
+                        {a.hostname} {a.logged_in_user ? `(${a.logged_in_user})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={handleRequestScreenshot}
+                    disabled={requestingScreenshot || !selectedAssetId}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-lg bg-primary text-primary-foreground disabled:opacity-50 shrink-0"
+                  >
+                    {requestingScreenshot ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+                    Capturar
+                  </button>
+                </div>
+                {selectedAssetId && assets.find(a => a.id === selectedAssetId)?.screenshot_requested && (
+                  <p className="text-[11px] text-amber-600 flex items-center gap-1">
+                    <Clock className="w-3 h-3" /> Captura já solicitada, aguardando agente...
+                  </p>
+                )}
+              </div>
+            )}
             <ScreenshotGallery screenshots={screenshots} />
           </div>
         )}
