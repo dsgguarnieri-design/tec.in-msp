@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { Send, Loader2, Bot, ArrowLeft, MessageCircle, RefreshCw, AlertCircle, MessageSquare } from "lucide-react";
+import { Send, Loader2, Bot, ArrowLeft, MessageCircle, RefreshCw, AlertCircle, MessageSquare, Phone } from "lucide-react";
 import AgentMessageBubble from "@/components/tecin/AgentMessageBubble";
 
 const AGENT_NAME = "support_agent";
@@ -19,33 +19,51 @@ export default function MobileAgentChat() {
   const [listError, setListError] = useState(null);
   const messagesEndRef = useRef(null);
 
-  const loadConversations = async () => {
+  const loadConversations = useCallback(async () => {
     setLoadingList(true);
     setListError(null);
     try {
-      const res = await base44.functions.invoke("listAgentConversations", { agent_name: AGENT_NAME });
-      setConversations(res.data?.conversations || []);
+      const allConvs = await base44.agents.listConversations({ agent_name: AGENT_NAME });
+      const light = (allConvs || []).map((c) => {
+        const msgs = c.messages || [];
+        const lastMsg = msgs.length > 0 ? msgs[msgs.length - 1] : null;
+        const waFrom = msgs.find((m) => m.additional_message_params?.whatsapp_from)?.additional_message_params?.whatsapp_from;
+        return {
+          id: c.id,
+          created_date: c.created_date,
+          updated_date: c.updated_date,
+          agent_name: c.agent_name,
+          title: c.title,
+          whatsapp_from: waFrom || null,
+          message_count: msgs.length,
+          preview: lastMsg?.content?.slice(0, 100) || "",
+          preview_role: lastMsg?.role || "",
+        };
+      });
+      light.sort((a, b) => new Date(b.updated_date || 0).getTime() - new Date(a.updated_date || 0).getTime());
+      setConversations(light);
     } catch (err) {
-      console.error(err);
-      setListError(err?.response?.data?.error || err.message || "Erro ao carregar");
+      console.error("Erro ao carregar conversas:", err);
+      setListError(err?.message || "Erro ao carregar");
     } finally {
       setLoadingList(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
+    if (!isAdmin) return;
     loadConversations();
     const onFocus = () => loadConversations();
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-  }, []);
+  }, [isAdmin, loadConversations]);
 
   useEffect(() => {
     if (!selectedId) return;
     setLoadingMessages(true);
     setMessages([]);
-    base44.functions.invoke("getAgentConversation", { conversationId: selectedId }).then(res => {
-      setMessages(res.data?.conversation?.messages || []);
+    base44.agents.getConversation(selectedId).then((conv) => {
+      setMessages(conv?.messages || []);
       setLoadingMessages(false);
     }).catch(() => setLoadingMessages(false));
     const unsubscribe = base44.agents.subscribeToConversation(selectedId, (data) => {
@@ -60,13 +78,13 @@ export default function MobileAgentChat() {
 
   const handleSend = async (e) => {
     e?.preventDefault();
-    if (!input.trim() || sending) return;
+    if (!input.trim() || sending || !selectedId) return;
     const content = input.trim();
     setInput("");
     setSending(true);
     try {
-      const res = await base44.functions.invoke("getAgentConversation", { conversationId: selectedId });
-      await base44.agents.addMessage(res.data.conversation, { role: "user", content });
+      const conv = await base44.agents.getConversation(selectedId);
+      await base44.agents.addMessage(conv, { role: "user", content });
     } catch (err) {
       console.error(err);
       setInput(content);
@@ -112,10 +130,13 @@ export default function MobileAgentChat() {
             ) : (
               conversations.map(conv => (
                 <button key={conv.id} onClick={() => setSelectedId(conv.id)} className={`w-full text-left px-3 py-2.5 border-b border-border active:bg-secondary/30 ${selectedId === conv.id ? "bg-secondary/50" : ""}`}>
-                  <div className="text-sm font-medium text-foreground truncate">{conv.title || "Sem título"}</div>
-                  {conv.whatsapp_from && <div className="text-xs text-foreground/50 truncate">WhatsApp: {conv.whatsapp_from}</div>}
+                  <div className="flex items-center gap-2">
+                    {conv.whatsapp_from && <Phone className="w-3 h-3 text-green-600 shrink-0" />}
+                    <span className="text-sm font-medium text-foreground truncate flex-1">{conv.title || conv.whatsapp_from || "Sem título"}</span>
+                  </div>
+                  {conv.whatsapp_from && <div className="text-xs text-foreground/50 truncate mt-0.5">WhatsApp: {conv.whatsapp_from}</div>}
                   {conv.preview && <div className="text-xs text-foreground/40 truncate mt-0.5">{conv.preview}</div>}
-                  <div className="text-[10px] text-foreground/40 mt-0.5">{conv.created_date ? new Date(conv.created_date).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : ""}</div>
+                  <div className="text-[10px] text-foreground/40 mt-0.5">{conv.updated_date ? new Date(conv.updated_date).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : ""}</div>
                 </button>
               ))
             )}
