@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import FeedbackButton from "@/components/tecin/FeedbackButton";
 import ChangePasswordModal from "@/components/tecin/ChangePasswordModal";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
+import { useSessionTimeoutChecker } from "@/hooks/useSessionTimeoutChecker";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/f2f12c298_generated_image.png";
 
@@ -44,6 +45,7 @@ export default function IntranetLayout() {
   const dismissWarning = () => setShowWarning(false);
 
   const { pushEnabled, enablePush } = useTicketNotifications();
+  useSessionTimeoutChecker(isAdmin);
 
   return (
     <div className="min-h-screen bg-secondary/20">
