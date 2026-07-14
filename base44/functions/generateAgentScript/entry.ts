@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.3.0";
+const AGENT_VERSION = "4.4.0";
 
 Deno.serve(async (req) => {
   try {
@@ -1106,7 +1106,9 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('if ($Heartbeat) {');
   L.push('    $hbMutex = New-Object System.Threading.Mutex($false, "TECIN_MSP_Heartbeat_Mutex")');
   L.push('    if (-not $hbMutex.WaitOne(0, $false)) { exit }');
+  L.push('    $hbCounter = 0');
   L.push('    while ($true) {');
+  L.push('    $hbCounter++');
   L.push('    $checkBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
   L.push('    try {');
   L.push(`        $response = Invoke-RestMethod -Uri $URL_CHECK -Method POST -ContentType "application/json" -Body $checkBody -TimeoutSec 15`);
@@ -1230,6 +1232,19 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('            }');
   L.push('        }');
   L.push('    } catch { }');
+  L.push('        # Health check: garantir que monitores de atividade e chat estao rodando');
+  L.push('        if ($hbCounter % 60 -eq 0) {');
+  L.push('            try {');
+  L.push('                $chatTask = Get-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -ErrorAction SilentlyContinue');
+  L.push('                if ($chatTask -and $chatTask.State -ne "Running") { Start-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -ErrorAction SilentlyContinue }');
+  L.push('                $actTask = Get-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -ErrorAction SilentlyContinue');
+  L.push('                if ($actTask -and $actTask.State -ne "Running") { Start-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -ErrorAction SilentlyContinue }');
+  L.push('                if (-not $actTask) {');
+  L.push('                    $activityScriptPath = Join-Path $INSTALL_DIR "activity-monitor.ps1"');
+  L.push('                    if (Test-Path $activityScriptPath) { Register-AllTasks }');
+  L.push('                }');
+  L.push('            } catch { }');
+  L.push('        }');
   L.push('        Start-Sleep -Seconds 5');
   L.push('    }');
   L.push('}');
