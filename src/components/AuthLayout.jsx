@@ -16,9 +16,9 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
               className="h-56 w-auto mx-auto mb-4"
             />
           </Link>
+          <PoweredByBadge className="mt-2" />
           <h1 className="text-3xl font-bold tracking-tight text-foreground">{title}</h1>
           {subtitle && <p className="text-muted-foreground mt-2">{subtitle}</p>}
-          <PoweredByBadge className="mt-4" />
         </div>
         <div className="bg-card rounded-2xl shadow-sm border border-border p-8">
           {children}
