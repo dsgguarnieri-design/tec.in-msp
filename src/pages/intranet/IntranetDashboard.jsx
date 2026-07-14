@@ -57,7 +57,7 @@ export default function IntranetDashboard() {
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// SENTIX IA · GESTÃO DA EMPRESA</div>
+          <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">GESTÃO DA EMPRESA</div>
           <h1 className="text-2xl font-heading font-bold text-foreground">Painel Sentix IA</h1>
           <PoweredByBadge className="mt-2" />
         </div>
