@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
 
     if (asset.removal_requested) {
       await base44.asServiceRole.entities.Asset.updateMany(
-        { _id: asset.id },
+        { id: asset.id },
         { $set: { last_seen_at: now, status: 'online' } }
       );
       return Response.json({ refresh: false, removal: true, pending_uninstalls: [], screenshot_requested: false, activity_monitoring_enabled: false, latest_agent_version: versionFlag }, { status: 200 });
@@ -54,11 +54,11 @@ Deno.serve(async (req) => {
       setFields.pending_uninstalls = [];
     }
 
-    await base44.asServiceRole.entities.Asset.updateMany(
-      { _id: asset.id },
+    const updateResult = await base44.asServiceRole.entities.Asset.updateMany(
+      { id: asset.id },
       { $set: setFields }
     );
-    console.log(`[CHECK_REFRESH] updateMany done: set=${JSON.stringify(setFields)}`);
+    console.log(`[CHECK_REFRESH] updateMany result=${JSON.stringify(updateResult)} set=${JSON.stringify(setFields)}`);
 
     if (pending.length > 0 || hasRefresh) {
       return Response.json({
