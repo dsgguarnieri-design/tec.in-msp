@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, Monitor, CheckCircle } from "lucide-react";
+import { CheckCircle } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 
 const PROVIDER_PRESETS = {
@@ -34,7 +34,6 @@ const STORAGE_TYPES = [
 export default function AddStorageDialog({ open, onOpenChange, clients, assets, onCreated, editItem }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [downloadingInstaller, setDownloadingInstaller] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
   const [savedStorageId, setSavedStorageId] = useState(null);
 
@@ -120,37 +119,6 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
   const isGDrive = form.storage_type === "gdrive";
   const isDropbox = form.storage_type === "dropbox";
   const isCloud = isOneDrive || isGDrive || isDropbox;
-  const isExternal = form.asset_id === "external";
-
-  const clientAssets = assets.filter(a => a.client_id === form.client_id);
-
-  const handleDownloadInstaller = async () => {
-    if (!form.client_id) return;
-    setDownloadingInstaller(true);
-    setError("");
-    try {
-      const client = clients.find(c => c.id === form.client_id);
-      const res = await base44.functions.invoke("generateAgentScript", { client_id: form.client_id });
-      if (res.data?.error) throw new Error(res.data.error);
-      const script = res.data?.script;
-      if (!script) throw new Error("Script vazio recebido.");
-      const blob = new Blob([script], { type: "application/octet-stream" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `instalador-backup-${(client?.name || "cliente").replace(/\s+/g, "-").toLowerCase()}.bat`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      toast({ title: "Instalador baixado!", description: "Execute na máquina externa para registrá-la." });
-    } catch (err) {
-      setError(err.message || "Erro ao gerar instalador.");
-    } finally {
-      setDownloadingInstaller(false);
-    }
-  };
-
   const handleOneDriveOAuth = async () => {
     if (!form.client_id || !form.display_name) return;
     setOauthLoading(true);
@@ -158,7 +126,7 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
     try {
       const payload = {
         client_id: form.client_id,
-        asset_id: isExternal ? null : form.asset_id,
+        asset_id: null,
         display_name: form.display_name,
         storage_type: "onedrive",
         provider_label: "Microsoft OneDrive",
@@ -192,7 +160,7 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
     try {
       const payload = {
         client_id: form.client_id,
-        asset_id: isExternal ? null : form.asset_id,
+        asset_id: null,
         display_name: form.display_name,
         storage_type: form.storage_type,
         provider_label: isManaged ? "TEC.IN Managed" : (isS3 ? form.provider_label : STORAGE_TYPES.find(t => t.value === form.storage_type)?.label || ""),
@@ -254,33 +222,6 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
               </SelectContent>
             </Select>
           </div>
-
-          {form.client_id && (
-            <div>
-              <Label>Máquina (Ativo)</Label>
-              <Select value={form.asset_id} onValueChange={v => setForm({ ...form, asset_id: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="external">Máquina externa (fora dos ativos)</SelectItem>
-                  {clientAssets.map(a => <SelectItem key={a.id} value={a.id}>{a.hostname}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-
-          {isExternal && form.client_id && (
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 flex items-center gap-3">
-              <Monitor className="w-5 h-5 text-amber-600 shrink-0" />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm text-amber-900 font-medium">Máquina externa</p>
-                <p className="text-xs text-amber-700">Baixe o instalador e execute na máquina para registrá-la como ativo.</p>
-              </div>
-              <Button size="sm" variant="outline" onClick={handleDownloadInstaller} disabled={downloadingInstaller}>
-                <Download className="w-3.5 h-3.5 mr-1" />
-                {downloadingInstaller ? "Gerando..." : "Baixar Instalador"}
-              </Button>
-            </div>
-          )}
 
           <div>
             <Label>Nome de Identificação</Label>
