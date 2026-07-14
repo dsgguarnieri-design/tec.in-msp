@@ -297,7 +297,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
     '        disk               = $disk',
     '        disks              = $diskInfo',
     '        ram_modules        = $ramModules',
-    '        agent_version      = "3.18.0"',
+    '        agent_version      = "3.19.0"',
     '        collected_at       = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssZ")',
     '        public_ip          = $geoInfo.public_ip',
     '        geo_city           = $geoInfo.city',
