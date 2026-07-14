@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.5.7";
+const AGENT_VERSION = "4.5.8";
 
 Deno.serve(async (req) => {
   try {
@@ -1176,11 +1176,15 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    Unregister-ScheduledTask -TaskName $taskNameActivity -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('    $activityVbsPath = [System.IO.Path]::ChangeExtension($activityScriptPath, ".vbs")');
   L.push('    Create-VbsLauncher -Ps1Path $activityScriptPath -VbsPath $activityVbsPath');
-  L.push('    $actionActivity = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$activityVbsPath`""');
+  L.push('    $actionActivity = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$activityScriptPath`""');
   L.push('    $triggerActivity = New-ScheduledTaskTrigger -AtLogOn');
   L.push('    $settingsActivity = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Days 3650)');
-  L.push('    $principalActivity = New-ScheduledTaskPrincipal -UserId "BUILTIN\\Users" -LogonType Interactive');
+  L.push('    # Usar usuario logado especifico (mais confiavel que BUILTIN\\Users em workstations)');
+  L.push('    $loggedInUser = Get-LoggedInUser');
+  L.push('    $activityUser = if ($loggedInUser) { $loggedInUser } else { "BUILTIN\\Users" }');
+  L.push('    $principalActivity = New-ScheduledTaskPrincipal -UserId $activityUser -LogonType Interactive');
   L.push('    Register-ScheduledTask -TaskName $taskNameActivity -Action $actionActivity -Trigger $triggerActivity -Settings $settingsActivity -Principal $principalActivity -Description "TEC.IN MSP - monitor de atividade" -Force | Out-Null');
+  L.push('    Start-ScheduledTask -TaskName $taskNameActivity -ErrorAction SilentlyContinue');
   L.push('    # --- Copiar VBS launcher para pasta de Startup de todos os usuarios ---');
   L.push('    $startupDir = "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"');
   L.push('    if (-not (Test-Path $startupDir)) { New-Item -ItemType Directory -Path $startupDir -Force | Out-Null }');
@@ -1741,7 +1745,7 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
 
 function buildActivityMonitorBase64(clientId, submitUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.5.7',
+    '# TEC.IN MSP - Monitor de Atividade v4.5.8',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
