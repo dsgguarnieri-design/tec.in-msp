@@ -59,7 +59,9 @@ export default function IntranetDashboard() {
         <div>
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">GESTÃO DA EMPRESA</div>
           <h1 className="text-2xl font-heading font-bold text-foreground">Painel Sentix IA</h1>
-          <PoweredByBadge className="mt-2" />
+          <div className="mt-2 w-full flex justify-center">
+            <PoweredByBadge />
+          </div>
         </div>
       </div>
 
