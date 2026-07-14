@@ -46,7 +46,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
   const batHeader = [
     '@echo off',
     'chcp 65001 >nul',
-    ':: TEC.IN MSP - Agente de Inventario v3.20.0 (Interface Grafica)',
+    ':: TEC.IN MSP - Agente de Inventario v3.21.0 (Interface Grafica)',
     ':: Se o Windows exibir "O Windows protegeu o seu PC":',
     '::   Clique em "Mais informacoes" > "Executar mesmo assim"',
     'set "PS1FILE=%TEMP%\\tecin_agent.ps1"',
@@ -59,7 +59,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
 
   const ps1Lines = [
     '# ============================================================',
-    '# TEC.IN MSP - Agente de Inventario v3.20.0',
+    '# TEC.IN MSP - Agente de Inventario v3.21.0',
     '# Empresa: ' + clientName + ' (' + clientCompany + ')',
     '# Client ID: ' + clientId,
     '# ============================================================',
@@ -297,7 +297,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
     '        disk               = $disk',
     '        disks              = $diskInfo',
     '        ram_modules        = $ramModules',
-    '        agent_version      = "3.20.0"',
+    '        agent_version      = "3.21.0"',
     '        collected_at       = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssZ")',
     '        public_ip          = $geoInfo.public_ip',
     '        geo_city           = $geoInfo.city',
@@ -1272,7 +1272,7 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
     '    try {',
     '        $response = Invoke-RestMethod -Uri "' + checkUrl + '" -Method POST -ContentType "application/json" -Body $checkBody -TimeoutSec 15',
     '        # Auto-update: baixar e aplicar novo script se a versao do servidor for diferente',
-    '        if ($response.latest_agent_version -and $response.latest_agent_version -ne "3.20.0") {',
+    '        if ($response.latest_agent_version -and $response.latest_agent_version -ne "3.21.0") {',
     '            try {',
     '                $updateBody = @{ client_id = "' + clientId + '" } | ConvertTo-Json',
     '                $updateResp = Invoke-RestMethod -Uri "' + updateUrl + '" -Method POST -ContentType "application/json" -Body $updateBody -TimeoutSec 60',
