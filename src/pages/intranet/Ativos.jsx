@@ -12,6 +12,7 @@ import AssetForm from "@/components/tecin/AssetForm";
 import AssetMaintenanceForm from "@/components/tecin/AssetMaintenanceForm";
 import AssetDetailPanel from "@/components/tecin/AssetDetailPanel";
 import AssetReportModal from "@/components/tecin/AssetReportModal";
+import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { exportToCSV } from "@/utils/exportCSV";
 
 const TYPE_ICONS = {
@@ -169,15 +170,19 @@ export default function Ativos() {
 
   if (!canAccess) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-center">
-        <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
-          <Ban className="w-8 h-8 text-destructive" />
-        </div>
-        <h2 className="text-xl font-heading font-bold text-foreground">Acesso Negado</h2>
-        <p className="text-sm text-foreground/50 mt-1 max-w-sm">
-          Você não tem permissão para acessar a gestão de ativos. Esta área é restrita a administradores e gestores.
-        </p>
-      </div>
+      <UnderConstruction
+        title="Acesso Negado"
+        message="Você não tem permissão para acessar a gestão de ativos. Esta área é restrita a administradores e gestores."
+      />
+    );
+  }
+
+  if (isGestor) {
+    return (
+      <UnderConstruction
+        title="Em Construção"
+        message="A gestão de ativos está em desenvolvimento e em breve estará disponível para gestores."
+      />
     );
   }
 

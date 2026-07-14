@@ -8,6 +8,8 @@ import AssetGeoMap from "@/components/tecin/monitoring/AssetGeoMap";
 import TopUsersPanel from "@/components/tecin/monitoring/TopUsersPanel";
 import WebsiteUsagePanel from "@/components/tecin/monitoring/WebsiteUsagePanel";
 import { Loader2, Filter, Search } from "lucide-react";
+import UnderConstruction from "@/components/tecin/UnderConstruction";
+import { useAuth } from "@/lib/AuthContext";
 
 const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000;
 
@@ -35,6 +37,8 @@ function formatTotalTime(seconds) {
 }
 
 export default function MonitoringDashboard() {
+  const { user } = useAuth();
+  const isGestor = user?.role === "gestor";
   const [assets, setAssets] = useState([]);
   const [activities, setActivities] = useState([]);
   const [sessions, setSessions] = useState([]);
@@ -105,6 +109,15 @@ export default function MonitoringDashboard() {
       uniqueUsers,
     };
   }, [assets, filteredActivities, filteredSessions, filteredScreenshots]);
+
+  if (isGestor) {
+    return (
+      <UnderConstruction
+        title="Em Construção"
+        message="O monitoramento está em desenvolvimento e em breve estará disponível para gestores."
+      />
+    );
+  }
 
   if (loading) {
     return (
