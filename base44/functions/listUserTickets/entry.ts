@@ -23,11 +23,35 @@ Deno.serve(async (req) => {
       (t.shared_with || []).some(e => (e || '').toLowerCase().trim() === normalizedEmail)
     );
 
-    const formattedTickets = userTickets.map(t => ({
+    // Filtra apenas chamados em andamento (exclui closed e resolved)
+    const activeTickets = userTickets.filter(t => {
+      const st = (t.status || '').toLowerCase();
+      return st !== 'closed' && st !== 'resolved';
+    });
+
+    const statusLabels = {
+      'open': 'Em Aberto',
+      'in_progress': 'Em Atendimento',
+      'service_completed': 'Atendimento Concluído',
+      'reopened': 'Reaberto',
+      'resolved': 'Resolvido',
+      'closed': 'Fechado'
+    };
+
+    const priorityLabels = {
+      'Baixa': 'Baixa',
+      'Média': 'Média',
+      'Alta': 'Alta',
+      'Crítica': 'Crítica'
+    };
+
+    const formattedTickets = activeTickets.map(t => ({
       ticket_number: t.ticket_number || '',
       subject: t.subject || '',
       status: t.status || '',
+      status_label: statusLabels[(t.status || '').toLowerCase()] || t.status || '',
       priority: t.priority || '',
+      priority_label: priorityLabels[t.priority] || t.priority || '',
       category: t.category || '',
       description: t.description || '',
       created_date: t.created_date || '',
@@ -39,7 +63,8 @@ Deno.serve(async (req) => {
 
     return Response.json({
       success: true,
-      tickets: formattedTickets
+      tickets: formattedTickets,
+      total: formattedTickets.length
     }, { status: 200 });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 200 });
