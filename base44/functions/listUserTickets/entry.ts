@@ -23,8 +23,9 @@ Deno.serve(async (req) => {
       (t.shared_with || []).some(e => (e || '').toLowerCase().trim() === normalizedEmail)
     );
 
-    // Filtra apenas chamados em andamento: open, in_progress, reopened
-    const allowedStatuses = ['open', 'in_progress', 'reopened'];
+    // Lista todos os chamados exceto os ja fechados e avaliados (closed, resolved)
+    // Inclui: open, in_progress, reopened, service_completed (aguardando avaliacao)
+    const allowedStatuses = ['open', 'in_progress', 'reopened', 'service_completed'];
     const activeTickets = userTickets.filter(t =>
       allowedStatuses.includes((t.status || '').toLowerCase())
     );
