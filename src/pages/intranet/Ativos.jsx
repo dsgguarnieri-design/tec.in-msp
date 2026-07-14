@@ -75,7 +75,7 @@ export default function Ativos() {
   const [showReport, setShowReport] = useState(false);
   const [generatingAgent, setGeneratingAgent] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
-  const [sortBy, setSortBy] = useState(null);
+  const [sortBy, setSortBy] = useState("hostname");
   const [sortDir, setSortDir] = useState("asc");
   const [, setTick] = useState(0);
   const pageSize = 15;
