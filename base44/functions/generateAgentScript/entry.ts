@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.2.0";
+const AGENT_VERSION = "4.3.0";
 
 Deno.serve(async (req) => {
   try {
@@ -1676,7 +1676,7 @@ function buildActivityMonitorBase64(clientId, submitUrl) {
     '        $lastApp = $active.process; $lastTitle = $active.title; $lastCategory = $active.category',
     '    }',
     '    $uploadCounter++',
-    '    if ($uploadCounter -ge 10) {',
+    '    if ($uploadCounter -ge 3) {',
     '        $uploadCounter = 0',
     '        if ($lastApp) {',
     '            $dur = ($now - $activityStart).TotalSeconds',

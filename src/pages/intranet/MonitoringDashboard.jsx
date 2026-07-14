@@ -7,7 +7,7 @@ import ScreenshotGallery from "@/components/tecin/monitoring/ScreenshotGallery";
 import AssetGeoMap from "@/components/tecin/monitoring/AssetGeoMap";
 import TopUsersPanel from "@/components/tecin/monitoring/TopUsersPanel";
 import WebsiteUsagePanel from "@/components/tecin/monitoring/WebsiteUsagePanel";
-import { Loader2, Filter, Search } from "lucide-react";
+import { Loader2, Filter, Search, RefreshCw } from "lucide-react";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -44,9 +44,16 @@ export default function MonitoringDashboard() {
   const [sessions, setSessions] = useState([]);
   const [screenshots, setScreenshots] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [assetFilter, setAssetFilter] = useState("");
   const [search, setSearch] = useState("");
   const reloadRef = useRef(0);
+
+  const handleManualRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await loadAll();
+    setRefreshing(false);
+  }, [loadAll]);
 
   const loadAll = useCallback(async () => {
     try {
@@ -134,6 +141,14 @@ export default function MonitoringDashboard() {
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-0.5">// MONITORAMENTO</div>
           <h1 className="text-2xl font-heading font-bold text-foreground">Atividades & Acessos</h1>
         </div>
+        <button
+          onClick={handleManualRefresh}
+          disabled={refreshing}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
+        >
+          <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
+          {refreshing ? "Atualizando..." : "Atualizar Dados"}
+        </button>
       </div>
 
       {/* Asset filter */}
