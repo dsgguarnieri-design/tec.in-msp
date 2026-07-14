@@ -410,8 +410,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('        Start-Sleep -Seconds 3');
   L.push('    }');
   L.push('    return @{ id = $anydeskId; password = $password }');
-  L.push('});');
-  L.push('');
+  L.push('}');
   L.push('');
 
   // ============================================================
