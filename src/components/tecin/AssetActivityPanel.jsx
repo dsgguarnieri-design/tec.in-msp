@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { exportToCSV } from "@/utils/exportCSV";
 import { formatDateTime } from "@/utils/formatDate";
-import { Camera, Clock, BarChart3, Download, Loader2, Monitor, Globe, AppWindow, ChevronDown, ChevronRight, MapPin, Image as ImageIcon } from "lucide-react";
+import { Camera, Clock, BarChart3, Download, Loader2, Monitor, Globe, AppWindow, ChevronDown, ChevronRight, MapPin, Image as ImageIcon, RefreshCw } from "lucide-react";
 
 function formatDuration(seconds) {
   if (!seconds || seconds < 0) seconds = 0;
@@ -34,33 +34,41 @@ export default function AssetActivityPanel({ asset, isAdmin }) {
   const [sessions, setSessions] = useState([]);
   const [screenshots, setScreenshots] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [requestingScreenshot, setRequestingScreenshot] = useState(false);
   const [expanded, setExpanded] = useState(true);
 
-  useEffect(() => {
+  const loadAll = useCallback(async () => {
     if (!asset?.id) return;
-    const loadAll = async () => {
-      try {
-        const [acts, sess, shots] = await Promise.all([
-          base44.entities.AssetActivity.filter({ asset_id: asset.id }, "-started_at", 200),
-          base44.entities.AssetSession.filter({ asset_id: asset.id }, "-login_time", 100),
-          base44.entities.AssetScreenshot.filter({ asset_id: asset.id }, "-captured_at", 50),
-        ]);
-        setActivities(acts);
-        setSessions(sess);
-        setScreenshots(shots);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
+    try {
+      const [acts, sess, shots] = await Promise.all([
+        base44.entities.AssetActivity.filter({ asset_id: asset.id }, "-started_at", 200),
+        base44.entities.AssetSession.filter({ asset_id: asset.id }, "-login_time", 100),
+        base44.entities.AssetScreenshot.filter({ asset_id: asset.id }, "-captured_at", 50),
+      ]);
+      setActivities(acts);
+      setSessions(sess);
+      setScreenshots(shots);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [asset?.id]);
+
+  useEffect(() => {
     loadAll();
     const unsub1 = base44.entities.AssetActivity.subscribe(() => loadAll());
     const unsub2 = base44.entities.AssetSession.subscribe(() => loadAll());
     const unsub3 = base44.entities.AssetScreenshot.subscribe(() => loadAll());
     return () => { unsub1(); unsub2(); unsub3(); };
-  }, [asset?.id]);
+  }, [loadAll]);
+
+  const handleManualRefresh = async () => {
+    setRefreshing(true);
+    await loadAll();
+    setRefreshing(false);
+  };
 
   // Aggregate app usage by app_name
   const appUsage = useMemo(() => {
@@ -165,9 +173,18 @@ export default function AssetActivityPanel({ asset, isAdmin }) {
                 {isAdmin && (
                   <>
                     <button
+                      onClick={handleManualRefresh}
+                      disabled={refreshing}
+                      className="ml-auto inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-border text-foreground/60 hover:border-primary hover:text-primary transition-colors disabled:opacity-50 font-medium"
+                      title="Atualizar dados"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${refreshing ? "animate-spin" : ""}`} />
+                      Atualizar
+                    </button>
+                    <button
                       onClick={handleRequestScreenshot}
                       disabled={requestingScreenshot || asset.screenshot_requested}
-                      className="ml-auto inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-purple-400 text-purple-700 hover:bg-purple-50 transition-colors disabled:opacity-50 font-medium"
+                      className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-purple-400 text-purple-700 hover:bg-purple-50 transition-colors disabled:opacity-50 font-medium"
                       title={asset.screenshot_requested ? "Captura já solicitada, aguardando agente" : "Solicitar captura de tela"}
                     >
                       {requestingScreenshot ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
