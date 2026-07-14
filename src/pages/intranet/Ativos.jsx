@@ -6,7 +6,8 @@ import { formatDateTime } from "@/utils/formatDate";
 import {
   Plus, Loader2, Server, Monitor, Laptop, Network, Wifi, Shield,
   HardDrive, Printer, Box, Search, Download, Ban, Cpu, AlertTriangle,
-  CheckCircle2, Bot, Filter, ChevronLeft, ChevronRight, FileText, Layers, Tag
+  CheckCircle2, Bot, Filter, ChevronLeft, ChevronRight, FileText, Layers, Tag,
+  ArrowUp, ArrowDown, ArrowUpDown
 } from "lucide-react";
 import AssetForm from "@/components/tecin/AssetForm";
 import AssetMaintenanceForm from "@/components/tecin/AssetMaintenanceForm";
@@ -74,8 +75,20 @@ export default function Ativos() {
   const [showReport, setShowReport] = useState(false);
   const [generatingAgent, setGeneratingAgent] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
+  const [sortBy, setSortBy] = useState(null);
+  const [sortDir, setSortDir] = useState("asc");
   const [, setTick] = useState(0);
   const pageSize = 15;
+
+  const handleSort = (column) => {
+    if (sortBy === column) {
+      setSortDir(prev => prev === "asc" ? "desc" : "asc");
+    } else {
+      setSortBy(column);
+      setSortDir("asc");
+    }
+    setCurrentPage(0);
+  };
 
   const loadAll = useCallback(async () => {
     try {
@@ -135,9 +148,26 @@ export default function Ativos() {
     vmCount: assets.filter(a => a.is_virtual_machine || (Array.isArray(a.virtualization_software) && a.virtualization_software.length > 0)).length,
   }), [assets]);
 
-  const totalPages = Math.ceil(filtered.length / pageSize);
+  const sorted = useMemo(() => {
+    if (!sortBy) return filtered;
+    return [...filtered].sort((a, b) => {
+      let valA, valB;
+      if (sortBy === "client_name") {
+        valA = (clientMap[a.client_id]?.name || "").toLowerCase();
+        valB = (clientMap[b.client_id]?.name || "").toLowerCase();
+      } else {
+        valA = (a[sortBy] || "").toString().toLowerCase();
+        valB = (b[sortBy] || "").toString().toLowerCase();
+      }
+      if (valA < valB) return sortDir === "asc" ? -1 : 1;
+      if (valA > valB) return sortDir === "asc" ? 1 : -1;
+      return 0;
+    });
+  }, [filtered, sortBy, sortDir, clientMap]);
+
+  const totalPages = Math.ceil(sorted.length / pageSize);
   const clampedPage = Math.min(currentPage, Math.max(0, totalPages - 1));
-  const pagedAssets = filtered.slice(clampedPage * pageSize, clampedPage * pageSize + pageSize);
+  const pagedAssets = sorted.slice(clampedPage * pageSize, clampedPage * pageSize + pageSize);
 
   const handleGenerateAgent = async (clientId, clientName) => {
     if (!clientId) {
@@ -352,9 +382,15 @@ export default function Ativos() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-secondary/30">
-                  <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5">Tipo</th>
-                  <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5">Hostname</th>
-                  <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden md:table-cell">Empresa</th>
+                  <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("asset_type")}>
+                    <span className="inline-flex items-center">Tipo {sortBy === "asset_type" ? (sortDir === "asc" ? <ArrowUp className="w-3 h-3 ml-0.5 text-primary" /> : <ArrowDown className="w-3 h-3 ml-0.5 text-primary" />) : <ArrowUpDown className="w-3 h-3 ml-0.5 opacity-40" />}</span>
+                  </th>
+                  <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("hostname")}>
+                    <span className="inline-flex items-center">Hostname {sortBy === "hostname" ? (sortDir === "asc" ? <ArrowUp className="w-3 h-3 ml-0.5 text-primary" /> : <ArrowDown className="w-3 h-3 ml-0.5 text-primary" />) : <ArrowUpDown className="w-3 h-3 ml-0.5 opacity-40" />}</span>
+                  </th>
+                  <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden md:table-cell cursor-pointer hover:text-foreground select-none" onClick={() => handleSort("client_name")}>
+                    <span className="inline-flex items-center">Empresa {sortBy === "client_name" ? (sortDir === "asc" ? <ArrowUp className="w-3 h-3 ml-0.5 text-primary" /> : <ArrowDown className="w-3 h-3 ml-0.5 text-primary" />) : <ArrowUpDown className="w-3 h-3 ml-0.5 opacity-40" />}</span>
+                  </th>
                   <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden lg:table-cell">Sistema</th>
                   <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden lg:table-cell">IP Local</th>
                   <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden md:table-cell">Agente</th>
