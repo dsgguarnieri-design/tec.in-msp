@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import PoweredByBadge from "@/components/tecin/PoweredByBadge";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/a8a429621_generated_image.png";
 
@@ -17,6 +18,7 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
           </Link>
           <h1 className="text-3xl font-bold tracking-tight text-foreground">{title}</h1>
           {subtitle && <p className="text-muted-foreground mt-2">{subtitle}</p>}
+          <PoweredByBadge className="mt-4" />
         </div>
         <div className="bg-card rounded-2xl shadow-sm border border-border p-8">
           {children}
