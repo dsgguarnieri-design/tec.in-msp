@@ -7,6 +7,50 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
+    const contentType = req.headers.get('content-type') || '';
+
+    // Multipart: upload de screenshot (arquivo JPEG)
+    if (contentType.includes('multipart/form-data')) {
+      const formData = await req.formData();
+      const hostname = formData.get('hostname') || '';
+      const client_id = formData.get('client_id') || '';
+      const username = formData.get('username') || '';
+      const file = formData.get('file');
+
+      if (!hostname || !client_id || !file) {
+        return Response.json({ success: false, error: 'hostname, client_id e file sao obrigatorios' }, { status: 200 });
+      }
+
+      const existing = await base44.asServiceRole.entities.Asset.filter({ client_id, hostname });
+      if (!existing || existing.length === 0) {
+        return Response.json({ success: false, error: 'Ativo nao encontrado' }, { status: 200 });
+      }
+      const asset = existing[0];
+      const now = new Date().toISOString();
+
+      const uploadFile = file instanceof File ? file : new File([file], 'screenshot.jpg', { type: 'image/jpeg' });
+      const { file_url } = await base44.asServiceRole.integrations.Core.UploadFile({ file: uploadFile });
+
+      await base44.asServiceRole.entities.AssetScreenshot.create({
+        asset_id: asset.id,
+        hostname,
+        file_url,
+        requested_by: asset.screenshot_requested_by || '',
+        requested_at: asset.screenshot_requested_at || now,
+        captured_at: now,
+        username: username || asset.logged_in_user || '',
+      });
+
+      await base44.asServiceRole.entities.Asset.bulkUpdate([{
+        id: asset.id,
+        last_seen_at: now,
+        status: 'online',
+        screenshot_requested: false,
+      }]);
+
+      return Response.json({ success: true });
+    }
+
     const body = await req.json();
     const { hostname, client_id, activities, session, screenshot, username } = body;
 

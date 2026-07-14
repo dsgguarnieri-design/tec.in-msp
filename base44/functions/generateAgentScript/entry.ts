@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.5.8";
+const AGENT_VERSION = "4.5.9";
 
 Deno.serve(async (req) => {
   try {
@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     };
 
     const chatMonitorB64 = buildChatMonitorBase64(client_id, urls.chatPoll, urls.chatReply, urls.chatConfirm);
-    const activityMonitorB64 = buildActivityMonitorBase64(client_id, urls.activity);
+    const activityMonitorB64 = buildActivityMonitorBase64(client_id, urls.activity, urls.check);
     const script = buildBatInstaller(client_id, clientName, clientCompany, AGENT_VERSION, urls, chatMonitorB64, activityMonitorB64);
 
     return Response.json({ success: true, script });
@@ -1743,9 +1743,9 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
   return btoa(binary);
 }
 
-function buildActivityMonitorBase64(clientId, submitUrl) {
+function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.5.8',
+    '# TEC.IN MSP - Monitor de Atividade v4.5.9',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
@@ -1753,6 +1753,7 @@ function buildActivityMonitorBase64(clientId, submitUrl) {
     `Add-Type -AssemblyName System.Drawing`,
     '',
     `$submitUrl = "${submitUrl}"`,
+    `$checkUrl = "${checkUrl}"`,
     '$hostname = $env:COMPUTERNAME',
     `$clientId = "${clientId}"`,
     '',
@@ -1808,22 +1809,40 @@ function buildActivityMonitorBase64(clientId, submitUrl) {
     '',
     'function Capture-Screenshot {',
     '    try {',
-    '        Add-Type -AssemblyName System.Drawing',
     '        $screenW = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width',
     '        $screenH = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height',
     '        $bmp = New-Object System.Drawing.Bitmap($screenW, $screenH)',
     '        $graphics = [System.Drawing.Graphics]::FromImage($bmp)',
     '        $graphics.CopyFromScreen(0, 0, 0, 0, $bmp.Size)',
-    '        $ms = New-Object System.IO.MemoryStream',
-    '        $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)',
-    '        $b64 = [System.Convert]::ToBase64String($ms.ToArray())',
-    '        $graphics.Dispose(); $bmp.Dispose(); $ms.Dispose()',
-    '        return $b64',
+    '        $tempFile = Join-Path $env:TEMP ("tecin_ss_" + [Guid]::NewGuid().ToString("N").Substring(0,8) + ".jpg")',
+    '        $jpgEncoder = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq "image/jpeg" } | Select-Object -First 1',
+    '        $encParams = New-Object System.Drawing.Imaging.EncoderParameters(1)',
+    '        $encParams.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, 70L)',
+    '        $bmp.Save($tempFile, $jpgEncoder, $encParams)',
+    '        $graphics.Dispose(); $bmp.Dispose()',
+    '        return $tempFile',
     '    } catch { return $null }',
     '}',
     '',
     'while ($true) {',
     '    $now = Get-Date',
+    '    # Verificar screenshot solicitado (a cada iteracao = 10s)',
+    '    try {',
+    '        $checkBody = @{ hostname = $hostname; client_id = $clientId } | ConvertTo-Json',
+    '        $checkResp = Invoke-RestMethod -Uri $checkUrl -Method POST -ContentType "application/json" -Body $checkBody -TimeoutSec 10',
+    '        if ($checkResp.screenshot_requested) {',
+    '            $ssFile = Capture-Screenshot',
+    '            if ($ssFile -and (Test-Path $ssFile)) {',
+    '                try {',
+    '                    $multipart = @{"hostname"=$hostname; "client_id"=$clientId; "username"=$username}',
+    '                    $form = @{ file = Get-Item -Path $ssFile }',
+    '                    Invoke-RestMethod -Uri $submitUrl -Method POST -Form $multipart -TimeoutSec 60 | Out-Null',
+    '                } catch { }',
+    '                Remove-Item -Path $ssFile -Force -ErrorAction SilentlyContinue',
+    '            }',
+    '        }',
+    '    } catch { }',
+    '    # Capturar janela ativa',
     '    $active = Get-ActiveWindow',
     '    if ($active) {',
     '        if ($lastApp -and ($active.process -ne $lastApp -or $active.title -ne $lastTitle)) {',
@@ -1835,6 +1854,7 @@ function buildActivityMonitorBase64(clientId, submitUrl) {
     '        }',
     '        $lastApp = $active.process; $lastTitle = $active.title; $lastCategory = $active.category',
     '    }',
+    '    # Upload de atividades (a cada 3 iteracoes = 30s)',
     '    $uploadCounter++',
     '    if ($uploadCounter -ge 3) {',
     '        $uploadCounter = 0',
@@ -1856,19 +1876,12 @@ function buildActivityMonitorBase64(clientId, submitUrl) {
     '        if ($aggList.Count -gt 0) {',
     '            try {',
     '                $body = @{ hostname = $hostname; client_id = $clientId; username = $username; activities = $aggList } | ConvertTo-Json -Depth 4',
-    '                $response = Invoke-RestMethod -Uri $submitUrl -Method POST -ContentType "application/json" -Body $body -TimeoutSec 30',
+    '                Invoke-RestMethod -Uri $submitUrl -Method POST -ContentType "application/json" -Body $body -TimeoutSec 30 | Out-Null',
     '                $activities = @()',
-    '                if ($response.screenshot_requested) {',
-    '                    $ssB64 = Capture-Screenshot',
-    '                    if ($ssB64) {',
-    '                        $ssBody = @{ hostname = $hostname; client_id = $clientId; username = $username; screenshot = $ssB64 } | ConvertTo-Json -Depth 3',
-    '                        Invoke-RestMethod -Uri $submitUrl -Method POST -ContentType "application/json" -Body $ssBody -TimeoutSec 60 | Out-Null',
-    '                    }',
-    '                }',
     '            } catch { }',
     '        }',
     '    }',
-    '    Start-Sleep -Seconds 30',
+    '    Start-Sleep -Seconds 10',
     '}',
   ];
   const content = lines.join('\r\n');
