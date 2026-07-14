@@ -7,7 +7,6 @@ import { isMobileDevice } from "@/utils/isMobile";
 import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound, Settings, ChevronDown, User as UserIcon, Activity, ShieldCheck } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
-import PoweredByBadge from "@/components/tecin/PoweredByBadge";
 import ChangePasswordModal from "@/components/tecin/ChangePasswordModal";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
 
@@ -54,9 +53,6 @@ export default function IntranetLayout() {
             <Link to="/" className="flex items-center gap-3">
               <img src={LOGO_URL} alt="Sentix IA" className="h-24 sm:h-28 lg:h-32 w-auto transition-all duration-300" />
             </Link>
-            <div className="hidden sm:block border-l border-border pl-3">
-              <div className="font-mono-tech text-xs text-primary tracking-widest font-bold">// SENTIX IA</div>
-            </div>
           </div>
           <nav className="flex items-center gap-1">
             <Link to="/intranet" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
