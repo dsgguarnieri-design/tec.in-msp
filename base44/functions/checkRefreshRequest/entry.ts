@@ -1,7 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "3.14.0";
-// Temporarily disabled to prevent broken v3.13.0 auto-update from interfering with refresh
+const LATEST_AGENT_VERSION = "3.15.0";
 const PUSH_AUTO_UPDATE = false;
 
 Deno.serve(async (req) => {
