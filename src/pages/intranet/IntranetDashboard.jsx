@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { Plus, Search, Pencil, Trash2, ArrowRight, Users, ChevronLeft, ChevronRight } from "lucide-react";
 import ClientForm from "@/components/tecin/ClientForm";
 import ServiceQueuePanel from "@/components/tecin/ServiceQueuePanel";
+import PoweredByBadge from "@/components/tecin/PoweredByBadge";
 
 export default function IntranetDashboard() {
   const { user } = useAuth();
@@ -58,6 +59,7 @@ export default function IntranetDashboard() {
         <div>
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// SENTIX IA · GESTÃO DA EMPRESA</div>
           <h1 className="text-2xl font-heading font-bold text-foreground">Painel Sentix IA</h1>
+          <PoweredByBadge className="mt-2" />
         </div>
       </div>
 
