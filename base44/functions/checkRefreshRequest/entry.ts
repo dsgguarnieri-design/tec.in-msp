@@ -28,13 +28,11 @@ Deno.serve(async (req) => {
     const asset = existing[0];
     const now = new Date().toISOString();
 
-    // Heartbeat: atualiza last_seen_at em toda verificação
-    await base44.asServiceRole.entities.Asset.update(asset.id, {
-      last_seen_at: now,
-      status: 'online',
-    });
-
     if (asset.removal_requested) {
+      await base44.asServiceRole.entities.Asset.update(asset.id, {
+        last_seen_at: now,
+        status: 'online',
+      });
       return Response.json({ refresh: false, removal: true, pending_uninstalls: [], screenshot_requested: false, activity_monitoring_enabled: false, latest_agent_version: versionFlag }, { status: 200 });
     }
 
@@ -43,11 +41,20 @@ Deno.serve(async (req) => {
     const hasScreenshot = asset.screenshot_requested;
     const activityEnabled = asset.activity_monitoring_enabled !== false;
 
+    // Single atomic update: heartbeat + clear flags in one operation
+    const updateFields: Record<string, unknown> = {
+      last_seen_at: now,
+      status: 'online',
+    };
+
     if (pending.length > 0 || hasRefresh) {
-      await base44.asServiceRole.entities.Asset.update(asset.id, {
-        refresh_requested: false,
-        pending_uninstalls: [],
-      });
+      updateFields.refresh_requested = false;
+      updateFields.pending_uninstalls = [];
+    }
+
+    await base44.asServiceRole.entities.Asset.update(asset.id, updateFields);
+
+    if (pending.length > 0 || hasRefresh) {
       return Response.json({
         refresh: hasRefresh,
         removal: false,
