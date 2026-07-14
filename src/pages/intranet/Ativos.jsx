@@ -6,7 +6,7 @@ import { formatDateTime } from "@/utils/formatDate";
 import {
   Plus, Loader2, Server, Monitor, Laptop, Network, Wifi, Shield,
   HardDrive, Printer, Box, Search, Download, Ban, Cpu, AlertTriangle,
-  CheckCircle2, Bot, Filter, ChevronLeft, ChevronRight, FileText, Layers
+  CheckCircle2, Bot, Filter, ChevronLeft, ChevronRight, FileText, Layers, Tag
 } from "lucide-react";
 import AssetForm from "@/components/tecin/AssetForm";
 import AssetMaintenanceForm from "@/components/tecin/AssetMaintenanceForm";
@@ -352,6 +352,7 @@ export default function Ativos() {
                   <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden md:table-cell">Empresa</th>
                   <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden lg:table-cell">Sistema</th>
                   <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden lg:table-cell">IP Local</th>
+                  <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden md:table-cell">Agente</th>
                   <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5">Status</th>
                   <th className="text-left text-xs font-semibold text-foreground/60 uppercase tracking-wider px-4 py-2.5 hidden md:table-cell">Atualizado</th>
                 </tr>
@@ -394,6 +395,15 @@ export default function Ativos() {
                       <td className="px-4 py-3 hidden md:table-cell text-foreground/70">{client?.name || "—"}</td>
                       <td className="px-4 py-3 hidden lg:table-cell text-foreground/70">{asset.operating_system || "—"}</td>
                       <td className="px-4 py-3 hidden lg:table-cell font-mono-tech text-xs text-foreground/70">{asset.ip_local || "—"}</td>
+                      <td className="px-4 py-3 hidden md:table-cell">
+                        {asset.agent_version ? (
+                          <span className="inline-flex items-center gap-1 text-xs font-mono-tech px-1.5 py-0.5 rounded bg-secondary/60 text-foreground/70">
+                            <Tag className="w-3 h-3" />v{asset.agent_version}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-foreground/30">—</span>
+                        )}
+                      </td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center gap-1.5 text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_CONFIG[effStatus]?.className}`}>
                           <span className={`w-1.5 h-1.5 rounded-full ${STATUS_CONFIG[effStatus]?.dot}`} />
