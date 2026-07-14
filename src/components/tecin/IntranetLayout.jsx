@@ -80,12 +80,6 @@ export default function IntranetLayout() {
               </Link>
             )}
             {isAdmin && (
-              <Link to="/intranet/assistente" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
-                <Bot className="w-4 h-4" />
-                <span className="hidden md:inline">Assistente</span>
-              </Link>
-            )}
-            {isAdmin && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
@@ -98,6 +92,11 @@ export default function IntranetLayout() {
                   <DropdownMenuItem asChild>
                     <Link to="/intranet/compartilhar" className="cursor-pointer">
                       <Share2 className="w-4 h-4 mr-2" /> Compartilhar
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild>
+                    <Link to="/intranet/assistente" className="cursor-pointer">
+                      <Bot className="w-4 h-4 mr-2" /> Assistente
                     </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
