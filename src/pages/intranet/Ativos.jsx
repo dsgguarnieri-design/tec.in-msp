@@ -7,7 +7,7 @@ import {
   Plus, Loader2, Server, Monitor, Laptop, Network, Wifi, Shield,
   HardDrive, Printer, Box, Search, Download, Ban, Cpu, AlertTriangle,
   CheckCircle2, Bot, Filter, ChevronLeft, ChevronRight, FileText, Layers, Tag,
-  ArrowUp, ArrowDown, ArrowUpDown
+  ArrowUp, ArrowDown, ArrowUpDown, RefreshCw
 } from "lucide-react";
 import AssetForm from "@/components/tecin/AssetForm";
 import AssetMaintenanceForm from "@/components/tecin/AssetMaintenanceForm";
@@ -75,11 +75,18 @@ export default function Ativos() {
   const [showMaintenance, setShowMaintenance] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [generatingAgent, setGeneratingAgent] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
   const [sortBy, setSortBy] = useState("hostname");
   const [sortDir, setSortDir] = useState("asc");
   const [, setTick] = useState(0);
   const pageSize = 15;
+
+  const handleManualRefresh = async () => {
+    setRefreshing(true);
+    await loadAll();
+    setRefreshing(false);
+  };
 
   const handleSort = (column) => {
     if (sortBy === column) {
@@ -239,6 +246,14 @@ export default function Ativos() {
           <h1 className="text-2xl font-heading font-bold text-foreground">Gestão de Ativos</h1>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            onClick={handleManualRefresh}
+            disabled={refreshing}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
+          >
+            <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
+            {refreshing ? "Atualizando..." : "Atualizar"}
+          </button>
           {canAccess && (
             <button
               onClick={() => setShowReport(true)}
