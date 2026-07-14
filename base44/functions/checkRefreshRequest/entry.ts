@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
     const asset = existing[0];
     const now = new Date().toISOString();
 
-    console.log(`[CHECK_REFRESH] host=${hostname} asset_id=${asset.id} refresh=${asset.refresh_requested} pending=${JSON.stringify(asset.pending_uninstalls)} removal=${asset.removal_requested}`);
+    console.log(`[CHECK_REFRESH] host=${hostname} asset_id=${asset.id} agent_version=${asset.agent_version} push_version=${versionFlag} refresh=${asset.refresh_requested} pending=${JSON.stringify(asset.pending_uninstalls)} removal=${asset.removal_requested}`);
 
     if (asset.removal_requested) {
       await base44.asServiceRole.entities.Asset.bulkUpdate([
