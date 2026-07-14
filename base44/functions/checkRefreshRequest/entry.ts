@@ -31,10 +31,9 @@ Deno.serve(async (req) => {
     console.log(`[CHECK_REFRESH] host=${hostname} asset_id=${asset.id} refresh=${asset.refresh_requested} pending=${JSON.stringify(asset.pending_uninstalls)} removal=${asset.removal_requested}`);
 
     if (asset.removal_requested) {
-      await base44.asServiceRole.entities.Asset.updateMany(
-        { id: asset.id },
-        { $set: { last_seen_at: now, status: 'online' } }
-      );
+      await base44.asServiceRole.entities.Asset.bulkUpdate([
+        { id: asset.id, last_seen_at: now, status: 'online' }
+      ]);
       return Response.json({ refresh: false, removal: true, pending_uninstalls: [], screenshot_requested: false, activity_monitoring_enabled: false, latest_agent_version: versionFlag }, { status: 200 });
     }
 
@@ -43,22 +42,20 @@ Deno.serve(async (req) => {
     const hasScreenshot = asset.screenshot_requested;
     const activityEnabled = asset.activity_monitoring_enabled !== false;
 
-    // Use updateMany with $set to force boolean false to persist (update() may skip falsy values)
-    const setFields: Record<string, unknown> = {
+    // Use bulkUpdate to force boolean false to persist (update/updateMany may skip falsy values from unauth requests)
+    const bulkRecord: Record<string, unknown> = {
+      id: asset.id,
       last_seen_at: now,
       status: 'online',
     };
 
     if (pending.length > 0 || hasRefresh) {
-      setFields.refresh_requested = false;
-      setFields.pending_uninstalls = [];
+      bulkRecord.refresh_requested = false;
+      bulkRecord.pending_uninstalls = [];
     }
 
-    const updateResult = await base44.asServiceRole.entities.Asset.updateMany(
-      { id: asset.id },
-      { $set: setFields }
-    );
-    console.log(`[CHECK_REFRESH] updateMany result=${JSON.stringify(updateResult)} set=${JSON.stringify(setFields)}`);
+    await base44.asServiceRole.entities.Asset.bulkUpdate([bulkRecord]);
+    console.log(`[CHECK_REFRESH] bulkUpdate done: record=${JSON.stringify(bulkRecord)}`);
 
     if (pending.length > 0 || hasRefresh) {
       return Response.json({
