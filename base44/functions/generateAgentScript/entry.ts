@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.0.0";
+const AGENT_VERSION = "4.1.0";
 
 Deno.serve(async (req) => {
   try {
@@ -1081,14 +1081,15 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    $trigger1Inv = New-ScheduledTaskTrigger -AtLogOn');
   L.push('    $trigger2Inv = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes 30) -RepetitionDuration (New-TimeSpan -Days 3650)');
   L.push('    Register-ScheduledTask -TaskName $taskNameInv -Action $actionInv -Trigger @($trigger1Inv, $trigger2Inv) -Settings $settings -Principal $principalInv -Description "TEC.IN MSP - inventario a cada 30 min" -Force | Out-Null');
-  L.push('    # --- Tarefa 2: Heartbeat a cada 30 segundos ---');
+  L.push('    # --- Tarefa 2: Heartbeat (loop persistente 5s, watchdog 5 min) ---');
   L.push('    $taskNameHb = "TECIN_MSP_Check_Refresh"');
   L.push('    Unregister-ScheduledTask -TaskName $taskNameHb -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('    $actionHb = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$SCRIPT_PATH`" -Heartbeat"');
-  L.push('    $triggerHb = New-ScheduledTaskTrigger -Once -At (Get-Date).AddSeconds(30) -RepetitionInterval (New-TimeSpan -Seconds 30) -RepetitionDuration (New-TimeSpan -Days 3650)');
-  L.push('    $settingsHb = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 2)');
+  L.push('    $triggerHb1 = New-ScheduledTaskTrigger -AtStartup');
+  L.push('    $triggerHb2 = New-ScheduledTaskTrigger -Once -At (Get-Date).AddSeconds(10) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 3650)');
+  L.push('    $settingsHb = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Days 3650)');
   L.push('    $principalHb = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest');
-  L.push('    Register-ScheduledTask -TaskName $taskNameHb -Action $actionHb -Trigger $triggerHb -Settings $settingsHb -Principal $principalHb -Description "TEC.IN MSP - heartbeat a cada 30 seg" -Force | Out-Null');
+  L.push('    Register-ScheduledTask -TaskName $taskNameHb -Action $actionHb -Trigger @($triggerHb1, $triggerHb2) -Settings $settingsHb -Principal $principalHb -Description "TEC.IN MSP - heartbeat (loop 5s)" -Force | Out-Null');
   L.push('    Start-ScheduledTask -TaskName $taskNameHb -ErrorAction SilentlyContinue');
   L.push('    if ((Get-ScheduledTask -TaskName $taskNameHb -ErrorAction SilentlyContinue).State -ne "Running") { schtasks /run /tn $taskNameHb 2>$null | Out-Null }');
   L.push('    # --- Tarefa 3: Monitor de chat (popup de mensagens) ---');
@@ -1154,12 +1155,15 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('');
 
   // ============================================================
-  // MODO: -Heartbeat (loop principal a cada 30s)
+  // MODO: -Heartbeat (loop persistente a cada 5s)
   // ============================================================
   L.push('# ============================================================');
-  L.push('# MODO: -Heartbeat (loop principal a cada 30s)');
+  L.push('# MODO: -Heartbeat (loop persistente a cada 5s)');
   L.push('# ============================================================');
   L.push('if ($Heartbeat) {');
+  L.push('    $hbMutex = New-Object System.Threading.Mutex($false, "TECIN_MSP_Heartbeat_Mutex")');
+  L.push('    if (-not $hbMutex.WaitOne(0, $false)) { exit }');
+  L.push('    while ($true) {');
   L.push('    $checkBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
   L.push('    try {');
   L.push(`        $response = Invoke-RestMethod -Uri $URL_CHECK -Method POST -ContentType "application/json" -Body $checkBody -TimeoutSec 15`);
@@ -1283,7 +1287,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('            }');
   L.push('        }');
   L.push('    } catch { }');
-  L.push('    exit');
+  L.push('        Start-Sleep -Seconds 5');
+  L.push('    }');
   L.push('}');
   L.push('');
 

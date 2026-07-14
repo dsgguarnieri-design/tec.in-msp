@@ -58,7 +58,7 @@ export default function AssetTaskManager({ asset, isAdmin }) {
         status: "pending",
         requested_by: user?.email || "",
       });
-      toast({ title: "Tarefa enviada", description: "O agente executará em até 10 minutos." });
+      toast({ title: "Tarefa enviada", description: "O agente executará em até 10 segundos." });
       loadTasks();
     } catch (err) {
       toast({ title: "Erro", description: err.message, variant: "destructive" });
