@@ -153,7 +153,7 @@ export default function AssetActivityPanel({ asset, isAdmin }) {
           ) : (
             <>
               {/* Tabs */}
-              <div className="flex items-center gap-1 border-b border-border">
+              <div className="flex items-center gap-1 border-b border-border overflow-x-auto">
                 {[
                   { key: "activity", label: "Uso de Apps", icon: AppWindow },
                   { key: "sessions", label: "Sessões", icon: Clock },
@@ -164,7 +164,7 @@ export default function AssetActivityPanel({ asset, isAdmin }) {
                     <button
                       key={t.key}
                       onClick={() => setTab(t.key)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition-colors ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
                         tab === t.key
                           ? "border-primary text-primary"
                           : "border-transparent text-foreground/50 hover:text-foreground/70"
@@ -175,38 +175,39 @@ export default function AssetActivityPanel({ asset, isAdmin }) {
                     </button>
                   );
                 })}
-                {/* Actions */}
-                {isAdmin && (
-                  <>
-                    <button
-                      onClick={handleManualRefresh}
-                      disabled={refreshing}
-                      className="ml-auto inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-border text-foreground/60 hover:border-primary hover:text-primary transition-colors disabled:opacity-50 font-medium"
-                      title="Atualizar dados"
-                    >
-                      <RefreshCw className={`w-3 h-3 ${refreshing ? "animate-spin" : ""}`} />
-                      Atualizar
-                    </button>
-                    <button
-                      onClick={handleRequestScreenshot}
-                      disabled={requestingScreenshot || asset.screenshot_requested}
-                      className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-purple-400 text-purple-700 hover:bg-purple-50 transition-colors disabled:opacity-50 font-medium"
-                      title={asset.screenshot_requested ? "Captura já solicitada, aguardando agente" : "Solicitar captura de tela"}
-                    >
-                      {requestingScreenshot ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
-                      {asset.screenshot_requested ? "Aguardando..." : "Capturar Tela"}
-                    </button>
-                    <button
-                      onClick={handleExportCSV}
-                      disabled={activities.length === 0}
-                      className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-border text-foreground/60 hover:border-primary hover:text-primary transition-colors disabled:opacity-50 font-medium"
-                    >
-                      <Download className="w-3 h-3" />
-                      CSV
-                    </button>
-                  </>
-                )}
               </div>
+
+              {/* Actions */}
+              {isAdmin && (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    onClick={handleManualRefresh}
+                    disabled={refreshing}
+                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-border text-foreground/60 hover:border-primary hover:text-primary transition-colors disabled:opacity-50 font-medium"
+                    title="Atualizar dados"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${refreshing ? "animate-spin" : ""}`} />
+                    Atualizar
+                  </button>
+                  <button
+                    onClick={handleRequestScreenshot}
+                    disabled={requestingScreenshot || asset.screenshot_requested}
+                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-purple-400 text-purple-700 hover:bg-purple-50 transition-colors disabled:opacity-50 font-medium"
+                    title={asset.screenshot_requested ? "Captura já solicitada, aguardando agente" : "Solicitar captura de tela"}
+                  >
+                    {requestingScreenshot ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
+                    {asset.screenshot_requested ? "Aguardando..." : "Capturar Tela"}
+                  </button>
+                  <button
+                    onClick={handleExportCSV}
+                    disabled={activities.length === 0}
+                    className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-border text-foreground/60 hover:border-primary hover:text-primary transition-colors disabled:opacity-50 font-medium"
+                  >
+                    <Download className="w-3 h-3" />
+                    CSV
+                  </button>
+                </div>
+              )}
 
               {/* Geolocation bar */}
               {asset.public_ip && (
