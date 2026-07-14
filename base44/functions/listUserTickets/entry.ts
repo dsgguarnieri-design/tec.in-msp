@@ -23,11 +23,11 @@ Deno.serve(async (req) => {
       (t.shared_with || []).some(e => (e || '').toLowerCase().trim() === normalizedEmail)
     );
 
-    // Filtra apenas chamados em andamento (exclui closed e resolved)
-    const activeTickets = userTickets.filter(t => {
-      const st = (t.status || '').toLowerCase();
-      return st !== 'closed' && st !== 'resolved';
-    });
+    // Filtra apenas chamados em andamento: open, in_progress, reopened
+    const allowedStatuses = ['open', 'in_progress', 'reopened'];
+    const activeTickets = userTickets.filter(t =>
+      allowedStatuses.includes((t.status || '').toLowerCase())
+    );
 
     const statusLabels = {
       'open': 'Em Aberto',
