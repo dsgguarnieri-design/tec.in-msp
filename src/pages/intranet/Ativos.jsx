@@ -246,14 +246,6 @@ export default function Ativos() {
           <h1 className="text-2xl font-heading font-bold text-foreground">Gestão de Ativos</h1>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={handleManualRefresh}
-            disabled={refreshing}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
-          >
-            <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
-            {refreshing ? "Atualizando..." : "Atualizar"}
-          </button>
           {canAccess && (
             <button
               onClick={() => setShowReport(true)}
