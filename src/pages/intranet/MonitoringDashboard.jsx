@@ -49,12 +49,6 @@ export default function MonitoringDashboard() {
   const [search, setSearch] = useState("");
   const reloadRef = useRef(0);
 
-  const handleManualRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await loadAll();
-    setRefreshing(false);
-  }, [loadAll]);
-
   const loadAll = useCallback(async () => {
     try {
       const [assetList, actList, sessList, ssList] = await Promise.all([
@@ -87,6 +81,12 @@ export default function MonitoringDashboard() {
       base44.entities.AssetScreenshot.subscribe(debouncedReload),
     ];
     return () => { unsubs.forEach(u => u && u()); clearTimeout(reloadRef.current); };
+  }, [loadAll]);
+
+  const handleManualRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await loadAll();
+    setRefreshing(false);
   }, [loadAll]);
 
   const filteredActivities = useMemo(() => {
