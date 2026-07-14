@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.5.6";
+const AGENT_VERSION = "4.5.7";
 
 Deno.serve(async (req) => {
   try {
@@ -1177,7 +1177,6 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    $settingsActivity = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Days 3650)');
   L.push('    $principalActivity = New-ScheduledTaskPrincipal -UserId "BUILTIN\\Users" -LogonType Interactive');
   L.push('    Register-ScheduledTask -TaskName $taskNameActivity -Action $actionActivity -Trigger $triggerActivity -Settings $settingsActivity -Principal $principalActivity -Description "TEC.IN MSP - monitor de atividade" -Force | Out-Null');
-  L.push('    Start-ScheduledTask -TaskName $taskNameActivity -ErrorAction SilentlyContinue');
   L.push('    # --- Copiar VBS launcher para pasta de Startup de todos os usuarios ---');
   L.push('    $startupDir = "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"');
   L.push('    if (-not (Test-Path $startupDir)) { New-Item -ItemType Directory -Path $startupDir -Force | Out-Null }');
@@ -1738,7 +1737,7 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
 
 function buildActivityMonitorBase64(clientId, submitUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.5.6',
+    '# TEC.IN MSP - Monitor de Atividade v4.5.7',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
@@ -1749,8 +1748,9 @@ function buildActivityMonitorBase64(clientId, submitUrl) {
     '$hostname = $env:COMPUTERNAME',
     `$clientId = "${clientId}"`,
     '',
-    '# NAO sair se rodando como SYSTEM - o schtasks /run pode iniciar na sessao 0',
-    '# Apenas nao coletara dados ate estar na sessao do usuario',
+    '# Sair se rodando como SYSTEM (session 0) - libera o mutex para a instancia do usuario',
+    '$currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()',
+    'if ($currentIdentity.User.Value -eq "S-1-5-18") { exit }',
     '$mutex = New-Object System.Threading.Mutex($false, "TECIN_MSP_ActivityMonitor_Mutex")',
     'if (-not $mutex.WaitOne(0, $false)) { exit }',
     '',
