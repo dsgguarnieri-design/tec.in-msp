@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
     }
 
     const shouldRefreshForUpdate = asset.agent_version !== LATEST_AGENT_VERSION;
-    return Response.json({ refresh: shouldRefreshForUpdate, removal: false, pending_uninstalls: [], screenshot_requested: hasScreenshot, activity_monitoring_enabled: activityEnabled, latest_agent_version: null }, { status: 200 });
+    return Response.json({ refresh: shouldRefreshForUpdate, removal: false, pending_uninstalls: [], screenshot_requested: hasScreenshot, activity_monitoring_enabled: activityEnabled, latest_agent_version: versionFlag }, { status: 200 });
   } catch (error) {
     return Response.json({ ...emptyResp, error: error.message }, { status: 200 });
   }
