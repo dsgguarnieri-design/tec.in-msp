@@ -5,19 +5,19 @@ import { toast } from "@/components/ui/use-toast";
 export default function RemoteAccessButton({ asset, compact = false }) {
   const [copied, setCopied] = useState(false);
 
-  if (!asset?.rustdesk_id) return null;
+  if (!asset?.anydesk_id) return null;
 
   const handleConnect = () => {
-    if (asset.rustdesk_password) {
-      navigator.clipboard.writeText(asset.rustdesk_password);
-      toast({ title: "Senha copiada!", description: "Cole (Ctrl+V) quando o RustDesk pedir a senha." });
+    if (asset.anydesk_password) {
+      navigator.clipboard.writeText(asset.anydesk_password);
+      toast({ title: "Senha copiada!", description: "Cole (Ctrl+V) quando o AnyDesk pedir a senha." });
     }
-    window.location.href = `rustdesk:${asset.rustdesk_id}`;
+    window.location.href = `anydesk:${asset.anydesk_id}`;
   };
 
   const handleCopyPassword = (e) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(asset.rustdesk_password || "");
+    navigator.clipboard.writeText(asset.anydesk_password || "");
     setCopied(true);
     toast({ title: "Senha copiada" });
     setTimeout(() => setCopied(false), 2000);
@@ -40,7 +40,7 @@ export default function RemoteAccessButton({ asset, compact = false }) {
       <div className="flex items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-1.5 text-xs font-heading font-bold text-purple-700 uppercase tracking-wider">
           <Monitor className="w-3.5 h-3.5" />
-          Acesso Remoto (RustDesk)
+          Acesso Remoto (AnyDesk)
         </div>
         <button
           onClick={handleConnect}
@@ -52,11 +52,11 @@ export default function RemoteAccessButton({ asset, compact = false }) {
       </div>
       <div className="flex items-center gap-2 text-xs flex-wrap">
         <span className="text-foreground/50">ID:</span>
-        <span className="font-mono-tech text-foreground/80">{asset.rustdesk_id}</span>
-        {asset.rustdesk_password && (
+        <span className="font-mono-tech text-foreground/80">{asset.anydesk_id}</span>
+        {asset.anydesk_password && (
           <>
             <span className="text-foreground/50 ml-2">Senha:</span>
-            <span className="font-mono-tech text-foreground/80">{asset.rustdesk_password}</span>
+            <span className="font-mono-tech text-foreground/80">{asset.anydesk_password}</span>
             <button
               onClick={handleCopyPassword}
               className="p-0.5 rounded hover:bg-purple-100 text-purple-600 transition-colors"

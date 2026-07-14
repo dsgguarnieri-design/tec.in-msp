@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "4.1.0";
+const LATEST_AGENT_VERSION = "4.2.0";
 
 Deno.serve(async (req) => {
   try {
@@ -14,7 +14,7 @@ Deno.serve(async (req) => {
       client_id, hostname, asset_type, operating_system, ip_local,
       manufacturer, model, serial_number, cpu, ram, disk, agent_version, collected_at,
       network_adapters, installed_programs, disks, ram_modules, logged_in_user,
-      rustdesk_id, rustdesk_password,
+      anydesk_id, anydesk_password,
       public_ip, geo_city, geo_region, geo_country, geo_lat, geo_lng,
       is_virtual_machine, vm_hypervisor, virtualization_software,
     } = await req.json();
@@ -61,8 +61,8 @@ Deno.serve(async (req) => {
       disks: Array.isArray(disks) ? disks : [],
       ram_modules: Array.isArray(ram_modules) ? ram_modules : [],
       logged_in_user: logged_in_user || '',
-      rustdesk_id: rustdesk_id || '',
-      rustdesk_password: rustdesk_password || '',
+      anydesk_id: anydesk_id || '',
+      anydesk_password: anydesk_password || '',
       public_ip: public_ip || '',
       geo_city: geo_city || '',
       geo_region: geo_region || '',
@@ -83,11 +83,11 @@ Deno.serve(async (req) => {
       if (existingAsset.linked_user_email) {
         updateData.linked_user_email = existingAsset.linked_user_email;
       }
-      if (!rustdesk_id && existingAsset.rustdesk_id) {
-        updateData.rustdesk_id = existingAsset.rustdesk_id;
+      if (!anydesk_id && existingAsset.anydesk_id) {
+        updateData.anydesk_id = existingAsset.anydesk_id;
       }
-      if (!rustdesk_password && existingAsset.rustdesk_password) {
-        updateData.rustdesk_password = existingAsset.rustdesk_password;
+      if (!anydesk_password && existingAsset.anydesk_password) {
+        updateData.anydesk_password = existingAsset.anydesk_password;
       }
       updateData.refresh_requested = false;
       asset = await base44.asServiceRole.entities.Asset.update(existingAsset.id, updateData);

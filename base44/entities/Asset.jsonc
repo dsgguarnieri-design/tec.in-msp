@@ -249,13 +249,13 @@
         }
       }
     },
-    "rustdesk_id": {
+    "anydesk_id": {
       "type": "string",
-      "description": "ID do RustDesk para acesso remoto (coletado pelo agente)"
+      "description": "ID do AnyDesk para acesso remoto (coletado pelo agente)"
     },
-    "rustdesk_password": {
+    "anydesk_password": {
       "type": "string",
-      "description": "Senha permanente do RustDesk para acesso remoto nao assistido"
+      "description": "Senha permanente do AnyDesk para acesso remoto nao assistido"
     },
     "public_ip": {
       "type": "string",
