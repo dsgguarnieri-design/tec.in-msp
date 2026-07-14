@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.6.0";
+const AGENT_VERSION = "4.6.1";
 
 Deno.serve(async (req) => {
   try {
@@ -1125,6 +1125,12 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('# ============================================================');
   L.push('function Register-AllTasks {');
   L.push('    if (-not (Test-Path $INSTALL_DIR)) { New-Item -ItemType Directory -Path $INSTALL_DIR -Force | Out-Null }');
+  L.push('    # Matar processos antigos dos monitores para que os novos scripts entrem em vigor');
+  L.push('    try {');
+  L.push('        $oldProcs = Get-CimInstance Win32_Process -Filter "Name=\'powershell.exe\' OR Name=\'wscript.exe\'" | Where-Object { $_.CommandLine -match "activity-monitor|chat-monitor|TECIN-MSP" }');
+  L.push('        foreach ($p in $oldProcs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }');
+  L.push('    } catch { }');
+  L.push('    Start-Sleep -Seconds 2');
   L.push('    # Copiar script atual para o diretorio de instalacao');
   L.push('    if ($PSCommandPath -and (Test-Path $PSCommandPath)) {');
   L.push('        Copy-Item -Path $PSCommandPath -Destination $SCRIPT_PATH -Force -ErrorAction SilentlyContinue');
@@ -1249,6 +1255,18 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push(`        if ($response.latest_agent_version -and $response.latest_agent_version -ne $AGENT_VERSION) {`);
   L.push('            Do-AutoUpdate | Out-Null');
   L.push('            exit');
+  L.push('        }');
+  L.push('        # Se screenshot solicitado, garantir que o monitor de atividade (com script atualizado) esteja rodando');
+  L.push('        if ($response.screenshot_requested -and ($hbCounter % 6 -eq 0)) {');
+  L.push('            try {');
+  L.push('                # Matar instancia antiga do monitor de atividade para liberar o mutex');
+  L.push('                $oldActProcs = Get-CimInstance Win32_Process -Filter "Name=\'powershell.exe\' OR Name=\'wscript.exe\'" | Where-Object { $_.CommandLine -match "activity-monitor" }');
+  L.push('                foreach ($p in $oldActProcs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }');
+  L.push('                Start-Sleep -Seconds 1');
+  L.push('                $activityScriptPath = Join-Path $INSTALL_DIR "activity-monitor.ps1"');
+  L.push('                if (Test-Path $activityScriptPath) { Start-ProcessInUserSession -Ps1Path $activityScriptPath | Out-Null }');
+  L.push('                Start-Process -FilePath "schtasks.exe" -ArgumentList "/run /tn `"TECIN_MSP_Activity_Monitor`"" -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null');
+  L.push('            } catch { }');
   L.push('        }');
   L.push('        # Remocao');
   L.push('        if ($response.removal -eq $true) {');
@@ -1745,7 +1763,7 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.6.0',
+    '# TEC.IN MSP - Monitor de Atividade v4.6.1',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
