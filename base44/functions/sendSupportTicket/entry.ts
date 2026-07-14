@@ -82,6 +82,56 @@ Deno.serve(async (req) => {
       }
     }
 
+    // STEP 4: Re-upload attachments to permanent storage (WhatsApp media URLs expire)
+    const processedAttachments = [];
+    if (Array.isArray(attachments) && attachments.length > 0) {
+      for (const att of attachments) {
+        try {
+          const fileUrl = att.file_url || att.url || att;
+          const fileName = att.file_name || att.name || `anexo_${processedAttachments.length + 1}`;
+          const fileType = att.file_type || att.type || att.mime_type || '';
+
+          if (!fileUrl || typeof fileUrl !== 'string') {
+            continue;
+          }
+
+          // Download the file from the temporary URL
+          const fileResponse = await fetch(fileUrl, { method: 'GET' });
+          if (!fileResponse.ok) {
+            console.error(`[ATTACHMENT] Failed to download: ${fileUrl} — ${fileResponse.status}`);
+            continue;
+          }
+
+          const blob = await fileResponse.blob();
+          // Determine content type and extension
+          const contentType = fileType || blob.type || 'application/octet-stream';
+          // Ensure file has an extension
+          let finalName = fileName;
+          const hasExt = /\.[a-zA-Z0-9]{2,5}$/.test(finalName);
+          if (!hasExt) {
+            const ext = contentType.split('/')[1] || 'bin';
+            finalName = `${finalName}.${ext}`;
+          }
+
+          // Create a File object for UploadFile integration
+          const fileObj = new File([blob], finalName, { type: contentType });
+
+          // Upload to permanent storage
+          const uploadResult = await base44.asServiceRole.integrations.Core.UploadFile({ file: fileObj });
+
+          if (uploadResult && uploadResult.file_url) {
+            processedAttachments.push({
+              file_url: uploadResult.file_url,
+              file_name: finalName,
+              file_type: contentType,
+            });
+          }
+        } catch (attErr) {
+          console.error(`[ATTACHMENT] Error processing attachment: ${attErr.message}`);
+        }
+      }
+    }
+
     // Generate unique ticket number: #YYYY-XXXXXX (last 6 chars of uuid)
     const year = new Date().toLocaleDateString("en-US", { timeZone: "America/Sao_Paulo", year: "numeric" });
     const seq = crypto.randomUUID().replace(/-/g, '').slice(-6).toUpperCase();
@@ -99,7 +149,7 @@ Deno.serve(async (req) => {
       opened_by_name: userName || registeredUser?.full_name || registeredUser?.email || userEmail,
       opened_by_email: userEmail,
       opened_by_phone: userPhone || registeredUser?.phone || '',
-      attachments: attachments || [],
+      attachments: processedAttachments,
       shared_with: sharedWith || sharedWithList,
       asset_id: assetId || '',
     });
@@ -155,6 +205,10 @@ Deno.serve(async (req) => {
     }
 
     // Send notification email
+    const attachmentInfo = processedAttachments.length > 0
+      ? `\nANEXOS (${processedAttachments.length}):\n${processedAttachments.map(a => `- ${a.file_name} (${a.file_type})`).join('\n')}\n`
+      : '';
+
     const body = `Novo chamado de suporte aberto pelo painel do cliente:
 
 TICKET: ${ticketNumber}
@@ -174,7 +228,7 @@ ASSUNTO: ${subject}
 
 DESCRIÇÃO:
 ${description}
-
+${attachmentInfo}
 ---
 Acesse o painel do cliente para responder este chamado.
 `;
@@ -234,7 +288,7 @@ Acompanhe pelo painel do cliente ou pelo aplicativo mobile da TEC.IN MSP.
       // Client email failure should not block ticket creation
     }
 
-    return Response.json({ success: true, ticket_id: ticket.id, ticket_number: ticketNumber });
+    return Response.json({ success: true, ticket_id: ticket.id, ticket_number: ticketNumber, attachments_count: processedAttachments.length });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 200 });
   }
