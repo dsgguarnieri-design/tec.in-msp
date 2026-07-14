@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "3.23.0";
+const LATEST_AGENT_VERSION = "4.0.0";
 const PUSH_AUTO_UPDATE = true;
 
 Deno.serve(async (req) => {
@@ -67,8 +67,7 @@ Deno.serve(async (req) => {
       }, { status: 200 });
     }
 
-    const shouldRefreshForUpdate = asset.agent_version !== LATEST_AGENT_VERSION;
-    return Response.json({ refresh: shouldRefreshForUpdate, removal: false, pending_uninstalls: [], screenshot_requested: hasScreenshot, activity_monitoring_enabled: activityEnabled, latest_agent_version: versionFlag }, { status: 200 });
+    return Response.json({ refresh: false, removal: false, pending_uninstalls: [], screenshot_requested: hasScreenshot, activity_monitoring_enabled: activityEnabled, latest_agent_version: versionFlag }, { status: 200 });
   } catch (error) {
     return Response.json({ ...emptyResp, error: error.message }, { status: 200 });
   }

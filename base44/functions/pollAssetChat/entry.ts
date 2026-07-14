@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "3.22.0";
+const LATEST_AGENT_VERSION = "4.0.0";
 
 Deno.serve(async (req) => {
   try {
@@ -35,8 +35,6 @@ Deno.serve(async (req) => {
     // Isso garante que o refresh_requested seja limpo mesmo se a tarefa Check_Refresh nao estiver rodando
     const hasRefresh = asset.refresh_requested === true;
     const hasPendingUninstalls = Array.isArray(asset.pending_uninstalls) && asset.pending_uninstalls.length > 0;
-    const versionMismatch = asset.agent_version !== LATEST_AGENT_VERSION;
-
     // Sempre atualizar heartbeat (mesmo sem mensagens) para manter o ativo online
     // Usar bulkUpdate para garantir que refresh_requested=false seja persistido
     const bulkRecord = {
@@ -59,7 +57,7 @@ Deno.serve(async (req) => {
         content: m.content,
         author_name: m.author_name || 'TEC.IN MSP',
       })),
-      refresh: hasRefresh || versionMismatch,
+      refresh: hasRefresh,
       pending_uninstalls: hasPendingUninstalls ? asset.pending_uninstalls.map((p) => p.name || p) : [],
     }, { status: 200 });
   } catch (error) {

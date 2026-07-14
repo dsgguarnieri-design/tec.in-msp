@@ -1,5 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
+const AGENT_VERSION = "4.0.0";
+
 Deno.serve(async (req) => {
   try {
     if (req.method !== 'POST') {
@@ -17,24 +19,27 @@ Deno.serve(async (req) => {
     if (!client) {
       return Response.json({ success: false, error: 'Cliente não encontrado' }, { status: 200 });
     }
+
     const clientName = client.name || 'Cliente';
     const clientCompany = client.company || clientName;
 
-    const apiUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/registerAssetFromAgent';
-    const checkUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/checkRefreshRequest';
-    const confirmUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/confirmAgentRemoval';
-    const chatPollUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/pollAssetChat';
-    const chatReplyUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/replyAssetChat';
-    const chatConfirmUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/confirmChatDelivery';
-    const submitActivityUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/submitAssetActivity';
-    const taskPollUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/pollAssetTasks';
-    const taskSubmitUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/submitTaskResult';
-    const updateUrl = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions/generateAgentScript';
+    const API_BASE = 'https://base44.app/api/apps/6a4bce411a4d574894ff6f46/functions';
+    const urls = {
+      register: `${API_BASE}/registerAssetFromAgent`,
+      check: `${API_BASE}/checkRefreshRequest`,
+      confirmRemoval: `${API_BASE}/confirmAgentRemoval`,
+      chatPoll: `${API_BASE}/pollAssetChat`,
+      chatReply: `${API_BASE}/replyAssetChat`,
+      chatConfirm: `${API_BASE}/confirmChatDelivery`,
+      activity: `${API_BASE}/submitAssetActivity`,
+      taskPoll: `${API_BASE}/pollAssetTasks`,
+      taskSubmit: `${API_BASE}/submitTaskResult`,
+      update: `${API_BASE}/generateAgentScript`,
+    };
 
-    const rustdeskServer = "";
-    const chatMonitorB64 = buildChatMonitorBase64(client_id, chatPollUrl, chatReplyUrl, chatConfirmUrl);
-    const activityMonitorB64 = buildActivityMonitorBase64(client_id, submitActivityUrl);
-    const script = buildBatInstaller(client_id, clientName, clientCompany, apiUrl, checkUrl, confirmUrl, rustdeskServer, chatMonitorB64, activityMonitorB64, updateUrl, taskPollUrl, taskSubmitUrl);
+    const chatMonitorB64 = buildChatMonitorBase64(client_id, urls.chatPoll, urls.chatReply, urls.chatConfirm);
+    const activityMonitorB64 = buildActivityMonitorBase64(client_id, urls.activity);
+    const script = buildBatInstaller(client_id, clientName, clientCompany, AGENT_VERSION, urls, chatMonitorB64, activityMonitorB64);
 
     return Response.json({ success: true, script });
   } catch (error) {
@@ -42,11 +47,11 @@ Deno.serve(async (req) => {
   }
 });
 
-function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl, confirmUrl, rustdeskServer, chatMonitorB64, activityMonitorB64, updateUrl, taskPollUrl, taskSubmitUrl) {
+function buildBatInstaller(clientId, clientName, clientCompany, version, urls, chatMonitorB64, activityMonitorB64) {
   const batHeader = [
     '@echo off',
     'chcp 65001 >nul',
-    ':: TEC.IN MSP - Agente de Inventario v3.23.0 (Interface Grafica)',
+    `:: TEC.IN MSP - Agente de Inventario v${version}`,
     ':: Se o Windows exibir "O Windows protegeu o seu PC":',
     '::   Clique em "Mais informacoes" > "Executar mesmo assim"',
     'set "PS1FILE=%TEMP%\\tecin_agent.ps1"',
@@ -57,1827 +62,1444 @@ function buildBatInstaller(clientId, clientName, clientCompany, apiUrl, checkUrl
     'exit /b',
   ].join('\r\n');
 
-  const ps1Lines = [
-    '# ============================================================',
-    '# TEC.IN MSP - Agente de Inventario v3.23.0',
-    '# Empresa: ' + clientName + ' (' + clientCompany + ')',
-    '# Client ID: ' + clientId,
-    '# ============================================================',
-    '',
-    'param([switch]$CheckRefresh, [switch]$Silent, [switch]$UpdateTasks)',
-    '',
-    '# --- Auto-elevacao para Administrador (apenas modo interativo) ---',
-    'if (-not $CheckRefresh -and -not $Silent -and -not $UpdateTasks) {',
-    '    if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {',
-    '        Write-Host "Solicitando privilegios de administrador..." -ForegroundColor Yellow',
-    '        Start-Process powershell.exe "-ExecutionPolicy Bypass -File $PSCommandPath" -Verb RunAs',
-    '        exit',
-    '    }',
-    '}',
-    '',
-    '$ErrorActionPreference = "SilentlyContinue"',
-    '',
-    '# --- Forcar TLS 1.2 (necessario para Windows Server 2016 / PowerShell 5.1) ---',
-    '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
-    '',
-    '# ============================================================',
-    '# FUNCAO: Coletar inventario completo',
-    '# ============================================================',
-    'function Collect-Inventory {',
-    '    $hostname = $env:COMPUTERNAME',
-    '    $osInfo = Get-CimInstance Win32_OperatingSystem',
-    '    $operatingSystem = ($osInfo.Caption + " " + $osInfo.Version).Trim()',
-    '    $osCaption = $osInfo.Caption',
-    '    $isServer = $osCaption -match "Server"',
-    '    $battery = Get-CimInstance Win32_Battery',
-    '    $isNotebook = $null -ne $battery',
-    '    if ($isServer) {',
-    '        $assetType = "Servidor"',
-    '    } elseif ($isNotebook) {',
-    '        $assetType = "Notebook"',
-    '    } else {',
-    '        $assetType = "Workstation"',
-    '    }',
-    '',
-    '    $activeAdapters = Get-NetIPConfiguration | Where-Object { $null -ne $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq "Up" }',
-    '    $ipLocal = ($activeAdapters | Select-Object -First 1).IPv4Address.IPAddress',
-    '    if (-not $ipLocal) {',
-    '        $ipLocal = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.PrefixOrigin -eq "Dhcp" -or $_.PrefixOrigin -eq "Manual" } | Select-Object -First 1).IPAddress',
-    '    }',
-    '',
-    '    $allAdapters = Get-NetAdapter | Where-Object { $_.Status -ne "Not Present" }',
-    '    $networkAdaptersList = @()',
-    '    foreach ($adapter in $allAdapters) {',
-    '        $ipConfig = Get-NetIPAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue',
-    '        $ipAddr = ($ipConfig | Where-Object { $_.PrefixOrigin -eq "Dhcp" -or $_.PrefixOrigin -eq "Manual" } | Select-Object -First 1).IPAddress',
-    '        $networkAdaptersList += @{',
-    '            name         = $adapter.Name',
-    '            description  = $adapter.InterfaceDescription',
-    '            ip_address   = $ipAddr',
-    '            mac_address  = $adapter.MacAddress',
-    '            status       = $adapter.Status',
-    '            link_speed   = $adapter.LinkSpeed',
-    '        }',
-    '    }',
-    '',
-    '    $installedPrograms = @()',
-    '    $uninstallKeys = @(',
-    '        "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",',
-    '        "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",',
-    '        "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*"',
-    '    )',
-    '    foreach ($key in $uninstallKeys) {',
-    '        $apps = Get-ItemProperty $key -ErrorAction SilentlyContinue',
-    '        foreach ($app in $apps) {',
-    '            if ($app.DisplayName) {',
-    '                $installedPrograms += @{',
-    '                    name         = $app.DisplayName',
-    '                    version      = $app.DisplayVersion',
-    '                    publisher    = $app.Publisher',
-    '                    install_date = $app.InstallDate',
-    '                }',
-    '            }',
-    '        }',
-    '    }',
-    '    $installedPrograms = $installedPrograms | Sort-Object { $_.name } -Unique | Select-Object -First 500',
-    '',
-    '    $cs = Get-CimInstance Win32_ComputerSystem',
-    '    $loggedInUser = $env:USERNAME',
-    '    if ($cs.UserName) {',
-    '        $loggedInUser = $cs.UserName',
-    '    }',
-    '',
-    '    $manufacturer = $cs.Manufacturer',
-    '    $model = $cs.Model',
-    '    $bios = Get-CimInstance Win32_BIOS',
-    '    $serialNumber = $bios.SerialNumber',
-    '    $cpuInfo = Get-CimInstance Win32_Processor',
-    '    $cpu = ($cpuInfo | Select-Object -First 1).Name',
-    '    $totalRAM = [math]::Round($cs.TotalPhysicalMemory / 1GB, 0)',
-    '    $ram = "$totalRAM GB"',
-    '    $ramModules = @()',
-    '    try {',
-    '        $memChips = Get-CimInstance Win32_PhysicalMemory',
-    '        foreach ($chip in $memChips) {',
-    '            $capGB = [math]::Round($chip.Capacity / 1GB, 0)',
-    '            $ramModules += @{',
-    '                bank         = ($chip.BankLabel + "-" + $chip.DeviceLocator)',
-    '                capacity_gb  = $capGB',
-    '                speed_mhz    = $chip.ConfiguredClockSpeed',
-    '                type         = (Get-RAMType $chip.SMBIOSMemoryType)',
-    '                manufacturer = $chip.Manufacturer',
-    '                part_number  = $chip.PartNumber',
-    '                serial_number = $chip.SerialNumber',
-    '                form_factor  = (Get-RAMFormFactor $chip.FormFactor)',
-    '            }',
-    '        }',
-    '    } catch { }',
-    '    $diskInfo = @()',
-    '',
-    '    $ramTypeMap = @{',
-    '        20 = "DDR"; 21 = "DDR2"; 24 = "DDR3"; 26 = "DDR4"; 34 = "DDR5"',
-    '        22 = "DDR2 FB-DIMM"; 28 = "DDR3 FB-DIMM"',
-    '    }',
-    '    $ramFormFactorMap = @{',
-    '        8 = "DIMM"; 12 = "SODIMM"; 11 = "FB-DIMM"',
-    '    }',
-    '    function Get-RAMType { param($smbiosType) if ($ramTypeMap[$smbiosType]) { return $ramTypeMap[$smbiosType] } else { return "Desconhecido" } }',
-    '    function Get-RAMFormFactor { param($ff) if ($ramFormFactorMap[$ff]) { return $ramFormFactorMap[$ff] } else { return "Desconhecido" } }',
-    '    $ramModules = @()',
-    '    try {',
-    '        $memChips = Get-CimInstance Win32_PhysicalMemory',
-    '        foreach ($chip in $memChips) {',
-    '            $capGB = [math]::Round($chip.Capacity / 1GB, 0)',
-    '            $ramModules += @{',
-    '                bank         = ($chip.BankLabel + "-" + $chip.DeviceLocator)',
-    '                capacity_gb  = $capGB',
-    '                speed_mhz    = $chip.ConfiguredClockSpeed',
-    '                type         = (Get-RAMType $chip.SMBIOSMemoryType)',
-    '                manufacturer = $chip.Manufacturer',
-    '                part_number  = $chip.PartNumber',
-    '                serial_number = $chip.SerialNumber',
-    '                form_factor  = (Get-RAMFormFactor $chip.FormFactor)',
-    '            }',
-    '        }',
-    '    } catch { }',
-    '    $logicalDisks = Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3"',
-    '    foreach ($ld in $logicalDisks) {',
-    '        $totalGB = [math]::Round($ld.Size / 1GB, 1)',
-    '        $freeGB = [math]::Round($ld.FreeSpace / 1GB, 1)',
-    '        $usedPct = 0',
-    '        if ($ld.Size -gt 0) { $usedPct = [math]::Round((($ld.Size - $ld.FreeSpace) / $ld.Size) * 100, 0) }',
-    '        $diskType = "HD"',
-    '        try {',
-    '            $partition = Get-Partition -DriveLetter $ld.DeviceID[0] -ErrorAction SilentlyContinue',
-    '            if ($partition) {',
-    '                $physicalDisk = Get-PhysicalDisk | Where-Object { $_.DeviceId -eq $partition.DiskNumber.ToString() } -ErrorAction SilentlyContinue',
-    '                if ($physicalDisk) {',
-    '                    if ($physicalDisk.BusType -eq "NVMe") { $diskType = "NVMe" }',
-    '                    elseif ($physicalDisk.MediaType -eq "SSD") { $diskType = "SSD" }',
-    '                }',
-    '            }',
-    '        } catch { }',
-    '        $diskInfo += @{',
-    '            name      = $ld.DeviceID',
-    '            label     = $ld.VolumeName',
-    '            type      = $diskType',
-    '            total_gb  = $totalGB',
-    '            free_gb   = $freeGB',
-    '            used_pct  = $usedPct',
-    '        }',
-    '    }',
-    '    $disk = ($diskInfo | ForEach-Object { "$($_.name) $($_.total_gb)GB" }) -join " + "',
-    '    # Coletar IP publico e geolocalizacao (para notebooks/field equipment)',
-    '    $geoInfo = @{ public_ip = ""; city = ""; region = ""; country = ""; lat = $null; lng = $null }',
-    '    try {',
-    '        $geoResponse = Invoke-RestMethod -Uri "http://ip-api.com/json/?fields=status,query,city,regionName,country,lat,lon" -Method GET -TimeoutSec 10',
-    '        if ($geoResponse -and $geoResponse.status -eq "success") {',
-    '            $geoInfo = @{',
-    '                public_ip = $geoResponse.query',
-    '                city      = $geoResponse.city',
-    '                region    = $geoResponse.regionName',
-    '                country   = $geoResponse.country',
-    '                lat       = $geoResponse.lat',
-    '                lng       = $geoResponse.lon',
-    '            }',
-    '        }',
-    '    } catch { }',
-    '    # Detectar se a maquina e uma VM e qual hipervisor',
-    '    $isVm = $false',
-    '    $vmHypervisor = ""',
-    '    $manufLower = $manufacturer.ToLower()',
-    '    $modelLower = $model.ToLower()',
-    '    if ($modelLower -match "virtual" -or $modelLower -match "vmware" -or $modelLower -match "virtualbox" -or $modelLower -match "xen") {',
-    '        $isVm = $true',
-    '        if ($modelLower -match "vmware") { $vmHypervisor = "VMware" }',
-    '        elseif ($modelLower -match "virtualbox") { $vmHypervisor = "VirtualBox" }',
-    '        elseif ($modelLower -match "virtual machine") { $vmHypervisor = "Hyper-V" }',
-    '        elseif ($modelLower -match "xen") { $vmHypervisor = "Xen" }',
-    '        else { $vmHypervisor = "Desconhecido" }',
-    '    }',
-    '    if ($manufLower -match "vmware") { $isVm = $true; if (-not $vmHypervisor) { $vmHypervisor = "VMware" } }',
-    '    if ($manufLower -match "innotek") { $isVm = $true; if (-not $vmHypervisor) { $vmHypervisor = "VirtualBox" } }',
-    '    if ($manufLower -match "microsoft corporation" -and $modelLower -match "virtual") { $isVm = $true; if (-not $vmHypervisor) { $vmHypervisor = "Hyper-V" } }',
-    '    if ($manufLower -match "qemu") { $isVm = $true; if (-not $vmHypervisor) { $vmHypervisor = "QEMU/KVM" } }',
-    '    if ($manufLower -match "xen") { $isVm = $true; if (-not $vmHypervisor) { $vmHypervisor = "Xen" } }',
-    '    # Detectar software de virtualizacao instalado',
-    '    $vmSoftware = @()',
-    '    $vmKeywords = @("vmware workstation", "vmware player", "vmware server", "vmware esxi", "virtualbox", "oracle vm", "hyper-v", "hyperv", "qemu", "proxmox", "parallels", "virtual machine manager", "vmware vcenter")',
-    '    foreach ($prog in $installedPrograms) {',
-    '        if ($prog.name) {',
-    '            $progNameLower = $prog.name.ToLower()',
-    '            foreach ($kw in $vmKeywords) {',
-    '                if ($progNameLower -match $kw) {',
-    '                    if ($vmSoftware -notcontains $prog.name) { $vmSoftware += $prog.name }',
-    '                    break',
-    '                }',
-    '            }',
-    '        }',
-    '    }',
-    '    try {',
-    '        $hvFeature = Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -ErrorAction SilentlyContinue',
-    '        if ($hvFeature -and $hvFeature.State -eq "Enabled") {',
-    '            if ($vmSoftware -notcontains "Hyper-V (Recurso Windows)") { $vmSoftware += "Hyper-V (Recurso Windows)" }',
-    '        }',
-    '    } catch { }',
-    '    return @{',
-    '        client_id          = "' + clientId + '"',
-    '        hostname           = $hostname',
-    '        asset_type         = $assetType',
-    '        operating_system   = $operatingSystem',
-    '        ip_local           = $ipLocal',
-    '        network_adapters   = $networkAdaptersList',
-    '        installed_programs = $installedPrograms',
-    '        logged_in_user     = $loggedInUser',
-    '        manufacturer       = $manufacturer',
-    '        model              = $model',
-    '        serial_number      = $serialNumber',
-    '        cpu                = $cpu',
-    '        ram                = $ram',
-    '        disk               = $disk',
-    '        disks              = $diskInfo',
-    '        ram_modules        = $ramModules',
-    '        agent_version      = "3.23.0"',
-    '        collected_at       = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssZ")',
-    '        public_ip          = $geoInfo.public_ip',
-    '        geo_city           = $geoInfo.city',
-    '        geo_region         = $geoInfo.region',
-    '        geo_country        = $geoInfo.country',
-    '        geo_lat            = $geoInfo.lat',
-    '        geo_lng            = $geoInfo.lng',
-    '        is_virtual_machine = $isVm',
-    '        vm_hypervisor      = $vmHypervisor',
-    '        virtualization_software = $vmSoftware',
-    '    }',
-    '}',
-    '',
-    '# ============================================================',
-    '# FUNCAO: Enviar inventario para a API da TEC.IN MSP',
-    '# ============================================================',
-    'function Send-Inventory {',
-    '    param($AssetData)',
-    '    $json = $AssetData | ConvertTo-Json -Depth 5',
-    '    try {',
-    '        $response = Invoke-RestMethod -Uri "' + apiUrl + '" -Method POST -ContentType "application/json" -Body $json -TimeoutSec 60',
-    '        return $response',
-    '    } catch {',
-    '        return $null',
-    '    }',
-    '}',
-    '',
-    '# ============================================================',
-    '# FUNCAO: Instalar e configurar RustDesk (acesso remoto)',
-    '# ============================================================',
-    'function Install-RustDesk {',
-    '    $rustdeskPath = "${env:ProgramFiles}\\RustDesk\\rustdesk.exe"',
-    '    if (-not (Test-Path $rustdeskPath)) {',
-    '        $rustdeskPath = "${env:ProgramFiles(x86)}\\RustDesk\\rustdesk.exe"',
-    '    }',
-    '    $needInstall = $true',
-    '    if (Test-Path $rustdeskPath) {',
-    '        $ver = (Get-Item $rustdeskPath).VersionInfo.ProductVersion',
-    '        Write-Host "   Versao instalada: $ver" -ForegroundColor DarkGray',
-    '        if ($ver -and $ver.StartsWith("1.4.")) {',
-    '            $needInstall = $false',
-    '        } else {',
-    '            Write-Host "   Versao 1.3.x/antiga detectada (bug is_same_hardware_id). Desinstalando..." -ForegroundColor Yellow',
-    '            Get-Process -Name "rustdesk" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue',
-    '            Start-Sleep -Seconds 2',
-    '            Start-Process -FilePath "msiexec.exe" -ArgumentList "/x {E67B41A8-4B0B-4C6F-9D3A-4F1D8F8B5E5A} /qn /norestart" -Wait -WindowStyle Hidden -ErrorAction SilentlyContinue',
-    '            $oldMsi = Get-WmiObject Win32_Product -Filter "Name LIKE \'%RustDesk%\'" -ErrorAction SilentlyContinue',
-    '            if ($oldMsi) { Start-Process -FilePath "msiexec.exe" -ArgumentList "/x $($oldMsi.IdentifyingNumber) /qn /norestart" -Wait -WindowStyle Hidden -ErrorAction SilentlyContinue }',
-    '            Start-Sleep -Seconds 3',
-    '        }',
-    '    }',
-    '    if ($needInstall) {',
-        '        Write-Host "   Baixando RustDesk 1.4.9 (estavel)..." -ForegroundColor Yellow',
-        '        try {',
-        '            # Usar versao estavel fixa (1.4.9) - versoes 1.3.x/nightly tem bug is_same_hardware_id',
-        '            $downloadUrl = "https://github.com/rustdesk/rustdesk/releases/download/1.4.9/rustdesk-1.4.9-x86_64.msi"',
-        '            $installerPath = "$env:TEMP\\rustdesk-setup.msi"',
-        '            $downloaded = $false',
-        '            # Tentativa 1: Invoke-WebRequest (com redirect)',
-        '            try {',
-        '                Invoke-WebRequest -Uri $downloadUrl -OutFile $installerPath -UseBasicParsing -TimeoutSec 180 -MaximumRedirection 10',
-        '                $downloaded = $true',
-        '                Write-Host "   Download concluido via Invoke-WebRequest." -ForegroundColor DarkGray',
-        '            } catch {',
-        '                Write-Host "   Invoke-WebRequest falhou: $($_.Exception.Message)" -ForegroundColor DarkGray',
-        '            }',
-        '            # Tentativa 2: Start-BitsTransfer (fallback - melhor para redirects/SSL em Server 2016)',
-        '            if (-not $downloaded) {',
-        '                Write-Host "   Tentando download alternativo (BITS)..." -ForegroundColor DarkGray',
-        '                try {',
-        '                    Start-BitsTransfer -Source $downloadUrl -Destination $installerPath -DisplayName "RustDesk Download" -Priority Foreground',
-        '                    $downloaded = $true',
-        '                    Write-Host "   Download concluido via BITS." -ForegroundColor DarkGray',
-        '                } catch {',
-        '                    Write-Host "   BITS falhou: $($_.Exception.Message)" -ForegroundColor DarkGray',
-        '                }',
-        '            }',
-        '            # Tentativa 3: WebClient .NET (ultimo recurso)',
-        '            if (-not $downloaded) {',
-        '                Write-Host "   Tentando download alternativo (WebClient)..." -ForegroundColor DarkGray',
-        '                try {',
-        '                    $wc = New-Object System.Net.WebClient',
-        '                    $wc.DownloadFile($downloadUrl, $installerPath)',
-        '                    $downloaded = $true',
-        '                    Write-Host "   Download concluido via WebClient." -ForegroundColor DarkGray',
-        '                } catch {',
-        '                    Write-Host "   WebClient falhou: $($_.Exception.Message)" -ForegroundColor DarkGray',
-        '                }',
-        '            }',
-        '            if (-not $downloaded) { throw "Falha em todos os metodos de download" }',
-        '            Write-Host "   Instalando RustDesk 1.4.9..." -ForegroundColor Yellow',
-        '            $proc = Start-Process -FilePath "msiexec.exe" -ArgumentList "/i `"$installerPath`" /qn /norestart" -Wait -PassThru -WindowStyle Hidden',
-        '            Write-Host "   MSI exit code: $($proc.ExitCode)" -ForegroundColor DarkGray',
-        '            Start-Sleep -Seconds 5',
-        '            Remove-Item $installerPath -Force -ErrorAction SilentlyContinue',
-        '        } catch {',
-        '            Write-Host "   Aviso: nao foi possivel instalar RustDesk. Erro: $($_.Exception.Message)" -ForegroundColor Yellow',
-        '            return @{ id = ""; password = "" }',
-        '        }',
-        '    }',
-        '    # Re-detectar caminho apos instalacao',
-        '    $rustdeskPath = "${env:ProgramFiles}\\RustDesk\\rustdesk.exe"',
-        '    if (-not (Test-Path $rustdeskPath)) {',
-        '        $rustdeskPath = "${env:ProgramFiles(x86)}\\RustDesk\\rustdesk.exe"',
-        '    }',
-        '    if (-not (Test-Path $rustdeskPath)) {',
-        '        Write-Host "   Aviso: rustdesk.exe nao encontrado em $rustdeskPath" -ForegroundColor DarkGray',
-        '        return @{ id = ""; password = "" }',
-        '    }',
-        '    Write-Host "   RustDesk encontrado: $rustdeskPath" -ForegroundColor DarkGray',
-    '    # Matar TODOS os processos rustdesk duplicados antes de reiniciar',
-    '    Get-Process -Name "rustdesk" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue',
-    '    Start-Sleep -Seconds 2',
-    '    # Parar servico e LIMPAR config antigo (forca geracao de ID novo do zero)',
-    '    $svc = Get-Service -Name "RustDesk" -ErrorAction SilentlyContinue',
-    '    if ($svc) {',
-    '        Write-Host "   Parando servico para limpar config antigo..." -ForegroundColor DarkGray',
-    '        Stop-Service -Name "RustDesk" -Force -ErrorAction SilentlyContinue',
-    '        Start-Sleep -Seconds 3',
-    '    }',
-    '    $cleanDirs = @(',
-    '        "C:\\Windows\\ServiceProfiles\\LocalService\\AppData\\Roaming\\RustDesk",',
-    '        "C:\\Windows\\System32\\config\\systemprofile\\AppData\\Roaming\\RustDesk",',
-    '        "$env:APPDATA\\RustDesk",',
-    '        "C:\\ProgramData\\RustDesk",',
-    '        "C:\\Users\\Public\\AppData\\Roaming\\RustDesk"',
-    '    )',
-    '    foreach ($dir in $cleanDirs) {',
-    '        if (Test-Path $dir) {',
-    '            Get-ChildItem -Path $dir -Filter "*.toml" -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue',
-    '        }',
-    '    }',
-    '    Write-Host "   Config limpo. Iniciando servico para gerar ID novo..." -ForegroundColor DarkGray',
-    '    if ($svc) {',
-    '        Start-Service -Name "RustDesk" -ErrorAction SilentlyContinue',
-    '        Start-Sleep -Seconds 15',
-    '    } else {',
-    '        Write-Host "   Servico RustDesk nao encontrado, iniciando processo..." -ForegroundColor DarkGray',
-    '    }',
-    '    # Iniciar processo rustdesk (necessario para gerar o ID)',
-    '    Start-Process -FilePath $rustdeskPath -WindowStyle Hidden',
-    '    Start-Sleep -Seconds 15',
-    '    $server = "' + (rustdeskServer || '') + '"',
-    '    if ($server) {',
-    '        & $rustdeskPath --option relay-server=$server 2>$null',
-    '        & $rustdeskPath --option api-server=$server 2>$null',
-    '        Start-Sleep -Seconds 2',
-    '    }',
-    '    $password = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 8 | ForEach-Object { [char]$_ })',
-    '    & $rustdeskPath --password $password 2>$null',
-    '    Start-Sleep -Seconds 3',
-    '    # Buscar ID: --get-id + busca recursiva por arquivos .toml + registro',
-    '    $rustdeskId = ""',
-    '    $searchBases = @(',
-    '        "C:\\Windows\\ServiceProfiles\\LocalService\\AppData\\Roaming\\RustDesk",',
-    '        "C:\\Windows\\System32\\config\\systemprofile\\AppData\\Roaming\\RustDesk",',
-    '        "$env:APPDATA\\RustDesk",',
-    '        "C:\\ProgramData\\RustDesk",',
-    '        "C:\\Users\\Public\\AppData\\Roaming\\RustDesk"',
-    '    )',
-    '    for ($i = 0; $i -lt 12; $i++) {',
-    '        # Tentar --get-id',
-    '        $rawId = (& $rustdeskPath --get-id 2>$null)',
-    '        if ($rawId) {',
-    '            $rustdeskId = $rawId.ToString().Trim()',
-    '            if ($rustdeskId -and $rustdeskId.Length -gt 4) {',
-    '                Write-Host "   ID obtido via --get-id" -ForegroundColor DarkGray',
-    '                break',
-    '            }',
-    '        }',
-    '        $rustdeskId = ""',
-    '        # Tentar --get-id como SYSTEM (mesmo contexto do servico) - apenas na 1a iteracao',
-    '        if ($i -eq 0 -and -not $rustdeskId) {',
-    '            $rdIdFile = "C:\\Windows\\Temp\\tecin_rdid.txt"',
-    '            $rdBatFile = "C:\\Windows\\Temp\\tecin_getrd.bat"',
-    '            Remove-Item $rdIdFile -Force -ErrorAction SilentlyContinue',
-    '            Set-Content -Path $rdBatFile -Value "@echo off`r`n`"$rustdeskPath`" --get-id > `"$rdIdFile`" 2>nul" -Force -Encoding ascii -ErrorAction SilentlyContinue',
-    '            $rdTaskName = "TECIN_GetRdId"',
-    '            schtasks /create /tn $rdTaskName /tr $rdBatFile /sc once /st 00:00 /ru SYSTEM /rl HIGHEST /f 2>$null | Out-Null',
-    '            schtasks /run /tn $rdTaskName 2>$null | Out-Null',
-    '            Start-Sleep -Seconds 5',
-    '            if (Test-Path $rdIdFile) {',
-    '                $sysId = (Get-Content $rdIdFile -ErrorAction SilentlyContinue)',
-    '                if ($sysId -and $sysId.ToString().Trim().Length -gt 4) {',
-    '                    $rustdeskId = $sysId.ToString().Trim()',
-    '                    Write-Host "   ID obtido via --get-id como SYSTEM" -ForegroundColor DarkGray',
-    '                }',
-    '                Remove-Item $rdIdFile -Force -ErrorAction SilentlyContinue',
-    '            }',
-    '            Remove-Item $rdBatFile -Force -ErrorAction SilentlyContinue',
-    '            schtasks /delete /tn $rdTaskName /f 2>$null | Out-Null',
-    '        }',
-    '        # Copiar config do servico para perfil do admin e tentar --get-id',
-    '        if (-not $rustdeskId) {',
-    '            $adminRdDir = "$env:APPDATA\\RustDesk"',
-    '            if (-not (Test-Path $adminRdDir)) { New-Item -ItemType Directory -Path $adminRdDir -Force | Out-Null }',
-    '            foreach ($svcDir in @("C:\\Windows\\ServiceProfiles\\LocalService\\AppData\\Roaming\\RustDesk", "C:\\Windows\\System32\\config\\systemprofile\\AppData\\Roaming\\RustDesk")) {',
-    '                if (Test-Path $svcDir) {',
-    '                    Copy-Item -Path "$svcDir\\*" -Destination $adminRdDir -Recurse -Force -ErrorAction SilentlyContinue',
-    '                    $copiedId = (& $rustdeskPath --get-id 2>$null)',
-    '                    if ($copiedId -and $copiedId.ToString().Trim().Length -gt 4) {',
-    '                        $rustdeskId = $copiedId.ToString().Trim()',
-    '                        Write-Host "   ID obtido copiando config do servico" -ForegroundColor DarkGray',
-    '                        break',
-    '                    }',
-    '                }',
-    '            }',
-    '            if ($rustdeskId) { break }',
-    '        }',
-    '        # Buscar recursivamente em todos os .toml do RustDesk',
-    '        foreach ($base in $searchBases) {',
-    '            if (Test-Path $base) {',
-    '                $tomlFiles = Get-ChildItem -Path $base -Filter "*.toml" -Recurse -ErrorAction SilentlyContinue',
-    '                foreach ($toml in $tomlFiles) {',
-    '                    try {',
-    '                        $lines = Get-Content $toml.FullName -ErrorAction SilentlyContinue',
-    '                        foreach ($ln in $lines) {',
-    '                            if ($ln -match "^\\s*id\\s*=") {',
-    '                                $parts = $ln -split "=", 2',
-    '                                if ($parts.Count -eq 2) {',
-    '                                    $val = $parts[1].Trim().Trim([char]34).Trim([char]39).Trim()',
-    '                                    if ($val -and $val.Length -gt 4) {',
-    '                                        $rustdeskId = $val',
-    '                                        Write-Host "   ID obtido do arquivo: $($toml.FullName)" -ForegroundColor DarkGray',
-    '                                        break',
-    '                                    }',
-    '                                }',
-    '                            }',
-    '                        }',
-    '                    } catch { }',
-    '                    if ($rustdeskId) { break }',
-    '                }',
-    '            }',
-    '            if ($rustdeskId) { break }',
-    '        }',
-    '        # Tentar ler do registro do Windows',
-    '        if (-not $rustdeskId) {',
-    '            $regKeys = @("HKLM:\\SOFTWARE\\RustDesk", "HKCU:\\SOFTWARE\\RustDesk", "HKLM:\\SOFTWARE\\WOW6432Node\\RustDesk")',
-    '            foreach ($rk in $regKeys) {',
-    '                $regVal = (Get-ItemProperty -Path $rk -Name "Id" -ErrorAction SilentlyContinue).Id',
-    '                if ($regVal -and $regVal.Length -gt 4) {',
-    '                    $rustdeskId = $regVal',
-    '                    Write-Host "   ID obtido do registro: $rk" -ForegroundColor DarkGray',
-    '                    break',
-    '                }',
-    '            }',
-    '        }',
-    '        if ($rustdeskId) { break }',
-    '        # Diagnostico na primeira tentativa',
-    '        if ($i -eq 0) {',
-    '            Write-Host "   Diagnosticos:" -ForegroundColor DarkGray',
-    '            $proc = Get-Process -Name "rustdesk" -ErrorAction SilentlyContinue',
-    '            Write-Host "     Processo rustdesk: $(if ($proc) { $proc.Count } else { 0 })" -ForegroundColor DarkGray',
-    '            $svc2 = Get-Service -Name "RustDesk" -ErrorAction SilentlyContinue',
-    '            Write-Host "     Servico RustDesk: $(if ($svc2) { $svc2.Status } else { nao existe })" -ForegroundColor DarkGray',
-    '            $rawGetId = (& $rustdeskPath --get-id 2>&1)',
-    '            Write-Host "     --get-id saida: [$rawGetId]" -ForegroundColor DarkGray',
-    '            foreach ($base in $searchBases) {',
-    '                if (Test-Path $base) {',
-    '                    $tomlFound = Get-ChildItem -Path $base -Filter "*.toml" -Recurse -ErrorAction SilentlyContinue',
-    '                    if ($tomlFound) {',
-    '                        foreach ($tf in $tomlFound) {',
-    '                            Write-Host "     TOML: $($tf.FullName)" -ForegroundColor DarkGray',
-    '                            $content = Get-Content $tf.FullName -ErrorAction SilentlyContinue',
-    '                            if ($content) {',
-    '                                foreach ($cl in $content) {',
-    '                                    Write-Host "       $cl" -ForegroundColor DarkGray',
-    '                                }',
-    '                            }',
-    '                        }',
-    '                    } else {',
-    '                        Write-Host "     (sem .toml em $base)" -ForegroundColor DarkGray',
-    '                    }',
-    '                    # Ler logs do RustDesk (ultimas 15 linhas)',
-    '                    $logFiles = Get-ChildItem -Path $base -Filter "*.log" -Recurse -ErrorAction SilentlyContinue',
-    '                    if ($logFiles) {',
-    '                        foreach ($lf in $logFiles) {',
-    '                            Write-Host "     LOG: $($lf.FullName)" -ForegroundColor DarkGray',
-    '                            $logContent = Get-Content $lf.FullName -Tail 15 -ErrorAction SilentlyContinue',
-    '                            if ($logContent) {',
-    '                                foreach ($lc in $logContent) {',
-    '                                    Write-Host "       $lc" -ForegroundColor DarkGray',
-    '                                }',
-    '                            }',
-    '                        }',
-    '                    }',
-    '                } else {',
-    '                    Write-Host "     (dir nao existe: $base)" -ForegroundColor DarkGray',
-    '                }',
-    '            }',
-    '        }',
-    '        Start-Sleep -Seconds 5',
-    '    }',
-    '    if (-not $rustdeskId) {',
-    '        Write-Host "   Geracao automatica falhou. Definindo ID numerico manual no config do servico..." -ForegroundColor Yellow',
-    '        # RustDesk so aceita IDs numericos nos servidores publicos',
-    '        $customId = "5" + (-join (1..11 | ForEach-Object { Get-Random -Minimum 0 -Maximum 10 }))',
-    '        # Parar o servico antes de editar o config',
-    '        Stop-Service -Name "RustDesk" -Force -ErrorAction SilentlyContinue',
-    '        Start-Sleep -Seconds 3',
-    '        # --set-id grava no perfil do admin; precisamos tambem gravar no config do SERVICO',
-    '        $serviceConfigDirs = @(',
-    '            "C:\\Windows\\ServiceProfiles\\LocalService\\AppData\\Roaming\\RustDesk",',
-    '            "C:\\Windows\\System32\\config\\systemprofile\\AppData\\Roaming\\RustDesk",',
-    '            "C:\\ProgramData\\RustDesk"',
-    '        )',
-    '        foreach ($scDir in $serviceConfigDirs) {',
-    '            if (Test-Path $scDir) {',
-    '                $tomlPath = Join-Path $scDir "RustDesk.toml"',
-    '                try {',
-    '                    $tomlContent = ""',
-    '                    if (Test-Path $tomlPath) {',
-    '                        $tomlContent = Get-Content $tomlPath -Raw -ErrorAction SilentlyContinue',
-    '                        # Remover enc_id (criptografado) e id existente',
-    '                        $tomlContent = $tomlContent -replace "(?m)^enc_id\\s*=.*\\r?\\n", ""',
-    '                        $tomlContent = $tomlContent -replace "(?m)^id\\s*=.*\\r?\\n", ""',
-    '                    }',
-    '                    $tomlContent = "id = \x27$customId\x27`r`n" + $tomlContent',
-    '                    Set-Content -Path $tomlPath -Value $tomlContent -Force -ErrorAction SilentlyContinue',
-    '                    Write-Host "   ID gravado em: $tomlPath" -ForegroundColor DarkGray',
-    '                } catch {',
-    '                    Write-Host "   Aviso: nao foi possivel gravar em $tomlPath" -ForegroundColor DarkGray',
-    '                }',
-    '            }',
-    '        }',
-    '        # Tambem tentar --set-id (grava no perfil do usuario atual)',
-    '        try { & $rustdeskPath --set-id $customId 2>$null | Out-Null } catch { }',
-    '        Start-Sleep -Seconds 2',
-    '        # Reiniciar o servico para registrar o ID com o servidor de rendezvous',
-    '        Start-Service -Name "RustDesk" -ErrorAction SilentlyContinue',
-    '        Start-Sleep -Seconds 8',
-    '        # Iniciar processo rustdesk para forcar registro',
-    '        Start-Process -FilePath $rustdeskPath -WindowStyle Hidden -ErrorAction SilentlyContinue',
-    '        Start-Sleep -Seconds 5',
-    '        $rustdeskId = $customId',
-    '        Write-Host "   ID manual definido e servico reiniciado: $rustdeskId" -ForegroundColor Green',
-    '    } else {',
-    '        Write-Host "   RustDesk ID: $rustdeskId" -ForegroundColor DarkGray',
-    '    }',
-    '    return @{ id = $rustdeskId; password = $password }',
-    '}',
-    '',
-    '# ============================================================',
-    '# FUNCAO: Desinstalar programa silenciosamente',
-    '# ============================================================',
-    'function Uninstall-Program {',
-    '    param([string]$ProgramName)',
-    '    $uninstallKeys = @(',
-    '        "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",',
-    '        "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",',
-    '        "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*"',
-    '    )',
-    '    foreach ($key in $uninstallKeys) {',
-    '        $apps = Get-ItemProperty $key -ErrorAction SilentlyContinue',
-    '        foreach ($app in $apps) {',
-    '            if ($app.DisplayName -eq $ProgramName) {',
-    '                $uninstallCmd = $null',
-    '                if ($app.QuietUninstallString) {',
-    '                    $uninstallCmd = $app.QuietUninstallString',
-    '                } elseif ($app.UninstallString) {',
-    '                    if ($app.PSChildName -match "^\\{.*\\}$") {',
-    '                        $uninstallCmd = "msiexec.exe /x $($app.PSChildName) /qn /norestart"',
-    '                    } else {',
-    '                        $uninstallCmd = $app.UninstallString + " /S /norestart /silent"',
-    '                    }',
-    '                }',
-    '                if ($uninstallCmd) {',
-    '                    $process = Start-Process cmd.exe -ArgumentList "/c `"$uninstallCmd`"" -Wait -PassThru -WindowStyle Hidden',
-    '                    return @{ name = $ProgramName; success = ($process.ExitCode -eq 0) }',
-    '                }',
-    '            }',
-    '        }',
-    '    }',
-    '    return @{ name = $ProgramName; success = $false }',
-    '}',
-    '',
-    '# ============================================================',
-    '# ============================================================',
-'# FUNCAO: Upload para S3 (AWS Signature V4 - sem dependencias)',
-'# ============================================================',
-'function Invoke-S3Upload {',
-'    param([string]$FilePath, [string]$Endpoint, [string]$Region, [string]$Bucket, [string]$AccessKey, [string]$SecretKey, [string]$ObjectKey)',
-'    $service = "s3"',
-'    $regionVal = if ($Region) { $Region } else { "us-east-1" }',
-'    $epHost = $Endpoint -replace "^https?://", "" -replace "/.*$", ""',
-'    $now = [DateTime]::UtcNow',
-'    $amzDate = $now.ToString("yyyyMMddTHHmmssZ")',
-'    $dateStamp = $now.ToString("yyyyMMdd")',
-'    $fileBytes = [System.IO.File]::ReadAllBytes($FilePath)',
-'    $sha = [System.Security.Cryptography.SHA256]::Create()',
-'    $payloadHash = -join ($sha.ComputeHash($fileBytes) | ForEach-Object { $_.ToString("x2") })',
-'    $canonicalUri = "/$Bucket/$ObjectKey"',
-'    $canonicalHeaders = "host:$epHost`nx-amz-content-sha256:$payloadHash`nx-amz-date:$amzDate`n"',
-'    $signedHeaders = "host;x-amz-content-sha256;x-amz-date"',
-'    $canonicalRequest = "PUT`n$canonicalUri`n`n$canonicalHeaders`n$signedHeaders`n$payloadHash"',
-'    $crHash = -join ($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($canonicalRequest)) | ForEach-Object { $_.ToString("x2") })',
-'    $scope = "$dateStamp/$regionVal/$service/aws4_request"',
-'    $stringToSign = "AWS4-HMAC-SHA256`n$amzDate`n$scope`n$crHash"',
-'    $hmac = New-Object System.Security.Cryptography.HMACSHA256',
-'    $hmac.Key = [System.Text.Encoding]::UTF8.GetBytes("AWS4" + $SecretKey)',
-'    $kDate = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($dateStamp))',
-'    $hmac.Key = $kDate',
-'    $kRegion = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($regionVal))',
-'    $hmac.Key = $kRegion',
-'    $kService = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($service))',
-'    $hmac.Key = $kService',
-'    $kSigning = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes("aws4_request"))',
-'    $hmac.Key = $kSigning',
-'    $signature = -join ($hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($stringToSign)) | ForEach-Object { $_.ToString("x2") })',
-'    $authHeader = "AWS4-HMAC-SHA256 Credential=$AccessKey/$scope, SignedHeaders=$signedHeaders, Signature=$signature"',
-'    $uploadUrl = "https://$epHost/$Bucket/$ObjectKey"',
-'    $headers = @{ Authorization = $authHeader; "x-amz-content-sha256" = $payloadHash; "x-amz-date" = $amzDate }',
-'    $resp = Invoke-WebRequest -Uri $uploadUrl -Method PUT -Headers $headers -Body $fileBytes -ContentType "application/octet-stream" -TimeoutSec 600 -UseBasicParsing',
-'    return ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300)',
-'}',
-'',
-'# ============================================================',
-'# ============================================================',
-'# FUNCAO: Download de S3 (AWS Signature V4 - GET)',
-'# ============================================================',
-'function Invoke-S3Download {',
-'    param([string]$Endpoint, [string]$Region, [string]$Bucket, [string]$AccessKey, [string]$SecretKey, [string]$ObjectKey, [string]$OutFile)',
-'    $service = "s3"',
-'    $regionVal = if ($Region) { $Region } else { "us-east-1" }',
-'    $epHost = $Endpoint -replace "^https?://", "" -replace "/.*$", ""',
-'    $now = [DateTime]::UtcNow',
-'    $amzDate = $now.ToString("yyyyMMddTHHmmssZ")',
-'    $dateStamp = $now.ToString("yyyyMMdd")',
-'    $payloadHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"',
-'    $canonicalUri = "/$Bucket/$ObjectKey"',
-'    $canonicalHeaders = "host:$epHost`nx-amz-content-sha256:$payloadHash`nx-amz-date:$amzDate`n"',
-'    $signedHeaders = "host;x-amz-content-sha256;x-amz-date"',
-'    $canonicalRequest = "GET`n$canonicalUri`n`n$canonicalHeaders`n$signedHeaders`n$payloadHash"',
-'    $sha = [System.Security.Cryptography.SHA256]::Create()',
-'    $crHash = -join ($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($canonicalRequest)) | ForEach-Object { $_.ToString("x2") })',
-'    $scope = "$dateStamp/$regionVal/$service/aws4_request"',
-'    $stringToSign = "AWS4-HMAC-SHA256`n$amzDate`n$scope`n$crHash"',
-'    $hmac = New-Object System.Security.Cryptography.HMACSHA256',
-'    $hmac.Key = [System.Text.Encoding]::UTF8.GetBytes("AWS4" + $SecretKey)',
-'    $kDate = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($dateStamp))',
-'    $hmac.Key = $kDate',
-'    $kRegion = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($regionVal))',
-'    $hmac.Key = $kRegion',
-'    $kService = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($service))',
-'    $hmac.Key = $kService',
-'    $kSigning = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes("aws4_request"))',
-'    $hmac.Key = $kSigning',
-'    $signature = -join ($hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($stringToSign)) | ForEach-Object { $_.ToString("x2") })',
-'    $authHeader = "AWS4-HMAC-SHA256 Credential=$AccessKey/$scope, SignedHeaders=$signedHeaders, Signature=$signature"',
-'    $downloadUrl = "https://$epHost/$Bucket/$ObjectKey"',
-'    $headers = @{ Authorization = $authHeader; "x-amz-content-sha256" = $payloadHash; "x-amz-date" = $amzDate }',
-'    Invoke-WebRequest -Uri $downloadUrl -Method GET -Headers $headers -OutFile $OutFile -TimeoutSec 600 -UseBasicParsing',
-'    return (Test-Path $OutFile)',
-'}',
-'',
-'# ============================================================',
-'# ============================================================',
-'# FUNCAO: Dump de banco de dados (SQL Server / MySQL / PostgreSQL)',
-'# ============================================================',
-'function Invoke-DatabaseDump {',
-'    param([string]$DbType, [string]$ConnStr, [string]$OutDir)',
-'    if (-not $DbType -or -not $ConnStr) { return $null }',
-'    $dumpFile = $null',
-'    try {',
-'        switch ($DbType) {',
-'            "sqlserver" {',
-'                $dumpFile = Join-Path $OutDir "database_backup.bak"',
-'                $sqlcmd = Get-Command sqlcmd -ErrorAction SilentlyContinue',
-'                if ($sqlcmd) {',
-'                    $dbName = ""',
-'                    if ($ConnStr -match "Database=([^;]+)") { $dbName = $matches[1] }',
-'                    $query = "BACKUP DATABASE [$dbName] TO DISK=\'$dumpFile\' WITH FORMAT, COMPRESSION, STATS=10"',
-'                    & sqlcmd -S $ConnStr -Q $query -b 2>$null',
-'                }',
-'            }',
-'            "mysql" {',
-'                $dumpFile = Join-Path $OutDir "database_dump.sql"',
-'                $mysqldump = Get-Command mysqldump -ErrorAction SilentlyContinue',
-'                if ($mysqldump) {',
-'                    $argList = $ConnStr -split \' \'',
-'                    & mysqldump @argList -r $dumpFile 2>$null',
-'                }',
-'            }',
-'            "postgresql" {',
-'                $dumpFile = Join-Path $OutDir "database_dump.sql"',
-'                $pgdump = Get-Command pg_dump -ErrorAction SilentlyContinue',
-'                if ($pgdump) {',
-'                    $env:PGPASSWORD = ($ConnStr -replace ".*password=([^ ]+).*", \'$1\')',
-'                    & pg_dump $ConnStr -f $dumpFile 2>$null',
-'                    Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue',
-'                }',
-'            }',
-'        }',
-'    } catch { }',
-'    if ($dumpFile -and (Test-Path $dumpFile)) { return $dumpFile }',
-'    return $null',
-'}',
-'',
-'# ============================================================',
-'# FUNCAO: Upload local (copia para disco local)',
-'# ============================================================',
-'function Invoke-LocalBackup {',
-'    param([string]$BackupFile, [string]$LocalPath, [string]$Subfolder)',
-'    $destDir = $LocalPath',
-'    if ($Subfolder) { $destDir = Join-Path $LocalPath $Subfolder }',
-'    if (-not (Test-Path $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }',
-'    $destName = Join-Path $destDir (Split-Path $BackupFile -Leaf)',
-'    Copy-Item -Path $BackupFile -Destination $destName -Force',
-'    return (Test-Path $destName)',
-'}',
-'',
-'# ============================================================',
-'# FUNCAO: Upload SMB (monta compartilhamento de rede)',
-'# ============================================================',
-'function Invoke-SmbUpload {',
-'    param([string]$BackupFile, [string]$SmbPath, [string]$Username, [string]$Password, [string]$Subfolder)',
-'    $tempDrive = ((Get-Random -Maximum 25) + 65 | ForEach-Object { [char]$_ }) + ":"',
-'    $netArgs = @("use", $tempDrive, "`"$SmbPath`"")',
-'    if ($Username -and $Password) { $netArgs += "/user:$Username"; $netArgs += $Password }',
-'    & cmd /c ($netArgs -join " ") 2>$null',
-'    Start-Sleep -Seconds 2',
-'    $destDir = $tempDrive',
-'    if ($Subfolder) { $destDir = "$tempDrive\$($Subfolder -replace \'/\',\'\\\')" }',
-'    if (-not (Test-Path $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }',
-'    $destName = Join-Path $destDir (Split-Path $BackupFile -Leaf)',
-'    Copy-Item -Path $BackupFile -Destination $destName -Force',
-'    & cmd /c "net use $tempDrive /delete /y" 2>$null',
-'    return (Test-Path $destName)',
-'}',
-'',
-'# ============================================================',
-'# FUNCAO: Upload OneDrive (Microsoft Graph API)',
-'# ============================================================',
-'function Invoke-OneDriveUpload {',
-'    param([string]$BackupFile, [string]$AccessToken, [string]$FolderPath)',
-'    $fileName = Split-Path $BackupFile -Leaf',
-'    $uploadPath = if ($FolderPath) { "/$FolderPath/$fileName" } else { "/$fileName" }',
-'    $uploadPath = $uploadPath -replace "\\\\", "/"',
-'    $url = "https://graph.microsoft.com/v1.0/me/drive/root:${uploadPath}:/content"',
-'    $fileBytes = [System.IO.File]::ReadAllBytes($BackupFile)',
-'    $resp = Invoke-WebRequest -Uri $url -Method PUT -Headers @{ Authorization = "Bearer $AccessToken" } -Body $fileBytes -ContentType "application/octet-stream" -TimeoutSec 600 -UseBasicParsing',
-'    return ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300)',
-'}',
-'',
-'# ============================================================',
-'# FUNCAO: Upload Google Drive (Drive API multipart)',
-'# ============================================================',
-'function Invoke-GDriveUpload {',
-'    param([string]$BackupFile, [string]$AccessToken, [string]$FolderPath)',
-'    $fileName = Split-Path $BackupFile -Leaf',
-'    $fileBytes = [System.IO.File]::ReadAllBytes($BackupFile)',
-'    $boundary = "tecin_" + [Guid]::NewGuid().ToString("N")',
-'    $metadata = @{ name = $fileName } | ConvertTo-Json -Compress',
-'    $ms = New-Object System.IO.MemoryStream',
-'    $part1 = "--$boundary`r`nContent-Type: application/json; charset=UTF-8`r`n`r`n$metadata`r`n--$boundary`r`nContent-Type: application/octet-stream`r`n`r`n"',
-'    $part1Bytes = [System.Text.Encoding]::UTF8.GetBytes($part1)',
-'    $ms.Write($part1Bytes, 0, $part1Bytes.Length)',
-'    $ms.Write($fileBytes, 0, $fileBytes.Length)',
-'    $part3 = "`r`n--$boundary--"',
-'    $part3Bytes = [System.Text.Encoding]::UTF8.GetBytes($part3)',
-'    $ms.Write($part3Bytes, 0, $part3Bytes.Length)',
-'    $bodyBytes = $ms.ToArray()',
-'    $ms.Dispose()',
-'    $url = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id"',
-'    $resp = Invoke-WebRequest -Uri $url -Method POST -Headers @{ Authorization = "Bearer $AccessToken"; "Content-Type" = "multipart/related; boundary=$boundary" } -Body $bodyBytes -TimeoutSec 600 -UseBasicParsing',
-'    return ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300)',
-'}',
-'',
-'# ============================================================',
-'# FUNCAO: Upload Dropbox (Dropbox API)',
-'# ============================================================',
-'function Invoke-DropboxUpload {',
-'    param([string]$BackupFile, [string]$AccessToken, [string]$FolderPath)',
-'    $fileName = Split-Path $BackupFile -Leaf',
-'    $dropboxPath = if ($FolderPath) { "/$FolderPath/$fileName" } else { "/$fileName" }',
-'    $dropboxPath = $dropboxPath -replace "\\\\", "/"',
-'    if (-not $dropboxPath.StartsWith("/")) { $dropboxPath = "/$dropboxPath" }',
-'    $url = "https://content.dropboxapi.com/2/files/upload"',
-'    $apiArgs = @{ path = $dropboxPath; mode = "overwrite" } | ConvertTo-Json -Compress',
-'    $fileBytes = [System.IO.File]::ReadAllBytes($BackupFile)',
-'    $resp = Invoke-WebRequest -Uri $url -Method POST -Headers @{ Authorization = "Bearer $AccessToken"; "Dropbox-API-Arg" = $apiArgs } -Body $fileBytes -ContentType "application/octet-stream" -TimeoutSec 600 -UseBasicParsing',
-'    return ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300)',
-'}',
-'',
-'# ============================================================',
-'# FUNCAO: Executar tarefa de backup (compactar + criptografar + upload)',
-'# ============================================================',
-'function Execute-BackupTask {',
-'    param($Task)',
-'    $p = $Task.parameters',
-'    $startTime = Get-Date',
-'    $tempDir = Join-Path $env:TEMP ("tecin_backup_" + [Guid]::NewGuid().ToString("N").Substring(0,8))',
-'    New-Item -ItemType Directory -Path $tempDir -Force | Out-Null',
-'    try {',
-'        $stagingDir = Join-Path $tempDir "staging"',
-'        New-Item -ItemType Directory -Path $stagingDir -Force | Out-Null',
-'        $fileCount = 0',
-'        $paths = @($p.source_paths)',
-'        foreach ($srcPath in $paths) {',
-'            if (Test-Path $srcPath -PathType Container) {',
-'                $files = Get-ChildItem -Path $srcPath -Recurse -File -ErrorAction SilentlyContinue',
-'                # Incremental: apenas arquivos modificados apos o ultimo backup',
-'                if ($backupType -eq "incremental" -and $p.last_backup_at) {',
-'                    $lastBackupTime = [DateTime]::Parse($p.last_backup_at).ToUniversalTime()',
-'                    $files = $files | Where-Object { $_.LastWriteTimeUtc -gt $lastBackupTime }',
-'                }',
-'                foreach ($f in $files) {',
-'                    $trimmed = $srcPath.TrimEnd([char]92)',
-'                    $relPath = $f.FullName.Substring($trimmed.Length + 1)',
-'                    $leaf = Split-Path $srcPath -Leaf',
-'                    $destFile = Join-Path $stagingDir (Join-Path $leaf $relPath)',
-'                    $destDir = Split-Path $destFile -Parent',
-'                    if (-not (Test-Path $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }',
-'                    Copy-Item -Path $f.FullName -Destination $destFile -Force -ErrorAction SilentlyContinue',
-'                    $fileCount++',
-'                }',
-'            } elseif (Test-Path $srcPath -PathType Leaf) {',
-'                $destFile = Join-Path $stagingDir (Split-Path $srcPath -Leaf)',
-'                Copy-Item -Path $srcPath -Destination $destFile -Force -ErrorAction SilentlyContinue',
-'                $fileCount++',
-'            }',
-'        }',
-'        # Database dump (se configurado)',
-'        if ($p.database_backup_enabled -and $p.database_type -and $p.database_connection_string) {',
-'            $dbDump = Invoke-DatabaseDump -DbType $p.database_type -ConnStr $p.database_connection_string -OutDir $stagingDir',
-'            if ($dbDump) { $fileCount++ }',
-'        }',
-'        if ($fileCount -eq 0) {',
-'            return @{ success = $false; message = "Nenhum arquivo encontrado"; files_backed_up = 0; size_mb = 0 }',
-'        }',
-'        $timestamp = (Get-Date).ToString("yyyyMMdd_HHmmss")',
-'        $backupType = if ($p.backup_type) { $p.backup_type } else { "incremental" }',
-'        $zipName = "${env:COMPUTERNAME}_${backupType}_${timestamp}.zip"',
-'        $zipPath = Join-Path $tempDir $zipName',
-'        Compress-Archive -Path (Join-Path $stagingDir "*") -DestinationPath $zipPath -CompressionLevel Optimal -Force',
-'        $uploadFile = $zipPath',
-'        $uploadName = $zipName',
-'        if ($p.encryption_enabled -and $p.encryption_password) {',
-'            $encName = $zipName -replace [regex]::Escape(".zip") + "$", ".enc"',
-'            $encPath = Join-Path $tempDir $encName',
-'            $aes = [System.Security.Cryptography.Aes]::Create()',
-'            $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC',
-'            $aes.Padding = [System.Security.Cryptography.PaddingMode]::PKCS7',
-'            $aes.KeySize = 256',
-'            $keyBytes = [System.Security.Cryptography.SHA256]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes($p.encryption_password))',
-'            $aes.Key = $keyBytes',
-'            $aes.GenerateIV()',
-'            $zipBytes = [System.IO.File]::ReadAllBytes($zipPath)',
-'            $encryptor = $aes.CreateEncryptor()',
-'            $encBytes = $encryptor.TransformFinalBlock($zipBytes, 0, $zipBytes.Length)',
-'            $outBytes = New-Object byte[] ($aes.IV.Length + $encBytes.Length)',
-'            [Array]::Copy($aes.IV, 0, $outBytes, 0, $aes.IV.Length)',
-'            [Array]::Copy($encBytes, 0, $outBytes, $aes.IV.Length, $encBytes.Length)',
-'            [System.IO.File]::WriteAllBytes($encPath, $outBytes)',
-'            $uploadFile = $encPath',
-'            $uploadName = $encName',
-'            $aes.Dispose()',
-'        }',
-'        $sizeBytes = (Get-Item $uploadFile).Length',
-'        $sizeMb = [math]::Round($sizeBytes / 1MB, 2)',
-'        $subfolder = $p.subfolder.Trim("/")',
-'        $datePart = (Get-Date).ToString("yyyy-MM-dd")',
-'        $objectKey = ""',
-'        $uploaded = $false',
-'        switch ($p.storage_type) {',
-'            "s3_compatible" {',
-'                if ($subfolder) { $objectKey = "$subfolder/${env:COMPUTERNAME}/$datePart/$uploadName" }',
-'                else { $objectKey = "${env:COMPUTERNAME}/$datePart/$uploadName" }',
-'                $uploaded = Invoke-S3Upload -FilePath $uploadFile -Endpoint $p.endpoint -Region $p.region -Bucket $p.bucket -AccessKey $p.access_key_id -SecretKey $p.secret_access_key -ObjectKey $objectKey',
-'            }',
-'            "tecin_managed" {',
-'                if ($subfolder) { $objectKey = "$subfolder/${env:COMPUTERNAME}/$datePart/$uploadName" }',
-'                else { $objectKey = "${env:COMPUTERNAME}/$datePart/$uploadName" }',
-'                $uploaded = Invoke-S3Upload -FilePath $uploadFile -Endpoint $p.endpoint -Region $p.region -Bucket $p.bucket -AccessKey $p.access_key_id -SecretKey $p.secret_access_key -ObjectKey $objectKey',
-'            }',
-'            "local" {',
-'                $objectKey = Join-Path $p.local_path "${env:COMPUTERNAME}\\$datePart\\$uploadName"',
-'                $uploaded = Invoke-LocalBackup -BackupFile $uploadFile -LocalPath $p.local_path -Subfolder "${env:COMPUTERNAME}\\$datePart"',
-'            }',
-'            "smb_share" {',
-'                $objectKey = "$($p.smb_path)\\${env:COMPUTERNAME}\\$datePart\\$uploadName"',
-'                $uploaded = Invoke-SmbUpload -BackupFile $uploadFile -SmbPath $p.smb_path -Username $p.smb_username -Password $p.smb_password -Subfolder "${env:COMPUTERNAME}\\$datePart"',
-'            }',
-'            "onedrive" {',
-'                $folderPath = if ($subfolder) { "$subfolder/${env:COMPUTERNAME}/$datePart" } else { "${env:COMPUTERNAME}/$datePart" }',
-'                $uploaded = Invoke-OneDriveUpload -BackupFile $uploadFile -AccessToken $p.cloud_access_token -FolderPath $folderPath',
-'                $objectKey = "$folderPath/$uploadName"',
-'            }',
-'            "gdrive" {',
-'                $folderPath = if ($subfolder) { "$subfolder/${env:COMPUTERNAME}/$datePart" } else { "${env:COMPUTERNAME}/$datePart" }',
-'                $uploaded = Invoke-GDriveUpload -BackupFile $uploadFile -AccessToken $p.cloud_access_token -FolderPath $folderPath',
-'                $objectKey = "$folderPath/$uploadName"',
-'            }',
-'            "dropbox" {',
-'                $folderPath = if ($subfolder) { "$subfolder/${env:COMPUTERNAME}/$datePart" } else { "${env:COMPUTERNAME}/$datePart" }',
-'                $uploaded = Invoke-DropboxUpload -BackupFile $uploadFile -AccessToken $p.cloud_access_token -FolderPath $folderPath',
-'                $objectKey = "$folderPath/$uploadName"',
-'            }',
-'            default { $uploaded = $false }',
-'        }',
-'        if (-not $uploaded) {',
-'            return @{ success = $false; message = "Falha no upload ($($p.storage_type))"; files_backed_up = $fileCount; size_mb = $sizeMb }',
-'        }',
-'        $durationMs = [math]::Round(((Get-Date) - $startTime).TotalMilliseconds, 0)',
-'        return @{',
-'            success = $true; message = "Backup: $fileCount arquivos, $sizeMb MB";',
-'            files_backed_up = $fileCount; size_mb = $sizeMb;',
-'            backup_file_path = $objectKey; duration_ms = $durationMs',
-'        }',
-'    } catch {',
-'        return @{ success = $false; message = $_.Exception.Message; files_backed_up = 0; size_mb = 0 }',
-'    } finally {',
-'        Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue',
-'    }',
-'}',
-'',
-'# ============================================================',
-'# ============================================================',
-'# FUNCAO: Executar tarefa de restore (download + descriptografar + extrair)',
-'# ============================================================',
-'function Execute-RestoreTask {',
-'    param($Task)',
-'    $p = $Task.parameters',
-'    $startTime = Get-Date',
-'    $tempDir = Join-Path $env:TEMP ("tecin_restore_" + [Guid]::NewGuid().ToString("N").Substring(0,8))',
-'    New-Item -ItemType Directory -Path $tempDir -Force | Out-Null',
-'    try {',
-'        $downloadPath = Join-Path $tempDir "backup_download"',
-'        $downloaded = Invoke-S3Download -Endpoint $p.endpoint -Region $p.region -Bucket $p.bucket -AccessKey $p.access_key_id -SecretKey $p.secret_access_key -ObjectKey $p.backup_file_path -OutFile $downloadPath',
-'        if (-not $downloaded) {',
-'            return @{ success = $false; message = "Falha no download do backup"; files_backed_up = 0; size_mb = 0 }',
-'        }',
-'        $workFile = $downloadPath',
-'        # Descriptografar se necessario',
-'        if ($p.encryption_enabled -and $p.encryption_password) {',
-'            $encBytes = [System.IO.File]::ReadAllBytes($downloadPath)',
-'            $aes = [System.Security.Cryptography.Aes]::Create()',
-'            $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC',
-'            $aes.Padding = [System.Security.Cryptography.PaddingMode]::PKCS7',
-'            $aes.KeySize = 256',
-'            $keyBytes = [System.Security.Cryptography.SHA256]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes($p.encryption_password))',
-'            $aes.Key = $keyBytes',
-'            $iv = New-Object byte[] 16',
-'            [Array]::Copy($encBytes, 0, $iv, 0, 16)',
-'            $aes.IV = $iv',
-'            $cipherBytes = New-Object byte[] ($encBytes.Length - 16)',
-'            [Array]::Copy($encBytes, 16, $cipherBytes, 0, $cipherBytes.Length)',
-'            $decryptor = $aes.CreateDecryptor()',
-'            $plainBytes = $decryptor.TransformFinalBlock($cipherBytes, 0, $cipherBytes.Length)',
-'            $zipPath = Join-Path $tempDir "backup_restored.zip"',
-'            [System.IO.File]::WriteAllBytes($zipPath, $plainBytes)',
-'            $workFile = $zipPath',
-'            $aes.Dispose()',
-'        }',
-'        # Extrair',
-'        $extractDir = Join-Path $tempDir "extracted"',
-'        New-Item -ItemType Directory -Path $extractDir -Force | Out-Null',
-'        Expand-Archive -Path $workFile -DestinationPath $extractDir -Force',
-'        # Copiar arquivos para o destino de restore',
-'        $restoreBase = $p.restore_path',
-'        if (-not $restoreBase) { $restoreBase = "C:\\RestoredBackup" }',
-'        if (-not (Test-Path $restoreBase)) { New-Item -ItemType Directory -Path $restoreBase -Force | Out-Null }',
-'        $restoredCount = 0',
-'        $files = Get-ChildItem -Path $extractDir -Recurse -File -ErrorAction SilentlyContinue',
-'        # Restore granular: filtrar arquivos selecionados',
-'        if ($p.restore_selected_files -and $p.restore_selected_files.Count -gt 0) {',
-'            $files = $files | Where-Object {',
-'                $rel = $_.FullName.Substring($extractDir.Length + 1)',
-'                foreach ($sel in $p.restore_selected_files) {',
-'                    if ($rel -like $sel) { return $true }',
-'                }',
-'                return $false',
-'            }',
-'        }',
-'        foreach ($f in $files) {',
-'            $relPath = $f.FullName.Substring($extractDir.Length + 1)',
-'            $destFile = Join-Path $restoreBase $relPath',
-'            $destDir = Split-Path $destFile -Parent',
-'            if (-not (Test-Path $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }',
-'            Copy-Item -Path $f.FullName -Destination $destFile -Force',
-'            $restoredCount++',
-'        }',
-'        $durationMs = [math]::Round(((Get-Date) - $startTime).TotalMilliseconds, 0)',
-'        return @{',
-'            success = $true; message = "Restore: $restoredCount arquivos restaurados para $restoreBase";',
-'            files_backed_up = $restoredCount; size_mb = 0;',
-'            backup_file_path = $p.backup_file_path; duration_ms = $durationMs',
-'        }',
-'    } catch {',
-'        return @{ success = $false; message = $_.Exception.Message; files_backed_up = 0; size_mb = 0 }',
-'    } finally {',
-'        Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue',
-'    }',
-'}',
-'',
-'# ============================================================',
-'# ============================================================',
-'# FUNCAO: Verificar integridade de backup (download + descriptografar + testar zip)',
-'# ============================================================',
-'function Execute-VerifyTask {',
-'    param($Task)',
-'    $p = $Task.parameters',
-'    $tempDir = Join-Path $env:TEMP ("tecin_verify_" + [Guid]::NewGuid().ToString("N").Substring(0,8))',
-'    New-Item -ItemType Directory -Path $tempDir -Force | Out-Null',
-'    try {',
-'        $downloadPath = Join-Path $tempDir "backup_verify"',
-'        $downloaded = Invoke-S3Download -Endpoint $p.endpoint -Region $p.region -Bucket $p.bucket -AccessKey $p.access_key_id -SecretKey $p.secret_access_key -ObjectKey $p.backup_file_path -OutFile $downloadPath',
-'        if (-not $downloaded) {',
-'            return @{ success = $false; message = "Falha no download para verificacao"; verified = $false }',
-'        }',
-'        $workFile = $downloadPath',
-'        # Descriptografar se necessario',
-'        if ($p.encryption_enabled -and $p.encryption_password) {',
-'            $encBytes = [System.IO.File]::ReadAllBytes($downloadPath)',
-'            $aes = [System.Security.Cryptography.Aes]::Create()',
-'            $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC',
-'            $aes.Padding = [System.Security.Cryptography.PaddingMode]::PKCS7',
-'            $aes.KeySize = 256',
-'            $keyBytes = [System.Security.Cryptography.SHA256]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes($p.encryption_password))',
-'            $aes.Key = $keyBytes',
-'            $iv = New-Object byte[] 16',
-'            [Array]::Copy($encBytes, 0, $iv, 0, 16)',
-'            $aes.IV = $iv',
-'            $cipherBytes = New-Object byte[] ($encBytes.Length - 16)',
-'            [Array]::Copy($encBytes, 16, $cipherBytes, 0, $cipherBytes.Length)',
-'            $decryptor = $aes.CreateDecryptor()',
-'            $plainBytes = $decryptor.TransformFinalBlock($cipherBytes, 0, $cipherBytes.Length)',
-'            $zipPath = Join-Path $tempDir "backup_verified.zip"',
-'            [System.IO.File]::WriteAllBytes($zipPath, $plainBytes)',
-'            $workFile = $zipPath',
-'            $aes.Dispose()',
-'        }',
-'        # Testar integridade do zip',
-'        $testExtract = Join-Path $tempDir "test_extract"',
-'        New-Item -ItemType Directory -Path $testExtract -Force | Out-Null',
-'        Expand-Archive -Path $workFile -DestinationPath $testExtract -Force',
-'        $fileCount = (Get-ChildItem -Path $testExtract -Recurse -File -ErrorAction SilentlyContinue).Count',
-'        return @{ success = $true; message = "Backup integro: $fileCount arquivos verificados"; verified = $true; files_backed_up = $fileCount }',
-'    } catch {',
-'        return @{ success = $false; message = "Backup corrompido: $($_.Exception.Message)"; verified = $false }',
-'    } finally {',
-'        Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue',
-'    }',
-'}',
-'',
-'# ============================================================',
-'# ============================================================',
-'# FUNCAO: Executar backup bare-metal (wbadmin + VSS + upload S3)',
-'# ============================================================',
-'function Execute-BaremetalTask {',
-'    param($Task)',
-'    $p = $Task.parameters',
-'    $startTime = Get-Date',
-'    $tempDir = Join-Path $env:TEMP ("tecin_baremetal_" + [Guid]::NewGuid().ToString("N").Substring(0,8))',
-'    New-Item -ItemType Directory -Path $tempDir -Force | Out-Null',
-'    try {',
-'        # Executar wbadmin para criar backup bare-metal (volumes criticos + system state)',
-'        $wbTarget = $tempDir',
-'        $wbArgs = @("start", "backup", "-backupTarget:$wbTarget", "-allCritical", "-vssFull", "-quiet")',
-'        $wbProc = Start-Process -FilePath "wbadmin.exe" -ArgumentList $wbArgs -Wait -PassThru -WindowStyle Hidden -ErrorAction SilentlyContinue',
-'        if (-not $wbProc -or $wbProc.ExitCode -ne 0) {',
-'            return @{ success = $false; message = "wbadmin falhou (codigo: $(if ($wbProc) { $wbProc.ExitCode } else { N/A })). Verifique se o Windows Server Backup esta instalado." ; files_backed_up = 0; size_mb = 0 }',
-'        }',
-'        # Procurar arquivos VHD/VHDX gerados pelo wbadmin',
-'        $vhdFiles = Get-ChildItem -Path $tempDir -Recurse -Include "*.vhd","*.vhdx" -ErrorAction SilentlyContinue',
-'        $backupDirs = Get-ChildItem -Path $tempDir -Recurse -Directory -ErrorAction SilentlyContinue',
-'        $allFiles = Get-ChildItem -Path $tempDir -Recurse -File -ErrorAction SilentlyContinue',
-'        $fileCount = $allFiles.Count',
-'        if ($fileCount -eq 0) {',
-'            return @{ success = $false; message = "Nenhum arquivo gerado pelo wbadmin"; files_backed_up = 0; size_mb = 0 }',
-'        }',
-'        # Compactar diretorio WindowsImageBackup',
-'        $timestamp = (Get-Date).ToString("yyyyMMdd_HHmmss")',
-'        $zipName = "${env:COMPUTERNAME}_baremetal_${timestamp}.zip"',
-'        $zipPath = Join-Path $tempDir $zipName',
-'        Compress-Archive -Path (Join-Path $tempDir "*") -DestinationPath $zipPath -CompressionLevel Optimal -Force',
-'        $uploadFile = $zipPath',
-'        $uploadName = $zipName',
-'        # Criptografar se configurado',
-'        if ($p.encryption_enabled -and $p.encryption_password) {',
-'            $encName = $zipName -replace [regex]::Escape(".zip") + "$", ".enc"',
-'            $encPath = Join-Path $tempDir $encName',
-'            $aes = [System.Security.Cryptography.Aes]::Create()',
-'            $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC',
-'            $aes.Padding = [System.Security.Cryptography.PaddingMode]::PKCS7',
-'            $aes.KeySize = 256',
-'            $keyBytes = [System.Security.Cryptography.SHA256]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes($p.encryption_password))',
-'            $aes.Key = $keyBytes',
-'            $aes.GenerateIV()',
-'            $zipBytes = [System.IO.File]::ReadAllBytes($zipPath)',
-'            $encryptor = $aes.CreateEncryptor()',
-'            $encBytes = $encryptor.TransformFinalBlock($zipBytes, 0, $zipBytes.Length)',
-'            $outBytes = New-Object byte[] ($aes.IV.Length + $encBytes.Length)',
-'            [Array]::Copy($aes.IV, 0, $outBytes, 0, $aes.IV.Length)',
-'            [Array]::Copy($encBytes, 0, $outBytes, $aes.IV.Length, $encBytes.Length)',
-'            [System.IO.File]::WriteAllBytes($encPath, $outBytes)',
-'            $uploadFile = $encPath',
-'            $uploadName = $encName',
-'            $aes.Dispose()',
-'        }',
-'        $sizeBytes = (Get-Item $uploadFile).Length',
-'        $sizeMb = [math]::Round($sizeBytes / 1MB, 2)',
-'        # Upload para S3',
-'        $subfolder = $p.subfolder.Trim("/")',
-'        $datePart = (Get-Date).ToString("yyyy-MM-dd")',
-'        if ($subfolder) {',
-'            $objectKey = "$subfolder/${env:COMPUTERNAME}/baremetal/$datePart/$uploadName"',
-'        } else {',
-'            $objectKey = "${env:COMPUTERNAME}/baremetal/$datePart/$uploadName"',
-'        }',
-'        $uploaded = Invoke-S3Upload -FilePath $uploadFile -Endpoint $p.endpoint -Region $p.region -Bucket $p.bucket -AccessKey $p.access_key_id -SecretKey $p.secret_access_key -ObjectKey $objectKey',
-'        if (-not $uploaded) {',
-'            return @{ success = $false; message = "Falha no upload baremetal"; files_backed_up = $fileCount; size_mb = $sizeMb }',
-'        }',
-'        $durationMs = [math]::Round(((Get-Date) - $startTime).TotalMilliseconds, 0)',
-'        $volumesList = @()',
-'        if ($vhdFiles) {',
-'            foreach ($vhd in $vhdFiles) { $volumesList += $vhd.Name }',
-'        }',
-'        return @{',
-'            success = $true; message = "Bare-metal: $fileCount arquivos, $sizeMb MB, $($volumesList.Count) VHD(s)";',
-'            files_backed_up = $fileCount; size_mb = $sizeMb;',
-'            backup_file_path = $objectKey; duration_ms = $durationMs;',
-'            baremetal_volumes = $volumesList; baremetal_shadow_copy = "wbadmin"',
-'        }',
-'    } catch {',
-'        return @{ success = $false; message = $_.Exception.Message; files_backed_up = 0; size_mb = 0 }',
-'    } finally {',
-'        Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue',
-'    }',
-'}',
-'',
-'# ============================================================',
-'# FUNCAO: Criar launcher VBS (oculta janela no Windows 11)',
-    '# wscript.exe nao tem console, entao nenhuma janela pisca na tela',
-    '# ============================================================',
-    'function Create-VbsLauncher {',
-    '    param([string]$Ps1Path, [string]$VbsPath)',
-    '    $vbsContent = @"',
-    'Set WshShell = CreateObject("WScript.Shell")',
-    'WshShell.Run "powershell.exe -ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File ""$Ps1Path""", 0, False',
-    '"@',
-    '    Set-Content -Path $VbsPath -Value $vbsContent -Force -Encoding ASCII',
-    '}',
-    '',
-    '# ============================================================',
-    '# FUNCAO: Obter usuario logado (compativel com Windows Server)',
-    '# Win32_ComputerSystem.UserName retorna vazio no contexto SYSTEM em servidores',
-    '# Fallback: buscar owner do processo explorer.exe (funciona via WMI em qualquer contexto)',
-    '# ============================================================',
-    'function Get-LoggedInUser {',
-    '    $user = (Get-CimInstance Win32_ComputerSystem).UserName',
-    '    if ($user) { return $user }',
-    '    try {',
-    '        $explorer = Get-CimInstance Win32_Process -Filter "Name=\'explorer.exe\'" | Select-Object -First 1',
-    '        if ($explorer) {',
-    '            $owner = Invoke-CimMethod -InputObject $explorer -MethodName GetOwner',
-    '            if ($owner -and $owner.User) {',
-    '                return "$($owner.Domain)\$($owner.User)"',
-    '            }',
-    '        }',
-    '    } catch { }',
-    '    return $null',
-    '}',
-    '',
-    '# ============================================================',
-    '# MODO: Verificacao de atualizacao/remocao/desinstalacao (-CheckRefresh)',
-    '# Executado a cada 45 segundos pela tarefa agendada leve',
-    '# ============================================================',
-    'if ($CheckRefresh) {',
-    '    $checkBody = @{ hostname = $env:COMPUTERNAME; client_id = "' + clientId + '" } | ConvertTo-Json',
-    '    try {',
-    '        $response = Invoke-RestMethod -Uri "' + checkUrl + '" -Method POST -ContentType "application/json" -Body $checkBody -TimeoutSec 15',
-    '        # Auto-update: baixar e aplicar novo script se a versao do servidor for diferente',
-    '        if ($response.latest_agent_version -and $response.latest_agent_version -ne "3.23.0") {',
-    '            try {',
-    '                $updateBody = @{ client_id = "' + clientId + '" } | ConvertTo-Json',
-    '                $updateResp = Invoke-RestMethod -Uri "' + updateUrl + '" -Method POST -ContentType "application/json" -Body $updateBody -TimeoutSec 60',
-    '                if ($updateResp.success -and $updateResp.script) {',
-    '                    $batContent = $updateResp.script',
-    '                    $marker = "exit /b"',
-    '                    $markerIdx = $batContent.IndexOf($marker)',
-    '                    if ($markerIdx -ge 0) {',
-    '                        $ps1Content = $batContent.Substring($markerIdx + $marker.Length).TrimStart([char[]]@(13, 10))',
-    '                        $installDirUpd = "C:\\Program Files\\TECIN-MSP"',
-    '                        if (Test-Path $installDirUpd) {',
-    '                            $agentScriptPathUpd = Join-Path $installDirUpd "agente-tecin.ps1"',
-    '                            $tempScriptPath = Join-Path $env:TEMP ("tecin_update_" + [Guid]::NewGuid().ToString("N").Substring(0,8) + ".ps1")',
-    '                            Set-Content -Path $tempScriptPath -Value $ps1Content -Force -Encoding UTF8',
-    '                            $runnerPath = Join-Path $env:TEMP "tecin_runner.ps1"',
-                                '                            $runnerContent = "Start-Sleep -Seconds 3; & powershell.exe -ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File \'$tempScriptPath\' -UpdateTasks"',
-                                '                            Set-Content -Path $runnerPath -Value $runnerContent -Force -Encoding UTF8',
-                                '                            Start-Process -FilePath "powershell.exe" -ArgumentList "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `\"$runnerPath`\"" -WindowStyle Hidden -ErrorAction SilentlyContinue',
-                                '                            exit',
-    '                        }',
-    '                    }',
-    '                }',
-    '            } catch { }',
-    '        }',
-    '        if ($response.removal -eq $true) {',
-    '            $removeBody = @{ hostname = $env:COMPUTERNAME; client_id = "' + clientId + '" } | ConvertTo-Json',
-    '            try { Invoke-RestMethod -Uri "' + confirmUrl + '" -Method POST -ContentType "application/json" -Body $removeBody -TimeoutSec 15 } catch { }',
-    '            Unregister-ScheduledTask -TaskName "TECIN_MSP_Agente_Inventario" -Confirm:$false -ErrorAction SilentlyContinue',
-    '            Unregister-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -Confirm:$false -ErrorAction SilentlyContinue',
-    '            Unregister-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -Confirm:$false -ErrorAction SilentlyContinue',
-'            Unregister-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -Confirm:$false -ErrorAction SilentlyContinue',
-    "            Start-Process cmd.exe -ArgumentList '/c timeout /t 3 & rmdir /s /q \"C:\\Program Files\\TECIN-MSP\"' -WindowStyle Hidden",
-    '            exit',
-    '        }',
-    '        $shouldCollect = $false',
-    '        if ($response.pending_uninstalls -and $response.pending_uninstalls.Count -gt 0) {',
-    '            foreach ($progName in $response.pending_uninstalls) {',
-    '                Uninstall-Program -ProgramName $progName | Out-Null',
-    '            }',
-    '            $shouldCollect = $true',
-    '        }',
-    '        if ($response.refresh -eq $true) {',
-    '            $shouldCollect = $true',
-    '        }',
-    '        if ($shouldCollect) {',
-    '            $asset = Collect-Inventory',
-    '            Send-Inventory -AssetData $asset | Out-Null',
-    '        }',
-    '        # Sempre atualizar o script do monitor de chat para a versao mais recente',
-'        $installDir2 = "C:\\Program Files\\TECIN-MSP"',
-'        if (Test-Path $installDir2) {',
-'            $chatScriptPath2 = Join-Path $installDir2 "chat-monitor.ps1"',
-'            $chatB64Val = "' + chatMonitorB64 + '"',
-'            [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($chatB64Val)) | Set-Content -Path $chatScriptPath2 -Force -Encoding UTF8',
-'            $activityScriptPath2 = Join-Path $installDir2 "activity-monitor.ps1"',
-'            $activityB64Val = "' + activityMonitorB64 + '"',
-'            [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($activityB64Val)) | Set-Content -Path $activityScriptPath2 -Force -Encoding UTF8',
-'            Create-VbsLauncher -Ps1Path $chatScriptPath2 -VbsPath (Join-Path $installDir2 "chat-monitor.vbs")',
-'            Create-VbsLauncher -Ps1Path $activityScriptPath2 -VbsPath (Join-Path $installDir2 "activity-monitor.vbs")',
-'        }',
-'        # Self-heal: garantir monitor de chat rodando como usuario logado (nao SYSTEM)',
-    '        $chatTaskInfo = Get-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -ErrorAction SilentlyContinue',
-    '        $needChatFix = $false',
-    '        if (-not $chatTaskInfo) {',
-    '            $needChatFix = $true',
-    '        } else {',
-    '            $taskUser = $chatTaskInfo.Principal.UserId',
-    '            if ($taskUser -eq "SYSTEM" -or $taskUser -eq "S-1-5-18" -or -not $taskUser -or $taskUser -notmatch "Users") {',
-    '                Unregister-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -Confirm:$false -ErrorAction SilentlyContinue',
-    '                $needChatFix = $true',
-    '            }',
-    '        }',
-    '        if ($needChatFix) {',
-    '            $installDir2 = "C:\\Program Files\\TECIN-MSP"',
-    '            if (Test-Path $installDir2) {',
-    '                $chatScriptPath2 = Join-Path $installDir2 "chat-monitor.ps1"',
-    '                $chatB64Val = "' + chatMonitorB64 + '"',
-    '                [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($chatB64Val)) | Set-Content -Path $chatScriptPath2 -Force -Encoding UTF8',
-    '                Create-VbsLauncher -Ps1Path $chatScriptPath2 -VbsPath (Join-Path $installDir2 "chat-monitor.vbs")',
-'                $actionChat2 = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$(Join-Path $installDir2 \'chat-monitor.vbs\')`""',
-    '                $triggerChat2 = New-ScheduledTaskTrigger -AtLogOn',
-    '                $settingsChat2 = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Days 3650)',
-    '                $principalChat2 = New-ScheduledTaskPrincipal -UserId "BUILTIN\\Users" -LogonType Interactive',
-    '                Register-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -Action $actionChat2 -Trigger $triggerChat2 -Settings $settingsChat2 -Principal $principalChat2 -Description "TEC.IN MSP - monitor de chat" -Force | Out-Null',
-    '                Start-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -ErrorAction SilentlyContinue',
-    '            }',
-    '        }',
-    '        $chatTaskRunning = (Get-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -ErrorAction SilentlyContinue).State',
-    '        if ($chatTaskRunning -ne "Running") { Start-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -ErrorAction SilentlyContinue }',
-    '        # Self-heal: garantir monitor de atividade rodando como usuario logado',
-    '        $activityTaskInfo = Get-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -ErrorAction SilentlyContinue',
-    '        $needActivityFix = $false',
-    '        if (-not $activityTaskInfo) {',
-    '            $needActivityFix = $true',
-    '        } else {',
-    '            $actTaskUser = $activityTaskInfo.Principal.UserId',
-    '            if ($actTaskUser -eq "SYSTEM" -or $actTaskUser -eq "S-1-5-18" -or -not $actTaskUser -or $actTaskUser -notmatch "Users") {',
-    '                Unregister-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -Confirm:$false -ErrorAction SilentlyContinue',
-    '                $needActivityFix = $true',
-    '            }',
-    '        }',
-    '        if ($needActivityFix) {',
-    '            $installDirAct = "C:\\Program Files\\TECIN-MSP"',
-    '            if (Test-Path $installDirAct) {',
-    '                $activityScriptPath3 = Join-Path $installDirAct "activity-monitor.ps1"',
-    '                $activityB64Val3 = "' + activityMonitorB64 + '"',
-    '                [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($activityB64Val3)) | Set-Content -Path $activityScriptPath3 -Force -Encoding UTF8',
-    '                Create-VbsLauncher -Ps1Path $activityScriptPath3 -VbsPath (Join-Path $installDirAct "activity-monitor.vbs")',
-'                $actionAct3 = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$(Join-Path $installDirAct \'activity-monitor.vbs\')`""',
-    '                $triggerAct3 = New-ScheduledTaskTrigger -AtLogOn',
-    '                $settingsAct3 = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Days 3650)',
-    '                $principalAct3 = New-ScheduledTaskPrincipal -UserId "BUILTIN\\Users" -LogonType Interactive',
-    '                Register-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -Action $actionAct3 -Trigger $triggerAct3 -Settings $settingsAct3 -Principal $principalAct3 -Description "TEC.IN MSP - monitor de atividade" -Force | Out-Null',
-    '                Start-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -ErrorAction SilentlyContinue',
-    '            }',
-    '        }',
-    '        $actTaskRunning = (Get-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -ErrorAction SilentlyContinue).State',
-    '        if ($actTaskRunning -ne "Running") { Start-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -ErrorAction SilentlyContinue }',
-    '        # ============================================================',
-    '        # EXECUTAR TAREFAS REMOTAS (processos, servicos, windows update)',
-    '        # ============================================================',
-    '        try {',
-    '            $taskBody = @{ hostname = $env:COMPUTERNAME; client_id = "' + clientId + '" } | ConvertTo-Json',
-    '            $taskResp = Invoke-RestMethod -Uri "' + taskPollUrl + '" -Method POST -ContentType "application/json" -Body $taskBody -TimeoutSec 15',
-    '            if ($taskResp.tasks -and $taskResp.tasks.Count -gt 0) {',
-    '                foreach ($task in $taskResp.tasks) {',
-    '                    $taskResult = @{ success = $false; output = ""; message = "" }',
-    '                    switch ($task.task_type) {',
-    '                        "list_processes" {',
-    '                            $procs = Get-Process | Sort-Object -Property WorkingSet -Descending | Select-Object -First 50 | ForEach-Object {',
-    '                                @{ name = $_.ProcessName; pid = $_.Id; cpu = [math]::Round($_.CPU, 1); memory_mb = [math]::Round($_.WorkingSet / 1MB, 0) }',
-    '                            }',
-    '                            $taskResult = @{ success = $true; processes = @($procs); output = "$($procs.Count) processos listados" }',
-    '                        }',
-    '                        "kill_process" {',
-    '                            $procName = $task.parameters.process_name',
-    '                            $procPid = $task.parameters.pid',
-    '                            if ($procPid) {',
-    '                                Stop-Process -Id $procPid -Force -ErrorAction SilentlyContinue',
-    '                                $taskResult = @{ success = $true; message = "Processo $procName (PID: $procPid) encerrado" }',
-    '                            } elseif ($procName) {',
-    '                                Stop-Process -Name $procName -Force -ErrorAction SilentlyContinue',
-    '                                $taskResult = @{ success = $true; message = "Processo(s) $procName encerrado(s)" }',
-    '                            } else {',
-    '                                $taskResult = @{ success = $false; message = "Parametros insuficientes" }',
-    '                            }',
-    '                        }',
-    '                        "list_services" {',
-    '                            $svcs = Get-Service | ForEach-Object {',
-    '                                @{ name = $_.Name; display_name = $_.DisplayName; status = $_.Status.ToString(); start_type = $_.StartType.ToString() }',
-    '                            }',
-    '                            $taskResult = @{ success = $true; services = @($svcs); output = "$($svcs.Count) servicos listados" }',
-    '                        }',
-    '                        "restart_service" {',
-    '                            $svcName = $task.parameters.service_name',
-    '                            if ($svcName) {',
-    '                                Restart-Service -Name $svcName -Force -ErrorAction SilentlyContinue',
-    '                                $taskResult = @{ success = $true; message = "Servico $svcName reiniciado" }',
-    '                            } else {',
-    '                                $taskResult = @{ success = $false; message = "Nome do servico nao fornecido" }',
-    '                            }',
-    '                        }',
-    '                        "windows_update" {',
-    '                            $wuOutput = ""',
-    '                            try {',
-    '                                $wuMod = Get-Module -ListAvailable -Name PSWindowsUpdate -ErrorAction SilentlyContinue',
-    '                                if ($wuMod) {',
-    '                                    Import-Module PSWindowsUpdate -ErrorAction SilentlyContinue',
-    '                                    $wuResults = Get-WindowsUpdate -AcceptAll -Install -IgnoreReboot -ErrorAction SilentlyContinue',
-    '                                    if ($wuResults) {',
-    '                                        $wuOutput = ($wuResults | Format-Table -AutoSize | Out-String)',
-    '                                        $taskResult = @{ success = $true; output = $wuOutput; message = "$($wuResults.Count) atualizacoes instaladas" }',
-    '                                    } else {',
-    '                                        $taskResult = @{ success = $true; output = "Nenhuma atualizacao disponivel"; message = "Sistema atualizado" }',
-    '                                    }',
-    '                                } else {',
-    '                                    # Fallback: usar UsoClient (Windows 10/11 nativo)',
-    '                                    $usoPath = "${env:windir}\\System32\\UsoClient.exe"',
-    '                                    if (Test-Path $usoPath) {',
-    '                                        Start-Process -FilePath $usoPath -ArgumentList "StartInteractiveScan" -Wait -WindowStyle Hidden -ErrorAction SilentlyContinue',
-    '                                        $taskResult = @{ success = $true; output = "Verificacao de atualizacoes iniciada via UsoClient"; message = "Scan iniciado" }',
-    '                                    } else {',
-    '                                        # Fallback final: usar objeto COM do Windows Update',
-    '                                        $session = New-Object -ComObject Microsoft.Update.Session',
-    '                                        $searcher = $session.CreateUpdateSearcher()',
-    '                                        $searchResult = $searcher.Search("IsInstalled=0 and Type=\'Software\'")',
-    '                                        $updates = $searchResult.Updates',
-    '                                        if ($updates.Count -eq 0) {',
-    '                                            $taskResult = @{ success = $true; output = "Nenhuma atualizacao disponivel"; message = "Sistema atualizado" }',
-    '                                        } else {',
-    '                                            $downloads = New-Object -ComObject Microsoft.Update.UpdateColl',
-    '                                            foreach ($update in $updates) { $downloads.Add($update) | Out-Null }',
-    '                                            $downloader = $session.CreateUpdateDownloader()',
-    '                                            $downloader.Updates = $downloads',
-    '                                            $downloader.Download()',
-    '                                            $installer = $session.CreateUpdateInstaller()',
-    '                                            $installer.Updates = $downloads',
-    '                                            $installResult = $installer.Install()',
-    '                                            $taskResult = @{ success = $true; output = "$($updates.Count) atualizacoes instaladas (codigo: $($installResult.ResultCode))"; message = "Instalacao concluida" }',
-    '                                        }',
-    '                                    }',
-    '                                }',
-    '                            } catch {',
-    '                                $taskResult = @{ success = $false; output = $_.Exception.Message; message = "Erro ao executar Windows Update" }',
-    '                            }',
-    '                        }',
-    '                        "browse_folders" {',
-'                            $targetPath = $task.parameters.path',
-'                            if (-not $targetPath) {',
-'                                $drives = @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { @{ name = $_.Root; path = $_.Root; has_children = $true } })',
-'                                $taskResult = @{ success = $true; folders = $drives; output = "$($drives.Count) drives" }',
-'                            } else {',
-'                                try {',
-'                                    $dirs = @(Get-ChildItem -Path $targetPath -Directory -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {',
-'                                        $hasChildren = $false',
-'                                        try { $hasChildren = @(Get-ChildItem -Path $_.FullName -Directory -ErrorAction SilentlyContinue).Count -gt 0 } catch {}',
-'                                        @{ name = $_.Name; path = $_.FullName; has_children = $hasChildren }',
-'                                    })',
-'                                    $taskResult = @{ success = $true; folders = $dirs; output = "$($dirs.Count) pastas" }',
-'                                } catch {',
-'                                    $taskResult = @{ success = $false; message = $_.Exception.Message }',
-'                                }',
-'                            }',
-'                        }',
-'                        "backup_full" { $taskResult = Execute-BackupTask -Task $task } "backup_incremental" { $taskResult = Execute-BackupTask -Task $task } "backup_restore" { $taskResult = Execute-RestoreTask -Task $task } "backup_verify" { $taskResult = Execute-VerifyTask -Task $task } "backup_baremetal" { $taskResult = Execute-BaremetalTask -Task $task } default { $taskResult = @{ success = $false; message = "Tipo de tarefa desconhecido: $($task.task_type)" } }',
-    '                    }',
-    '                    # Enviar resultado',
-    '                    try {',
-    '                        $submitBody = @{ task_id = $task.id; result = $taskResult } | ConvertTo-Json -Depth 6',
-    '                        Invoke-RestMethod -Uri "' + taskSubmitUrl + '" -Method POST -ContentType "application/json" -Body $submitBody -TimeoutSec 30 | Out-Null',
-    '                    } catch { }',
-    '                }',
-    '            }',
-    '        } catch { }',
-    '    } catch { }',
-    '    exit',
-    '}',
-    '',
-    '# ============================================================',
-    '# FUNCAO: Instalar agente completo (inventario + RustDesk + tarefas)',
-    '# ============================================================',
-    'function Install-Agent {',
-    '# ============================================================',
-    '# PASSO 1: Coletar inventario do equipamento',
-    '# ============================================================',
-    'Write-Host ""',
-    'Write-Host "========================================" -ForegroundColor Cyan',
-    'Write-Host " TEC.IN MSP - Agente de Inventario" -ForegroundColor Cyan',
-    'Write-Host "========================================" -ForegroundColor Cyan',
-    'Write-Host " Empresa: ' + clientName + '" -ForegroundColor White',
-    'Write-Host ""',
-    'Write-Host "[1/4] Coletando informacoes do equipamento..." -ForegroundColor Yellow',
-    '$asset = Collect-Inventory',
-    'Write-Host "   Hostname: $($asset.hostname)" -ForegroundColor White',
-    'Write-Host "   Tipo: $($asset.asset_type)" -ForegroundColor White',
-    'Write-Host "   SO: $($asset.operating_system)" -ForegroundColor White',
-    'Write-Host "   IP: $($asset.ip_local)" -ForegroundColor White',
-    'Write-Host "   CPU: $($asset.cpu)" -ForegroundColor White',
-    'Write-Host "   RAM: $($asset.ram)" -ForegroundColor White',
-    'Write-Host "   Discos: $($asset.disks.Count) volumes" -ForegroundColor White',
-    'Write-Host "   Usuario logado: $($asset.logged_in_user)" -ForegroundColor White',
-    'Write-Host "   Placas de rede: $($asset.network_adapters.Count)" -ForegroundColor White',
-    'Write-Host "   Programas instalados: $($asset.installed_programs.Count)" -ForegroundColor White',
-    'Write-Host ""',
-    'Write-Host "[2/4] Configurando acesso remoto RustDesk..." -ForegroundColor Yellow',
-    '$rustdesk = Install-RustDesk',
-    'if ($rustdesk.id) {',
-    '    $asset.rustdesk_id = $rustdesk.id',
-    '    $asset.rustdesk_password = $rustdesk.password',
-    '    Write-Host "   RustDesk ID: $($rustdesk.id)" -ForegroundColor White',
-    '} else {',
-    '    Write-Host "   RustDesk nao disponivel neste equipamento" -ForegroundColor Yellow',
-    '}',
-    'Write-Host ""',
-    'Write-Host "[3/4] Enviando inventario para TEC.IN MSP..." -ForegroundColor Yellow',
-    '$result = Send-Inventory -AssetData $asset',
-    'if ($result -and $result.success) {',
-    '    Write-Host "   Inventario enviado com sucesso!" -ForegroundColor Green',
-    '    if ($result.asset_id) {',
-    '        Write-Host "   ID do ativo: $($result.asset_id)" -ForegroundColor Green',
-    '    }',
-    '} else {',
-    '    Write-Host "   Aviso: nao foi possivel enviar agora (o agente tentara novamente)." -ForegroundColor Yellow',
-    '}',
-    '',
-    '# ============================================================',
-    '# PASSO 4: Instalar tarefas agendadas',
-    '# ============================================================',
-    'Write-Host ""',
-    'Write-Host "[4/4] Instalando agente em segundo plano..." -ForegroundColor Yellow',
-    '',
-    '$installDir = "C:\\Program Files\\TECIN-MSP"',
-    'if (-not (Test-Path $installDir)) {',
-    '    New-Item -ItemType Directory -Path $installDir -Force | Out-Null',
-    '}',
-    '',
-    '$agentScriptPath = Join-Path $installDir "agente-tecin.ps1"',
-    'Copy-Item -Path $PSCommandPath -Destination $agentScriptPath -Force',
-    '',
-    '$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15)',
-    '',
-    '# --- Tarefa 1: Inventario completo a cada 6 horas + ao iniciar sessao ---',
-    '$taskName = "TECIN_MSP_Agente_Inventario"',
-    'Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue',
-    '$action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$agentScriptPath`" -Silent"',
-    '$principalInv = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest',
-    '$trigger1 = New-ScheduledTaskTrigger -AtLogOn',
-    '$trigger2 = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Hours 1) -RepetitionDuration (New-TimeSpan -Days 3650)',
-    'Register-ScheduledTask -TaskName $taskName -Action $action -Trigger @($trigger1, $trigger2) -Settings $settings -Principal $principalInv -Description "Agente de inventario TEC.IN MSP - coleta e envia dados a cada 1 hora" -Force | Out-Null',
-    '',
-    '# --- Tarefa 2: Verificacao leve de atualizacao solicitada a cada 10 minutos ---',
-    '$taskNameCheck = "TECIN_MSP_Check_Refresh"',
-    'Unregister-ScheduledTask -TaskName $taskNameCheck -Confirm:$false -ErrorAction SilentlyContinue',
-    '$actionCheck = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$agentScriptPath`" -CheckRefresh"',
-    '$triggerCheck = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Seconds 45) -RepetitionDuration (New-TimeSpan -Days 3650)',
-    '$settingsCheck = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 4)',
-    '$principalCheck = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest',
-    'Register-ScheduledTask -TaskName $taskNameCheck -Action $actionCheck -Trigger $triggerCheck -Settings $settingsCheck -Principal $principalCheck -Description "TEC.IN MSP - verifica solicitacoes de atualizacao a cada 45 segundos" -Force | Out-Null',
-'Start-ScheduledTask -TaskName $taskNameCheck -ErrorAction SilentlyContinue',
-'',
-'# --- Tarefa 3: Monitor de chat (popup de mensagens do painel) ---',
-'$chatScriptPath = Join-Path $installDir "chat-monitor.ps1"',
-'$chatB64 = "' + chatMonitorB64 + '"',
-'[System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($chatB64)) | Set-Content -Path $chatScriptPath -Force -Encoding UTF8',
-'$taskNameChat = "TECIN_MSP_Chat_Monitor"',
-'Unregister-ScheduledTask -TaskName $taskNameChat -Confirm:$false -ErrorAction SilentlyContinue',
-'$chatVbsPath = [System.IO.Path]::ChangeExtension($chatScriptPath, ".vbs")',
-'Create-VbsLauncher -Ps1Path $chatScriptPath -VbsPath $chatVbsPath',
-'$actionChat = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$chatVbsPath`""',
-'$triggerChat = New-ScheduledTaskTrigger -AtLogOn',
-'$settingsChat = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Days 3650)',
-'$principalChat = New-ScheduledTaskPrincipal -UserId "BUILTIN\\Users" -LogonType Interactive',
-    'Register-ScheduledTask -TaskName $taskNameChat -Action $actionChat -Trigger $triggerChat -Settings $settingsChat -Principal $principalChat -Description "TEC.IN MSP - monitor de chat (exibe mensagens do painel)" -Force | Out-Null',
-    'Start-ScheduledTask -TaskName $taskNameChat -ErrorAction SilentlyContinue',
-    'Write-Host "   Monitor de chat instalado e iniciado." -ForegroundColor Green',
-    '',
-    '# --- Tarefa 4: Monitor de atividade (apps/sites/sessoes/screenshots) ---',
-    '$activityScriptPath = Join-Path $installDir "activity-monitor.ps1"',
-    '$activityB64 = "' + activityMonitorB64 + '"',
-    '[System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($activityB64)) | Set-Content -Path $activityScriptPath -Force -Encoding UTF8',
-    '$taskNameActivity = "TECIN_MSP_Activity_Monitor"',
-    'Unregister-ScheduledTask -TaskName $taskNameActivity -Confirm:$false -ErrorAction SilentlyContinue',
-    '$activityVbsPath = [System.IO.Path]::ChangeExtension($activityScriptPath, ".vbs")',
-'Create-VbsLauncher -Ps1Path $activityScriptPath -VbsPath $activityVbsPath',
-'$actionActivity = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$activityVbsPath`""',
-    '$triggerActivity = New-ScheduledTaskTrigger -AtLogOn',
-    '$settingsActivity = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Days 3650)',
-    '$principalActivity = New-ScheduledTaskPrincipal -UserId "BUILTIN\\Users" -LogonType Interactive',
-    'Register-ScheduledTask -TaskName $taskNameActivity -Action $actionActivity -Trigger $triggerActivity -Settings $settingsActivity -Principal $principalActivity -Description "TEC.IN MSP - monitor de atividade (apps/sites)" -Force | Out-Null',
-    'Start-ScheduledTask -TaskName $taskNameActivity -ErrorAction SilentlyContinue',
-    'Write-Host "   Monitor de atividade instalado e iniciado." -ForegroundColor Green',
-    '',
-    'Write-Host "   Agente instalado em: $installDir" -ForegroundColor Green',
-    'Write-Host "   Tarefa 1: $taskName (a cada 1 hora)" -ForegroundColor Green',
-    'Write-Host "   Tarefa 2: $taskNameCheck (a cada 45 seg - atualizacao sob demanda)" -ForegroundColor Green',
-    'Write-Host ""',
-    'Write-Host "========================================" -ForegroundColor Cyan',
-    'Write-Host " Instalacao concluida!" -ForegroundColor Green',
-    'Write-Host "========================================" -ForegroundColor Cyan',
-    'Write-Host ""',
-    'Write-Host " O agente esta rodando em segundo plano." -ForegroundColor White',
-    'Write-Host " Os dados do equipamento aparecerao automaticamente" -ForegroundColor White',
-    'Write-Host " no painel da TEC.IN MSP." -ForegroundColor White',
-    'Write-Host ""',
-    'Write-Host " Para desinstalar:" -ForegroundColor DarkGray',
-    'Write-Host "   Unregister-ScheduledTask -TaskName \'TECIN_MSP_Agente_Inventario\' -Confirm:$false" -ForegroundColor DarkGray',
-    'Write-Host "   Unregister-ScheduledTask -TaskName \'TECIN_MSP_Check_Refresh\' -Confirm:$false" -ForegroundColor DarkGray',
-    'Write-Host "   Unregister-ScheduledTask -TaskName \'TECIN_MSP_Chat_Monitor\' -Confirm:$false" -ForegroundColor DarkGray',
-    'Write-Host "   Remove-Item \'C:\\Program Files\\TECIN-MSP\' -Recurse -Force" -ForegroundColor DarkGray',
-    'Write-Host ""',
-    'if (-not $Silent) {',
-    '        Add-Type -AssemblyName System.Windows.Forms',
-    '        [System.Windows.Forms.MessageBox]::Show("Agente instalado com sucesso! Os dados do equipamento aparecerao automaticamente no painel da TEC.IN MSP.", "TEC.IN MSP - Instalacao Concluida")',
-    '    }',
-    '}',
-    '',
-    '# ============================================================',
-    '# FUNCAO: Atualizar dados do inventario',
-    '# ============================================================',
-    'function Update-Agent {',
-    '    Add-Type -AssemblyName System.Windows.Forms',
-    '    Write-Host ""',
-    '    Write-Host "========================================" -ForegroundColor Cyan',
-    '    Write-Host " Atualizando dados do equipamento..." -ForegroundColor Cyan',
-    '    Write-Host "========================================" -ForegroundColor Cyan',
-    '    Write-Host "[1/2] Coletando informacoes do equipamento..." -ForegroundColor Yellow',
-    '    $asset = Collect-Inventory',
-    '    Write-Host "   Hostname: $($asset.hostname)" -ForegroundColor White',
-    '    Write-Host "   SO: $($asset.operating_system)" -ForegroundColor White',
-    '    Write-Host ""',
-    '    Write-Host "[2/2] Enviando dados para TEC.IN MSP..." -ForegroundColor Yellow',
-    '    $result = Send-Inventory -AssetData $asset',
-    '    if ($result -and $result.success) {',
-    '        Write-Host "   Dados atualizados com sucesso!" -ForegroundColor Green',
-    '        [System.Windows.Forms.MessageBox]::Show("Dados do equipamento atualizados com sucesso!", "TEC.IN MSP")',
-    '    } else {',
-    '        Write-Host "   Erro ao enviar dados." -ForegroundColor Red',
-    '        [System.Windows.Forms.MessageBox]::Show("Erro ao enviar dados. Verifique a conexao de internet.", "TEC.IN MSP")',
-    '    }',
-    '}',
-    '',
-    '# ============================================================',
-    '# FUNCAO: Remover agente',
-    '# ============================================================',
-    'function Remove-Agent {',
-    '    Add-Type -AssemblyName System.Windows.Forms',
-    '    $confirmResult = [System.Windows.Forms.MessageBox]::Show("Tem certeza que deseja remover o agente TEC.IN MSP? Todas as tarefas e arquivos serao removidos.", "Confirmar Remocao", [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)',
-    '    if ($confirmResult -ne [System.Windows.Forms.DialogResult]::Yes) { return }',
-    '    Write-Host ""',
-    '    Write-Host "========================================" -ForegroundColor Cyan',
-    '    Write-Host " Removendo agente TEC.IN MSP..." -ForegroundColor Cyan',
-    '    Write-Host "========================================" -ForegroundColor Cyan',
-    '    Write-Host "[1/3] Sinalizando remocao no servidor..." -ForegroundColor Yellow',
-    '    $removeBody = @{ hostname = $env:COMPUTERNAME; client_id = "' + clientId + '" } | ConvertTo-Json',
-    '    try { Invoke-RestMethod -Uri "' + confirmUrl + '" -Method POST -ContentType "application/json" -Body $removeBody -TimeoutSec 15 } catch { }',
-    '    Write-Host ""',
-    '    Write-Host "[2/3] Removendo tarefas agendadas..." -ForegroundColor Yellow',
-    '    Unregister-ScheduledTask -TaskName "TECIN_MSP_Agente_Inventario" -Confirm:$false -ErrorAction SilentlyContinue',
-    '    Unregister-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -Confirm:$false -ErrorAction SilentlyContinue',
-    '    Unregister-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -Confirm:$false -ErrorAction SilentlyContinue',
-'            Unregister-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -Confirm:$false -ErrorAction SilentlyContinue',
-    '    Write-Host "   Tarefas removidas." -ForegroundColor Green',
-    '    Write-Host ""',
-    '    Write-Host "[3/3] Removendo arquivos do agente..." -ForegroundColor Yellow',
-    '    Remove-Item "C:\\Program Files\\TECIN-MSP" -Recurse -Force -ErrorAction SilentlyContinue',
-    '    Write-Host "   Arquivos removidos." -ForegroundColor Green',
-    '    Write-Host ""',
-    '    Write-Host "========================================" -ForegroundColor Cyan',
-    '    Write-Host " Agente removido com sucesso!" -ForegroundColor Green',
-    '    Write-Host "========================================" -ForegroundColor Cyan',
-    '    [System.Windows.Forms.MessageBox]::Show("Agente TEC.IN MSP removido com sucesso!", "TEC.IN MSP")',
-    '}',
-    '',
-    '# ============================================================',
-    '# FUNCAO: Mostrar interface de instalacao',
-    '# ============================================================',
-    'function Show-InstallerGUI {',
-    '    Add-Type -AssemblyName System.Windows.Forms',
-    '    Add-Type -AssemblyName System.Drawing',
-    '    $form = New-Object System.Windows.Forms.Form',
-    '    $form.Text = "TEC.IN MSP - Agente"',
-    '    $form.Size = New-Object System.Drawing.Size(440, 430)',
-    '    $form.StartPosition = "CenterScreen"',
-    '    $form.FormBorderStyle = "FixedDialog"',
-    '    $form.MaximizeBox = $false',
-    '    $form.MinimizeBox = $false',
-    '    $form.BackColor = [System.Drawing.Color]::White',
-    '    $header = New-Object System.Windows.Forms.Panel',
-    '    $header.Location = New-Object System.Drawing.Point(0, 0)',
-    '    $header.Size = New-Object System.Drawing.Size(440, 80)',
-    '    $header.BackColor = [System.Drawing.Color]::FromArgb(230, 71, 41)',
-    '    $form.Controls.Add($header)',
-    '    $titleLabel = New-Object System.Windows.Forms.Label',
-    '    $titleLabel.Text = "TEC.IN MSP"',
-    '    $titleLabel.Font = New-Object System.Drawing.Font("Segoe UI", 18, [System.Drawing.FontStyle]::Bold)',
-    '    $titleLabel.Location = New-Object System.Drawing.Point(20, 12)',
-    '    $titleLabel.Size = New-Object System.Drawing.Size(400, 35)',
-    '    $titleLabel.ForeColor = [System.Drawing.Color]::White',
-    '    $header.Controls.Add($titleLabel)',
-    '    $subtitleLabel = New-Object System.Windows.Forms.Label',
-    '    $subtitleLabel.Text = "Agente de Inventario - ' + clientName + '"',
-    '    $subtitleLabel.Font = New-Object System.Drawing.Font("Segoe UI", 10)',
-    '    $subtitleLabel.Location = New-Object System.Drawing.Point(20, 48)',
-    '    $subtitleLabel.Size = New-Object System.Drawing.Size(400, 25)',
-    '    $subtitleLabel.ForeColor = [System.Drawing.Color]::FromArgb(255, 220, 210)',
-    '    $header.Controls.Add($subtitleLabel)',
-    '    $descLabel = New-Object System.Windows.Forms.Label',
-    '    $descLabel.Text = "Selecione uma opcao:"',
-    '    $descLabel.Font = New-Object System.Drawing.Font("Segoe UI", 11, [System.Drawing.FontStyle]::Bold)',
-    '    $descLabel.Location = New-Object System.Drawing.Point(20, 100)',
-    '    $descLabel.Size = New-Object System.Drawing.Size(400, 25)',
-    '    $descLabel.ForeColor = [System.Drawing.Color]::FromArgb(30, 58, 80)',
-    '    $form.Controls.Add($descLabel)',
-    '    $btnInstall = New-Object System.Windows.Forms.Button',
-    '    $btnInstall.Text = "Instalar Agente"',
-    '    $btnInstall.Location = New-Object System.Drawing.Point(20, 140)',
-    '    $btnInstall.Size = New-Object System.Drawing.Size(390, 55)',
-    '    $btnInstall.BackColor = [System.Drawing.Color]::FromArgb(230, 71, 41)',
-    '    $btnInstall.ForeColor = [System.Drawing.Color]::White',
-    '    $btnInstall.FlatStyle = "Flat"',
-    '    $btnInstall.Font = New-Object System.Drawing.Font("Segoe UI", 12, [System.Drawing.FontStyle]::Bold)',
-    '    $btnInstall.Add_Click({ $form.Tag = "install"; $form.Close() })',
-    '    $form.Controls.Add($btnInstall)',
-    '    $btnUpdate = New-Object System.Windows.Forms.Button',
-    '    $btnUpdate.Text = "Atualizar Dados"',
-    '    $btnUpdate.Location = New-Object System.Drawing.Point(20, 210)',
-    '    $btnUpdate.Size = New-Object System.Drawing.Size(390, 55)',
-    '    $btnUpdate.BackColor = [System.Drawing.Color]::FromArgb(30, 58, 80)',
-    '    $btnUpdate.ForeColor = [System.Drawing.Color]::White',
-    '    $btnUpdate.FlatStyle = "Flat"',
-    '    $btnUpdate.Font = New-Object System.Drawing.Font("Segoe UI", 12, [System.Drawing.FontStyle]::Bold)',
-    '    $btnUpdate.Add_Click({ $form.Tag = "update"; $form.Close() })',
-    '    $form.Controls.Add($btnUpdate)',
-    '    $btnRemove = New-Object System.Windows.Forms.Button',
-    '    $btnRemove.Text = "Remover Agente"',
-    '    $btnRemove.Location = New-Object System.Drawing.Point(20, 280)',
-    '    $btnRemove.Size = New-Object System.Drawing.Size(390, 55)',
-    '    $btnRemove.BackColor = [System.Drawing.Color]::White',
-    '    $btnRemove.ForeColor = [System.Drawing.Color]::FromArgb(200, 50, 50)',
-    '    $btnRemove.FlatStyle = "Flat"',
-    '    $btnRemove.Font = New-Object System.Drawing.Font("Segoe UI", 12)',
-    '    $btnRemove.Add_Click({ $form.Tag = "remove"; $form.Close() })',
-    '    $form.Controls.Add($btnRemove)',
-    '    $btnClose = New-Object System.Windows.Forms.Button',
-    '    $btnClose.Text = "Sair"',
-    '    $btnClose.Location = New-Object System.Drawing.Point(20, 350)',
-    '    $btnClose.Size = New-Object System.Drawing.Size(390, 30)',
-    '    $btnClose.FlatStyle = "Flat"',
-    '    $btnClose.Font = New-Object System.Drawing.Font("Segoe UI", 9)',
-    '    $btnClose.Add_Click({ $form.Close() })',
-    '    $form.Controls.Add($btnClose)',
-    '    $form.ShowDialog() | Out-Null',
-    '    $choice = $form.Tag',
-    '    switch ($choice) {',
-    '        "install" { Install-Agent }',
-    '        "update" { Update-Agent }',
-    '        "remove" { Remove-Agent }',
-    '    }',
-    '}',
-    '',
-    '# --- Modo atualizacao de tarefas (auto-update remoto: substitui script e re-registra tarefas) ---',
-    'if ($UpdateTasks) {',
-    '    $installDir = "C:\\Program Files\\TECIN-MSP"',
-    '    $agentScriptPath = Join-Path $installDir "agente-tecin.ps1"',
-    '    # Substituir o script do agente por esta versao atualizada',
-    '    Copy-Item -Path $PSCommandPath -Destination $agentScriptPath -Force -ErrorAction SilentlyContinue',
-    '    # Re-registrar tarefa de inventario (1 hora)',
-    '    $taskName = "TECIN_MSP_Agente_Inventario"',
-    '    Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue',
-    '    $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$agentScriptPath`" -Silent"',
-    '    $principalInv = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest',
-    '    $trigger1 = New-ScheduledTaskTrigger -AtLogOn',
-    '    $trigger2 = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Hours 1) -RepetitionDuration (New-TimeSpan -Days 3650)',
-    '    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15)',
-    '    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger @($trigger1, $trigger2) -Settings $settings -Principal $principalInv -Description "Agente de inventario TEC.IN MSP - coleta e envia dados a cada 1 hora" -Force | Out-Null',
-    '    # Re-registrar tarefa de checkRefresh (45s) + INICIAR IMEDIATAMENTE',
-    '    $taskNameCheck = "TECIN_MSP_Check_Refresh"',
-    '    Unregister-ScheduledTask -TaskName $taskNameCheck -Confirm:$false -ErrorAction SilentlyContinue',
-    '    $actionCheck = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$agentScriptPath`" -CheckRefresh"',
-    '    $triggerCheck = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Seconds 45) -RepetitionDuration (New-TimeSpan -Days 3650)',
-    '    $settingsCheck = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 4)',
-    '    $principalCheck = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest',
-    '    Register-ScheduledTask -TaskName $taskNameCheck -Action $actionCheck -Trigger $triggerCheck -Settings $settingsCheck -Principal $principalCheck -Description "TEC.IN MSP - verifica solicitacoes de atualizacao a cada 45 segundos" -Force | Out-Null',
-    '    Start-ScheduledTask -TaskName $taskNameCheck -ErrorAction SilentlyContinue',
-    '    # Coletar e enviar inventario (atualiza agent_version no servidor)',
-    '    $asset = Collect-Inventory',
-    '    Send-Inventory -AssetData $asset | Out-Null',
-    '    exit',
-    '}',
-    '',
-    '# --- Modo silencioso (tarefa agendada - apenas coletar e enviar inventario) ---',
-    '# Quando rodando de arquivo temporario (auto-update), tambem substitui o script e re-registra tarefas',
-    'if ($Silent) {',
-    '    $installDirSilent = "C:\\Program Files\\TECIN-MSP"',
-    '    $agentScriptPathSilent = Join-Path $installDirSilent "agente-tecin.ps1"',
-    '    if ($PSCommandPath -ne $agentScriptPathSilent -and (Test-Path $installDirSilent)) {',
-    '        Copy-Item -Path $PSCommandPath -Destination $agentScriptPathSilent -Force -ErrorAction SilentlyContinue',
-    '        $taskNameSilent = "TECIN_MSP_Agente_Inventario"',
-    '        Unregister-ScheduledTask -TaskName $taskNameSilent -Confirm:$false -ErrorAction SilentlyContinue',
-    '        $actionSilent = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$agentScriptPathSilent`" -Silent"',
-    '        $principalInvSilent = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest',
-    '        $trigger1Silent = New-ScheduledTaskTrigger -AtLogOn',
-    '        $trigger2Silent = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5) -RepetitionInterval (New-TimeSpan -Hours 1) -RepetitionDuration (New-TimeSpan -Days 3650)',
-    '        $settingsSilent = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15)',
-    '        Register-ScheduledTask -TaskName $taskNameSilent -Action $actionSilent -Trigger @($trigger1Silent, $trigger2Silent) -Settings $settingsSilent -Principal $principalInvSilent -Description "Agente de inventario TEC.IN MSP - coleta e envia dados a cada 1 hora" -Force | Out-Null',
-    '        $taskNameCheckSilent = "TECIN_MSP_Check_Refresh"',
-    '        Unregister-ScheduledTask -TaskName $taskNameCheckSilent -Confirm:$false -ErrorAction SilentlyContinue',
-    '        $actionCheckSilent = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$agentScriptPathSilent`" -CheckRefresh"',
-    '        $triggerCheckSilent = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Seconds 45) -RepetitionDuration (New-TimeSpan -Days 3650)',
-    '        $settingsCheckSilent = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 4)',
-    '        $principalCheckSilent = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest',
-    '        Register-ScheduledTask -TaskName $taskNameCheckSilent -Action $actionCheckSilent -Trigger $triggerCheckSilent -Settings $settingsCheckSilent -Principal $principalCheckSilent -Description "TEC.IN MSP - verifica solicitacoes de atualizacao a cada 45 segundos" -Force | Out-Null',
-    '        Start-ScheduledTask -TaskName $taskNameCheckSilent -ErrorAction SilentlyContinue',
-    '    }',
-    '    $asset = Collect-Inventory',
-    '    Send-Inventory -AssetData $asset | Out-Null',
-    '    exit',
-    '}',
-    '',
-    '# ============================================================',
-    '# Executar interface de instalacao',
-    '# ============================================================',
-    'Show-InstallerGUI',
-  ];
+  const ps1 = buildPs1Script(clientId, clientName, clientCompany, version, urls, chatMonitorB64, activityMonitorB64);
+  return batHeader + '\r\n' + ps1;
+}
 
-  return batHeader + '\r\n' + ps1Lines.join('\n');
+function buildPs1Script(clientId, clientName, clientCompany, version, urls, chatMonitorB64, activityMonitorB64) {
+  const L = [];
+
+  // ============================================================
+  // HEADER / CONFIG
+  // ============================================================
+  L.push('# ============================================================');
+  L.push(`# TEC.IN MSP - Agente de Inventario v${version}`);
+  L.push(`# Empresa: ${clientName} (${clientCompany})`);
+  L.push(`# Client ID: ${clientId}`);
+  L.push('# ============================================================');
+  L.push('');
+  L.push('param([switch]$Heartbeat, [switch]$Silent, [switch]$UpdateTasks)');
+  L.push('');
+  L.push(`$AGENT_VERSION = "${version}"`);
+  L.push(`$CLIENT_ID = "${clientId}"`);
+  L.push('$INSTALL_DIR = "C:\\Program Files\\TECIN-MSP"');
+  L.push('$SCRIPT_PATH = Join-Path $INSTALL_DIR "agente-tecin.ps1"');
+  L.push(`$URL_REGISTER = "${urls.register}"`);
+  L.push(`$URL_CHECK = "${urls.check}"`);
+  L.push(`$URL_CONFIRM_REMOVAL = "${urls.confirmRemoval}"`);
+  L.push(`$URL_TASK_POLL = "${urls.taskPoll}"`);
+  L.push(`$URL_TASK_SUBMIT = "${urls.taskSubmit}"`);
+  L.push(`$URL_UPDATE = "${urls.update}"`);
+  L.push('');
+  L.push('$ErrorActionPreference = "SilentlyContinue"');
+  L.push('[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12');
+  L.push('');
+
+  // ============================================================
+  // AUTO-ELEVACAO (apenas modo interativo)
+  // ============================================================
+  L.push('# --- Auto-elevacao para Administrador (apenas modo interativo) ---');
+  L.push('if (-not $Heartbeat -and -not $Silent -and -not $UpdateTasks) {');
+  L.push('    if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {');
+  L.push('        Write-Host "Solicitando privilegios de administrador..." -ForegroundColor Yellow');
+  L.push('        Start-Process powershell.exe "-ExecutionPolicy Bypass -File $PSCommandPath" -Verb RunAs');
+  L.push('        exit');
+  L.push('    }');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // FUNCAO: Collect-Inventory
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Coletar inventario completo');
+  L.push('# ============================================================');
+  L.push('function Collect-Inventory {');
+  L.push('    $hostname = $env:COMPUTERNAME');
+  L.push('    $osInfo = Get-CimInstance Win32_OperatingSystem');
+  L.push('    $operatingSystem = ($osInfo.Caption + " " + $osInfo.Version).Trim()');
+  L.push('    $isServer = $osInfo.Caption -match "Server"');
+  L.push('    $battery = Get-CimInstance Win32_Battery');
+  L.push('    if ($isServer) { $assetType = "Servidor" }');
+  L.push('    elseif ($null -ne $battery) { $assetType = "Notebook" }');
+  L.push('    else { $assetType = "Workstation" }');
+  L.push('');
+  L.push('    # IP Local');
+  L.push('    $activeAdapters = Get-NetIPConfiguration | Where-Object { $null -ne $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq "Up" }');
+  L.push('    $ipLocal = ($activeAdapters | Select-Object -First 1).IPv4Address.IPAddress');
+  L.push('    if (-not $ipLocal) {');
+  L.push('        $ipLocal = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.PrefixOrigin -eq "Dhcp" -or $_.PrefixOrigin -eq "Manual" } | Select-Object -First 1).IPAddress');
+  L.push('    }');
+  L.push('');
+  L.push('    # Placas de rede');
+  L.push('    $allAdapters = Get-NetAdapter | Where-Object { $_.Status -ne "Not Present" }');
+  L.push('    $networkAdaptersList = @()');
+  L.push('    foreach ($adapter in $allAdapters) {');
+  L.push('        $ipConfig = Get-NetIPAddress -InterfaceIndex $adapter.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue');
+  L.push('        $ipAddr = ($ipConfig | Where-Object { $_.PrefixOrigin -eq "Dhcp" -or $_.PrefixOrigin -eq "Manual" } | Select-Object -First 1).IPAddress');
+  L.push('        $networkAdaptersList += @{');
+  L.push('            name = $adapter.Name; description = $adapter.InterfaceDescription;');
+  L.push('            ip_address = $ipAddr; mac_address = $adapter.MacAddress;');
+  L.push('            status = $adapter.Status; link_speed = $adapter.LinkSpeed');
+  L.push('        }');
+  L.push('    }');
+  L.push('');
+  L.push('    # Programas instalados');
+  L.push('    $installedPrograms = @()');
+  L.push('    $uninstallKeys = @(');
+  L.push('        "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",');
+  L.push('        "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",');
+  L.push('        "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*"');
+  L.push('    )');
+  L.push('    foreach ($key in $uninstallKeys) {');
+  L.push('        $apps = Get-ItemProperty $key -ErrorAction SilentlyContinue');
+  L.push('        foreach ($app in $apps) {');
+  L.push('            if ($app.DisplayName) {');
+  L.push('                $installedPrograms += @{');
+  L.push('                    name = $app.DisplayName; version = $app.DisplayVersion;');
+  L.push('                    publisher = $app.Publisher; install_date = $app.InstallDate');
+  L.push('                }');
+  L.push('            }');
+  L.push('        }');
+  L.push('    }');
+  L.push('    $installedPrograms = $installedPrograms | Sort-Object { $_.name } -Unique | Select-Object -First 500');
+  L.push('');
+  L.push('    # Hardware');
+  L.push('    $cs = Get-CimInstance Win32_ComputerSystem');
+  L.push('    $loggedInUser = Get-LoggedInUser');
+  L.push('    $manufacturer = $cs.Manufacturer');
+  L.push('    $model = $cs.Model');
+  L.push('    $bios = Get-CimInstance Win32_BIOS');
+  L.push('    $serialNumber = $bios.SerialNumber');
+  L.push('    $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name');
+  L.push('    $totalRAM = [math]::Round($cs.TotalPhysicalMemory / 1GB, 0)');
+  L.push('    $ram = "$totalRAM GB"');
+  L.push('');
+  L.push('    # Modulos de RAM');
+  L.push('    $ramTypeMap = @{ 20="DDR"; 21="DDR2"; 24="DDR3"; 26="DDR4"; 34="DDR5" }');
+  L.push('    $ramFormFactorMap = @{ 8="DIMM"; 12="SODIMM" }');
+  L.push('    $ramModules = @()');
+  L.push('    try {');
+  L.push('        $memChips = Get-CimInstance Win32_PhysicalMemory');
+  L.push('        foreach ($chip in $memChips) {');
+  L.push('            $capGB = [math]::Round($chip.Capacity / 1GB, 0)');
+  L.push('            $ramType = if ($ramTypeMap[$chip.SMBIOSMemoryType]) { $ramTypeMap[$chip.SMBIOSMemoryType] } else { "Desconhecido" }');
+  L.push('            $ramFF = if ($ramFormFactorMap[$chip.FormFactor]) { $ramFormFactorMap[$chip.FormFactor] } else { "Desconhecido" }');
+  L.push('            $ramModules += @{');
+  L.push('                bank = ($chip.BankLabel + "-" + $chip.DeviceLocator); capacity_gb = $capGB;');
+  L.push('                speed_mhz = $chip.ConfiguredClockSpeed; type = $ramType;');
+  L.push('                manufacturer = $chip.Manufacturer; part_number = $chip.PartNumber;');
+  L.push('                serial_number = $chip.SerialNumber; form_factor = $ramFF');
+  L.push('            }');
+  L.push('        }');
+  L.push('    } catch { }');
+  L.push('');
+  L.push('    # Discos');
+  L.push('    $diskInfo = @()');
+  L.push('    $logicalDisks = Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3"');
+  L.push('    foreach ($ld in $logicalDisks) {');
+  L.push('        $totalGB = [math]::Round($ld.Size / 1GB, 1)');
+  L.push('        $freeGB = [math]::Round($ld.FreeSpace / 1GB, 1)');
+  L.push('        $usedPct = 0');
+  L.push('        if ($ld.Size -gt 0) { $usedPct = [math]::Round((($ld.Size - $ld.FreeSpace) / $ld.Size) * 100, 0) }');
+  L.push('        $diskType = "HD"');
+  L.push('        try {');
+  L.push('            $partition = Get-Partition -DriveLetter $ld.DeviceID[0] -ErrorAction SilentlyContinue');
+  L.push('            if ($partition) {');
+  L.push('                $physicalDisk = Get-PhysicalDisk | Where-Object { $_.DeviceId -eq $partition.DiskNumber.ToString() } -ErrorAction SilentlyContinue');
+  L.push('                if ($physicalDisk) {');
+  L.push('                    if ($physicalDisk.BusType -eq "NVMe") { $diskType = "NVMe" }');
+  L.push('                    elseif ($physicalDisk.MediaType -eq "SSD") { $diskType = "SSD" }');
+  L.push('                }');
+  L.push('            }');
+  L.push('        } catch { }');
+  L.push('        $diskInfo += @{');
+  L.push('            name = $ld.DeviceID; label = $ld.VolumeName; type = $diskType;');
+  L.push('            total_gb = $totalGB; free_gb = $freeGB; used_pct = $usedPct');
+  L.push('        }');
+  L.push('    }');
+  L.push('    $disk = ($diskInfo | ForEach-Object { "$($_.name) $($_.total_gb)GB" }) -join " + "');
+  L.push('');
+  L.push('    # Geolocalizacao (IP publico)');
+  L.push('    $geoInfo = @{ public_ip = ""; city = ""; region = ""; country = ""; lat = $null; lng = $null }');
+  L.push('    try {');
+  L.push('        $geoResponse = Invoke-RestMethod -Uri "http://ip-api.com/json/?fields=status,query,city,regionName,country,lat,lon" -Method GET -TimeoutSec 5');
+  L.push('        if ($geoResponse -and $geoResponse.status -eq "success") {');
+  L.push('            $geoInfo = @{');
+  L.push('                public_ip = $geoResponse.query; city = $geoResponse.city;');
+  L.push('                region = $geoResponse.regionName; country = $geoResponse.country;');
+  L.push('                lat = $geoResponse.lat; lng = $geoResponse.lon');
+  L.push('            }');
+  L.push('        }');
+  L.push('    } catch { }');
+  L.push('');
+  L.push('    # Deteccao de VM');
+  L.push('    $isVm = $false');
+  L.push('    $vmHypervisor = ""');
+  L.push('    $manufLower = $manufacturer.ToLower()');
+  L.push('    $modelLower = $model.ToLower()');
+  L.push('    if ($modelLower -match "virtual" -or $modelLower -match "vmware" -or $modelLower -match "virtualbox" -or $modelLower -match "xen") {');
+  L.push('        $isVm = $true');
+  L.push('        if ($modelLower -match "vmware") { $vmHypervisor = "VMware" }');
+  L.push('        elseif ($modelLower -match "virtualbox") { $vmHypervisor = "VirtualBox" }');
+  L.push('        elseif ($modelLower -match "virtual machine") { $vmHypervisor = "Hyper-V" }');
+  L.push('        elseif ($modelLower -match "xen") { $vmHypervisor = "Xen" }');
+  L.push('        else { $vmHypervisor = "Desconhecido" }');
+  L.push('    }');
+  L.push('    if ($manufLower -match "vmware") { $isVm = $true; if (-not $vmHypervisor) { $vmHypervisor = "VMware" } }');
+  L.push('    if ($manufLower -match "innotek") { $isVm = $true; if (-not $vmHypervisor) { $vmHypervisor = "VirtualBox" } }');
+  L.push('    if ($manufLower -match "microsoft corporation" -and $modelLower -match "virtual") { $isVm = $true; if (-not $vmHypervisor) { $vmHypervisor = "Hyper-V" } }');
+  L.push('    if ($manufLower -match "qemu") { $isVm = $true; if (-not $vmHypervisor) { $vmHypervisor = "QEMU/KVM" } }');
+  L.push('    if ($manufLower -match "xen") { $isVm = $true; if (-not $vmHypervisor) { $vmHypervisor = "Xen" } }');
+  L.push('');
+  L.push('    # Software de virtualizacao');
+  L.push('    $vmSoftware = @()');
+  L.push('    $vmKeywords = @("vmware workstation", "vmware player", "vmware server", "vmware esxi", "virtualbox", "oracle vm", "hyper-v", "hyperv", "qemu", "proxmox", "parallels", "virtual machine manager", "vmware vcenter")');
+  L.push('    foreach ($prog in $installedPrograms) {');
+  L.push('        if ($prog.name) {');
+  L.push('            $progNameLower = $prog.name.ToLower()');
+  L.push('            foreach ($kw in $vmKeywords) {');
+  L.push('                if ($progNameLower -match $kw) {');
+  L.push('                    if ($vmSoftware -notcontains $prog.name) { $vmSoftware += $prog.name }');
+  L.push('                    break');
+  L.push('                }');
+  L.push('            }');
+  L.push('        }');
+  L.push('    }');
+  L.push('    try {');
+  L.push('        $hvFeature = Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -ErrorAction SilentlyContinue');
+  L.push('        if ($hvFeature -and $hvFeature.State -eq "Enabled") {');
+  L.push('            if ($vmSoftware -notcontains "Hyper-V (Recurso Windows)") { $vmSoftware += "Hyper-V (Recurso Windows)" }');
+  L.push('        }');
+  L.push('    } catch { }');
+  L.push('');
+  L.push('    return @{');
+  L.push(`        client_id          = $CLIENT_ID`);
+  L.push('        hostname           = $hostname');
+  L.push('        asset_type         = $assetType');
+  L.push('        operating_system   = $operatingSystem');
+  L.push('        ip_local           = $ipLocal');
+  L.push('        network_adapters   = $networkAdaptersList');
+  L.push('        installed_programs = $installedPrograms');
+  L.push('        logged_in_user     = $loggedInUser');
+  L.push('        manufacturer       = $manufacturer');
+  L.push('        model              = $model');
+  L.push('        serial_number      = $serialNumber');
+  L.push('        cpu                = $cpu');
+  L.push('        ram                = $ram');
+  L.push('        disk               = $disk');
+  L.push('        disks              = $diskInfo');
+  L.push('        ram_modules        = $ramModules');
+  L.push(`        agent_version      = $AGENT_VERSION`);
+  L.push('        collected_at       = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssZ")');
+  L.push('        public_ip          = $geoInfo.public_ip');
+  L.push('        geo_city           = $geoInfo.city');
+  L.push('        geo_region         = $geoInfo.region');
+  L.push('        geo_country        = $geoInfo.country');
+  L.push('        geo_lat            = $geoInfo.lat');
+  L.push('        geo_lng            = $geoInfo.lng');
+  L.push('        is_virtual_machine = $isVm');
+  L.push('        vm_hypervisor      = $vmHypervisor');
+  L.push('        virtualization_software = $vmSoftware');
+  L.push('    }');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // FUNCAO: Send-Inventory
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Enviar inventario para a API');
+  L.push('# ============================================================');
+  L.push('function Send-Inventory {');
+  L.push('    param($AssetData)');
+  L.push('    $json = $AssetData | ConvertTo-Json -Depth 5');
+  L.push('    try {');
+  L.push(`        $response = Invoke-RestMethod -Uri $URL_REGISTER -Method POST -ContentType "application/json" -Body $json -TimeoutSec 60`);
+  L.push('        return $response');
+  L.push('    } catch {');
+  L.push('        return $null');
+  L.push('    }');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // FUNCAO: Get-LoggedInUser
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Obter usuario logado (compativel com Windows Server)');
+  L.push('# ============================================================');
+  L.push('function Get-LoggedInUser {');
+  L.push('    $user = (Get-CimInstance Win32_ComputerSystem).UserName');
+  L.push('    if ($user) { return $user }');
+  L.push('    try {');
+  L.push('        $explorer = Get-CimInstance Win32_Process -Filter "Name=\'explorer.exe\'" | Select-Object -First 1');
+  L.push('        if ($explorer) {');
+  L.push('            $owner = Invoke-CimMethod -InputObject $explorer -MethodName GetOwner');
+  L.push('            if ($owner -and $owner.User) { return "$($owner.Domain)\\$($owner.User)" }');
+  L.push('        }');
+  L.push('    } catch { }');
+  L.push('    return $null');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // FUNCAO: Install-RustDesk
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Instalar e configurar RustDesk (acesso remoto)');
+  L.push('# ============================================================');
+  L.push('function Install-RustDesk {');
+  L.push('    $rustdeskPath = "${env:ProgramFiles}\\RustDesk\\rustdesk.exe"');
+  L.push('    if (-not (Test-Path $rustdeskPath)) { $rustdeskPath = "${env:ProgramFiles(x86)}\\RustDesk\\rustdesk.exe" }');
+  L.push('    $needInstall = $true');
+  L.push('    if (Test-Path $rustdeskPath) {');
+  L.push('        $ver = (Get-Item $rustdeskPath).VersionInfo.ProductVersion');
+  L.push('        if ($ver -and $ver.StartsWith("1.4.")) { $needInstall = $false }');
+  L.push('    }');
+  L.push('    if ($needInstall) {');
+  L.push('        Write-Host "   Baixando RustDesk 1.4.9..." -ForegroundColor Yellow');
+  L.push('        try {');
+  L.push('            $downloadUrl = "https://github.com/rustdesk/rustdesk/releases/download/1.4.9/rustdesk-1.4.9-x86_64.msi"');
+  L.push('            $installerPath = "$env:TEMP\\rustdesk-setup.msi"');
+  L.push('            $downloaded = $false');
+  L.push('            try { Invoke-WebRequest -Uri $downloadUrl -OutFile $installerPath -UseBasicParsing -TimeoutSec 180 -MaximumRedirection 10; $downloaded = $true } catch { }');
+  L.push('            if (-not $downloaded) {');
+  L.push('                try { Start-BitsTransfer -Source $downloadUrl -Destination $installerPath -Priority Foreground; $downloaded = $true } catch { }');
+  L.push('            }');
+  L.push('            if (-not $downloaded) {');
+  L.push('                try { $wc = New-Object System.Net.WebClient; $wc.DownloadFile($downloadUrl, $installerPath); $downloaded = $true } catch { }');
+  L.push('            }');
+  L.push('            if (-not $downloaded) { throw "Falha no download" }');
+  L.push('            Start-Process -FilePath "msiexec.exe" -ArgumentList "/i `"$installerPath`" /qn /norestart" -Wait -PassThru -WindowStyle Hidden | Out-Null');
+  L.push('            Start-Sleep -Seconds 5');
+  L.push('            Remove-Item $installerPath -Force -ErrorAction SilentlyContinue');
+  L.push('        } catch {');
+  L.push('            return @{ id = ""; password = "" }');
+  L.push('        }');
+  L.push('    }');
+  L.push('    $rustdeskPath = "${env:ProgramFiles}\\RustDesk\\rustdesk.exe"');
+  L.push('    if (-not (Test-Path $rustdeskPath)) { $rustdeskPath = "${env:ProgramFiles(x86)}\\RustDesk\\rustdesk.exe" }');
+  L.push('    if (-not (Test-Path $rustdeskPath)) { return @{ id = ""; password = "" } }');
+  L.push('    Get-Process -Name "rustdesk" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue');
+  L.push('    Start-Sleep -Seconds 2');
+  L.push('    $svc = Get-Service -Name "RustDesk" -ErrorAction SilentlyContinue');
+  L.push('    if ($svc) {');
+  L.push('        Stop-Service -Name "RustDesk" -Force -ErrorAction SilentlyContinue');
+  L.push('        Start-Sleep -Seconds 3');
+  L.push('    }');
+  L.push('    $cleanDirs = @(');
+  L.push('        "C:\\Windows\\ServiceProfiles\\LocalService\\AppData\\Roaming\\RustDesk",');
+  L.push('        "C:\\Windows\\System32\\config\\systemprofile\\AppData\\Roaming\\RustDesk",');
+  L.push('        "$env:APPDATA\\RustDesk",');
+  L.push('        "C:\\ProgramData\\RustDesk",');
+  L.push('        "C:\\Users\\Public\\AppData\\Roaming\\RustDesk"');
+  L.push('    )');
+  L.push('    foreach ($dir in $cleanDirs) {');
+  L.push('        if (Test-Path $dir) {');
+  L.push('            Get-ChildItem -Path $dir -Filter "*.toml" -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue');
+  L.push('        }');
+  L.push('    }');
+  L.push('    if ($svc) { Start-Service -Name "RustDesk" -ErrorAction SilentlyContinue; Start-Sleep -Seconds 15 }');
+  L.push('    Start-Process -FilePath $rustdeskPath -WindowStyle Hidden');
+  L.push('    Start-Sleep -Seconds 15');
+  L.push('    $password = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 8 | ForEach-Object { [char]$_ })');
+  L.push('    & $rustdeskPath --password $password 2>$null');
+  L.push('    Start-Sleep -Seconds 3');
+  L.push('    $rustdeskId = ""');
+  L.push('    $searchBases = @(');
+  L.push('        "C:\\Windows\\ServiceProfiles\\LocalService\\AppData\\Roaming\\RustDesk",');
+  L.push('        "C:\\Windows\\System32\\config\\systemprofile\\AppData\\Roaming\\RustDesk",');
+  L.push('        "$env:APPDATA\\RustDesk",');
+  L.push('        "C:\\ProgramData\\RustDesk",');
+  L.push('        "C:\\Users\\Public\\AppData\\Roaming\\RustDesk"');
+  L.push('    )');
+  L.push('    for ($i = 0; $i -lt 12; $i++) {');
+  L.push('        $rawId = (& $rustdeskPath --get-id 2>$null)');
+  L.push('        if ($rawId -and $rawId.ToString().Trim().Length -gt 4) { $rustdeskId = $rawId.ToString().Trim(); break }');
+  L.push('        foreach ($base in $searchBases) {');
+  L.push('            if (Test-Path $base) {');
+  L.push('                $tomlFiles = Get-ChildItem -Path $base -Filter "*.toml" -Recurse -ErrorAction SilentlyContinue');
+  L.push('                foreach ($toml in $tomlFiles) {');
+  L.push('                    try {');
+  L.push('                        $lines = Get-Content $toml.FullName -ErrorAction SilentlyContinue');
+  L.push('                        foreach ($ln in $lines) {');
+  L.push('                            if ($ln -match "^\\s*id\\s*=") {');
+  L.push('                                $parts = $ln -split "=", 2');
+  L.push('                                if ($parts.Count -eq 2) {');
+  L.push('                                    $val = $parts[1].Trim().Trim([char]34).Trim([char]39).Trim()');
+  L.push('                                    if ($val -and $val.Length -gt 4) { $rustdeskId = $val; break }');
+  L.push('                                }');
+  L.push('                            }');
+  L.push('                        }');
+  L.push('                    } catch { }');
+  L.push('                    if ($rustdeskId) { break }');
+  L.push('                }');
+  L.push('            }');
+  L.push('            if ($rustdeskId) { break }');
+  L.push('        }');
+  L.push('        if (-not $rustdeskId) {');
+  L.push('            $regKeys = @("HKLM:\\SOFTWARE\\RustDesk", "HKCU:\\SOFTWARE\\RustDesk", "HKLM:\\SOFTWARE\\WOW6432Node\\RustDesk")');
+  L.push('            foreach ($rk in $regKeys) {');
+  L.push('                $regVal = (Get-ItemProperty -Path $rk -Name "Id" -ErrorAction SilentlyContinue).Id');
+  L.push('                if ($regVal -and $regVal.Length -gt 4) { $rustdeskId = $regVal; break }');
+  L.push('            }');
+  L.push('        }');
+  L.push('        if ($rustdeskId) { break }');
+  L.push('        Start-Sleep -Seconds 5');
+  L.push('    }');
+  L.push('    if (-not $rustdeskId) {');
+  L.push('        $customId = "5" + (-join (1..11 | ForEach-Object { Get-Random -Minimum 0 -Maximum 10 }))');
+  L.push('        Stop-Service -Name "RustDesk" -Force -ErrorAction SilentlyContinue');
+  L.push('        Start-Sleep -Seconds 3');
+  L.push('        $serviceConfigDirs = @(');
+  L.push('            "C:\\Windows\\ServiceProfiles\\LocalService\\AppData\\Roaming\\RustDesk",');
+  L.push('            "C:\\Windows\\System32\\config\\systemprofile\\AppData\\Roaming\\RustDesk",');
+  L.push('            "C:\\ProgramData\\RustDesk"');
+  L.push('        )');
+  L.push('        foreach ($scDir in $serviceConfigDirs) {');
+  L.push('            if (Test-Path $scDir) {');
+  L.push('                $tomlPath = Join-Path $scDir "RustDesk.toml"');
+  L.push('                try {');
+  L.push('                    $tomlContent = ""');
+  L.push('                    if (Test-Path $tomlPath) {');
+  L.push('                        $tomlContent = Get-Content $tomlPath -Raw -ErrorAction SilentlyContinue');
+  L.push('                        $tomlContent = $tomlContent -replace "(?m)^enc_id\\s*=.*\\r?\\n", ""');
+  L.push('                        $tomlContent = $tomlContent -replace "(?m)^id\\s*=.*\\r?\\n", ""');
+  L.push('                    }');
+  L.push('                    $tomlContent = "id = \x27$customId\x27`r`n" + $tomlContent');
+  L.push('                    Set-Content -Path $tomlPath -Value $tomlContent -Force -ErrorAction SilentlyContinue');
+  L.push('                } catch { }');
+  L.push('            }');
+  L.push('        }');
+  L.push('        try { & $rustdeskPath --set-id $customId 2>$null | Out-Null } catch { }');
+  L.push('        Start-Sleep -Seconds 2');
+  L.push('        Start-Service -Name "RustDesk" -ErrorAction SilentlyContinue');
+  L.push('        Start-Sleep -Seconds 8');
+  L.push('        Start-Process -FilePath $rustdeskPath -WindowStyle Hidden -ErrorAction SilentlyContinue');
+  L.push('        Start-Sleep -Seconds 5');
+  L.push('        $rustdeskId = $customId');
+  L.push('    }');
+  L.push('    return @{ id = $rustdeskId; password = $password }');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // FUNCAO: Uninstall-Program
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Desinstalar programa silenciosamente');
+  L.push('# ============================================================');
+  L.push('function Uninstall-Program {');
+  L.push('    param([string]$ProgramName)');
+  L.push('    $uninstallKeys = @(');
+  L.push('        "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",');
+  L.push('        "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",');
+  L.push('        "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*"');
+  L.push('    )');
+  L.push('    foreach ($key in $uninstallKeys) {');
+  L.push('        $apps = Get-ItemProperty $key -ErrorAction SilentlyContinue');
+  L.push('        foreach ($app in $apps) {');
+  L.push('            if ($app.DisplayName -eq $ProgramName) {');
+  L.push('                $uninstallCmd = $null');
+  L.push('                if ($app.QuietUninstallString) {');
+  L.push('                    $uninstallCmd = $app.QuietUninstallString');
+  L.push('                } elseif ($app.UninstallString) {');
+  L.push('                    if ($app.PSChildName -match "^\\{.*\\}$") {');
+  L.push('                        $uninstallCmd = "msiexec.exe /x $($app.PSChildName) /qn /norestart"');
+  L.push('                    } else {');
+  L.push('                        $uninstallCmd = $app.UninstallString + " /S /norestart /silent"');
+  L.push('                    }');
+  L.push('                }');
+  L.push('                if ($uninstallCmd) {');
+  L.push('                    $process = Start-Process cmd.exe -ArgumentList "/c `"$uninstallCmd`"" -Wait -PassThru -WindowStyle Hidden');
+  L.push('                    return @{ name = $ProgramName; success = ($process.ExitCode -eq 0) }');
+  L.push('                }');
+  L.push('            }');
+  L.push('        }');
+  L.push('    }');
+  L.push('    return @{ name = $ProgramName; success = $false }');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // FUNCOES: S3 Upload/Download (AWS Signature V4)
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Upload para S3 (AWS Signature V4)');
+  L.push('# ============================================================');
+  L.push('function Invoke-S3Upload {');
+  L.push('    param([string]$FilePath, [string]$Endpoint, [string]$Region, [string]$Bucket, [string]$AccessKey, [string]$SecretKey, [string]$ObjectKey)');
+  L.push('    $service = "s3"');
+  L.push('    $regionVal = if ($Region) { $Region } else { "us-east-1" }');
+  L.push('    $epHost = $Endpoint -replace "^https?://", "" -replace "/.*$", ""');
+  L.push('    $now = [DateTime]::UtcNow');
+  L.push('    $amzDate = $now.ToString("yyyyMMddTHHmmssZ")');
+  L.push('    $dateStamp = $now.ToString("yyyyMMdd")');
+  L.push('    $fileBytes = [System.IO.File]::ReadAllBytes($FilePath)');
+  L.push('    $sha = [System.Security.Cryptography.SHA256]::Create()');
+  L.push('    $payloadHash = -join ($sha.ComputeHash($fileBytes) | ForEach-Object { $_.ToString("x2") })');
+  L.push('    $canonicalUri = "/$Bucket/$ObjectKey"');
+  L.push('    $canonicalHeaders = "host:$epHost`nx-amz-content-sha256:$payloadHash`nx-amz-date:$amzDate`n"');
+  L.push('    $signedHeaders = "host;x-amz-content-sha256;x-amz-date"');
+  L.push('    $canonicalRequest = "PUT`n$canonicalUri`n`n$canonicalHeaders`n$signedHeaders`n$payloadHash"');
+  L.push('    $crHash = -join ($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($canonicalRequest)) | ForEach-Object { $_.ToString("x2") })');
+  L.push('    $scope = "$dateStamp/$regionVal/$service/aws4_request"');
+  L.push('    $stringToSign = "AWS4-HMAC-SHA256`n$amzDate`n$scope`n$crHash"');
+  L.push('    $hmac = New-Object System.Security.Cryptography.HMACSHA256');
+  L.push('    $hmac.Key = [System.Text.Encoding]::UTF8.GetBytes("AWS4" + $SecretKey)');
+  L.push('    $kDate = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($dateStamp))');
+  L.push('    $hmac.Key = $kDate');
+  L.push('    $kRegion = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($regionVal))');
+  L.push('    $hmac.Key = $kRegion');
+  L.push('    $kService = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($service))');
+  L.push('    $hmac.Key = $kService');
+  L.push('    $kSigning = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes("aws4_request"))');
+  L.push('    $hmac.Key = $kSigning');
+  L.push('    $signature = -join ($hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($stringToSign)) | ForEach-Object { $_.ToString("x2") })');
+  L.push('    $authHeader = "AWS4-HMAC-SHA256 Credential=$AccessKey/$scope, SignedHeaders=$signedHeaders, Signature=$signature"');
+  L.push('    $uploadUrl = "https://$epHost/$Bucket/$ObjectKey"');
+  L.push('    $headers = @{ Authorization = $authHeader; "x-amz-content-sha256" = $payloadHash; "x-amz-date" = $amzDate }');
+  L.push('    $resp = Invoke-WebRequest -Uri $uploadUrl -Method PUT -Headers $headers -Body $fileBytes -ContentType "application/octet-stream" -TimeoutSec 600 -UseBasicParsing');
+  L.push('    return ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300)');
+  L.push('}');
+  L.push('');
+
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Download de S3 (AWS Signature V4 - GET)');
+  L.push('# ============================================================');
+  L.push('function Invoke-S3Download {');
+  L.push('    param([string]$Endpoint, [string]$Region, [string]$Bucket, [string]$AccessKey, [string]$SecretKey, [string]$ObjectKey, [string]$OutFile)');
+  L.push('    $service = "s3"');
+  L.push('    $regionVal = if ($Region) { $Region } else { "us-east-1" }');
+  L.push('    $epHost = $Endpoint -replace "^https?://", "" -replace "/.*$", ""');
+  L.push('    $now = [DateTime]::UtcNow');
+  L.push('    $amzDate = $now.ToString("yyyyMMddTHHmmssZ")');
+  L.push('    $dateStamp = $now.ToString("yyyyMMdd")');
+  L.push('    $payloadHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"');
+  L.push('    $canonicalUri = "/$Bucket/$ObjectKey"');
+  L.push('    $canonicalHeaders = "host:$epHost`nx-amz-content-sha256:$payloadHash`nx-amz-date:$amzDate`n"');
+  L.push('    $signedHeaders = "host;x-amz-content-sha256;x-amz-date"');
+  L.push('    $canonicalRequest = "GET`n$canonicalUri`n`n$canonicalHeaders`n$signedHeaders`n$payloadHash"');
+  L.push('    $sha = [System.Security.Cryptography.SHA256]::Create()');
+  L.push('    $crHash = -join ($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($canonicalRequest)) | ForEach-Object { $_.ToString("x2") })');
+  L.push('    $scope = "$dateStamp/$regionVal/$service/aws4_request"');
+  L.push('    $stringToSign = "AWS4-HMAC-SHA256`n$amzDate`n$scope`n$crHash"');
+  L.push('    $hmac = New-Object System.Security.Cryptography.HMACSHA256');
+  L.push('    $hmac.Key = [System.Text.Encoding]::UTF8.GetBytes("AWS4" + $SecretKey)');
+  L.push('    $kDate = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($dateStamp))');
+  L.push('    $hmac.Key = $kDate');
+  L.push('    $kRegion = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($regionVal))');
+  L.push('    $hmac.Key = $kRegion');
+  L.push('    $kService = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($service))');
+  L.push('    $hmac.Key = $kService');
+  L.push('    $kSigning = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes("aws4_request"))');
+  L.push('    $hmac.Key = $kSigning');
+  L.push('    $signature = -join ($hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($stringToSign)) | ForEach-Object { $_.ToString("x2") })');
+  L.push('    $authHeader = "AWS4-HMAC-SHA256 Credential=$AccessKey/$scope, SignedHeaders=$signedHeaders, Signature=$signature"');
+  L.push('    $downloadUrl = "https://$epHost/$Bucket/$ObjectKey"');
+  L.push('    $headers = @{ Authorization = $authHeader; "x-amz-content-sha256" = $payloadHash; "x-amz-date" = $amzDate }');
+  L.push('    Invoke-WebRequest -Uri $downloadUrl -Method GET -Headers $headers -OutFile $OutFile -TimeoutSec 600 -UseBasicParsing');
+  L.push('    return (Test-Path $OutFile)');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // FUNCOES: Database Dump, Local/SMB/Cloud Uploads
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Dump de banco de dados');
+  L.push('# ============================================================');
+  L.push('function Invoke-DatabaseDump {');
+  L.push('    param([string]$DbType, [string]$ConnStr, [string]$OutDir)');
+  L.push('    if (-not $DbType -or -not $ConnStr) { return $null }');
+  L.push('    $dumpFile = $null');
+  L.push('    try {');
+  L.push('        switch ($DbType) {');
+  L.push('            "sqlserver" {');
+  L.push('                $dumpFile = Join-Path $OutDir "database_backup.bak"');
+  L.push('                $sqlcmd = Get-Command sqlcmd -ErrorAction SilentlyContinue');
+  L.push('                if ($sqlcmd) {');
+  L.push('                    $dbName = ""');
+  L.push('                    if ($ConnStr -match "Database=([^;]+)") { $dbName = $matches[1] }');
+  L.push('                    $query = "BACKUP DATABASE [$dbName] TO DISK=\'$dumpFile\' WITH FORMAT, COMPRESSION, STATS=10"');
+  L.push('                    & sqlcmd -S $ConnStr -Q $query -b 2>$null');
+  L.push('                }');
+  L.push('            }');
+  L.push('            "mysql" {');
+  L.push('                $dumpFile = Join-Path $OutDir "database_dump.sql"');
+  L.push('                $mysqldump = Get-Command mysqldump -ErrorAction SilentlyContinue');
+  L.push('                if ($mysqldump) {');
+  L.push('                    $argList = $ConnStr -split \' \'');
+  L.push('                    & mysqldump @argList -r $dumpFile 2>$null');
+  L.push('                }');
+  L.push('            }');
+  L.push('            "postgresql" {');
+  L.push('                $dumpFile = Join-Path $OutDir "database_dump.sql"');
+  L.push('                $pgdump = Get-Command pg_dump -ErrorAction SilentlyContinue');
+  L.push('                if ($pgdump) {');
+  L.push('                    $env:PGPASSWORD = ($ConnStr -replace ".*password=([^ ]+).*", \'$1\')');
+  L.push('                    & pg_dump $ConnStr -f $dumpFile 2>$null');
+  L.push('                    Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue');
+  L.push('                }');
+  L.push('            }');
+  L.push('        }');
+  L.push('    } catch { }');
+  L.push('    if ($dumpFile -and (Test-Path $dumpFile)) { return $dumpFile }');
+  L.push('    return $null');
+  L.push('}');
+  L.push('');
+
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Upload local / SMB / OneDrive / GDrive / Dropbox');
+  L.push('# ============================================================');
+  L.push('function Invoke-LocalBackup {');
+  L.push('    param([string]$BackupFile, [string]$LocalPath, [string]$Subfolder)');
+  L.push('    $destDir = $LocalPath');
+  L.push('    if ($Subfolder) { $destDir = Join-Path $LocalPath $Subfolder }');
+  L.push('    if (-not (Test-Path $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }');
+  L.push('    $destName = Join-Path $destDir (Split-Path $BackupFile -Leaf)');
+  L.push('    Copy-Item -Path $BackupFile -Destination $destName -Force');
+  L.push('    return (Test-Path $destName)');
+  L.push('}');
+  L.push('');
+  L.push('function Invoke-SmbUpload {');
+  L.push('    param([string]$BackupFile, [string]$SmbPath, [string]$Username, [string]$Password, [string]$Subfolder)');
+  L.push('    $tempDrive = ((Get-Random -Maximum 25) + 65 | ForEach-Object { [char]$_ }) + ":"');
+  L.push('    $netArgs = @("use", $tempDrive, "`"$SmbPath`"")');
+  L.push('    if ($Username -and $Password) { $netArgs += "/user:$Username"; $netArgs += $Password }');
+  L.push('    & cmd /c ($netArgs -join " ") 2>$null');
+  L.push('    Start-Sleep -Seconds 2');
+  L.push('    $destDir = $tempDrive');
+  L.push('    if ($Subfolder) { $destDir = "$tempDrive\\$($Subfolder -replace \'/\',\'\\\')" }');
+  L.push('    if (-not (Test-Path $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }');
+  L.push('    $destName = Join-Path $destDir (Split-Path $BackupFile -Leaf)');
+  L.push('    Copy-Item -Path $BackupFile -Destination $destName -Force');
+  L.push('    & cmd /c "net use $tempDrive /delete /y" 2>$null');
+  L.push('    return (Test-Path $destName)');
+  L.push('}');
+  L.push('');
+  L.push('function Invoke-OneDriveUpload {');
+  L.push('    param([string]$BackupFile, [string]$AccessToken, [string]$FolderPath)');
+  L.push('    $fileName = Split-Path $BackupFile -Leaf');
+  L.push('    $uploadPath = if ($FolderPath) { "/$FolderPath/$fileName" } else { "/$fileName" }');
+  L.push('    $uploadPath = $uploadPath -replace "\\\\", "/"');
+  L.push('    $url = "https://graph.microsoft.com/v1.0/me/drive/root:${uploadPath}:/content"');
+  L.push('    $fileBytes = [System.IO.File]::ReadAllBytes($BackupFile)');
+  L.push('    $resp = Invoke-WebRequest -Uri $url -Method PUT -Headers @{ Authorization = "Bearer $AccessToken" } -Body $fileBytes -ContentType "application/octet-stream" -TimeoutSec 600 -UseBasicParsing');
+  L.push('    return ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300)');
+  L.push('}');
+  L.push('');
+  L.push('function Invoke-GDriveUpload {');
+  L.push('    param([string]$BackupFile, [string]$AccessToken, [string]$FolderPath)');
+  L.push('    $fileName = Split-Path $BackupFile -Leaf');
+  L.push('    $fileBytes = [System.IO.File]::ReadAllBytes($BackupFile)');
+  L.push('    $boundary = "tecin_" + [Guid]::NewGuid().ToString("N")');
+  L.push('    $metadata = @{ name = $fileName } | ConvertTo-Json -Compress');
+  L.push('    $ms = New-Object System.IO.MemoryStream');
+  L.push('    $part1 = "--$boundary`r`nContent-Type: application/json; charset=UTF-8`r`n`r`n$metadata`r`n--$boundary`r`nContent-Type: application/octet-stream`r`n`r`n"');
+  L.push('    $part1Bytes = [System.Text.Encoding]::UTF8.GetBytes($part1)');
+  L.push('    $ms.Write($part1Bytes, 0, $part1Bytes.Length)');
+  L.push('    $ms.Write($fileBytes, 0, $fileBytes.Length)');
+  L.push('    $part3 = "`r`n--$boundary--"');
+  L.push('    $part3Bytes = [System.Text.Encoding]::UTF8.GetBytes($part3)');
+  L.push('    $ms.Write($part3Bytes, 0, $part3Bytes.Length)');
+  L.push('    $bodyBytes = $ms.ToArray()');
+  L.push('    $ms.Dispose()');
+  L.push('    $url = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id"');
+  L.push('    $resp = Invoke-WebRequest -Uri $url -Method POST -Headers @{ Authorization = "Bearer $AccessToken"; "Content-Type" = "multipart/related; boundary=$boundary" } -Body $bodyBytes -TimeoutSec 600 -UseBasicParsing');
+  L.push('    return ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300)');
+  L.push('}');
+  L.push('');
+  L.push('function Invoke-DropboxUpload {');
+  L.push('    param([string]$BackupFile, [string]$AccessToken, [string]$FolderPath)');
+  L.push('    $fileName = Split-Path $BackupFile -Leaf');
+  L.push('    $dropboxPath = if ($FolderPath) { "/$FolderPath/$fileName" } else { "/$fileName" }');
+  L.push('    $dropboxPath = $dropboxPath -replace "\\\\", "/"');
+  L.push('    if (-not $dropboxPath.StartsWith("/")) { $dropboxPath = "/$dropboxPath" }');
+  L.push('    $url = "https://content.dropboxapi.com/2/files/upload"');
+  L.push('    $apiArgs = @{ path = $dropboxPath; mode = "overwrite" } | ConvertTo-Json -Compress');
+  L.push('    $fileBytes = [System.IO.File]::ReadAllBytes($BackupFile)');
+  L.push('    $resp = Invoke-WebRequest -Uri $url -Method POST -Headers @{ Authorization = "Bearer $AccessToken"; "Dropbox-API-Arg" = $apiArgs } -Body $fileBytes -ContentType "application/octet-stream" -TimeoutSec 600 -UseBasicParsing');
+  L.push('    return ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300)');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // FUNCOES: Execute-BackupTask / Restore / Verify / Baremetal
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Executar tarefa de backup (compactar + criptografar + upload)');
+  L.push('# ============================================================');
+  L.push('function Execute-BackupTask {');
+  L.push('    param($Task)');
+  L.push('    $p = $Task.parameters');
+  L.push('    $startTime = Get-Date');
+  L.push('    $tempDir = Join-Path $env:TEMP ("tecin_backup_" + [Guid]::NewGuid().ToString("N").Substring(0,8))');
+  L.push('    New-Item -ItemType Directory -Path $tempDir -Force | Out-Null');
+  L.push('    try {');
+  L.push('        $stagingDir = Join-Path $tempDir "staging"');
+  L.push('        New-Item -ItemType Directory -Path $stagingDir -Force | Out-Null');
+  L.push('        $fileCount = 0');
+  L.push('        $paths = @($p.source_paths)');
+  L.push('        $backupType = if ($p.backup_type) { $p.backup_type } else { "incremental" }');
+  L.push('        foreach ($srcPath in $paths) {');
+  L.push('            if (Test-Path $srcPath -PathType Container) {');
+  L.push('                $files = Get-ChildItem -Path $srcPath -Recurse -File -ErrorAction SilentlyContinue');
+  L.push('                if ($backupType -eq "incremental" -and $p.last_backup_at) {');
+  L.push('                    $lastBackupTime = [DateTime]::Parse($p.last_backup_at).ToUniversalTime()');
+  L.push('                    $files = $files | Where-Object { $_.LastWriteTimeUtc -gt $lastBackupTime }');
+  L.push('                }');
+  L.push('                foreach ($f in $files) {');
+  L.push('                    $trimmed = $srcPath.TrimEnd([char]92)');
+  L.push('                    $relPath = $f.FullName.Substring($trimmed.Length + 1)');
+  L.push('                    $leaf = Split-Path $srcPath -Leaf');
+  L.push('                    $destFile = Join-Path $stagingDir (Join-Path $leaf $relPath)');
+  L.push('                    $destDir = Split-Path $destFile -Parent');
+  L.push('                    if (-not (Test-Path $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }');
+  L.push('                    Copy-Item -Path $f.FullName -Destination $destFile -Force -ErrorAction SilentlyContinue');
+  L.push('                    $fileCount++');
+  L.push('                }');
+  L.push('            } elseif (Test-Path $srcPath -PathType Leaf) {');
+  L.push('                $destFile = Join-Path $stagingDir (Split-Path $srcPath -Leaf)');
+  L.push('                Copy-Item -Path $srcPath -Destination $destFile -Force -ErrorAction SilentlyContinue');
+  L.push('                $fileCount++');
+  L.push('            }');
+  L.push('        }');
+  L.push('        if ($p.database_backup_enabled -and $p.database_type -and $p.database_connection_string) {');
+  L.push('            $dbDump = Invoke-DatabaseDump -DbType $p.database_type -ConnStr $p.database_connection_string -OutDir $stagingDir');
+  L.push('            if ($dbDump) { $fileCount++ }');
+  L.push('        }');
+  L.push('        if ($fileCount -eq 0) { return @{ success = $false; message = "Nenhum arquivo encontrado"; files_backed_up = 0; size_mb = 0 } }');
+  L.push('        $timestamp = (Get-Date).ToString("yyyyMMdd_HHmmss")');
+  L.push('        $zipName = "${env:COMPUTERNAME}_${backupType}_${timestamp}.zip"');
+  L.push('        $zipPath = Join-Path $tempDir $zipName');
+  L.push('        Compress-Archive -Path (Join-Path $stagingDir "*") -DestinationPath $zipPath -CompressionLevel Optimal -Force');
+  L.push('        $uploadFile = $zipPath');
+  L.push('        $uploadName = $zipName');
+  L.push('        if ($p.encryption_enabled -and $p.encryption_password) {');
+  L.push('            $encName = $zipName -replace [regex]::Escape(".zip") + "$", ".enc"');
+  L.push('            $encPath = Join-Path $tempDir $encName');
+  L.push('            $aes = [System.Security.Cryptography.Aes]::Create()');
+  L.push('            $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC');
+  L.push('            $aes.Padding = [System.Security.Cryptography.PaddingMode]::PKCS7');
+  L.push('            $aes.KeySize = 256');
+  L.push('            $aes.Key = [System.Security.Cryptography.SHA256]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes($p.encryption_password))');
+  L.push('            $aes.GenerateIV()');
+  L.push('            $zipBytes = [System.IO.File]::ReadAllBytes($zipPath)');
+  L.push('            $encBytes = $aes.CreateEncryptor().TransformFinalBlock($zipBytes, 0, $zipBytes.Length)');
+  L.push('            $outBytes = New-Object byte[] ($aes.IV.Length + $encBytes.Length)');
+  L.push('            [Array]::Copy($aes.IV, 0, $outBytes, 0, $aes.IV.Length)');
+  L.push('            [Array]::Copy($encBytes, 0, $outBytes, $aes.IV.Length, $encBytes.Length)');
+  L.push('            [System.IO.File]::WriteAllBytes($encPath, $outBytes)');
+  L.push('            $uploadFile = $encPath; $uploadName = $encName; $aes.Dispose()');
+  L.push('        }');
+  L.push('        $sizeMb = [math]::Round((Get-Item $uploadFile).Length / 1MB, 2)');
+  L.push('        $subfolder = $p.subfolder.Trim("/")');
+  L.push('        $datePart = (Get-Date).ToString("yyyy-MM-dd")');
+  L.push('        $objectKey = ""; $uploaded = $false');
+  L.push('        switch ($p.storage_type) {');
+  L.push('            "s3_compatible" {');
+  L.push('                $objectKey = if ($subfolder) { "$subfolder/${env:COMPUTERNAME}/$datePart/$uploadName" } else { "${env:COMPUTERNAME}/$datePart/$uploadName" }');
+  L.push('                $uploaded = Invoke-S3Upload -FilePath $uploadFile -Endpoint $p.endpoint -Region $p.region -Bucket $p.bucket -AccessKey $p.access_key_id -SecretKey $p.secret_access_key -ObjectKey $objectKey');
+  L.push('            }');
+  L.push('            "tecin_managed" {');
+  L.push('                $objectKey = if ($subfolder) { "$subfolder/${env:COMPUTERNAME}/$datePart/$uploadName" } else { "${env:COMPUTERNAME}/$datePart/$uploadName" }');
+  L.push('                $uploaded = Invoke-S3Upload -FilePath $uploadFile -Endpoint $p.endpoint -Region $p.region -Bucket $p.bucket -AccessKey $p.access_key_id -SecretKey $p.secret_access_key -ObjectKey $objectKey');
+  L.push('            }');
+  L.push('            "local" {');
+  L.push('                $uploaded = Invoke-LocalBackup -BackupFile $uploadFile -LocalPath $p.local_path -Subfolder "${env:COMPUTERNAME}\\$datePart"');
+  L.push('                $objectKey = Join-Path $p.local_path "${env:COMPUTERNAME}\\$datePart\\$uploadName"');
+  L.push('            }');
+  L.push('            "smb_share" {');
+  L.push('                $uploaded = Invoke-SmbUpload -BackupFile $uploadFile -SmbPath $p.smb_path -Username $p.smb_username -Password $p.smb_password -Subfolder "${env:COMPUTERNAME}\\$datePart"');
+  L.push('                $objectKey = "$($p.smb_path)\\${env:COMPUTERNAME}\\$datePart\\$uploadName"');
+  L.push('            }');
+  L.push('            "onedrive" {');
+  L.push('                $folderPath = if ($subfolder) { "$subfolder/${env:COMPUTERNAME}/$datePart" } else { "${env:COMPUTERNAME}/$datePart" }');
+  L.push('                $uploaded = Invoke-OneDriveUpload -BackupFile $uploadFile -AccessToken $p.cloud_access_token -FolderPath $folderPath');
+  L.push('                $objectKey = "$folderPath/$uploadName"');
+  L.push('            }');
+  L.push('            "gdrive" {');
+  L.push('                $folderPath = if ($subfolder) { "$subfolder/${env:COMPUTERNAME}/$datePart" } else { "${env:COMPUTERNAME}/$datePart" }');
+  L.push('                $uploaded = Invoke-GDriveUpload -BackupFile $uploadFile -AccessToken $p.cloud_access_token -FolderPath $folderPath');
+  L.push('                $objectKey = "$folderPath/$uploadName"');
+  L.push('            }');
+  L.push('            "dropbox" {');
+  L.push('                $folderPath = if ($subfolder) { "$subfolder/${env:COMPUTERNAME}/$datePart" } else { "${env:COMPUTERNAME}/$datePart" }');
+  L.push('                $uploaded = Invoke-DropboxUpload -BackupFile $uploadFile -AccessToken $p.cloud_access_token -FolderPath $folderPath');
+  L.push('                $objectKey = "$folderPath/$uploadName"');
+  L.push('            }');
+  L.push('            default { $uploaded = $false }');
+  L.push('        }');
+  L.push('        if (-not $uploaded) { return @{ success = $false; message = "Falha no upload ($($p.storage_type))"; files_backed_up = $fileCount; size_mb = $sizeMb } }');
+  L.push('        $durationMs = [math]::Round(((Get-Date) - $startTime).TotalMilliseconds, 0)');
+  L.push('        return @{ success = $true; message = "Backup: $fileCount arquivos, $sizeMb MB"; files_backed_up = $fileCount; size_mb = $sizeMb; backup_file_path = $objectKey; duration_ms = $durationMs }');
+  L.push('    } catch {');
+  L.push('        return @{ success = $false; message = $_.Exception.Message; files_backed_up = 0; size_mb = 0 }');
+  L.push('    } finally {');
+  L.push('        Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue');
+  L.push('    }');
+  L.push('}');
+  L.push('');
+
+  // Execute-RestoreTask
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Executar restore (download + descriptografar + extrair)');
+  L.push('# ============================================================');
+  L.push('function Execute-RestoreTask {');
+  L.push('    param($Task)');
+  L.push('    $p = $Task.parameters');
+  L.push('    $startTime = Get-Date');
+  L.push('    $tempDir = Join-Path $env:TEMP ("tecin_restore_" + [Guid]::NewGuid().ToString("N").Substring(0,8))');
+  L.push('    New-Item -ItemType Directory -Path $tempDir -Force | Out-Null');
+  L.push('    try {');
+  L.push('        $downloadPath = Join-Path $tempDir "backup_download"');
+  L.push('        $downloaded = Invoke-S3Download -Endpoint $p.endpoint -Region $p.region -Bucket $p.bucket -AccessKey $p.access_key_id -SecretKey $p.secret_access_key -ObjectKey $p.backup_file_path -OutFile $downloadPath');
+  L.push('        if (-not $downloaded) { return @{ success = $false; message = "Falha no download"; files_backed_up = 0; size_mb = 0 } }');
+  L.push('        $workFile = $downloadPath');
+  L.push('        if ($p.encryption_enabled -and $p.encryption_password) {');
+  L.push('            $encBytes = [System.IO.File]::ReadAllBytes($downloadPath)');
+  L.push('            $aes = [System.Security.Cryptography.Aes]::Create()');
+  L.push('            $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC');
+  L.push('            $aes.Padding = [System.Security.Cryptography.PaddingMode]::PKCS7');
+  L.push('            $aes.KeySize = 256');
+  L.push('            $aes.Key = [System.Security.Cryptography.SHA256]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes($p.encryption_password))');
+  L.push('            $iv = New-Object byte[] 16');
+  L.push('            [Array]::Copy($encBytes, 0, $iv, 0, 16)');
+  L.push('            $aes.IV = $iv');
+  L.push('            $cipherBytes = New-Object byte[] ($encBytes.Length - 16)');
+  L.push('            [Array]::Copy($encBytes, 16, $cipherBytes, 0, $cipherBytes.Length)');
+  L.push('            $plainBytes = $aes.CreateDecryptor().TransformFinalBlock($cipherBytes, 0, $cipherBytes.Length)');
+  L.push('            $zipPath = Join-Path $tempDir "backup_restored.zip"');
+  L.push('            [System.IO.File]::WriteAllBytes($zipPath, $plainBytes)');
+  L.push('            $workFile = $zipPath; $aes.Dispose()');
+  L.push('        }');
+  L.push('        $extractDir = Join-Path $tempDir "extracted"');
+  L.push('        New-Item -ItemType Directory -Path $extractDir -Force | Out-Null');
+  L.push('        Expand-Archive -Path $workFile -DestinationPath $extractDir -Force');
+  L.push('        $restoreBase = if ($p.restore_path) { $p.restore_path } else { "C:\\RestoredBackup" }');
+  L.push('        if (-not (Test-Path $restoreBase)) { New-Item -ItemType Directory -Path $restoreBase -Force | Out-Null }');
+  L.push('        $restoredCount = 0');
+  L.push('        $files = Get-ChildItem -Path $extractDir -Recurse -File -ErrorAction SilentlyContinue');
+  L.push('        if ($p.restore_selected_files -and $p.restore_selected_files.Count -gt 0) {');
+  L.push('            $files = $files | Where-Object {');
+  L.push('                $rel = $_.FullName.Substring($extractDir.Length + 1)');
+  L.push('                foreach ($sel in $p.restore_selected_files) { if ($rel -like $sel) { return $true } }');
+  L.push('                return $false');
+  L.push('            }');
+  L.push('        }');
+  L.push('        foreach ($f in $files) {');
+  L.push('            $relPath = $f.FullName.Substring($extractDir.Length + 1)');
+  L.push('            $destFile = Join-Path $restoreBase $relPath');
+  L.push('            $destDir = Split-Path $destFile -Parent');
+  L.push('            if (-not (Test-Path $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }');
+  L.push('            Copy-Item -Path $f.FullName -Destination $destFile -Force');
+  L.push('            $restoredCount++');
+  L.push('        }');
+  L.push('        $durationMs = [math]::Round(((Get-Date) - $startTime).TotalMilliseconds, 0)');
+  L.push('        return @{ success = $true; message = "Restore: $restoredCount arquivos"; files_backed_up = $restoredCount; size_mb = 0; backup_file_path = $p.backup_file_path; duration_ms = $durationMs }');
+  L.push('    } catch {');
+  L.push('        return @{ success = $false; message = $_.Exception.Message; files_backed_up = 0; size_mb = 0 }');
+  L.push('    } finally {');
+  L.push('        Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue');
+  L.push('    }');
+  L.push('}');
+  L.push('');
+
+  // Execute-VerifyTask
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Verificar integridade de backup');
+  L.push('# ============================================================');
+  L.push('function Execute-VerifyTask {');
+  L.push('    param($Task)');
+  L.push('    $p = $Task.parameters');
+  L.push('    $tempDir = Join-Path $env:TEMP ("tecin_verify_" + [Guid]::NewGuid().ToString("N").Substring(0,8))');
+  L.push('    New-Item -ItemType Directory -Path $tempDir -Force | Out-Null');
+  L.push('    try {');
+  L.push('        $downloadPath = Join-Path $tempDir "backup_verify"');
+  L.push('        $downloaded = Invoke-S3Download -Endpoint $p.endpoint -Region $p.region -Bucket $p.bucket -AccessKey $p.access_key_id -SecretKey $p.secret_access_key -ObjectKey $p.backup_file_path -OutFile $downloadPath');
+  L.push('        if (-not $downloaded) { return @{ success = $false; message = "Falha no download"; verified = $false } }');
+  L.push('        $workFile = $downloadPath');
+  L.push('        if ($p.encryption_enabled -and $p.encryption_password) {');
+  L.push('            $encBytes = [System.IO.File]::ReadAllBytes($downloadPath)');
+  L.push('            $aes = [System.Security.Cryptography.Aes]::Create()');
+  L.push('            $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC');
+  L.push('            $aes.Padding = [System.Security.Cryptography.PaddingMode]::PKCS7');
+  L.push('            $aes.KeySize = 256');
+  L.push('            $aes.Key = [System.Security.Cryptography.SHA256]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes($p.encryption_password))');
+  L.push('            $iv = New-Object byte[] 16');
+  L.push('            [Array]::Copy($encBytes, 0, $iv, 0, 16)');
+  L.push('            $aes.IV = $iv');
+  L.push('            $cipherBytes = New-Object byte[] ($encBytes.Length - 16)');
+  L.push('            [Array]::Copy($encBytes, 16, $cipherBytes, 0, $cipherBytes.Length)');
+  L.push('            $plainBytes = $aes.CreateDecryptor().TransformFinalBlock($cipherBytes, 0, $cipherBytes.Length)');
+  L.push('            $zipPath = Join-Path $tempDir "backup_verified.zip"');
+  L.push('            [System.IO.File]::WriteAllBytes($zipPath, $plainBytes)');
+  L.push('            $workFile = $zipPath; $aes.Dispose()');
+  L.push('        }');
+  L.push('        $testExtract = Join-Path $tempDir "test_extract"');
+  L.push('        New-Item -ItemType Directory -Path $testExtract -Force | Out-Null');
+  L.push('        Expand-Archive -Path $workFile -DestinationPath $testExtract -Force');
+  L.push('        $fileCount = (Get-ChildItem -Path $testExtract -Recurse -File -ErrorAction SilentlyContinue).Count');
+  L.push('        return @{ success = $true; message = "Backup integro: $fileCount arquivos"; verified = $true; files_backed_up = $fileCount }');
+  L.push('    } catch {');
+  L.push('        return @{ success = $false; message = "Backup corrompido: $($_.Exception.Message)"; verified = $false }');
+  L.push('    } finally {');
+  L.push('        Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue');
+  L.push('    }');
+  L.push('}');
+  L.push('');
+
+  // Execute-BaremetalTask
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Backup bare-metal (wbadmin + VSS + upload)');
+  L.push('# ============================================================');
+  L.push('function Execute-BaremetalTask {');
+  L.push('    param($Task)');
+  L.push('    $p = $Task.parameters');
+  L.push('    $startTime = Get-Date');
+  L.push('    $tempDir = Join-Path $env:TEMP ("tecin_baremetal_" + [Guid]::NewGuid().ToString("N").Substring(0,8))');
+  L.push('    New-Item -ItemType Directory -Path $tempDir -Force | Out-Null');
+  L.push('    try {');
+  L.push('        $wbArgs = @("start", "backup", "-backupTarget:$tempDir", "-allCritical", "-vssFull", "-quiet")');
+  L.push('        $wbProc = Start-Process -FilePath "wbadmin.exe" -ArgumentList $wbArgs -Wait -PassThru -WindowStyle Hidden -ErrorAction SilentlyContinue');
+  L.push('        if (-not $wbProc -or $wbProc.ExitCode -ne 0) { return @{ success = $false; message = "wbadmin falhou"; files_backed_up = 0; size_mb = 0 } }');
+  L.push('        $vhdFiles = Get-ChildItem -Path $tempDir -Recurse -Include "*.vhd","*.vhdx" -ErrorAction SilentlyContinue');
+  L.push('        $allFiles = Get-ChildItem -Path $tempDir -Recurse -File -ErrorAction SilentlyContinue');
+  L.push('        $fileCount = $allFiles.Count');
+  L.push('        if ($fileCount -eq 0) { return @{ success = $false; message = "Nenhum arquivo gerado"; files_backed_up = 0; size_mb = 0 } }');
+  L.push('        $timestamp = (Get-Date).ToString("yyyyMMdd_HHmmss")');
+  L.push('        $zipName = "${env:COMPUTERNAME}_baremetal_${timestamp}.zip"');
+  L.push('        $zipPath = Join-Path $tempDir $zipName');
+  L.push('        Compress-Archive -Path (Join-Path $tempDir "*") -DestinationPath $zipPath -CompressionLevel Optimal -Force');
+  L.push('        $uploadFile = $zipPath');
+  L.push('        $uploadName = $zipName');
+  L.push('        if ($p.encryption_enabled -and $p.encryption_password) {');
+  L.push('            $encName = $zipName -replace [regex]::Escape(".zip") + "$", ".enc"');
+  L.push('            $encPath = Join-Path $tempDir $encName');
+  L.push('            $aes = [System.Security.Cryptography.Aes]::Create()');
+  L.push('            $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC');
+  L.push('            $aes.Padding = [System.Security.Cryptography.PaddingMode]::PKCS7');
+  L.push('            $aes.KeySize = 256');
+  L.push('            $aes.Key = [System.Security.Cryptography.SHA256]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes($p.encryption_password))');
+  L.push('            $aes.GenerateIV()');
+  L.push('            $zipBytes = [System.IO.File]::ReadAllBytes($zipPath)');
+  L.push('            $encBytes = $aes.CreateEncryptor().TransformFinalBlock($zipBytes, 0, $zipBytes.Length)');
+  L.push('            $outBytes = New-Object byte[] ($aes.IV.Length + $encBytes.Length)');
+  L.push('            [Array]::Copy($aes.IV, 0, $outBytes, 0, $aes.IV.Length)');
+  L.push('            [Array]::Copy($encBytes, 0, $outBytes, $aes.IV.Length, $encBytes.Length)');
+  L.push('            [System.IO.File]::WriteAllBytes($encPath, $outBytes)');
+  L.push('            $uploadFile = $encPath; $uploadName = $encName; $aes.Dispose()');
+  L.push('        }');
+  L.push('        $sizeMb = [math]::Round((Get-Item $uploadFile).Length / 1MB, 2)');
+  L.push('        $subfolder = $p.subfolder.Trim("/")');
+  L.push('        $datePart = (Get-Date).ToString("yyyy-MM-dd")');
+  L.push('        $objectKey = if ($subfolder) { "$subfolder/${env:COMPUTERNAME}/baremetal/$datePart/$uploadName" } else { "${env:COMPUTERNAME}/baremetal/$datePart/$uploadName" }');
+  L.push('        $uploaded = Invoke-S3Upload -FilePath $uploadFile -Endpoint $p.endpoint -Region $p.region -Bucket $p.bucket -AccessKey $p.access_key_id -SecretKey $p.secret_access_key -ObjectKey $objectKey');
+  L.push('        if (-not $uploaded) { return @{ success = $false; message = "Falha no upload baremetal"; files_backed_up = $fileCount; size_mb = $sizeMb } }');
+  L.push('        $durationMs = [math]::Round(((Get-Date) - $startTime).TotalMilliseconds, 0)');
+  L.push('        $volumesList = @(); if ($vhdFiles) { foreach ($vhd in $vhdFiles) { $volumesList += $vhd.Name } }');
+  L.push('        return @{ success = $true; message = "Bare-metal: $fileCount arquivos, $sizeMb MB"; files_backed_up = $fileCount; size_mb = $sizeMb; backup_file_path = $objectKey; duration_ms = $durationMs; baremetal_volumes = $volumesList; baremetal_shadow_copy = "wbadmin" }');
+  L.push('    } catch {');
+  L.push('        return @{ success = $false; message = $_.Exception.Message; files_backed_up = 0; size_mb = 0 }');
+  L.push('    } finally {');
+  L.push('        Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue');
+  L.push('    }');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // FUNCAO: Create-VbsLauncher
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Criar launcher VBS (oculta janela no Windows 11)');
+  L.push('# ============================================================');
+  L.push('function Create-VbsLauncher {');
+  L.push('    param([string]$Ps1Path, [string]$VbsPath)');
+  L.push('    $vbsContent = @"');
+  L.push('Set WshShell = CreateObject("WScript.Shell")');
+  L.push('WshShell.Run "powershell.exe -ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File ""$Ps1Path""", 0, False');
+  L.push('"@');
+  L.push('    Set-Content -Path $VbsPath -Value $vbsContent -Force -Encoding ASCII');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // FUNCAO: Do-AutoUpdate (simplificada - batch launcher limpo)
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Auto-update (baixa novo script, substitui, re-registra)');
+  L.push('# ============================================================');
+  L.push('function Do-AutoUpdate {');
+  L.push('    try {');
+  L.push('        $updateBody = @{ client_id = $CLIENT_ID } | ConvertTo-Json');
+  L.push(`        $updateResp = Invoke-RestMethod -Uri $URL_UPDATE -Method POST -ContentType "application/json" -Body $updateBody -TimeoutSec 60`);
+  L.push('        if (-not ($updateResp.success -and $updateResp.script)) { return $false }');
+  L.push('        $batContent = $updateResp.script');
+  L.push('        $marker = "exit /b"');
+  L.push('        $markerIdx = $batContent.IndexOf($marker)');
+  L.push('        if ($markerIdx -lt 0) { return $false }');
+  L.push('        $ps1Content = $batContent.Substring($markerIdx + $marker.Length).TrimStart([char[]]@(13, 10))');
+  L.push('        $tempPs1 = Join-Path $env:TEMP "tecin_update.ps1"');
+  L.push('        Set-Content -Path $tempPs1 -Value $ps1Content -Force -Encoding UTF8');
+  L.push('        $tempBat = Join-Path $env:TEMP "tecin_updater.bat"');
+  L.push('        $batLines = @(');
+  L.push('            "@echo off",');
+  L.push('            "timeout /t 3 /nobreak >nul",');
+  L.push('            "copy /y `\"$tempPs1`\" `\"$SCRIPT_PATH`\"",');
+  L.push('            "powershell.exe -ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `\"$SCRIPT_PATH`\" -UpdateTasks",');
+  L.push('            "del `\"%~f0`\""');
+  L.push('        )');
+  L.push('        Set-Content -Path $tempBat -Value ($batLines -join "`r`n") -Force -Encoding ASCII');
+  L.push('        Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$tempBat`"" -WindowStyle Hidden');
+  L.push('        return $true');
+  L.push('    } catch {');
+  L.push('        return $false');
+  L.push('    }');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // FUNCAO: Register-AllTasks
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Registrar todas as tarefas agendadas');
+  L.push('# ============================================================');
+  L.push('function Register-AllTasks {');
+  L.push('    if (-not (Test-Path $INSTALL_DIR)) { New-Item -ItemType Directory -Path $INSTALL_DIR -Force | Out-Null }');
+  L.push('    # Copiar script atual para o diretorio de instalacao');
+  L.push('    if ($PSCommandPath -and (Test-Path $PSCommandPath)) {');
+  L.push('        Copy-Item -Path $PSCommandPath -Destination $SCRIPT_PATH -Force -ErrorAction SilentlyContinue');
+  L.push('    }');
+  L.push('    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15)');
+  L.push('    # --- Tarefa 1: Inventario completo a cada 30 min ---');
+  L.push('    $taskNameInv = "TECIN_MSP_Agente_Inventario"');
+  L.push('    Unregister-ScheduledTask -TaskName $taskNameInv -Confirm:$false -ErrorAction SilentlyContinue');
+  L.push('    $actionInv = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$SCRIPT_PATH`" -Silent"');
+  L.push('    $principalInv = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest');
+  L.push('    $trigger1Inv = New-ScheduledTaskTrigger -AtLogOn');
+  L.push('    $trigger2Inv = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes 30) -RepetitionDuration (New-TimeSpan -Days 3650)');
+  L.push('    Register-ScheduledTask -TaskName $taskNameInv -Action $actionInv -Trigger @($trigger1Inv, $trigger2Inv) -Settings $settings -Principal $principalInv -Description "TEC.IN MSP - inventario a cada 30 min" -Force | Out-Null');
+  L.push('    # --- Tarefa 2: Heartbeat a cada 30 segundos ---');
+  L.push('    $taskNameHb = "TECIN_MSP_Check_Refresh"');
+  L.push('    Unregister-ScheduledTask -TaskName $taskNameHb -Confirm:$false -ErrorAction SilentlyContinue');
+  L.push('    $actionHb = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$SCRIPT_PATH`" -Heartbeat"');
+  L.push('    $triggerHb = New-ScheduledTaskTrigger -Once -At (Get-Date).AddSeconds(30) -RepetitionInterval (New-TimeSpan -Seconds 30) -RepetitionDuration (New-TimeSpan -Days 3650)');
+  L.push('    $settingsHb = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 2)');
+  L.push('    $principalHb = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest');
+  L.push('    Register-ScheduledTask -TaskName $taskNameHb -Action $actionHb -Trigger $triggerHb -Settings $settingsHb -Principal $principalHb -Description "TEC.IN MSP - heartbeat a cada 30 seg" -Force | Out-Null');
+  L.push('    Start-ScheduledTask -TaskName $taskNameHb -ErrorAction SilentlyContinue');
+  L.push('    if ((Get-ScheduledTask -TaskName $taskNameHb -ErrorAction SilentlyContinue).State -ne "Running") { schtasks /run /tn $taskNameHb 2>$null | Out-Null }');
+  L.push('    # --- Tarefa 3: Monitor de chat (popup de mensagens) ---');
+  L.push('    $chatScriptPath = Join-Path $INSTALL_DIR "chat-monitor.ps1"');
+  L.push(`    $chatB64 = "${chatMonitorB64}"`);
+  L.push('    [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($chatB64)) | Set-Content -Path $chatScriptPath -Force -Encoding UTF8');
+  L.push('    $taskNameChat = "TECIN_MSP_Chat_Monitor"');
+  L.push('    Unregister-ScheduledTask -TaskName $taskNameChat -Confirm:$false -ErrorAction SilentlyContinue');
+  L.push('    $chatVbsPath = [System.IO.Path]::ChangeExtension($chatScriptPath, ".vbs")');
+  L.push('    Create-VbsLauncher -Ps1Path $chatScriptPath -VbsPath $chatVbsPath');
+  L.push('    $actionChat = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$chatVbsPath`""');
+  L.push('    $triggerChat = New-ScheduledTaskTrigger -AtLogOn');
+  L.push('    $settingsChat = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Days 3650)');
+  L.push('    $principalChat = New-ScheduledTaskPrincipal -UserId "BUILTIN\\Users" -LogonType Interactive');
+  L.push('    Register-ScheduledTask -TaskName $taskNameChat -Action $actionChat -Trigger $triggerChat -Settings $settingsChat -Principal $principalChat -Description "TEC.IN MSP - monitor de chat" -Force | Out-Null');
+  L.push('    Start-ScheduledTask -TaskName $taskNameChat -ErrorAction SilentlyContinue');
+  L.push('    # --- Tarefa 4: Monitor de atividade (apps/sites/sessoes/screenshots) ---');
+  L.push('    $activityScriptPath = Join-Path $INSTALL_DIR "activity-monitor.ps1"');
+  L.push(`    $activityB64 = "${activityMonitorB64}"`);
+  L.push('    [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($activityB64)) | Set-Content -Path $activityScriptPath -Force -Encoding UTF8');
+  L.push('    $taskNameActivity = "TECIN_MSP_Activity_Monitor"');
+  L.push('    Unregister-ScheduledTask -TaskName $taskNameActivity -Confirm:$false -ErrorAction SilentlyContinue');
+  L.push('    $activityVbsPath = [System.IO.Path]::ChangeExtension($activityScriptPath, ".vbs")');
+  L.push('    Create-VbsLauncher -Ps1Path $activityScriptPath -VbsPath $activityVbsPath');
+  L.push('    $actionActivity = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$activityVbsPath`""');
+  L.push('    $triggerActivity = New-ScheduledTaskTrigger -AtLogOn');
+  L.push('    $settingsActivity = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Days 3650)');
+  L.push('    $principalActivity = New-ScheduledTaskPrincipal -UserId "BUILTIN\\Users" -LogonType Interactive');
+  L.push('    Register-ScheduledTask -TaskName $taskNameActivity -Action $actionActivity -Trigger $triggerActivity -Settings $settingsActivity -Principal $principalActivity -Description "TEC.IN MSP - monitor de atividade" -Force | Out-Null');
+  L.push('    Start-ScheduledTask -TaskName $taskNameActivity -ErrorAction SilentlyContinue');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // MODO: -UpdateTasks (auto-update remoto)
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# MODO: -UpdateTasks (auto-update remoto)');
+  L.push('# ============================================================');
+  L.push('if ($UpdateTasks) {');
+  L.push('    Register-AllTasks');
+  L.push('    $asset = Collect-Inventory');
+  L.push('    Send-Inventory -AssetData $asset | Out-Null');
+  L.push('    exit');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // MODO: -Silent (inventario agendado)
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# MODO: -Silent (coletar e enviar inventario)');
+  L.push('# ============================================================');
+  L.push('if ($Silent) {');
+  L.push('    # Se rodando de arquivo temporario (auto-update), garantir instalacao');
+  L.push('    if ($PSCommandPath -and $PSCommandPath -ne $SCRIPT_PATH -and -not (Test-Path $SCRIPT_PATH)) {');
+  L.push('        Register-AllTasks');
+  L.push('    }');
+  L.push('    $asset = Collect-Inventory');
+  L.push('    Send-Inventory -AssetData $asset | Out-Null');
+  L.push('    exit');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // MODO: -Heartbeat (loop principal a cada 30s)
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# MODO: -Heartbeat (loop principal a cada 30s)');
+  L.push('# ============================================================');
+  L.push('if ($Heartbeat) {');
+  L.push('    $checkBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
+  L.push('    try {');
+  L.push(`        $response = Invoke-RestMethod -Uri $URL_CHECK -Method POST -ContentType "application/json" -Body $checkBody -TimeoutSec 15`);
+  L.push('    } catch {');
+  L.push('        $response = $null');
+  L.push('    }');
+  L.push('    if ($response) {');
+  L.push('        # Auto-update');
+  L.push(`        if ($response.latest_agent_version -and $response.latest_agent_version -ne $AGENT_VERSION) {`);
+  L.push('            Do-AutoUpdate | Out-Null');
+  L.push('            exit');
+  L.push('        }');
+  L.push('        # Remocao');
+  L.push('        if ($response.removal -eq $true) {');
+  L.push('            $removeBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
+  L.push(`            try { Invoke-RestMethod -Uri $URL_CONFIRM_REMOVAL -Method POST -ContentType "application/json" -Body $removeBody -TimeoutSec 15 } catch { }`);
+  L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Agente_Inventario" -Confirm:$false -ErrorAction SilentlyContinue');
+  L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -Confirm:$false -ErrorAction SilentlyContinue');
+  L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');
+  L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');
+  L.push('            Start-Process cmd.exe -ArgumentList \'/c timeout /t 3 & rmdir /s /q "C:\\Program Files\\TECIN-MSP"\' -WindowStyle Hidden');
+  L.push('            exit');
+  L.push('        }');
+  L.push('        # Desinstalar programas');
+  L.push('        if ($response.pending_uninstalls -and $response.pending_uninstalls.Count -gt 0) {');
+  L.push('            foreach ($progName in $response.pending_uninstalls) {');
+  L.push('                Uninstall-Program -ProgramName $progName | Out-Null');
+  L.push('            }');
+  L.push('        }');
+  L.push('        # Refresh do inventario');
+  L.push('        if ($response.refresh -eq $true) {');
+  L.push('            $asset = Collect-Inventory');
+  L.push('            Send-Inventory -AssetData $asset | Out-Null');
+  L.push('        }');
+  L.push('    }');
+  L.push('    # Executar tarefas remotas');
+  L.push('    try {');
+  L.push('        $taskBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
+  L.push(`        $taskResp = Invoke-RestMethod -Uri $URL_TASK_POLL -Method POST -ContentType "application/json" -Body $taskBody -TimeoutSec 15`);
+  L.push('        if ($taskResp.tasks -and $taskResp.tasks.Count -gt 0) {');
+  L.push('            foreach ($task in $taskResp.tasks) {');
+  L.push('                $taskResult = @{ success = $false; output = ""; message = "" }');
+  L.push('                switch ($task.task_type) {');
+  L.push('                    "list_processes" {');
+  L.push('                        $procs = Get-Process | Sort-Object -Property WorkingSet -Descending | Select-Object -First 50 | ForEach-Object {');
+  L.push('                            @{ name = $_.ProcessName; pid = $_.Id; cpu = [math]::Round($_.CPU, 1); memory_mb = [math]::Round($_.WorkingSet / 1MB, 0) }');
+  L.push('                        }');
+  L.push('                        $taskResult = @{ success = $true; processes = @($procs); output = "$($procs.Count) processos" }');
+  L.push('                    }');
+  L.push('                    "kill_process" {');
+  L.push('                        $procName = $task.parameters.process_name; $procPid = $task.parameters.pid');
+  L.push('                        if ($procPid) { Stop-Process -Id $procPid -Force -ErrorAction SilentlyContinue; $taskResult = @{ success = $true; message = "Processo $procName (PID: $procPid) encerrado" } }');
+  L.push('                        elseif ($procName) { Stop-Process -Name $procName -Force -ErrorAction SilentlyContinue; $taskResult = @{ success = $true; message = "Processo(s) $procName encerrado(s)" } }');
+  L.push('                        else { $taskResult = @{ success = $false; message = "Parametros insuficientes" } }');
+  L.push('                    }');
+  L.push('                    "list_services" {');
+  L.push('                        $svcs = Get-Service | ForEach-Object { @{ name = $_.Name; display_name = $_.DisplayName; status = $_.Status.ToString(); start_type = $_.StartType.ToString() } }');
+  L.push('                        $taskResult = @{ success = $true; services = @($svcs); output = "$($svcs.Count) servicos" }');
+  L.push('                    }');
+  L.push('                    "restart_service" {');
+  L.push('                        $svcName = $task.parameters.service_name');
+  L.push('                        if ($svcName) { Restart-Service -Name $svcName -Force -ErrorAction SilentlyContinue; $taskResult = @{ success = $true; message = "Servico $svcName reiniciado" } }');
+  L.push('                        else { $taskResult = @{ success = $false; message = "Nome do servico nao fornecido" } }');
+  L.push('                    }');
+  L.push('                    "windows_update" {');
+  L.push('                        try {');
+  L.push('                            $wuMod = Get-Module -ListAvailable -Name PSWindowsUpdate -ErrorAction SilentlyContinue');
+  L.push('                            if ($wuMod) {');
+  L.push('                                Import-Module PSWindowsUpdate -ErrorAction SilentlyContinue');
+  L.push('                                $wuResults = Get-WindowsUpdate -AcceptAll -Install -IgnoreReboot -ErrorAction SilentlyContinue');
+  L.push('                                $taskResult = @{ success = $true; output = ($wuResults | Format-Table -AutoSize | Out-String); message = "$($wuResults.Count) atualizacoes" }');
+  L.push('                            } else {');
+  L.push('                                $usoPath = "${env:windir}\\System32\\UsoClient.exe"');
+  L.push('                                if (Test-Path $usoPath) {');
+  L.push('                                    Start-Process -FilePath $usoPath -ArgumentList "StartInteractiveScan" -Wait -WindowStyle Hidden -ErrorAction SilentlyContinue');
+  L.push('                                    $taskResult = @{ success = $true; message = "Scan iniciado" }');
+  L.push('                                } else {');
+  L.push('                                    $session = New-Object -ComObject Microsoft.Update.Session');
+  L.push('                                    $searcher = $session.CreateUpdateSearcher()');
+  L.push('                                    $searchResult = $searcher.Search("IsInstalled=0 and Type=\'Software\'")');
+  L.push('                                    $updates = $searchResult.Updates');
+  L.push('                                    if ($updates.Count -eq 0) { $taskResult = @{ success = $true; message = "Sistema atualizado" } }');
+  L.push('                                    else {');
+  L.push('                                        $downloads = New-Object -ComObject Microsoft.Update.UpdateColl');
+  L.push('                                        foreach ($update in $updates) { $downloads.Add($update) | Out-Null }');
+  L.push('                                        $downloader = $session.CreateUpdateDownloader(); $downloader.Updates = $downloads; $downloader.Download()');
+  L.push('                                        $installer = $session.CreateUpdateInstaller(); $installer.Updates = $downloads; $installResult = $installer.Install()');
+  L.push('                                        $taskResult = @{ success = $true; message = "$($updates.Count) atualizacoes instaladas" }');
+  L.push('                                    }');
+  L.push('                                }');
+  L.push('                            }');
+  L.push('                        } catch { $taskResult = @{ success = $false; message = $_.Exception.Message } }');
+  L.push('                    }');
+  L.push('                    "browse_folders" {');
+  L.push('                        $targetPath = $task.parameters.path');
+  L.push('                        if (-not $targetPath) {');
+  L.push('                            $drives = @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { @{ name = $_.Root; path = $_.Root; has_children = $true } })');
+  L.push('                            $taskResult = @{ success = $true; folders = $drives; output = "$($drives.Count) drives" }');
+  L.push('                        } else {');
+  L.push('                            try {');
+  L.push('                                $dirs = @(Get-ChildItem -Path $targetPath -Directory -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {');
+  L.push('                                    $hasChildren = $false');
+  L.push('                                    try { $hasChildren = @(Get-ChildItem -Path $_.FullName -Directory -ErrorAction SilentlyContinue).Count -gt 0 } catch {}');
+  L.push('                                    @{ name = $_.Name; path = $_.FullName; has_children = $hasChildren }');
+  L.push('                                })');
+  L.push('                                $taskResult = @{ success = $true; folders = $dirs; output = "$($dirs.Count) pastas" }');
+  L.push('                            } catch { $taskResult = @{ success = $false; message = $_.Exception.Message } }');
+  L.push('                        }');
+  L.push('                    }');
+  L.push('                    "backup_full" { $taskResult = Execute-BackupTask -Task $task }');
+  L.push('                    "backup_incremental" { $taskResult = Execute-BackupTask -Task $task }');
+  L.push('                    "backup_restore" { $taskResult = Execute-RestoreTask -Task $task }');
+  L.push('                    "backup_verify" { $taskResult = Execute-VerifyTask -Task $task }');
+  L.push('                    "backup_baremetal" { $taskResult = Execute-BaremetalTask -Task $task }');
+  L.push('                    default { $taskResult = @{ success = $false; message = "Tipo desconhecido: $($task.task_type)" } }');
+  L.push('                }');
+  L.push('                try {');
+  L.push('                    $submitBody = @{ task_id = $task.id; result = $taskResult } | ConvertTo-Json -Depth 6');
+  L.push(`                    Invoke-RestMethod -Uri $URL_TASK_SUBMIT -Method POST -ContentType "application/json" -Body $submitBody -TimeoutSec 30 | Out-Null`);
+  L.push('                } catch { }');
+  L.push('            }');
+  L.push('        }');
+  L.push('    } catch { }');
+  L.push('    exit');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // FUNCAO: Install-Agent
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Instalar agente completo');
+  L.push('# ============================================================');
+  L.push('function Install-Agent {');
+  L.push('    Write-Host ""');
+  L.push('    Write-Host "========================================" -ForegroundColor Cyan');
+  L.push('    Write-Host " TEC.IN MSP - Agente de Inventario" -ForegroundColor Cyan');
+  L.push('    Write-Host "========================================" -ForegroundColor Cyan');
+  L.push(`    Write-Host " Empresa: ${clientName}" -ForegroundColor White`);
+  L.push('    Write-Host ""');
+  L.push('    Write-Host "[1/3] Coletando informacoes do equipamento..." -ForegroundColor Yellow');
+  L.push('    $asset = Collect-Inventory');
+  L.push('    Write-Host "   Hostname: $($asset.hostname)" -ForegroundColor White');
+  L.push('    Write-Host "   Tipo: $($asset.asset_type)" -ForegroundColor White');
+  L.push('    Write-Host "   SO: $($asset.operating_system)" -ForegroundColor White');
+  L.push('    Write-Host "   CPU: $($asset.cpu)" -ForegroundColor White');
+  L.push('    Write-Host "   RAM: $($asset.ram)" -ForegroundColor White');
+  L.push('    Write-Host "   Discos: $($asset.disks.Count) volumes" -ForegroundColor White');
+  L.push('    Write-Host ""');
+  L.push('    Write-Host "[2/3] Configurando acesso remoto RustDesk..." -ForegroundColor Yellow');
+  L.push('    $rustdesk = Install-RustDesk');
+  L.push('    if ($rustdesk.id) {');
+  L.push('        $asset.rustdesk_id = $rustdesk.id');
+  L.push('        $asset.rustdesk_password = $rustdesk.password');
+  L.push('        Write-Host "   RustDesk ID: $($rustdesk.id)" -ForegroundColor White');
+  L.push('    } else {');
+  L.push('        Write-Host "   RustDesk nao disponivel" -ForegroundColor Yellow');
+  L.push('    }');
+  L.push('    Write-Host ""');
+  L.push('    Write-Host "[3/3] Enviando inventario e instalando agente..." -ForegroundColor Yellow');
+  L.push('    $result = Send-Inventory -AssetData $asset');
+  L.push('    if ($result -and $result.success) {');
+  L.push('        Write-Host "   Inventario enviado!" -ForegroundColor Green');
+  L.push('    } else {');
+  L.push('        Write-Host "   Aviso: nao foi possivel enviar agora (tentara novamente)." -ForegroundColor Yellow');
+  L.push('    }');
+  L.push('    Register-AllTasks');
+  L.push('    Write-Host ""');
+  L.push('    Write-Host "========================================" -ForegroundColor Cyan');
+  L.push('    Write-Host " Instalacao concluida!" -ForegroundColor Green');
+  L.push('    Write-Host "========================================" -ForegroundColor Cyan');
+  L.push('    Write-Host ""');
+  L.push('    Write-Host " O agente esta rodando em segundo plano." -ForegroundColor White');
+  L.push('    Write-Host " Os dados aparecerao automaticamente no painel." -ForegroundColor White');
+  L.push('    Write-Host ""');
+  L.push('    Add-Type -AssemblyName System.Windows.Forms');
+  L.push('    [System.Windows.Forms.MessageBox]::Show("Agente instalado com sucesso! Os dados do equipamento aparecerao automaticamente no painel da TEC.IN MSP.", "TEC.IN MSP - Instalacao Concluida")');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // FUNCAO: Update-Agent
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Atualizar dados do inventario');
+  L.push('# ============================================================');
+  L.push('function Update-Agent {');
+  L.push('    Add-Type -AssemblyName System.Windows.Forms');
+  L.push('    Write-Host ""');
+  L.push('    Write-Host "[1/2] Coletando informacoes..." -ForegroundColor Yellow');
+  L.push('    $asset = Collect-Inventory');
+  L.push('    Write-Host "[2/2] Enviando dados..." -ForegroundColor Yellow');
+  L.push('    $result = Send-Inventory -AssetData $asset');
+  L.push('    if ($result -and $result.success) {');
+  L.push('        Write-Host "   Dados atualizados!" -ForegroundColor Green');
+  L.push('        [System.Windows.Forms.MessageBox]::Show("Dados atualizados com sucesso!", "TEC.IN MSP")');
+  L.push('    } else {');
+  L.push('        Write-Host "   Erro ao enviar." -ForegroundColor Red');
+  L.push('        [System.Windows.Forms.MessageBox]::Show("Erro ao enviar. Verifique a internet.", "TEC.IN MSP")');
+  L.push('    }');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // FUNCAO: Remove-Agent
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Remover agente');
+  L.push('# ============================================================');
+  L.push('function Remove-Agent {');
+  L.push('    Add-Type -AssemblyName System.Windows.Forms');
+  L.push('    $confirm = [System.Windows.Forms.MessageBox]::Show("Remover o agente TEC.IN MSP?", "Confirmar", [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)');
+  L.push('    if ($confirm -ne [System.Windows.Forms.DialogResult]::Yes) { return }');
+  L.push('    $removeBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
+  L.push(`    try { Invoke-RestMethod -Uri $URL_CONFIRM_REMOVAL -Method POST -ContentType "application/json" -Body $removeBody -TimeoutSec 15 } catch { }`);
+  L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Agente_Inventario" -Confirm:$false -ErrorAction SilentlyContinue');
+  L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -Confirm:$false -ErrorAction SilentlyContinue');
+  L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');
+  L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');
+  L.push('    Remove-Item "C:\\Program Files\\TECIN-MSP" -Recurse -Force -ErrorAction SilentlyContinue');
+  L.push('    [System.Windows.Forms.MessageBox]::Show("Agente removido!", "TEC.IN MSP")');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // FUNCAO: Show-InstallerGUI
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Mostrar interface de instalacao');
+  L.push('# ============================================================');
+  L.push('function Show-InstallerGUI {');
+  L.push('    Add-Type -AssemblyName System.Windows.Forms');
+  L.push('    Add-Type -AssemblyName System.Drawing');
+  L.push('    $form = New-Object System.Windows.Forms.Form');
+  L.push('    $form.Text = "TEC.IN MSP - Agente"');
+  L.push('    $form.Size = New-Object System.Drawing.Size(440, 430)');
+  L.push('    $form.StartPosition = "CenterScreen"');
+  L.push('    $form.FormBorderStyle = "FixedDialog"');
+  L.push('    $form.MaximizeBox = $false; $form.MinimizeBox = $false');
+  L.push('    $form.BackColor = [System.Drawing.Color]::White');
+  L.push('    $header = New-Object System.Windows.Forms.Panel');
+  L.push('    $header.Location = New-Object System.Drawing.Point(0, 0)');
+  L.push('    $header.Size = New-Object System.Drawing.Size(440, 80)');
+  L.push('    $header.BackColor = [System.Drawing.Color]::FromArgb(230, 71, 41)');
+  L.push('    $form.Controls.Add($header)');
+  L.push('    $titleLabel = New-Object System.Windows.Forms.Label');
+  L.push('    $titleLabel.Text = "TEC.IN MSP"');
+  L.push('    $titleLabel.Font = New-Object System.Drawing.Font("Segoe UI", 18, [System.Drawing.FontStyle]::Bold)');
+  L.push('    $titleLabel.Location = New-Object System.Drawing.Point(20, 12)');
+  L.push('    $titleLabel.Size = New-Object System.Drawing.Size(400, 35)');
+  L.push('    $titleLabel.ForeColor = [System.Drawing.Color]::White');
+  L.push('    $header.Controls.Add($titleLabel)');
+  L.push('    $subtitleLabel = New-Object System.Windows.Forms.Label');
+  L.push(`    $subtitleLabel.Text = "Agente de Inventario - ${clientName}"`);
+  L.push('    $subtitleLabel.Font = New-Object System.Drawing.Font("Segoe UI", 10)');
+  L.push('    $subtitleLabel.Location = New-Object System.Drawing.Point(20, 48)');
+  L.push('    $subtitleLabel.Size = New-Object System.Drawing.Size(400, 25)');
+  L.push('    $subtitleLabel.ForeColor = [System.Drawing.Color]::FromArgb(255, 220, 210)');
+  L.push('    $header.Controls.Add($subtitleLabel)');
+  L.push('    $descLabel = New-Object System.Windows.Forms.Label');
+  L.push('    $descLabel.Text = "Selecione uma opcao:"');
+  L.push('    $descLabel.Font = New-Object System.Drawing.Font("Segoe UI", 11, [System.Drawing.FontStyle]::Bold)');
+  L.push('    $descLabel.Location = New-Object System.Drawing.Point(20, 100)');
+  L.push('    $descLabel.Size = New-Object System.Drawing.Size(400, 25)');
+  L.push('    $descLabel.ForeColor = [System.Drawing.Color]::FromArgb(30, 58, 80)');
+  L.push('    $form.Controls.Add($descLabel)');
+  L.push('    $btnInstall = New-Object System.Windows.Forms.Button');
+  L.push('    $btnInstall.Text = "Instalar Agente"');
+  L.push('    $btnInstall.Location = New-Object System.Drawing.Point(20, 140)');
+  L.push('    $btnInstall.Size = New-Object System.Drawing.Size(390, 55)');
+  L.push('    $btnInstall.BackColor = [System.Drawing.Color]::FromArgb(230, 71, 41)');
+  L.push('    $btnInstall.ForeColor = [System.Drawing.Color]::White');
+  L.push('    $btnInstall.FlatStyle = "Flat"');
+  L.push('    $btnInstall.Font = New-Object System.Drawing.Font("Segoe UI", 12, [System.Drawing.FontStyle]::Bold)');
+  L.push('    $btnInstall.Add_Click({ $form.Tag = "install"; $form.Close() })');
+  L.push('    $form.Controls.Add($btnInstall)');
+  L.push('    $btnUpdate = New-Object System.Windows.Forms.Button');
+  L.push('    $btnUpdate.Text = "Atualizar Dados"');
+  L.push('    $btnUpdate.Location = New-Object System.Drawing.Point(20, 210)');
+  L.push('    $btnUpdate.Size = New-Object System.Drawing.Size(390, 55)');
+  L.push('    $btnUpdate.BackColor = [System.Drawing.Color]::FromArgb(30, 58, 80)');
+  L.push('    $btnUpdate.ForeColor = [System.Drawing.Color]::White');
+  L.push('    $btnUpdate.FlatStyle = "Flat"');
+  L.push('    $btnUpdate.Font = New-Object System.Drawing.Font("Segoe UI", 12, [System.Drawing.FontStyle]::Bold)');
+  L.push('    $btnUpdate.Add_Click({ $form.Tag = "update"; $form.Close() })');
+  L.push('    $form.Controls.Add($btnUpdate)');
+  L.push('    $btnRemove = New-Object System.Windows.Forms.Button');
+  L.push('    $btnRemove.Text = "Remover Agente"');
+  L.push('    $btnRemove.Location = New-Object System.Drawing.Point(20, 280)');
+  L.push('    $btnRemove.Size = New-Object System.Drawing.Size(390, 55)');
+  L.push('    $btnRemove.BackColor = [System.Drawing.Color]::White');
+  L.push('    $btnRemove.ForeColor = [System.Drawing.Color]::FromArgb(200, 50, 50)');
+  L.push('    $btnRemove.FlatStyle = "Flat"');
+  L.push('    $btnRemove.Font = New-Object System.Drawing.Font("Segoe UI", 12)');
+  L.push('    $btnRemove.Add_Click({ $form.Tag = "remove"; $form.Close() })');
+  L.push('    $form.Controls.Add($btnRemove)');
+  L.push('    $btnClose = New-Object System.Windows.Forms.Button');
+  L.push('    $btnClose.Text = "Sair"');
+  L.push('    $btnClose.Location = New-Object System.Drawing.Point(20, 350)');
+  L.push('    $btnClose.Size = New-Object System.Drawing.Size(390, 30)');
+  L.push('    $btnClose.FlatStyle = "Flat"');
+  L.push('    $btnClose.Font = New-Object System.Drawing.Font("Segoe UI", 9)');
+  L.push('    $btnClose.Add_Click({ $form.Close() })');
+  L.push('    $form.Controls.Add($btnClose)');
+  L.push('    $form.ShowDialog() | Out-Null');
+  L.push('    switch ($form.Tag) {');
+  L.push('        "install" { Install-Agent }');
+  L.push('        "update" { Update-Agent }');
+  L.push('        "remove" { Remove-Agent }');
+  L.push('    }');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // Executar interface de instalacao
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# Executar interface de instalacao');
+  L.push('# ============================================================');
+  L.push('Show-InstallerGUI');
+
+  return L.join('\n');
 }
 
 function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Chat',
-    '# Exibe mensagens do painel em popup no canto da tela',
+    '# TEC.IN MSP - Monitor de Chat v4.0.0',
     '$ErrorActionPreference = "SilentlyContinue"',
+    '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
-    '$pollUrl = "' + pollUrl + '"',
-    '$replyUrl = "' + replyUrl + '"',
-    '$confirmUrl = "' + confirmUrl + '"',
+    `$pollUrl = "${pollUrl}"`,
+    `$replyUrl = "${replyUrl}"`,
+    `$confirmUrl = "${confirmUrl}"`,
     '$hostname = $env:COMPUTERNAME',
-    '$clientId = "' + clientId + '"',
+    `$clientId = "${clientId}"`,
     '',
     'Add-Type -AssemblyName System.Windows.Forms',
     'Add-Type -AssemblyName System.Drawing',
     '',
-    '# Autodiagnostico: se rodando como SYSTEM, nao pode exibir popups (GUI)',
-    '# Auto-corrigir: recriar a tarefa como usuario logado e sair',
+    '# Se rodando como SYSTEM, recriar tarefa como usuario logado e sair',
     '$currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()',
     'if ($currentIdentity.User.Value -eq "S-1-5-18") {',
     '    $loggedInUser = (Get-CimInstance Win32_ComputerSystem).UserName',
@@ -1886,7 +1508,7 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
     '            $explorer = Get-CimInstance Win32_Process -Filter "Name=\'explorer.exe\'" | Select-Object -First 1',
     '            if ($explorer) {',
     '                $owner = Invoke-CimMethod -InputObject $explorer -MethodName GetOwner',
-    '                if ($owner -and $owner.User) { $loggedInUser = "$($owner.Domain)\$($owner.User)" }',
+    '                if ($owner -and $owner.User) { $loggedInUser = "$($owner.Domain)\\$($owner.User)" }',
     '            }',
     '        } catch { }',
     '    }',
@@ -1899,7 +1521,6 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
     '    exit',
     '}',
     '',
-    '# Mutex: previne multiplas instancias simultaneas',
     '$mutex = New-Object System.Threading.Mutex($false, "TECIN_MSP_ChatMonitor_Mutex")',
     'if (-not $mutex.WaitOne(0, $false)) { exit }',
     '',
@@ -1907,21 +1528,11 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
     '    try {',
     '        $body = @{ hostname = $hostname; client_id = $clientId } | ConvertTo-Json',
     '        $response = Invoke-RestMethod -Uri $pollUrl -Method POST -ContentType "application/json" -Body $body -TimeoutSec 10',
-    '        # Piggyback: se o admin solicitou refresh do inventario, disparar coleta via script principal',
     '        if ($response.refresh -eq $true) {',
     '            try {',
     '                $agentScript = "C:\\Program Files\\TECIN-MSP\\agente-tecin.ps1"',
     '                if (Test-Path $agentScript) {',
-    '                    Start-Process -FilePath "powershell.exe" -ArgumentList "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$agentScript`" -Silent" -WindowStyle Hidden -ErrorAction SilentlyContinue',
-    '                }',
-    '            } catch { }',
-    '        }',
-    '        # Piggyback: desinstalar programas solicitados pelo admin',
-    '        if ($response.pending_uninstalls -and $response.pending_uninstalls.Count -gt 0) {',
-    '            try {',
-    '                $agentScript = "C:\\Program Files\\TECIN-MSP\\agente-tecin.ps1"',
-    '                if (Test-Path $agentScript) {',
-    '                    Start-Process -FilePath "powershell.exe" -ArgumentList "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$agentScript`" -Silent" -WindowStyle Hidden -ErrorAction SilentlyContinue',
+    '                    Start-Process -FilePath "powershell.exe" -ArgumentList "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `$agentScript -Silent" -WindowStyle Hidden -ErrorAction SilentlyContinue',
     '                }',
     '            } catch { }',
     '        }',
@@ -1935,8 +1546,7 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
     '                $form.Location = New-Object System.Drawing.Point($screen.Right - 380, $screen.Bottom - 270)',
     '                $form.TopMost = $true',
     '                $form.FormBorderStyle = "FixedDialog"',
-    '                $form.MaximizeBox = $false',
-    '                $form.MinimizeBox = $false',
+    '                $form.MaximizeBox = $false; $form.MinimizeBox = $false',
     '                $form.BackColor = [System.Drawing.Color]::White',
     '                $headerPanel = New-Object System.Windows.Forms.Panel',
     '                $headerPanel.Location = New-Object System.Drawing.Point(0, 0)',
@@ -1961,8 +1571,7 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
     '                $textBox = New-Object System.Windows.Forms.TextBox',
     '                $textBox.Location = New-Object System.Drawing.Point(12, 130)',
     '                $textBox.Size = New-Object System.Drawing.Size(345, 60)',
-    '                $textBox.Multiline = $true',
-    '                $textBox.ScrollBars = "Vertical"',
+    '                $textBox.Multiline = $true; $textBox.ScrollBars = "Vertical"',
     '                $textBox.Font = New-Object System.Drawing.Font("Segoe UI", 9)',
     '                $form.Controls.Add($textBox)',
     '                $btnReply = New-Object System.Windows.Forms.Button',
@@ -1992,7 +1601,6 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
     '                $btnClose.Add_Click({ $form.Close() })',
     '                $form.Controls.Add($btnClose)',
     '                $form.ShowDialog() | Out-Null',
-    '                # Confirmar entrega apos exibir o popup',
     '                try {',
     '                    $confirmBody = @{ message_ids = @($msg.id) } | ConvertTo-Json',
     '                    Invoke-RestMethod -Uri $confirmUrl -Method POST -ContentType "application/json" -Body $confirmBody -TimeoutSec 10',
@@ -2014,15 +1622,14 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
 
 function buildActivityMonitorBase64(clientId, submitUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade (apps/sites/sessoes/screenshots)',
+    '# TEC.IN MSP - Monitor de Atividade v4.0.0',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
-    '$submitUrl = "' + submitUrl + '"',
+    `$submitUrl = "${submitUrl}"`,
     '$hostname = $env:COMPUTERNAME',
-    '$clientId = "' + clientId + '"',
+    `$clientId = "${clientId}"`,
     '',
-    '# Autodiagnostico: se rodando como SYSTEM, nao pode ver janelas de usuario',
     '$currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()',
     'if ($currentIdentity.User.Value -eq "S-1-5-18") {',
     '    $loggedInUser = (Get-CimInstance Win32_ComputerSystem).UserName',
@@ -2031,7 +1638,7 @@ function buildActivityMonitorBase64(clientId, submitUrl) {
     '            $explorer = Get-CimInstance Win32_Process -Filter "Name=\'explorer.exe\'" | Select-Object -First 1',
     '            if ($explorer) {',
     '                $owner = Invoke-CimMethod -InputObject $explorer -MethodName GetOwner',
-    '                if ($owner -and $owner.User) { $loggedInUser = "$($owner.Domain)\$($owner.User)" }',
+    '                if ($owner -and $owner.User) { $loggedInUser = "$($owner.Domain)\\$($owner.User)" }',
     '            }',
     '        } catch { }',
     '    }',
@@ -2044,11 +1651,9 @@ function buildActivityMonitorBase64(clientId, submitUrl) {
     '    exit',
     '}',
     '',
-    '# Mutex: previne multiplas instancias simultaneas',
     '$mutex = New-Object System.Threading.Mutex($false, "TECIN_MSP_ActivityMonitor_Mutex")',
     'if (-not $mutex.WaitOne(0, $false)) { exit }',
     '',
-    '# Win32 API para obter janela ativa',
     'Add-Type @"',
     'using System;',
     'using System.Runtime.InteropServices;',
@@ -2066,18 +1671,13 @@ function buildActivityMonitorBase64(clientId, submitUrl) {
     '$username = $env:USERNAME',
     '$sessionStart = Get-Date',
     '$activities = @()',
-    '$lastApp = ""',
-    '$lastTitle = ""',
-    '$lastCategory = ""',
+    '$lastApp = ""; $lastTitle = ""; $lastCategory = ""',
     '$activityStart = Get-Date',
     '$uploadCounter = 0',
     '',
-    '# Criar sessao de login (fecha sessao anterior aberta se existir)',
     'try {',
     '    $sessionBody = @{',
-    '        hostname = $hostname',
-    '        client_id = $clientId',
-    '        username = $username',
+    '        hostname = $hostname; client_id = $clientId; username = $username;',
     '        session = @{ username = $username; login_time = $sessionStart.ToString("yyyy-MM-ddTHH:mm:ssZ") }',
     '    } | ConvertTo-Json -Depth 3',
     '    Invoke-RestMethod -Uri $submitUrl -Method POST -ContentType "application/json" -Body $sessionBody -TimeoutSec 15 | Out-Null',
@@ -2109,9 +1709,7 @@ function buildActivityMonitorBase64(clientId, submitUrl) {
     '        $ms = New-Object System.IO.MemoryStream',
     '        $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)',
     '        $b64 = [System.Convert]::ToBase64String($ms.ToArray())',
-    '        $graphics.Dispose()',
-    '        $bmp.Dispose()',
-    '        $ms.Dispose()',
+    '        $graphics.Dispose(); $bmp.Dispose(); $ms.Dispose()',
     '        return $b64',
     '    } catch { return $null }',
     '}',
@@ -2123,71 +1721,39 @@ function buildActivityMonitorBase64(clientId, submitUrl) {
     '        if ($lastApp -and ($active.process -ne $lastApp -or $active.title -ne $lastTitle)) {',
     '            $dur = ($now - $activityStart).TotalSeconds',
     '            if ($dur -ge 1) {',
-    '                $activities += @{',
-    '                    app_name = $lastApp',
-    '                    window_title = $lastTitle',
-    '                    category = $lastCategory',
-    '                    started_at = $activityStart.ToString("yyyy-MM-ddTHH:mm:ssZ")',
-    '                    ended_at = $now.ToString("yyyy-MM-ddTHH:mm:ssZ")',
-    '                    duration_seconds = [math]::Round($dur)',
-    '                }',
+    '                $activities += @{ app_name = $lastApp; window_title = $lastTitle; category = $lastCategory; started_at = $activityStart.ToString("yyyy-MM-ddTHH:mm:ssZ"); ended_at = $now.ToString("yyyy-MM-ddTHH:mm:ssZ"); duration_seconds = [math]::Round($dur) }',
     '            }',
     '            $activityStart = $now',
     '        }',
-    '        $lastApp = $active.process',
-    '        $lastTitle = $active.title',
-    '        $lastCategory = $active.category',
+    '        $lastApp = $active.process; $lastTitle = $active.title; $lastCategory = $active.category',
     '    }',
     '    $uploadCounter++',
-    '    # A cada ~5 minutos (10 iteracoes de 30s), enviar dados',
     '    if ($uploadCounter -ge 10) {',
     '        $uploadCounter = 0',
-    '        # Fechar atividade atual',
     '        if ($lastApp) {',
     '            $dur = ($now - $activityStart).TotalSeconds',
     '            if ($dur -ge 1) {',
-    '                $activities += @{',
-    '                    app_name = $lastApp',
-    '                    window_title = $lastTitle',
-    '                    category = $lastCategory',
-    '                    started_at = $activityStart.ToString("yyyy-MM-ddTHH:mm:ssZ")',
-    '                    ended_at = $now.ToString("yyyy-MM-ddTHH:mm:ssZ")',
-    '                    duration_seconds = [math]::Round($dur)',
-    '                }',
+    '                $activities += @{ app_name = $lastApp; window_title = $lastTitle; category = $lastCategory; started_at = $activityStart.ToString("yyyy-MM-ddTHH:mm:ssZ"); ended_at = $now.ToString("yyyy-MM-ddTHH:mm:ssZ"); duration_seconds = [math]::Round($dur) }',
     '            }',
     '            $activityStart = $now',
     '        }',
-    '        # Agregar por app_name',
     '        $aggregated = @{}',
     '        foreach ($a in $activities) {',
     '            $key = $a.app_name + "|" + $a.category',
-    '            if (-not $aggregated[$key]) {',
-    '                $aggregated[$key] = @{ app_name = $a.app_name; window_title = $a.window_title; category = $a.category; started_at = $a.started_at; ended_at = $a.ended_at; duration_seconds = 0 }',
-    '            }',
+    '            if (-not $aggregated[$key]) { $aggregated[$key] = @{ app_name = $a.app_name; window_title = $a.window_title; category = $a.category; started_at = $a.started_at; ended_at = $a.ended_at; duration_seconds = 0 } }',
     '            $aggregated[$key].duration_seconds += $a.duration_seconds',
     '            if ($a.ended_at -gt $aggregated[$key].ended_at) { $aggregated[$key].ended_at = $a.ended_at }',
     '        }',
     '        $aggList = @($aggregated.Values)',
     '        if ($aggList.Count -gt 0) {',
     '            try {',
-    '                $body = @{',
-    '                    hostname = $hostname',
-    '                    client_id = $clientId',
-    '                    username = $username',
-    '                    activities = $aggList',
-    '                } | ConvertTo-Json -Depth 4',
+    '                $body = @{ hostname = $hostname; client_id = $clientId; username = $username; activities = $aggList } | ConvertTo-Json -Depth 4',
     '                $response = Invoke-RestMethod -Uri $submitUrl -Method POST -ContentType "application/json" -Body $body -TimeoutSec 30',
     '                $activities = @()',
-    '                # Verificar solicitacao de screenshot',
     '                if ($response.screenshot_requested) {',
     '                    $ssB64 = Capture-Screenshot',
     '                    if ($ssB64) {',
-    '                        $ssBody = @{',
-    '                            hostname = $hostname',
-    '                            client_id = $clientId',
-    '                            username = $username',
-    '                            screenshot = $ssB64',
-    '                        } | ConvertTo-Json -Depth 3',
+    '                        $ssBody = @{ hostname = $hostname; client_id = $clientId; username = $username; screenshot = $ssB64 } | ConvertTo-Json -Depth 3',
     '                        Invoke-RestMethod -Uri $submitUrl -Method POST -ContentType "application/json" -Body $ssBody -TimeoutSec 60 | Out-Null',
     '                    }',
     '                }',

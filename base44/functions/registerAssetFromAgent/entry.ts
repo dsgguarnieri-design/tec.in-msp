@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "3.23.0";
+const LATEST_AGENT_VERSION = "4.0.0";
 
 Deno.serve(async (req) => {
   try {
@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
       cpu: cpu || '',
       ram: ram || '',
       disk: disk || '',
-      agent_version: LATEST_AGENT_VERSION,
+      agent_version: agent_version || LATEST_AGENT_VERSION,
       notes: collected_at ? `Ultima coleta do agente: ${collected_at}` : '',
       network_adapters: Array.isArray(network_adapters) ? network_adapters : [],
       installed_programs: Array.isArray(installed_programs) ? installed_programs : [],
