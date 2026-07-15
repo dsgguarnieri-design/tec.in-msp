@@ -165,7 +165,7 @@ export default function IntranetDashboard() {
       {totalPages > 1 && (
         <div className="flex items-center justify-center gap-2 mt-4 pt-3 border-t border-border">
           <button
-            onClick={() => setCurrentPage(Math.max(!clampedPage - 1))}
+            onClick={() => setCurrentPage(Math.max(0, clampedPage - 1))}
             disabled={clampedPage === 0}
             className="p-1.5 rounded-md border border-border hover:border-primary hover:text-primary transition-colors disabled:opacity-30"
           >
