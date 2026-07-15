@@ -38,8 +38,18 @@ Deno.serve(async (req) => {
 
     const pending = Array.isArray(asset.pending_uninstalls) ? asset.pending_uninstalls : [];
     const hasRefresh = asset.refresh_requested;
-    const hasScreenshot = asset.screenshot_requested;
     const activityEnabled = asset.activity_monitoring_enabled !== false;
+
+    // Auto-limpar screenshot travado apos 10 min (sem sessao interativa para capturar)
+    let hasScreenshot = asset.screenshot_requested;
+    if (hasScreenshot && asset.screenshot_requested_at) {
+      const requestedAt = new Date(asset.screenshot_requested_at);
+      const elapsedMin = (new Date(now).getTime() - requestedAt.getTime()) / 60000;
+      if (elapsedMin > 10) {
+        console.log(`[CHECK_REFRESH] screenshot_request expired for ${hostname} (${elapsedMin.toFixed(1)} min) - auto-clearing`);
+        hasScreenshot = false;
+      }
+    }
 
     // Use bulkUpdate to force boolean false to persist (update/updateMany may skip falsy values from unauth requests)
     const bulkRecord: Record<string, unknown> = {
@@ -51,6 +61,11 @@ Deno.serve(async (req) => {
     if (pending.length > 0 || hasRefresh) {
       bulkRecord.refresh_requested = false;
       bulkRecord.pending_uninstalls = [];
+    }
+
+    // Limpar flag de screenshot se expirou ou se foi capturado
+    if (asset.screenshot_requested && !hasScreenshot) {
+      bulkRecord.screenshot_requested = false;
     }
 
     await base44.asServiceRole.entities.Asset.bulkUpdate([bulkRecord]);
