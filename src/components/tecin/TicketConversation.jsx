@@ -168,10 +168,8 @@ export default function TicketConversation({ ticket, client, onClose }) {
         if (isStaff) {
           // Staff sends → client has unread
           updates.unread_count_client = (currentTicket.unread_count_client || 0) + 1;
-          // Gestor sends → admin should also see it (monitoring)
-          if (user?.role === "gestor") {
-            updates.unread_count_admin = (currentTicket.unread_count_admin || 0) + 1;
-          }
+          // Staff sends → other staff member should also see it (admin ↔ gestor monitoring)
+          updates.unread_count_admin = (currentTicket.unread_count_admin || 0) + 1;
         } else {
           // Client sends → admin/gestor have unread
           updates.unread_count_admin = (currentTicket.unread_count_admin || 0) + 1;
