@@ -160,20 +160,26 @@ export default function TicketConversation({ ticket, client, onClose }) {
         const newCount = (currentTicket[counterField] || 0) + 1;
         setCurrentTicket((prev) => ({ ...prev, [counterField]: newCount }));
         try {
-          await base44.functions.invoke("sendTicketEmail", {
-            event: "message_added",
-            ticket_data: {
-              ticket_id: ticket.id,
-              ticket_number: ticket.ticket_number || "",
-              subject: ticket.subject,
-              status: currentTicket.status,
-            },
-            author_name: msg.author_name,
-            content: msg.content,
-            counter_field: counterField,
-          });
+          // Direct update works for admin/gestor and ticket creators (RLS permits)
+          await base44.entities.SupportTicket.update(ticket.id, { [counterField]: newCount });
         } catch (e) {
-          // Non-blocking
+          // RLS blocked direct update, fall back to backend function with service role
+          try {
+            await base44.functions.invoke("sendTicketEmail", {
+              event: "message_added",
+              ticket_data: {
+                ticket_id: ticket.id,
+                ticket_number: ticket.ticket_number || "",
+                subject: ticket.subject,
+                status: currentTicket.status,
+              },
+              author_name: msg.author_name,
+              content: msg.content,
+              counter_field: counterField,
+            });
+          } catch (e2) {
+            // Non-blocking
+          }
         }
       }
       setContent("");
