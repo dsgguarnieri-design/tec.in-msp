@@ -1,10 +1,10 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "4.6.6";
+const LATEST_AGENT_VERSION = "4.6.7";
 const PUSH_AUTO_UPDATE = true;
 
 Deno.serve(async (req) => {
-  const emptyResp = { refresh: false, removal: false, pending_uninstalls: [], screenshot_requested: false, activity_monitoring_enabled: false, latest_agent_version: null };
+  const emptyResp = { refresh: false, removal: false, pending_uninstalls: [], screenshot_requested: false, activity_monitoring_enabled: false, latest_agent_version: null, force_update: false };
   try {
     if (req.method !== 'POST') {
       return Response.json(emptyResp, { status: 200 });
@@ -25,7 +25,8 @@ Deno.serve(async (req) => {
 
     const asset = existing[0];
     const now = new Date().toISOString();
-    const versionFlag = (PUSH_AUTO_UPDATE && asset.agent_version !== LATEST_AGENT_VERSION) ? LATEST_AGENT_VERSION : null;
+    const forceUpdate = asset.force_agent_update === true;
+    const versionFlag = (PUSH_AUTO_UPDATE && (forceUpdate || asset.agent_version !== LATEST_AGENT_VERSION)) ? LATEST_AGENT_VERSION : null;
 
     console.log(`[CHECK_REFRESH] host=${hostname} asset_id=${asset.id} agent_version=${asset.agent_version} push_version=${versionFlag} refresh=${asset.refresh_requested} pending=${JSON.stringify(asset.pending_uninstalls)} removal=${asset.removal_requested}`);
 
@@ -68,6 +69,11 @@ Deno.serve(async (req) => {
       bulkRecord.screenshot_requested = false;
     }
 
+    // Limpar flag de update forcado (ja foi comunicada ao agente nesta resposta)
+    if (forceUpdate) {
+      bulkRecord.force_agent_update = false;
+    }
+
     await base44.asServiceRole.entities.Asset.bulkUpdate([bulkRecord]);
     console.log(`[CHECK_REFRESH] bulkUpdate done: record=${JSON.stringify(bulkRecord)}`);
 
@@ -79,10 +85,11 @@ Deno.serve(async (req) => {
         screenshot_requested: hasScreenshot,
         activity_monitoring_enabled: activityEnabled,
         latest_agent_version: versionFlag,
+        force_update: forceUpdate,
       }, { status: 200 });
     }
 
-    return Response.json({ refresh: false, removal: false, pending_uninstalls: [], screenshot_requested: hasScreenshot, activity_monitoring_enabled: activityEnabled, latest_agent_version: versionFlag }, { status: 200 });
+    return Response.json({ refresh: false, removal: false, pending_uninstalls: [], screenshot_requested: hasScreenshot, activity_monitoring_enabled: activityEnabled, latest_agent_version: versionFlag, force_update: forceUpdate }, { status: 200 });
   } catch (error) {
     return Response.json({ ...emptyResp, error: error.message }, { status: 200 });
   }

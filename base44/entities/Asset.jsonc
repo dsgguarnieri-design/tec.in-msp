@@ -233,6 +233,11 @@
       "default": false,
       "description": "Sinaliza que o admin solicitou a remocao do agente da maquina"
     },
+    "force_agent_update": {
+      "type": "boolean",
+      "default": false,
+      "description": "Sinaliza que o admin solicitou atualizacao forcada do agente (ignora throttle de 5 min)"
+    },
     "pending_uninstalls": {
       "type": "array",
       "description": "Programas com desinstalacao solicitada pelo admin",

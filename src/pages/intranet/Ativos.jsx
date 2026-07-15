@@ -7,7 +7,7 @@ import {
   Plus, Loader2, Server, Monitor, Laptop, Network, Wifi, Shield,
   HardDrive, Printer, Box, Search, Download, Ban, Cpu, AlertTriangle,
   CheckCircle2, Bot, Filter, ChevronLeft, ChevronRight, FileText, Layers, Tag,
-  ArrowUp, ArrowDown, ArrowUpDown, RefreshCw
+  ArrowUp, ArrowDown, ArrowUpDown, RefreshCw, Zap
 } from "lucide-react";
 import AssetForm from "@/components/tecin/AssetForm";
 import AssetMaintenanceForm from "@/components/tecin/AssetMaintenanceForm";
@@ -37,7 +37,7 @@ const STATUS_CONFIG = {
 const ASSET_TYPES = ["Servidor", "Workstation", "Notebook", "Switch", "Roteador", "Firewall", "NAS", "Impressora", "Outro"];
 
 const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutos
-const LATEST_AGENT_VERSION = "4.6.6";
+const LATEST_AGENT_VERSION = "4.6.7";
 
 function getEffectiveStatus(asset) {
   if (asset.last_seen_at) {
@@ -76,6 +76,7 @@ export default function Ativos() {
   const [showReport, setShowReport] = useState(false);
   const [generatingAgent, setGeneratingAgent] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [forceUpdatingAll, setForceUpdatingAll] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
   const [sortBy, setSortBy] = useState("hostname");
   const [sortDir, setSortDir] = useState("asc");
@@ -86,6 +87,26 @@ export default function Ativos() {
     setRefreshing(true);
     await loadAll();
     setRefreshing(false);
+  };
+
+  const handleForceUpdateAll = async () => {
+    const agentAssets = filtered.filter(a => a.registered_by_agent);
+    if (agentAssets.length === 0) {
+      toast({ title: "Nenhum agente ativo", description: "Não há ativos registrados por agente no filtro atual.", variant: "destructive" });
+      return;
+    }
+    if (!window.confirm(`Forçar atualização do agente em ${agentAssets.length} ativo(s)? Cada máquina online será atualizada no próximo heartbeat (até 5 segundos).`)) return;
+    setForceUpdatingAll(true);
+    try {
+      await base44.entities.Asset.bulkUpdate(
+        agentAssets.map(a => ({ id: a.id, force_agent_update: true }))
+      );
+      toast({ title: "Atualização forçada enviada!", description: `${agentAssets.length} ativo(s) sinalizado(s). As máquinas online atualizarão em segundos.` });
+    } catch (err) {
+      toast({ title: "Erro", description: err.message || "Tente novamente.", variant: "destructive" });
+    } finally {
+      setForceUpdatingAll(false);
+    }
   };
 
   const handleSort = (column) => {
@@ -359,6 +380,17 @@ export default function Ativos() {
             <option value="has_vm_sw">Tem SW Virtualização</option>
             <option value="physical">Apenas Físico</option>
           </select>
+          {isAdmin && (
+            <button
+              onClick={handleForceUpdateAll}
+              disabled={forceUpdatingAll}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-500 text-white text-sm font-semibold hover:bg-amber-600 transition-colors disabled:opacity-50"
+              title="Força atualização do agente em todos os ativos do filtro atual"
+            >
+              {forceUpdatingAll ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
+              Forçar Update em Todos
+            </button>
+          )}
           {isAdmin && (
             <button
               onClick={() => handleGenerateAgent(filters.client_id, selectedClient?.name)}

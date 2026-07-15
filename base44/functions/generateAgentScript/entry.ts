@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.6.6";
+const AGENT_VERSION = "4.6.7";
 
 Deno.serve(async (req) => {
   try {
@@ -1130,10 +1130,11 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('# FUNCAO: Auto-update (baixa novo script, substitui, re-registra)');
   L.push('# ============================================================');
   L.push('function Do-AutoUpdate {');
+  L.push('    param([switch]$Force)');
   L.push('    try {');
-  L.push('        # Throttle: apenas 1 tentativa de auto-update a cada 5 min (pop-up ja resolvido com WindowStyle Hidden)');
+  L.push('        # Throttle: 1 tentativa a cada 5 min (ignorado com -Force para atualizacao imediata)');
   L.push('        $updateMarker = Join-Path $env:TEMP "tecin_update_marker.txt"');
-  L.push('        if (Test-Path $updateMarker) {');
+  L.push('        if (-not $Force -and (Test-Path $updateMarker)) {');
   L.push('            $lastUpdate = (Get-Item $updateMarker).LastWriteTime');
   L.push('            if (((Get-Date) - $lastUpdate).TotalMinutes -lt 5) { return $false }');
   L.push('        }');
@@ -1318,7 +1319,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    try {');
   L.push(`        $checkResp = Invoke-RestMethod -Uri $URL_CHECK -Method POST -ContentType "application/json" -Body $checkBody -TimeoutSec 15`);
   L.push('        if ($checkResp.latest_agent_version -and $checkResp.latest_agent_version -ne $AGENT_VERSION) {');
-  L.push('            Do-AutoUpdate | Out-Null');
+  L.push('            Do-AutoUpdate -Force:($checkResp.force_update -eq $true) | Out-Null');
   L.push('            exit');
   L.push('        }');
   L.push('        # Auto-cura: se heartbeat parou, re-iniciar');
@@ -1355,7 +1356,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    if ($response) {');
   L.push('        # Auto-update');
   L.push(`        if ($response.latest_agent_version -and $response.latest_agent_version -ne $AGENT_VERSION) {`);
-  L.push('            Do-AutoUpdate | Out-Null');
+  L.push('            Do-AutoUpdate -Force:($response.force_update -eq $true) | Out-Null');
   L.push('            exit');
   L.push('        }');
   L.push('        # Se screenshot solicitado, garantir que o monitor de atividade (com script atualizado) esteja rodando');

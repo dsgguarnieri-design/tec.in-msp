@@ -7,7 +7,7 @@ import AssetTaskManager from "@/components/tecin/AssetTaskManager";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
-import { X, Loader2, Wrench, Pencil, Download, Cpu, HardDrive, MemoryStick, MapPin, Calendar, Tag, Network, Monitor, Server, Laptop, Shield, Printer, Wifi, Box, Clock, CheckCircle2, AlertCircle, Plus, User, Link2, ChevronDown, ChevronRight, Package, RefreshCw, Trash2, Layers } from "lucide-react";
+import { X, Loader2, Wrench, Pencil, Download, Cpu, HardDrive, MemoryStick, MapPin, Calendar, Tag, Network, Monitor, Server, Laptop, Shield, Printer, Wifi, Box, Clock, CheckCircle2, AlertCircle, Plus, User, Link2, ChevronDown, ChevronRight, Package, RefreshCw, Trash2, Layers, Zap } from "lucide-react";
 
 const TYPE_ICONS = {
   "Servidor": Server,
@@ -65,6 +65,7 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
   const [refreshing, setRefreshing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [uninstalling, setUninstalling] = useState(null);
+  const [forceUpdating, setForceUpdating] = useState(false);
 
   useEffect(() => {
     const loadMaintenances = async () => {
@@ -95,6 +96,19 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
       toast({ title: "Erro", description: err.message || "Tente novamente.", variant: "destructive" });
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const handleForceUpdate = async () => {
+    if (!window.confirm("Forçar atualização do agente neste ativo? O agente será atualizado imediatamente na próxima verificação do heartbeat (ignora o limite de 5 minutos).")) return;
+    setForceUpdating(true);
+    try {
+      await base44.entities.Asset.update(asset.id, { force_agent_update: true });
+      toast({ title: "Atualização forçada solicitada", description: "O agente será atualizado imediatamente no próximo heartbeat (até 5 segundos se online)." });
+    } catch (err) {
+      toast({ title: "Erro", description: err.message || "Tente novamente.", variant: "destructive" });
+    } finally {
+      setForceUpdating(false);
     }
   };
 
@@ -465,6 +479,17 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
               >
                 {refreshing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
                 Atualizar
+              </button>
+            )}
+            {asset.registered_by_agent && (
+              <button
+                onClick={handleForceUpdate}
+                disabled={forceUpdating}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-amber-500 text-white text-sm font-semibold hover:bg-amber-600 transition-colors disabled:opacity-50"
+                title="Força a atualização do agente (ignora throttle de 5 min)"
+              >
+                {forceUpdating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
+                Forçar Update
               </button>
             )}
             {asset.registered_by_agent && (
