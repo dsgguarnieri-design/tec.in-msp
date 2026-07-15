@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.6.1";
+const AGENT_VERSION = "4.6.2";
 
 Deno.serve(async (req) => {
   try {
@@ -1131,7 +1131,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    }');
   L.push('}');
   L.push('');
-  // _CLEANUP_MARKER_
+  L.push('<# OLD_BATCH_CODE_BELOW');
   L.push('            "copy /y `\"$tempPs1`\" `\"$SCRIPT_PATH`"",');
   L.push('            "powershell.exe -ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `\"$SCRIPT_PATH`\" -UpdateTasks",');
   L.push('            "schtasks /run /tn TECIN_MSP_Check_Refresh",');
@@ -1141,12 +1141,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('        $batContent2 = ($batLines -join "`r`n") -replace "%WPID%", $currentPid');
   L.push('        Set-Content -Path $tempBat -Value $batContent2 -Force -Encoding ASCII');
   L.push('        Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$tempBat`"" -WindowStyle Hidden');
-  L.push('        return $true');
-  L.push('    } catch {');
-  L.push('        return $false');
-  L.push('    }');
-  L.push('}');
-  L.push('');
+  L.push('#>');
 
   // ============================================================
   // FUNCAO: Register-AllTasks
@@ -1808,7 +1803,7 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.6.1',
+    '# TEC.IN MSP - Monitor de Atividade v4.6.2',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
