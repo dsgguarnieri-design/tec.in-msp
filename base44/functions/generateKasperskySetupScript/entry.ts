@@ -56,10 +56,8 @@ function buildKasperskySetupScript(clientName) {
   L.push('$EXCLUSIONS = @(');
   L.push('    "C:\\Program Files\\TECIN-MSP"');
   L.push('    "C:\\Program Files\\TECIN-MSP\\agente-tecin.ps1"');
-  L.push('    "C:\\Program Files\\TECIN-MSP\\chat-monitor.ps1"');
   L.push('    "C:\\Program Files\\TECIN-MSP\\activity-monitor.ps1"');
   L.push('    "C:\\Program Files\\TECIN-MSP\\*.vbs"');
-  L.push('    "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\TECIN-MSP-Chat.vbs"');
   L.push('    "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\TECIN-MSP-Activity.vbs"');
   L.push('    "$tempPath\\tecin_*"');
   L.push('    "$tempPath\\tecin_*.ps1"');

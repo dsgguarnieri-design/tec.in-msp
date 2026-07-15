@@ -28,18 +28,14 @@ Deno.serve(async (req) => {
       register: `${API_BASE}/registerAssetFromAgent`,
       check: `${API_BASE}/checkRefreshRequest`,
       confirmRemoval: `${API_BASE}/confirmAgentRemoval`,
-      chatPoll: `${API_BASE}/pollAssetChat`,
-      chatReply: `${API_BASE}/replyAssetChat`,
-      chatConfirm: `${API_BASE}/confirmChatDelivery`,
       activity: `${API_BASE}/submitAssetActivity`,
       taskPoll: `${API_BASE}/pollAssetTasks`,
       taskSubmit: `${API_BASE}/submitTaskResult`,
       update: `${API_BASE}/generateAgentScript`,
     };
 
-    const chatMonitorB64 = buildChatMonitorBase64(client_id, urls.chatPoll, urls.chatReply, urls.chatConfirm);
     const activityMonitorB64 = buildActivityMonitorBase64(client_id, urls.activity, urls.check);
-    const script = buildBatInstaller(client_id, clientName, clientCompany, AGENT_VERSION, urls, chatMonitorB64, activityMonitorB64);
+    const script = buildBatInstaller(client_id, clientName, clientCompany, AGENT_VERSION, urls, activityMonitorB64);
 
     return Response.json({ success: true, script });
   } catch (error) {
@@ -47,7 +43,7 @@ Deno.serve(async (req) => {
   }
 });
 
-function buildBatInstaller(clientId, clientName, clientCompany, version, urls, chatMonitorB64, activityMonitorB64) {
+function buildBatInstaller(clientId, clientName, clientCompany, version, urls, activityMonitorB64) {
   const batHeader = [
     '@echo off',
     'chcp 65001 >nul',
@@ -64,11 +60,11 @@ function buildBatInstaller(clientId, clientName, clientCompany, version, urls, c
     'exit /b',
   ].join('\r\n');
 
-  const ps1 = buildPs1Script(clientId, clientName, clientCompany, version, urls, chatMonitorB64, activityMonitorB64);
+  const ps1 = buildPs1Script(clientId, clientName, clientCompany, version, urls, activityMonitorB64);
   return batHeader + '\r\n' + ps1;
 }
 
-function buildPs1Script(clientId, clientName, clientCompany, version, urls, chatMonitorB64, activityMonitorB64) {
+function buildPs1Script(clientId, clientName, clientCompany, version, urls, activityMonitorB64) {
   const L = [];
 
   // ============================================================
@@ -1219,7 +1215,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    # Matar processos antigos dos monitores para que os novos scripts entrem em vigor (excluir o proprio PID)');
   L.push('    try {');
   L.push('        $myPid = $PID');
-  L.push('        $oldProcs = Get-CimInstance Win32_Process -Filter "Name=\'powershell.exe\' OR Name=\'wscript.exe\'" | Where-Object { $_.CommandLine -match "activity-monitor|chat-monitor" -and $_.ProcessId -ne $myPid }');
+  L.push('        $oldProcs = Get-CimInstance Win32_Process -Filter "Name=\'powershell.exe\' OR Name=\'wscript.exe\'" | Where-Object { $_.CommandLine -match "activity-monitor" -and $_.ProcessId -ne $myPid }');
   L.push('        foreach ($p in $oldProcs) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }');
   L.push('    } catch { }');
   L.push('    Start-Sleep -Seconds 2');
@@ -1247,26 +1243,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    Register-ScheduledTask -TaskName $taskNameHb -Action $actionHb -Trigger @($triggerHb1, $triggerHb2) -Settings $settingsHb -Principal $principalHb -Description "TEC.IN MSP - heartbeat (loop 5s)" -Force | Out-Null');
   L.push('    Start-ScheduledTask -TaskName $taskNameHb -ErrorAction SilentlyContinue');
   L.push('    if ((Get-ScheduledTask -TaskName $taskNameHb -ErrorAction SilentlyContinue).State -ne "Running") { schtasks /run /tn $taskNameHb 2>$null | Out-Null }');
-  L.push('    # --- Tarefa 3: Monitor de chat (popup de mensagens) ---');
-  L.push('    $chatScriptPath = Join-Path $INSTALL_DIR "chat-monitor.ps1"');
-  L.push(`    $chatB64 = "${chatMonitorB64}"`);
-  L.push('    [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($chatB64)) | Set-Content -Path $chatScriptPath -Force -Encoding UTF8');
-  L.push('    $taskNameChat = "TECIN_MSP_Chat_Monitor"');
-  L.push('    Unregister-ScheduledTask -TaskName $taskNameChat -Confirm:$false -ErrorAction SilentlyContinue');
-  L.push('    $chatVbsPath = [System.IO.Path]::ChangeExtension($chatScriptPath, ".vbs")');
-  L.push('    Create-VbsLauncher -Ps1Path $chatScriptPath -VbsPath $chatVbsPath');
-  L.push('    $actionChat = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$chatVbsPath`""');
-  L.push('    $triggerChat = New-ScheduledTaskTrigger -AtLogOn');
-  L.push('    $settingsChat = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Days 3650)');
-  L.push('    $principalChat = New-ScheduledTaskPrincipal -UserId "BUILTIN\\Users" -LogonType Interactive');
-  L.push('    Register-ScheduledTask -TaskName $taskNameChat -Action $actionChat -Trigger $triggerChat -Settings $settingsChat -Principal $principalChat -Description "TEC.IN MSP - monitor de chat" -Force | Out-Null');
-  L.push('    Start-ScheduledTask -TaskName $taskNameChat -ErrorAction SilentlyContinue');
-  L.push('    # --- Copiar VBS do chat para pasta de Startup de todos os usuarios ---');
-  L.push('    $startupDir = "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"');
-  L.push('    if (-not (Test-Path $startupDir)) { New-Item -ItemType Directory -Path $startupDir -Force | Out-Null }');
-  L.push('    $startupChatVbs = Join-Path $startupDir "TECIN-MSP-Chat.vbs"');
-  L.push('    Create-VbsLauncher -Ps1Path $chatScriptPath -VbsPath $startupChatVbs');
-  L.push('    # --- Tarefa 4: Monitor de atividade (apps/sites/sessoes/screenshots) ---');
+  L.push('    # --- Tarefa 3: Monitor de atividade (apps/sites/sessoes/screenshots) ---');
   L.push('    $activityScriptPath = Join-Path $INSTALL_DIR "activity-monitor.ps1"');
   L.push(`    $activityB64 = "${activityMonitorB64}"`);
   L.push('    [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($activityB64)) | Set-Content -Path $activityScriptPath -Force -Encoding UTF8');
@@ -1387,7 +1364,6 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push(`            try { Invoke-RestMethod -Uri $URL_CONFIRM_REMOVAL -Method POST -ContentType "application/json" -Body $removeBody -TimeoutSec 15 } catch { }`);
   L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Agente_Inventario" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -Confirm:$false -ErrorAction SilentlyContinue');
-  L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('            Start-Process cmd.exe -ArgumentList \'/c timeout /t 3 & rmdir /s /q "C:\\Program Files\\TECIN-MSP"\' -WindowStyle Hidden');
   L.push('            exit');
@@ -1517,10 +1493,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('            try {');
   L.push('                $startupDir = "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"');
   L.push('                $startupActivityVbs = Join-Path $startupDir "TECIN-MSP-Activity.vbs"');
-  L.push('                $startupChatVbs = Join-Path $startupDir "TECIN-MSP-Chat.vbs"');
   L.push('                $activityScriptPath = Join-Path $INSTALL_DIR "activity-monitor.ps1"');
-  L.push('                $chatScriptPath = Join-Path $INSTALL_DIR "chat-monitor.ps1"');
-  L.push('                if ((-not (Test-Path $startupActivityVbs)) -or (-not (Test-Path $startupChatVbs)) -or (-not (Test-Path $activityScriptPath)) -or (-not (Test-Path $chatScriptPath))) {');
+  L.push('                if ((-not (Test-Path $startupActivityVbs)) -or (-not (Test-Path $activityScriptPath))) {');
   L.push('                    Register-AllTasks');
   L.push('                }');
   L.push('                # Verificar se o monitor de atividade esta rodando');
@@ -1540,16 +1514,6 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('                    if (Test-Path $activityScriptPath) { Start-ProcessInUserSession -Ps1Path $activityScriptPath | Out-Null }');
   L.push('                    # Metodo alternativo: schtasks /run');
   L.push('                    Start-Process -FilePath "schtasks.exe" -ArgumentList "/run /tn `"TECIN_MSP_Activity_Monitor`"" -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null');
-  L.push('                }');
-  L.push('                # Mesmo para o chat monitor');
-  L.push('                $chatRunning = $false');
-  L.push('                try {');
-  L.push('                    $wscriptProcs2 = Get-CimInstance Win32_Process -Filter "Name=\'wscript.exe\'" | Where-Object { $_.CommandLine -match "chat" -or $_.CommandLine -match "TECIN-MSP-Chat" }');
-  L.push('                    if ($wscriptProcs2) { $chatRunning = $true }');
-  L.push('                } catch { }');
-  L.push('                if (-not $chatRunning) {');
-  L.push('                    if (Test-Path $chatScriptPath) { Start-ProcessInUserSession -Ps1Path $chatScriptPath | Out-Null }');
-  L.push('                    Start-Process -FilePath "schtasks.exe" -ArgumentList "/run /tn `"TECIN_MSP_Chat_Monitor`"" -WindowStyle Hidden -ErrorAction SilentlyContinue | Out-Null');
   L.push('                }');
   L.push('            } catch { }');
   L.push('        }');
@@ -1650,7 +1614,6 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push(`    try { Invoke-RestMethod -Uri $URL_CONFIRM_REMOVAL -Method POST -ContentType "application/json" -Body $removeBody -TimeoutSec 15 } catch { }`);
   L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Agente_Inventario" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -Confirm:$false -ErrorAction SilentlyContinue');
-  L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('    Remove-Item "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\TECIN_MSP_Agente" -Recurse -Force -ErrorAction SilentlyContinue');
   L.push('    Remove-Item "C:\\Program Files\\TECIN-MSP" -Recurse -Force -ErrorAction SilentlyContinue');
@@ -1756,129 +1719,6 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('Show-InstallerGUI');
 
   return L.join('\n');
-}
-
-function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
-  const lines = [
-    '# TEC.IN MSP - Monitor de Chat v4.0.0',
-    '$ErrorActionPreference = "SilentlyContinue"',
-    '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
-    '',
-    `$pollUrl = "${pollUrl}"`,
-    `$replyUrl = "${replyUrl}"`,
-    `$confirmUrl = "${confirmUrl}"`,
-    '$hostname = $env:COMPUTERNAME',
-    `$clientId = "${clientId}"`,
-    '',
-    'Add-Type -AssemblyName System.Windows.Forms',
-    'Add-Type -AssemblyName System.Drawing',
-    '',
-    '# Se rodando como SYSTEM (session 0), nao ha desktop interativo para mostrar popups',
-    '# O VBS launcher na pasta de Startup + trigger AtLogOn iniciam na sessao do usuario',
-    '$currentIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()',
-    'if ($currentIdentity.User.Value -eq "S-1-5-18") { exit }',
-    '',
-    '$mutex = New-Object System.Threading.Mutex($false, "TECIN_MSP_ChatMonitor_Mutex")',
-    'if (-not $mutex.WaitOne(0, $false)) { exit }',
-    '',
-    'while ($true) {',
-    '    try {',
-    '        $body = @{ hostname = $hostname; client_id = $clientId } | ConvertTo-Json',
-    '        $response = Invoke-RestMethod -Uri $pollUrl -Method POST -ContentType "application/json" -Body $body -TimeoutSec 10',
-    '        if ($response.refresh -eq $true) {',
-    '            try {',
-    '                $agentScript = "C:\\Program Files\\TECIN-MSP\\agente-tecin.ps1"',
-    '                if (Test-Path $agentScript) {',
-    '                    # Win11: usar wscript + VBS para evitar janela do Windows Terminal',
-    '                    $refreshVbs = Join-Path $env:TEMP "tecin_refresh.vbs"',
-    '                    $refreshVbsContent = "Set WshShell = CreateObject(`"WScript.Shell`")`r`nWshShell.Run `"powershell.exe -ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"`"`"$agentScript`"`"`" -Silent`", 0, False"',
-    '                    Set-Content -Path $refreshVbs -Value $refreshVbsContent -Force -Encoding ASCII',
-    '                    Start-Process -FilePath "wscript.exe" -ArgumentList "`"$refreshVbs`"" -WindowStyle Hidden -ErrorAction SilentlyContinue',
-    '                }',
-    '            } catch { }',
-    '        }',
-    '        if ($response.messages -and $response.messages.Count -gt 0) {',
-    '            foreach ($msg in $response.messages) {',
-    '                $form = New-Object System.Windows.Forms.Form',
-    '                $form.Text = "TEC.IN MSP"',
-    '                $form.Size = New-Object System.Drawing.Size(370, 260)',
-    '                $form.StartPosition = "Manual"',
-    '                $screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea',
-    '                $form.Location = New-Object System.Drawing.Point($screen.Right - 380, $screen.Bottom - 270)',
-    '                $form.TopMost = $true',
-    '                $form.FormBorderStyle = "FixedDialog"',
-    '                $form.MaximizeBox = $false; $form.MinimizeBox = $false',
-    '                $form.BackColor = [System.Drawing.Color]::White',
-    '                $headerPanel = New-Object System.Windows.Forms.Panel',
-    '                $headerPanel.Location = New-Object System.Drawing.Point(0, 0)',
-    '                $headerPanel.Size = New-Object System.Drawing.Size(370, 40)',
-    '                $headerPanel.BackColor = [System.Drawing.Color]::FromArgb(230, 71, 41)',
-    '                $form.Controls.Add($headerPanel)',
-    '                $headerLabel = New-Object System.Windows.Forms.Label',
-    '                $headerLabel.Text = "  TEC.IN MSP - Mensagem"',
-    '                $headerLabel.Font = New-Object System.Drawing.Font("Segoe UI", 10, [System.Drawing.FontStyle]::Bold)',
-    '                $headerLabel.Location = New-Object System.Drawing.Point(0, 8)',
-    '                $headerLabel.Size = New-Object System.Drawing.Size(370, 25)',
-    '                $headerLabel.ForeColor = [System.Drawing.Color]::White',
-    '                $headerLabel.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft',
-    '                $headerPanel.Controls.Add($headerLabel)',
-    '                $msgLabel = New-Object System.Windows.Forms.Label',
-    '                $msgLabel.Text = $msg.content',
-    '                $msgLabel.Font = New-Object System.Drawing.Font("Segoe UI", 9)',
-    '                $msgLabel.Location = New-Object System.Drawing.Point(12, 50)',
-    '                $msgLabel.Size = New-Object System.Drawing.Size(345, 70)',
-    '                $msgLabel.ForeColor = [System.Drawing.Color]::FromArgb(30, 58, 80)',
-    '                $form.Controls.Add($msgLabel)',
-    '                $textBox = New-Object System.Windows.Forms.TextBox',
-    '                $textBox.Location = New-Object System.Drawing.Point(12, 130)',
-    '                $textBox.Size = New-Object System.Drawing.Size(345, 60)',
-    '                $textBox.Multiline = $true; $textBox.ScrollBars = "Vertical"',
-    '                $textBox.Font = New-Object System.Drawing.Font("Segoe UI", 9)',
-    '                $form.Controls.Add($textBox)',
-    '                $btnReply = New-Object System.Windows.Forms.Button',
-    '                $btnReply.Text = "Responder"',
-    '                $btnReply.Location = New-Object System.Drawing.Point(215, 198)',
-    '                $btnReply.Size = New-Object System.Drawing.Size(140, 25)',
-    '                $btnReply.BackColor = [System.Drawing.Color]::FromArgb(230, 71, 41)',
-    '                $btnReply.ForeColor = [System.Drawing.Color]::White',
-    '                $btnReply.FlatStyle = "Flat"',
-    '                $btnReply.Font = New-Object System.Drawing.Font("Segoe UI", 9, [System.Drawing.FontStyle]::Bold)',
-    '                $btnReply.Add_Click({',
-    '                    if ($textBox.Text.Trim().Length -gt 0) {',
-    '                        try {',
-    '                            $replyBody = @{ hostname = $hostname; client_id = $clientId; content = $textBox.Text.Trim(); author_name = $env:USERNAME } | ConvertTo-Json',
-    '                            Invoke-RestMethod -Uri $replyUrl -Method POST -ContentType "application/json" -Body $replyBody -TimeoutSec 10',
-    '                        } catch { }',
-    '                    }',
-    '                    $form.Close()',
-    '                })',
-    '                $form.Controls.Add($btnReply)',
-    '                $btnClose = New-Object System.Windows.Forms.Button',
-    '                $btnClose.Text = "Fechar"',
-    '                $btnClose.Location = New-Object System.Drawing.Point(12, 198)',
-    '                $btnClose.Size = New-Object System.Drawing.Size(140, 25)',
-    '                $btnClose.FlatStyle = "Flat"',
-    '                $btnClose.Font = New-Object System.Drawing.Font("Segoe UI", 9)',
-    '                $btnClose.Add_Click({ $form.Close() })',
-    '                $form.Controls.Add($btnClose)',
-    '                $form.ShowDialog() | Out-Null',
-    '                try {',
-    '                    $confirmBody = @{ message_ids = @($msg.id) } | ConvertTo-Json',
-    '                    Invoke-RestMethod -Uri $confirmUrl -Method POST -ContentType "application/json" -Body $confirmBody -TimeoutSec 10',
-    '                } catch { }',
-    '            }',
-    '        }',
-    '    } catch { }',
-    '    Start-Sleep -Seconds 30',
-    '}',
-  ];
-  const content = lines.join('\r\n');
-  const bytes = new TextEncoder().encode(content);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
 }
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
