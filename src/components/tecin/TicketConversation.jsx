@@ -124,7 +124,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
   const isLocked = currentTicket.status === "resolved" || currentTicket.status === "closed";
   const isServiceCompleted = currentTicket.status === "service_completed";
 
-  const visibleMessages = isAdmin ? messages : messages.filter((m) => !m.is_internal);
+  const visibleMessages = isStaff ? messages : messages.filter((m) => !m.is_internal);
 
   const handleSend = async (e) => {
     e.preventDefault();
