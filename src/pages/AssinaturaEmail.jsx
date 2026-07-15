@@ -32,6 +32,13 @@ const SIGNATURE_HTML = `<table cellpadding="0" cellspacing="0" border="0" style=
       </a>
     </td>
   </tr>
+  <tr>
+    <td colspan="2" style="padding-top:12px;">
+      <p style="font-size:10px;color:#bdc3c7;line-height:1.5;margin:0;border-top:1px solid #ecf0f1;padding-top:8px;">
+        Esta mensagem é confidencial e destinada exclusivamente ao destinatário. Se você a recebeu por engano, por favor, desconsidere e exclua-a imediatamente. O uso não autorizado das informações contidas nesta mensagem é proibido conforme a Lei Geral de Proteção de Dados (LGPD - Lei nº 13.709/2018).
+      </p>
+    </td>
+  </tr>
 </table>`;
 
 export default function AssinaturaEmail() {
@@ -113,6 +120,13 @@ export default function AssinaturaEmail() {
                     <a href="https://tecinmsp.com.br/sentix-ia" style={{ textDecoration: "none", border: "0", outline: "none" }}>
                       <img src={BANNER_URL} alt="Sentix IA - Inteligência em Gestão de TI" width="480" style={{ display: "block", border: "0", outline: "none", borderRadius: "6px" }} />
                     </a>
+                  </td>
+                </tr>
+                <tr>
+                  <td colSpan="2" style={{ paddingTop: "12px" }}>
+                    <p style={{ fontSize: "10px", color: "#bdc3c7", lineHeight: 1.5, margin: 0, borderTop: "1px solid #ecf0f1", paddingTop: "8px" }}>
+                      Esta mensagem é confidencial e destinada exclusivamente ao destinatário. Se você a recebeu por engano, por favor, desconsidere e exclua-a imediatamente. O uso não autorizado das informações contidas nesta mensagem é proibido conforme a Lei Geral de Proteção de Dados (LGPD - Lei nº 13.709/2018).
+                    </p>
                   </td>
                 </tr>
               </tbody>
