@@ -333,9 +333,9 @@ export default function Ativos() {
 
       {/* Filters */}
       <div className="bg-white rounded-xl border border-border p-4 mb-4">
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 overflow-x-auto flex-nowrap pb-1">
           <Filter className="w-4 h-4 text-foreground/40 shrink-0" />
-          <div className="relative flex-1 min-w-[180px]">
+          <div className="relative w-[200px] shrink-0">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/30" />
             <input
               value={filters.search}
@@ -347,7 +347,7 @@ export default function Ativos() {
           <select
             value={filters.client_id}
             onChange={e => { setFilters(prev => ({ ...prev, client_id: e.target.value })); setCurrentPage(0); }}
-            className="text-sm rounded-md border border-input bg-background px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+            className="text-sm rounded-md border border-input bg-background px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors shrink-0"
           >
             <option value="">Todas as empresas</option>
             {clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -355,7 +355,7 @@ export default function Ativos() {
           <select
             value={filters.asset_type}
             onChange={e => { setFilters(prev => ({ ...prev, asset_type: e.target.value })); setCurrentPage(0); }}
-            className="text-sm rounded-md border border-input bg-background px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+            className="text-sm rounded-md border border-input bg-background px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors shrink-0"
           >
             <option value="">Todos os tipos</option>
             {ASSET_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
@@ -363,7 +363,7 @@ export default function Ativos() {
           <select
             value={filters.status}
             onChange={e => { setFilters(prev => ({ ...prev, status: e.target.value })); setCurrentPage(0); }}
-            className="text-sm rounded-md border border-input bg-background px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+            className="text-sm rounded-md border border-input bg-background px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors shrink-0"
           >
             <option value="">Todos os status</option>
             <option value="online">Online</option>
@@ -373,7 +373,7 @@ export default function Ativos() {
           <select
             value={filters.vm_filter}
             onChange={e => { setFilters(prev => ({ ...prev, vm_filter: e.target.value })); setCurrentPage(0); }}
-            className="text-sm rounded-md border border-input bg-background px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+            className="text-sm rounded-md border border-input bg-background px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors shrink-0"
           >
             <option value="">Físico e VM</option>
             <option value="is_vm">É VM</option>
@@ -384,7 +384,7 @@ export default function Ativos() {
             <button
               onClick={handleForceUpdateAll}
               disabled={forceUpdatingAll}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-500 text-white text-sm font-semibold hover:bg-amber-600 transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-500 text-white text-sm font-semibold hover:bg-amber-600 transition-colors disabled:opacity-50 shrink-0"
               title="Força atualização do agente em todos os ativos do filtro atual"
             >
               {forceUpdatingAll ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
@@ -395,7 +395,7 @@ export default function Ativos() {
             <button
               onClick={() => handleGenerateAgent(filters.client_id, selectedClient?.name)}
               disabled={generatingAgent}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-foreground text-white text-sm font-semibold hover:bg-foreground/90 transition-colors disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-foreground text-white text-sm font-semibold hover:bg-foreground/90 transition-colors disabled:opacity-50 shrink-0"
               title={selectedClient ? `Gerar agente para ${selectedClient.name}` : "Selecione uma empresa primeiro"}
             >
               {generatingAgent ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
