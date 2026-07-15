@@ -2,7 +2,7 @@ import React from "react";
 import {
   Download, Filter, FileText, RotateCcw,
   CheckCircle, Shield, Users, ClipboardList,
-  Eye, CheckSquare, Search, Bell, Paperclip, StickyNote, MessageSquareText
+  Eye, CheckSquare, Search, Bell, Paperclip, StickyNote, History, MessageCircle
 } from "lucide-react";
 
 const Step = ({ number, children, icon: Icon }) => (
@@ -73,22 +73,29 @@ export default function GuiaChamadosGestor() {
           </div>
         </div>
 
+        {/* Agente de IA */}
+        <Section icon={MessageCircle} title="1. Agente de IA pelo WhatsApp">
+          <Step number={1} icon={MessageCircle}>No topo da lista de chamados, clique no botão verde <strong>"Agente de IA"</strong> para conectar o assistente de abertura de chamados no WhatsApp.</Step>
+          <Step number={2} icon={CheckCircle}>Salve o contato e, sempre que precisar abrir um chamado, basta chamar pelo WhatsApp — sem precisar entrar no painel do site.</Step>
+          <Tip>O agente de IA abre chamados automaticamente e preenche os dados para você — agiliza muito o processo de solicitação de suporte.</Tip>
+        </Section>
+
         {/* Ver todos */}
-        <Section icon={Users} title="1. Visualizar Todos os Chamados">
+        <Section icon={Users} title="2. Visualizar Todos os Chamados">
           <Step number={1} icon={Eye}>O gestor vê os chamados de <strong>todos os usuários</strong> da empresa, não apenas os próprios.</Step>
           <Step number={2} icon={Bell}>Chamados com mensagens <strong>não lidas</strong> exibem um badge numérico (laranja) — clique para abrir e o contador zera automaticamente.</Step>
-          <Step number={3} icon={ClipboardList}>Na lista, cada chamado mostra quem abriu, a categoria e a data.</Step>
+          <Step number={3} icon={ClipboardList}>Na lista, cada chamado mostra quem abriu, a categoria, a data, a prioridade e o <strong>tipo de atendimento</strong> (Local ou Remoto).</Step>
         </Section>
 
         {/* Buscar */}
-        <Section icon={Search} title="2. Buscar Chamados">
+        <Section icon={Search} title="3. Buscar Chamados">
           <Step number={1} icon={Search}>Use o campo de <strong>busca textual</strong> (canto superior da lista) para encontrar chamados rapidamente.</Step>
           <Step number={2} icon={Search}>A busca filtra por <strong>número do ticket, assunto, descrição, categoria, nome ou e-mail do solicitante</strong>, e técnico designado.</Step>
           <Step number={3} icon={RotateCcw}>Clique no "X" dentro do campo de busca para limpar a pesquisa.</Step>
         </Section>
 
         {/* Filtrar */}
-        <Section icon={Filter} title="3. Filtrar Chamados">
+        <Section icon={Filter} title="4. Filtrar Chamados">
           <Step number={1} icon={Filter}>Clique no botão <strong>"Filtros"</strong> (ao lado das abas Abertos/Resolvidos).</Step>
           <Step number={2} icon={Filter}>Use os campos disponíveis:</Step>
           <div className="ml-6 mb-2 space-y-1 text-xs text-foreground/60 bg-secondary/30 rounded-lg p-3 print:break-inside-avoid">
@@ -100,14 +107,14 @@ export default function GuiaChamadosGestor() {
         </Section>
 
         {/* Selecionar */}
-        <Section icon={CheckSquare} title="4. Selecionar Chamados Específicos">
+        <Section icon={CheckSquare} title="5. Selecionar Chamados Específicos">
           <Step number={1} icon={CheckSquare}>Com os filtros abertos, role até a seção <strong>"Selecionar chamados para o relatório"</strong>.</Step>
           <Step number={2} icon={CheckSquare}>Você pode <strong>selecionar todos</strong> (clique em "Selecionar todos") ou <strong>marcar individualmente</strong> a caixa ao lado de cada chamado.</Step>
           <Step number={3} icon={RotateCcw}>Clique em <strong>"Limpar seleção"</strong> para desmarcar tudo.</Step>
         </Section>
 
         {/* Relatório */}
-        <Section icon={FileText} title="5. Gerar Relatório (PDF ou CSV)">
+        <Section icon={FileText} title="6. Gerar Relatório (PDF ou CSV)">
           <Step number={1} icon={Download}>Clique no botão <strong>"Baixar ▾"</strong> (canto superior direito, ao lado de Filtros).</Step>
           <Step number={2} icon={FileText}>Escolha o formato:</Step>
           <div className="ml-6 mb-2 space-y-1 text-xs text-foreground/60 bg-secondary/30 rounded-lg p-3 print:break-inside-avoid">
@@ -119,22 +126,22 @@ export default function GuiaChamadosGestor() {
         </Section>
 
         {/* Notas internas */}
-        <Section icon={StickyNote} title="6. Notas Internas">
+        <Section icon={StickyNote} title="7. Notas Internas">
           <Step number={1} icon={StickyNote}>Ao responder um chamado, clique no ícone de <strong>nota adesiva (📝)</strong> ao lado do campo de texto para ativar o modo de nota interna.</Step>
           <Step number={2} icon={StickyNote}>No modo ativo, o campo fica com borda âmbar e a mensagem será visível <strong>apenas para técnicos e gestores</strong> — o cliente não recebe a mensagem nem e-mail.</Step>
           <Step number={3} icon={RotateCcw}>Clique novamente no ícone para voltar ao modo de mensagem normal (enviada ao cliente).</Step>
           <Tip>Use notas internas para registrar observações entre a equipe técnica — contexto do problema, próximas etapas, instruções para outros técnicos — sem expor ao cliente.</Tip>
         </Section>
 
-        {/* Modelos de resposta */}
-        <Section icon={MessageSquareText} title="7. Modelos de Resposta">
-          <Step number={1} icon={MessageSquareText}>Clique no ícone de <strong>balão de texto</strong> ao lado do campo de mensagem para abrir a lista de modelos prontos.</Step>
-          <Step number={2} icon={MessageSquareText}>Selecione um modelo e ele será <strong>inserido no campo de texto</strong> automaticamente. Se já houver texto, o modelo é adicionado abaixo.</Step>
-          <Step number={3} icon={CheckCircle}>Edite o texto inserido conforme necessário antes de enviar. Os modelos cobrem saudações, solicitação de acesso remoto, atualizações de status e encerramento.</Step>
+        {/* Histórico */}
+        <Section icon={History} title="8. Histórico do Chamado">
+          <Step number={1} icon={History}>Dentro da conversa, clique em <strong>"Histórico"</strong> para expandir o painel de alterações do chamado.</Step>
+          <Step number={2} icon={History}>O histórico mostra uma <strong>linha do tempo</strong> com todas as mudanças: criação, alterações de status, tipo de atendimento, avaliações e reaberturas.</Step>
+          <Step number={3} icon={CheckCircle}>Cada entrada exibe quem fez a alteração, quando e qual foi a mudança — útil para auditoria e acompanhamento.</Step>
         </Section>
 
         {/* Anexos */}
-        <Section icon={Paperclip} title="8. Enviar Anexos na Conversa">
+        <Section icon={Paperclip} title="9. Enviar Anexos na Conversa">
           <Step number={1} icon={Paperclip}>Clique no <strong>clipe (📎)</strong> para selecionar arquivos do computador.</Step>
           <Step number={2} icon={Paperclip}>Ou <strong>arraste e solte</strong> arquivos diretamente sobre a área da conversa — uma borda laranja indica que o soltar é permitido.</Step>
           <Step number={3} icon={CheckCircle}>Múltiplos anexos podem ser enviados de uma vez. As miniaturas aparecem antes do envio para revisão.</Step>
