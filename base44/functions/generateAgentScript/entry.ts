@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.6.2";
+const AGENT_VERSION = "4.6.3";
 
 Deno.serve(async (req) => {
   try {
@@ -1090,6 +1090,13 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('# ============================================================');
   L.push('function Do-AutoUpdate {');
   L.push('    try {');
+  L.push('        # Throttle: apenas 1 tentativa de auto-update por hora (evita janelas pop-up repetidas)');
+  L.push('        $updateMarker = Join-Path $env:TEMP "tecin_update_marker.txt"');
+  L.push('        if (Test-Path $updateMarker) {');
+  L.push('            $lastUpdate = (Get-Item $updateMarker).LastWriteTime');
+  L.push('            if (((Get-Date) - $lastUpdate).TotalMinutes -lt 60) { return $false }');
+  L.push('        }');
+  L.push('        New-Item -Path $updateMarker -ItemType File -Force | Out-Null');
   L.push('        $updateBody = @{ client_id = $CLIENT_ID } | ConvertTo-Json');
   L.push(`        $updateResp = Invoke-RestMethod -Uri $URL_UPDATE -Method POST -ContentType "application/json" -Body $updateBody -TimeoutSec 60`);
   L.push('        if (-not ($updateResp.success -and $updateResp.script)) { return $false }');
@@ -1119,7 +1126,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    catch { Start-Sleep -Seconds 1 }');
   L.push('}');
   L.push('if (`$copied) {');
-  L.push('    & powershell.exe -ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File "$scriptPath" -UpdateTasks');
+  L.push('    Start-Process -FilePath "powershell.exe" -ArgumentList @("-ExecutionPolicy", "Bypass", "-NonInteractive", "-WindowStyle", "Hidden", "-File", "$scriptPath", "-UpdateTasks") -WindowStyle Hidden -ErrorAction SilentlyContinue');
   L.push('    Start-Process -FilePath "schtasks.exe" -ArgumentList "/run /tn TECIN_MSP_Check_Refresh" -WindowStyle Hidden -ErrorAction SilentlyContinue');
   L.push('}');
   L.push('"@');
@@ -1803,7 +1810,7 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.6.2',
+    '# TEC.IN MSP - Monitor de Atividade v4.6.3',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
