@@ -54,7 +54,7 @@ export default function AssinaturaEmail() {
           {/* Bloco único — assinatura + banner + compliance empilhados sem gap */}
           <div ref={fullRef} className="inline-block bg-white" style={{ padding: "2px", fontFamily: "Inter,Arial,sans-serif" }}>
             {/* 1. Assinatura (logo + texto) */}
-            <table cellPadding="0" cellSpacing="0" border="0" style={{ borderCollapse: "collapse" }}>
+            <table cellPadding="0" cellSpacing="0" border="0" style={{ borderCollapse: "collapse", margin: 0 }}>
               <tbody>
                 <tr>
                   <td style={{ paddingRight: "10px", verticalAlign: "middle" }}>
@@ -71,8 +71,8 @@ export default function AssinaturaEmail() {
               </tbody>
             </table>
             {/* 2. Banner Sentix IA */}
-            <div style={{ marginTop: 0 }}>
-              <a href="https://tecinmsp.com.br/sentix-ia">
+            <div style={{ margin: 0, lineHeight: 0 }}>
+              <a href="https://tecinmsp.com.br/sentix-ia" style={{ display: "block", lineHeight: 0 }}>
                 <img src={BANNER_URL} alt="Sentix IA" width="260" style={{ display: "block", borderRadius: "4px" }} crossOrigin="anonymous" />
               </a>
             </div>
