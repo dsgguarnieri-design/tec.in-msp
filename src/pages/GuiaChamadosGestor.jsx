@@ -65,10 +65,20 @@ export default function GuiaChamadosGestor() {
       <div className="max-w-4xl mx-auto px-6 py-8 print:py-4">
         {/* Intro */}
         <div className="bg-white rounded-xl border border-border p-5 mb-8 print:break-inside-avoid">
-          <div className="flex items-start gap-2 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
-            <span className="text-blue-700 font-bold text-sm shrink-0">ℹ️</span>
+          <div className="flex gap-2 items-start bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 mb-3">
+            <span className="text-blue-700 font-bold text-sm shrink-0">👥</span>
             <p className="text-xs text-blue-700 leading-relaxed">
-              O gestor tem <strong>todas as funcionalidades do usuário</strong> (abrir, responder, avaliar, reabrir) <strong>mais</strong> as seguintes funcionalidades de supervisão:
+              <strong>Seu papel (Gestor):</strong> Você é o administrador da empresa — gerente, dono ou responsável
+              pela gestão. Tem <strong>todas as funcionalidades do usuário</strong> (abrir, responder, avaliar, reabrir)
+              <strong> mais</strong> as funcionalidades de supervisão abaixo:
+            </p>
+          </div>
+          <div className="flex gap-2 items-start bg-secondary/30 border border-border rounded-lg px-3 py-2">
+            <span className="text-foreground/60 font-bold text-sm shrink-0">📌</span>
+            <p className="text-xs text-foreground/70 leading-relaxed">
+              <strong>Nota sobre os papéis:</strong> Os <strong>Usuários</strong> são os colaboradores/funcionários da empresa.
+              Os <strong>Gestores</strong> são os administradores da empresa (gerentes, donos). Os <strong>Técnicos</strong> (Admin)
+              são a equipe de TI da TEC.IN que resolve e gerencia os chamados.
             </p>
           </div>
         </div>

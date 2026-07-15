@@ -65,10 +65,18 @@ export default function GuiaChamadosUsuario() {
       <div className="max-w-4xl mx-auto px-6 py-8 print:py-4">
         {/* Intro */}
         <div className="bg-white rounded-xl border border-border p-5 mb-8 print:break-inside-avoid">
-          <p className="text-sm text-foreground/70 leading-relaxed">
-            Este guia mostra como utilizar o painel de chamados da TEC.IN: abrir tickets, acompanhar o status,
-            conversar com o técnico, avaliar o atendimento e reabrir chamados quando necessário.
+          <p className="text-sm text-foreground/70 leading-relaxed mb-3">
+            Este guia é para <strong>colaboradores e funcionários</strong> que utilizam o painel de chamados da TEC.IN:
+            abrir tickets, acompanhar o status, conversar com o técnico, avaliar o atendimento e reabrir chamados quando necessário.
           </p>
+          <div className="flex gap-2 items-start bg-primary/5 border border-primary/20 rounded-lg px-3 py-2 print:break-inside-avoid">
+            <span className="text-primary font-bold text-sm shrink-0">👥</span>
+            <p className="text-xs text-foreground/70 leading-relaxed">
+              <strong>Seu papel (Usuário):</strong> Você é um colaborador/funcionário da empresa e pode abrir chamados,
+              acompanhar o status e conversar com o técnico de suporte. Os gestores e técnicos da TEC.IN têm acesso
+              adicional para gerenciar e resolver seus chamados.
+            </p>
+          </div>
         </div>
 
         {/* Login */}
