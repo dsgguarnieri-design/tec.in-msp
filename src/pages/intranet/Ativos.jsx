@@ -388,7 +388,7 @@ export default function Ativos() {
               title="Força atualização do agente em todos os ativos do filtro atual"
             >
               {forceUpdatingAll ? <Loader2 className="w-4 h-4 animate-spin" /> : <Zap className="w-4 h-4" />}
-              Forçar Update em Todos
+              Forçar Update
             </button>
           )}
           {isAdmin && (
