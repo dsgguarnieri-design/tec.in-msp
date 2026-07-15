@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, ChevronLeft, ChevronRight, RefreshCw, Plus } from "lucide-react";
 import AdminCreateTicketForm from "@/components/tecin/AdminCreateTicketForm";
 import TicketTimer from "@/components/tecin/TicketTimer";
@@ -35,6 +36,8 @@ function timeElapsed(dateStr) {
 }
 
 export default function ServiceQueuePanel() {
+  const { user } = useAuth();
+  const unreadField = user?.role === "admin" || user?.role === "gestor" ? "unread_count_admin" : "unread_count_client";
   const [tickets, setTickets] = useState([]);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -276,6 +279,11 @@ export default function ServiceQueuePanel() {
                     {ticket.ticket_number && (
                       <span className="font-mono-tech text-xs text-primary font-semibold shrink-0">
                         {ticket.ticket_number}
+                      </span>
+                    )}
+                    {(ticket[unreadField] || 0) > 0 && (
+                      <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-primary text-white text-[10px] font-bold shrink-0">
+                        {ticket[unreadField]}
                       </span>
                     )}
                     <span className="text-sm font-medium text-foreground truncate">{ticket.subject}</span>
