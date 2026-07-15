@@ -125,3 +125,12 @@
     100% { transform: translateX(100%); }
   }
 }
+
+@media print {
+  .print\:hidden { display: none !important; }
+  .print\:break-inside-avoid { break-inside: avoid; page-break-inside: avoid; }
+  .print\:break-before-page { break-before: page; page-break-before: always; }
+  .print\:py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+  .print\:py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+  .print\:py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+}
