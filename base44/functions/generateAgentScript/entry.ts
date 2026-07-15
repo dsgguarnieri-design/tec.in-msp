@@ -1152,6 +1152,11 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('        # Updater em PowerShell puro (sem timeout/cmd.exe que falham como SYSTEM no Win10/11)');
   L.push('        $currentPid = $PID');
   L.push('        $scriptPath = $SCRIPT_PATH');
+  // Create post-update VBS BEFORE the here-string to avoid nested here-strings (PowerShell does not support nesting @"..."@)
+  L.push('        $postUpdateVbs = Join-Path $env:TEMP "tecin_post_update.vbs"');
+  L.push('        $postVbsLine1 = \'Set WshShell = CreateObject("WScript.Shell")\'');
+  L.push('        $postVbsLine2 = \'WshShell.Run "powershell.exe -ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File ""\' + $scriptPath + \'"" -UpdateTasks", 0, False\'');
+  L.push('        Set-Content -Path $postUpdateVbs -Value ($postVbsLine1 + "`r`n" + $postVbsLine2) -Force -Encoding ASCII');
   L.push('        $updaterScript = @"');
   L.push('`$ErrorActionPreference = "Stop"');
   L.push('[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12');
@@ -1167,14 +1172,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    catch { Start-Sleep -Seconds 1 }');
   L.push('}');
   L.push('if (`$copied) {');
-  L.push('    # Win11: usar wscript.exe + VBS para evitar janela do Windows Terminal');
-  L.push('    `$updaterVbs2 = Join-Path `$env:TEMP "tecin_post_update.vbs"');
-  L.push('    `$vbsContent2 = @"');
-  L.push('Set WshShell = CreateObject("WScript.Shell")');
-  L.push('WshShell.Run "powershell.exe -ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File ""$scriptPath"" -UpdateTasks", 0, False');
-  L.push('"@');
-  L.push('    Set-Content -Path `$updaterVbs2 -Value `$vbsContent2 -Force -Encoding ASCII');
-  L.push('    Start-Process -FilePath "wscript.exe" -ArgumentList "`"`$updaterVbs2`"" -WindowStyle Hidden -ErrorAction SilentlyContinue');
+  L.push('    Start-Process -FilePath "wscript.exe" -ArgumentList "`"$postUpdateVbs`"" -WindowStyle Hidden -ErrorAction SilentlyContinue');
   L.push('    Start-Process -FilePath "schtasks.exe" -ArgumentList "/run /tn TECIN_MSP_Check_Refresh" -WindowStyle Hidden -ErrorAction SilentlyContinue');
   L.push('}');
   L.push('"@');
