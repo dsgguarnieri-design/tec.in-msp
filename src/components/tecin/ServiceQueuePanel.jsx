@@ -37,7 +37,7 @@ function timeElapsed(dateStr) {
 
 export default function ServiceQueuePanel() {
   const { user } = useAuth();
-  const unreadField = user?.role === "admin" || user?.role === "gestor" ? "unread_count_admin" : "unread_count_client";
+  const unreadField = user?.role === "admin" ? "unread_count_admin" : user?.role === "gestor" ? "unread_count_gestor" : "unread_count_client";
   const [tickets, setTickets] = useState([]);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);

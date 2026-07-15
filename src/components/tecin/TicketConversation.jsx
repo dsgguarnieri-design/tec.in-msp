@@ -78,17 +78,10 @@ export default function TicketConversation({ ticket, client, onClose }) {
         200
       );
       setMessages(msgs);
-      const field = isStaff ? "unread_count_admin" : "unread_count_client";
+      const field = user?.role === "admin" ? "unread_count_admin" : user?.role === "gestor" ? "unread_count_gestor" : "unread_count_client";
       if ((currentTicket[field] || 0) > 0) {
-        // Only zero the counter if the last visible message is NOT from the current user.
-        // If the user just sent a message, the counter was incremented for the OTHER party
-        // and should not be zeroed here.
-        const lastMsg = msgs[msgs.length - 1];
-        const lastMsgIsOwn = lastMsg && lastMsg.author_email === user?.email;
-        if (!lastMsgIsOwn) {
-          base44.entities.SupportTicket.update(ticket.id, { [field]: 0 }).catch(() => {});
-          setCurrentTicket((prev) => ({ ...prev, [field]: 0 }));
-        }
+        base44.entities.SupportTicket.update(ticket.id, { [field]: 0 }).catch(() => {});
+        setCurrentTicket((prev) => ({ ...prev, [field]: 0 }));
       }
     } catch (err) {
       console.error(err);
@@ -168,11 +161,17 @@ export default function TicketConversation({ ticket, client, onClose }) {
         if (isStaff) {
           // Staff sends → client has unread
           updates.unread_count_client = (currentTicket.unread_count_client || 0) + 1;
-          // Staff sends → other staff member should also see it (admin ↔ gestor monitoring)
-          updates.unread_count_admin = (currentTicket.unread_count_admin || 0) + 1;
+          if (user?.role === "admin") {
+            // Admin sends → gestor has unread
+            updates.unread_count_gestor = (currentTicket.unread_count_gestor || 0) + 1;
+          } else {
+            // Gestor sends → admin has unread
+            updates.unread_count_admin = (currentTicket.unread_count_admin || 0) + 1;
+          }
         } else {
-          // Client sends → admin/gestor have unread
+          // Client sends → admin AND gestor have unread
           updates.unread_count_admin = (currentTicket.unread_count_admin || 0) + 1;
+          updates.unread_count_gestor = (currentTicket.unread_count_gestor || 0) + 1;
         }
         setCurrentTicket((prev) => ({ ...prev, ...updates }));
         try {

@@ -141,12 +141,17 @@
     "unread_count_admin": {
       "type": "number",
       "default": 0,
-      "description": "Numero de mensagens nao visualizadas pelo admin"
+      "description": "N\u00famero de mensagens n\u00e3o visualizadas pelo admin"
+    },
+    "unread_count_gestor": {
+      "type": "number",
+      "default": 0,
+      "description": "N\u00famero de mensagens n\u00e3o visualizadas pelo gestor"
     },
     "unread_count_client": {
       "type": "number",
       "default": 0,
-      "description": "Numero de mensagens nao visualizadas pelo cliente"
+      "description": "N\u00famero de mensagens n\u00e3o visualizadas pelo cliente"
     }
   },
   "required": [
