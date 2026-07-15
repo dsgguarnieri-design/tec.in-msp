@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.6.7";
+const AGENT_VERSION = "4.6.8";
 
 Deno.serve(async (req) => {
   try {
@@ -1318,8 +1318,12 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    $checkBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
   L.push('    try {');
   L.push(`        $checkResp = Invoke-RestMethod -Uri $URL_CHECK -Method POST -ContentType "application/json" -Body $checkBody -TimeoutSec 15`);
+  L.push('        if ($checkResp.force_update -eq $true) {');
+  L.push('            Do-AutoUpdate -Force | Out-Null');
+  L.push('            exit');
+  L.push('        }');
   L.push('        if ($checkResp.latest_agent_version -and $checkResp.latest_agent_version -ne $AGENT_VERSION) {');
-  L.push('            Do-AutoUpdate -Force:($checkResp.force_update -eq $true) | Out-Null');
+  L.push('            Do-AutoUpdate | Out-Null');
   L.push('            exit');
   L.push('        }');
   L.push('        # Auto-cura: se heartbeat parou, re-iniciar');
@@ -1354,9 +1358,13 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('        $response = $null');
   L.push('    }');
   L.push('    if ($response) {');
-  L.push('        # Auto-update');
+  L.push('        # Auto-update: force_update ignora throttle mesmo se versao for igual');
+  L.push('        if ($response.force_update -eq $true) {');
+  L.push('            Do-AutoUpdate -Force | Out-Null');
+  L.push('            exit');
+  L.push('        }');
   L.push(`        if ($response.latest_agent_version -and $response.latest_agent_version -ne $AGENT_VERSION) {`);
-  L.push('            Do-AutoUpdate -Force:($response.force_update -eq $true) | Out-Null');
+  L.push('            Do-AutoUpdate | Out-Null');
   L.push('            exit');
   L.push('        }');
   L.push('        # Se screenshot solicitado, garantir que o monitor de atividade (com script atualizado) esteja rodando');
