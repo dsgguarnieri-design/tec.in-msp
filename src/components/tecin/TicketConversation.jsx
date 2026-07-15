@@ -156,29 +156,42 @@ export default function TicketConversation({ ticket, client, onClose }) {
       });
       // Skip email notification for internal notes
       if (!isInternalMode) {
-        const counterField = isStaff ? "unread_count_client" : "unread_count_admin";
-        const newCount = (currentTicket[counterField] || 0) + 1;
-        setCurrentTicket((prev) => ({ ...prev, [counterField]: newCount }));
+        // Determine which counters to increment
+        const updates = {};
+        if (isStaff) {
+          // Staff sends → client has unread
+          updates.unread_count_client = (currentTicket.unread_count_client || 0) + 1;
+          // Gestor sends → admin should also see it (monitoring)
+          if (user?.role === "gestor") {
+            updates.unread_count_admin = (currentTicket.unread_count_admin || 0) + 1;
+          }
+        } else {
+          // Client sends → admin/gestor have unread
+          updates.unread_count_admin = (currentTicket.unread_count_admin || 0) + 1;
+        }
+        setCurrentTicket((prev) => ({ ...prev, ...updates }));
         try {
           // Direct update works for admin/gestor and ticket creators (RLS permits)
-          await base44.entities.SupportTicket.update(ticket.id, { [counterField]: newCount });
+          await base44.entities.SupportTicket.update(ticket.id, updates);
         } catch (e) {
           // RLS blocked direct update, fall back to backend function with service role
-          try {
-            await base44.functions.invoke("sendTicketEmail", {
-              event: "message_added",
-              ticket_data: {
-                ticket_id: ticket.id,
-                ticket_number: ticket.ticket_number || "",
-                subject: ticket.subject,
-                status: currentTicket.status,
-              },
-              author_name: msg.author_name,
-              content: msg.content,
-              counter_field: counterField,
-            });
-          } catch (e2) {
-            // Non-blocking
+          for (const field of Object.keys(updates)) {
+            try {
+              await base44.functions.invoke("sendTicketEmail", {
+                event: "message_added",
+                ticket_data: {
+                  ticket_id: ticket.id,
+                  ticket_number: ticket.ticket_number || "",
+                  subject: ticket.subject,
+                  status: currentTicket.status,
+                },
+                author_name: msg.author_name,
+                content: msg.content,
+                counter_field: field,
+              });
+            } catch (e2) {
+              // Non-blocking
+            }
           }
         }
       }

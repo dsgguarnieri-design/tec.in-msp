@@ -96,6 +96,15 @@ export default function ServiceQueuePanel() {
     return unsub;
   }, [loadAll, loadRatings]);
 
+  // Polling fallback — refresh every 15s to catch counter updates
+  useEffect(() => {
+    const interval = setInterval(() => {
+      loadAll();
+      loadRatings();
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [loadAll, loadRatings]);
+
   const clientMap = useMemo(() => {
     const map = {};
     clients.forEach(c => { map[c.id] = c; });
