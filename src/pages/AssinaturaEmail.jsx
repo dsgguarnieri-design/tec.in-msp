@@ -14,7 +14,7 @@ const SIGNATURE_HTML = `<table cellpadding="0" cellspacing="0" border="0" style=
       <div style="color:#f96f3c;font-size:12px;font-weight:600;margin-bottom:6px;">CEO &amp; Founder</div>
       <div style="margin-bottom:3px;">
         <a href="https://wa.me/551931991671" style="color:#7f8c8d;font-size:13px;text-decoration:none;">
-          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/WhatsApp.svg/20px-WhatsApp.svg.png" alt="WhatsApp" width="14" height="14" style="vertical-align:middle;margin-right:4px;">(19) 3199-1671
+          <img src="https://cdn-icons-png.flaticon.com/128/733/733585.png" alt="WhatsApp" width="14" height="14" style="vertical-align:middle;margin-right:4px;">(19) 3199-1671
         </a>
       </div>
       <div style="margin-bottom:3px;">
@@ -93,7 +93,7 @@ export default function AssinaturaEmail() {
                     <div style={{ color: "#f96f3c", fontSize: "12px", fontWeight: 600, marginBottom: "6px" }}>CEO &amp; Founder</div>
                     <div style={{ marginBottom: "3px" }}>
                       <a href="https://wa.me/551931991671" style={{ color: "#7f8c8d", fontSize: "13px", textDecoration: "none" }}>
-                        <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/6/6b/WhatsApp.svg/20px-WhatsApp.svg.png" alt="WhatsApp" width="14" height="14" style={{ verticalAlign: "middle", marginRight: "4px" }} />(19) 3199-1671
+                        <img src="https://cdn-icons-png.flaticon.com/128/733/733585.png" alt="WhatsApp" width="14" height="14" style={{ verticalAlign: "middle", marginRight: "4px" }} />(19) 3199-1671
                       </a>
                     </div>
                     <div style={{ marginBottom: "3px" }}>
