@@ -81,7 +81,7 @@ export default function AssinaturaEmail() {
               PNG
             </button>
           </div>
-          <div ref={sigRef} className="inline-block bg-white p-2" style={{ fontFamily: "Inter,Arial,sans-serif" }}>
+          <div ref={sigRef} className="inline-block bg-white" style={{ padding: "2px", fontFamily: "Inter,Arial,sans-serif" }}>
             <table cellPadding="0" cellSpacing="0" border="0" style={{ borderCollapse: "collapse" }}>
               <tbody>
                 <tr>
@@ -117,9 +117,9 @@ export default function AssinaturaEmail() {
               PNG
             </button>
           </div>
-          <div ref={bannerRef} className="inline-block bg-white p-2">
+          <div ref={bannerRef} className="inline-block bg-white" style={{ padding: "2px" }}>
             <a href="https://tecinmsp.com.br/sentix-ia">
-              <img src={BANNER_URL} alt="Sentix IA" width="220" style={{ display: "block", borderRadius: "6px" }} crossOrigin="anonymous" />
+              <img src={BANNER_URL} alt="Sentix IA" width="200" style={{ display: "block", borderRadius: "4px" }} crossOrigin="anonymous" />
             </a>
           </div>
         </div>
@@ -140,7 +140,7 @@ export default function AssinaturaEmail() {
               PNG
             </button>
           </div>
-          <div ref={complianceRef} className="inline-block bg-white p-2">
+          <div ref={complianceRef} className="inline-block bg-white" style={{ padding: "2px" }}>
             <p style={{ fontSize: "6px", color: "#94a3b8", lineHeight: "8px", margin: 0, maxWidth: "220px", fontFamily: "Inter,Arial,sans-serif" }}>
               Esta mensagem é confidencial e destinada exclusivamente ao destinatário. Se você a recebeu por engano, por favor, desconsidere e exclua-a imediatamente. O uso não autorizado das informações contidas nesta mensagem é proibido conforme a LGPD (Lei nº 13.709/2018).
             </p>
