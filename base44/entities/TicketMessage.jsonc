@@ -27,7 +27,7 @@
     "is_internal": {
       "type": "boolean",
       "default": false,
-      "description": "Se verdadeiro, a mensagem e uma nota interna (visivel apenas para admins, nao enviada ao cliente)"
+      "description": "Se verdadeiro, a mensagem e uma nota interna (visivel apenas para admins/gestores, nao enviada ao cliente)"
     },
     "attachments": {
       "type": "array",
@@ -66,6 +66,11 @@
         {
           "user_condition": {
             "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gestor"
           }
         },
         {
