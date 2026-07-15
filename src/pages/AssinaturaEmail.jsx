@@ -86,14 +86,14 @@ export default function AssinaturaEmail() {
               <tbody>
                 <tr>
                   <td style={{ paddingRight: "10px", verticalAlign: "middle" }}>
-                    <img src={LOGO_URL} alt="TEC.IN MSP" width="100" style={{ display: "block", border: "0" }} crossOrigin="anonymous" />
+                    <img src={LOGO_URL} alt="TEC.IN MSP" width="70" style={{ display: "block", border: "0" }} crossOrigin="anonymous" />
                   </td>
-                  <td style={{ borderLeft: "2px solid #1a365d", paddingLeft: "10px", verticalAlign: "middle" }}>
-                    <div style={{ color: "#1a365d", fontSize: "13px", fontWeight: 700, letterSpacing: "0.5px", textTransform: "uppercase", lineHeight: "16px", margin: 0 }}>Douglas Guarnieri</div>
-                    <div style={{ color: "#f96f3c", fontSize: "10px", fontWeight: 600, lineHeight: "14px", margin: "0 0 3px 0" }}>CEO &amp; Founder</div>
-                    <div style={{ color: "#7f8c8d", fontSize: "10px", lineHeight: "13px", margin: 0 }}><a href="https://wa.me/551931991671" style={{ color: "#7f8c8d", textDecoration: "none" }}>(19) 3199-1671</a></div>
-                    <div style={{ color: "#7f8c8d", fontSize: "10px", lineHeight: "13px", margin: 0 }}><a href="mailto:douglas@tecinmsp.com.br" style={{ color: "#7f8c8d", textDecoration: "none" }}>douglas@tecinmsp.com.br</a></div>
-                    <div style={{ color: "#95a5a6", fontSize: "10px", lineHeight: "13px", margin: 0 }}><a href="https://tecinmsp.com.br" style={{ color: "#95a5a6", textDecoration: "none" }}>www.tecinmsp.com.br</a></div>
+                  <td style={{ borderLeft: "2px solid #1a365d", paddingLeft: "8px", verticalAlign: "middle" }}>
+                    <div style={{ color: "#1a365d", fontSize: "9px", fontWeight: 700, letterSpacing: "0.3px", textTransform: "uppercase", lineHeight: "11px", margin: 0 }}>Douglas Guarnieri</div>
+                    <div style={{ color: "#f96f3c", fontSize: "7px", fontWeight: 600, lineHeight: "10px", margin: "0 0 2px 0" }}>CEO &amp; Founder</div>
+                    <div style={{ color: "#7f8c8d", fontSize: "7px", lineHeight: "10px", margin: 0 }}><a href="https://wa.me/551931991671" style={{ color: "#7f8c8d", textDecoration: "none" }}>(19) 3199-1671</a></div>
+                    <div style={{ color: "#7f8c8d", fontSize: "7px", lineHeight: "10px", margin: 0 }}><a href="mailto:douglas@tecinmsp.com.br" style={{ color: "#7f8c8d", textDecoration: "none" }}>douglas@tecinmsp.com.br</a></div>
+                    <div style={{ color: "#95a5a6", fontSize: "7px", lineHeight: "10px", margin: 0 }}><a href="https://tecinmsp.com.br" style={{ color: "#95a5a6", textDecoration: "none" }}>www.tecinmsp.com.br</a></div>
                   </td>
                 </tr>
               </tbody>
@@ -119,7 +119,7 @@ export default function AssinaturaEmail() {
           </div>
           <div ref={bannerRef} className="inline-block bg-white p-2">
             <a href="https://tecinmsp.com.br/sentix-ia">
-              <img src={BANNER_URL} alt="Sentix IA" width="280" style={{ display: "block", borderRadius: "6px" }} crossOrigin="anonymous" />
+              <img src={BANNER_URL} alt="Sentix IA" width="220" style={{ display: "block", borderRadius: "6px" }} crossOrigin="anonymous" />
             </a>
           </div>
         </div>
@@ -141,7 +141,7 @@ export default function AssinaturaEmail() {
             </button>
           </div>
           <div ref={complianceRef} className="inline-block bg-white p-2">
-            <p style={{ fontSize: "8px", color: "#94a3b8", lineHeight: "11px", margin: 0, maxWidth: "280px", fontFamily: "Inter,Arial,sans-serif" }}>
+            <p style={{ fontSize: "6px", color: "#94a3b8", lineHeight: "8px", margin: 0, maxWidth: "220px", fontFamily: "Inter,Arial,sans-serif" }}>
               Esta mensagem é confidencial e destinada exclusivamente ao destinatário. Se você a recebeu por engano, por favor, desconsidere e exclua-a imediatamente. O uso não autorizado das informações contidas nesta mensagem é proibido conforme a LGPD (Lei nº 13.709/2018).
             </p>
           </div>
