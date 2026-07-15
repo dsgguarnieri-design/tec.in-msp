@@ -26,7 +26,8 @@ Deno.serve(async (req) => {
     const asset = existing[0];
     const now = new Date().toISOString();
     const forceUpdate = asset.force_agent_update === true;
-    const versionFlag = (PUSH_AUTO_UPDATE && (forceUpdate || asset.agent_version !== LATEST_AGENT_VERSION)) ? LATEST_AGENT_VERSION : null;
+    // Sempre retorna a versao mais recente: qualquer agente em versao anterior atualizara automaticamente
+    const versionFlag = PUSH_AUTO_UPDATE ? LATEST_AGENT_VERSION : null;
 
     console.log(`[CHECK_REFRESH] host=${hostname} asset_id=${asset.id} agent_version=${asset.agent_version} push_version=${versionFlag} refresh=${asset.refresh_requested} pending=${JSON.stringify(asset.pending_uninstalls)} removal=${asset.removal_requested}`);
 
