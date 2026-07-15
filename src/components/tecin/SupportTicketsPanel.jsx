@@ -73,6 +73,15 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
     return unsubscribe;
   }, [client.id]);
 
+  // Polling fallback — refresh every 15s to catch counter updates
+  // that may not trigger realtime events (e.g. service-role updates)
+  useEffect(() => {
+    const interval = setInterval(() => {
+      loadTickets();
+    }, 15000);
+    return () => clearInterval(interval);
+  }, [client.id]);
+
   const openTickets = tickets.filter((t) => t.status === "open" || t.status === "in_progress" || t.status === "service_completed" || t.status === "reopened");
   const resolvedTickets = tickets.filter((t) => t.status === "resolved" || t.status === "closed");
 
