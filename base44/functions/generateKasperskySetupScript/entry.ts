@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
       ':: TEC.IN MSP - Configurador de Exclusoes do Kaspersky',
       `:: Empresa: ${clientName}`,
       'set "PS1FILE=%TEMP%\\tecin_kaspersky_setup.ps1"',
-      'more +7 "%~f0" > "%PS1FILE%"',
+      'more +10 "%~f0" > "%PS1FILE%"',
       'powershell -ExecutionPolicy Bypass -NoProfile -File "%PS1FILE%"',
       'del "%PS1FILE%" >nul 2>&1',
       'pause',
