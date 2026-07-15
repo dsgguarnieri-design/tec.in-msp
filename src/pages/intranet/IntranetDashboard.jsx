@@ -10,7 +10,6 @@ import PoweredByBadge from "@/components/tecin/PoweredByBadge";
 export default function IntranetDashboard() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const isStaff = isAdmin || user?.role === "gestor";
   const canEditCompany = isAdmin;
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -66,7 +65,7 @@ export default function IntranetDashboard() {
         </div>
       </div>
 
-      {isStaff && <ServiceQueuePanel />}
+      {isAdmin && <ServiceQueuePanel />}
 
       <div className="flex items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-3">
