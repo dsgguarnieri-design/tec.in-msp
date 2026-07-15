@@ -12,10 +12,23 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me().catch(() => null);
 
     const body = await req.json();
-    const { event, ticket_data, field, old_value, new_value, author_name, content } = body;
+    const { event, ticket_data, field, old_value, new_value, author_name, content, counter_field } = body;
 
     if (!event) {
       return Response.json({ success: false, error: 'event é obrigatório' }, { status: 200 });
+    }
+
+    // Increment unread counter using service role (bypasses RLS)
+    if (ticket_data?.ticket_id && counter_field) {
+      try {
+        const ticket = await base44.asServiceRole.entities.SupportTicket.get(ticket_data.ticket_id);
+        if (ticket) {
+          const currentCount = ticket[counter_field] || 0;
+          await base44.asServiceRole.entities.SupportTicket.update(ticket_data.ticket_id, { [counter_field]: currentCount + 1 });
+        }
+      } catch (e) {
+        console.error('Failed to increment unread counter:', e.message);
+      }
     }
 
     const payload = {

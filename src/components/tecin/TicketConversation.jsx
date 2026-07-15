@@ -147,14 +147,11 @@ export default function TicketConversation({ ticket, client, onClose }) {
         attachments: messageAttachments,
         shared_with: isInternalMode ? [] : sharedWith,
       });
+      // Skip email notification for internal notes
       if (!isInternalMode) {
         const counterField = isStaff ? "unread_count_client" : "unread_count_admin";
         const newCount = (currentTicket[counterField] || 0) + 1;
-        base44.entities.SupportTicket.update(ticket.id, { [counterField]: newCount }).catch(() => {});
         setCurrentTicket((prev) => ({ ...prev, [counterField]: newCount }));
-      }
-      // Skip email notification for internal notes
-      if (!isInternalMode) {
         try {
           await base44.functions.invoke("sendTicketEmail", {
             event: "message_added",
@@ -166,6 +163,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
             },
             author_name: msg.author_name,
             content: msg.content,
+            counter_field: counterField,
           });
         } catch (e) {
           // Non-blocking
