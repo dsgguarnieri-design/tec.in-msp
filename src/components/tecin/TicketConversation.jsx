@@ -62,6 +62,8 @@ export default function TicketConversation({ ticket, client, onClose }) {
   const [isInternalMode, setIsInternalMode] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const [deletingMsgId, setDeletingMsgId] = useState(null);
   const messagesEndRef = useRef(null);
   const msgFileInputRef = useRef(null);
 
@@ -120,6 +122,11 @@ export default function TicketConversation({ ticket, client, onClose }) {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(interval);
+  }, []);
 
   const isLocked = currentTicket.status === "resolved" || currentTicket.status === "closed";
   const isServiceCompleted = currentTicket.status === "service_completed";
@@ -225,6 +232,19 @@ export default function TicketConversation({ ticket, client, onClose }) {
 
   const handleRemoveMsgAttachment = (index) => {
     setMessageAttachments((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleDeleteMessage = async (msgId) => {
+    setDeletingMsgId(msgId);
+    try {
+      await base44.entities.TicketMessage.delete(msgId);
+      toast({ title: "Mensagem excluída", description: "A mensagem foi removida com sucesso." });
+      loadMessages();
+    } catch (err) {
+      toast({ title: "Erro ao excluir mensagem", description: err.message || "Tente novamente.", variant: "destructive" });
+    } finally {
+      setDeletingMsgId(null);
+    }
   };
 
   const handleReopen = async () => {
@@ -540,6 +560,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
               const isOwn = msg.author_email === user?.email;
               const isTech = msg.author_role === "admin";
               const isInternal = msg.is_internal;
+              const canDelete = isOwn && (now - new Date(msg.created_date).getTime()) < 5 * 60 * 1000;
               return (
                 <div key={msg.id} className={`flex ${isOwn ? "justify-end" : "justify-start"}`}>
                   <div className={`max-w-[80%] ${isOwn ? "items-end" : "items-start"} flex flex-col`}>
@@ -594,6 +615,16 @@ export default function TicketConversation({ ticket, client, onClose }) {
                         </div>
                       )}
                     </div>
+                    {canDelete && (
+                      <button
+                        onClick={() => handleDeleteMessage(msg.id)}
+                        disabled={deletingMsgId === msg.id}
+                        className={`mt-1 inline-flex items-center gap-1 text-[10px] text-foreground/40 hover:text-destructive transition-colors disabled:opacity-50 ${isOwn ? "self-end" : "self-start"}`}
+                      >
+                        {deletingMsgId === msg.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                        Excluir
+                      </button>
+                    )}
                   </div>
                 </div>
               );
