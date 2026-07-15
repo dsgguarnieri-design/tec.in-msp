@@ -2,7 +2,7 @@ import React from "react";
 import {
   Download, Filter, FileText, RotateCcw,
   CheckCircle, Shield, Users, ClipboardList,
-  Eye, CheckSquare
+  Eye, CheckSquare, Search, Bell, Paperclip, StickyNote, MessageSquareText
 } from "lucide-react";
 
 const Step = ({ number, children, icon: Icon }) => (
@@ -76,11 +76,19 @@ export default function GuiaChamadosGestor() {
         {/* Ver todos */}
         <Section icon={Users} title="1. Visualizar Todos os Chamados">
           <Step number={1} icon={Eye}>O gestor vê os chamados de <strong>todos os usuários</strong> da empresa, não apenas os próprios.</Step>
-          <Step number={2} icon={ClipboardList}>Na lista, cada chamado mostra quem abriu, a categoria e a data.</Step>
+          <Step number={2} icon={Bell}>Chamados com mensagens <strong>não lidas</strong> exibem um badge numérico (laranja) — clique para abrir e o contador zera automaticamente.</Step>
+          <Step number={3} icon={ClipboardList}>Na lista, cada chamado mostra quem abriu, a categoria e a data.</Step>
+        </Section>
+
+        {/* Buscar */}
+        <Section icon={Search} title="2. Buscar Chamados">
+          <Step number={1} icon={Search}>Use o campo de <strong>busca textual</strong> (canto superior da lista) para encontrar chamados rapidamente.</Step>
+          <Step number={2} icon={Search}>A busca filtra por <strong>número do ticket, assunto, descrição, categoria, nome ou e-mail do solicitante</strong>, e técnico designado.</Step>
+          <Step number={3} icon={RotateCcw}>Clique no "X" dentro do campo de busca para limpar a pesquisa.</Step>
         </Section>
 
         {/* Filtrar */}
-        <Section icon={Filter} title="2. Filtrar Chamados">
+        <Section icon={Filter} title="3. Filtrar Chamados">
           <Step number={1} icon={Filter}>Clique no botão <strong>"Filtros"</strong> (ao lado das abas Abertos/Resolvidos).</Step>
           <Step number={2} icon={Filter}>Use os campos disponíveis:</Step>
           <div className="ml-6 mb-2 space-y-1 text-xs text-foreground/60 bg-secondary/30 rounded-lg p-3 print:break-inside-avoid">
@@ -92,14 +100,14 @@ export default function GuiaChamadosGestor() {
         </Section>
 
         {/* Selecionar */}
-        <Section icon={CheckSquare} title="3. Selecionar Chamados Específicos">
+        <Section icon={CheckSquare} title="4. Selecionar Chamados Específicos">
           <Step number={1} icon={CheckSquare}>Com os filtros abertos, role até a seção <strong>"Selecionar chamados para o relatório"</strong>.</Step>
           <Step number={2} icon={CheckSquare}>Você pode <strong>selecionar todos</strong> (clique em "Selecionar todos") ou <strong>marcar individualmente</strong> a caixa ao lado de cada chamado.</Step>
           <Step number={3} icon={RotateCcw}>Clique em <strong>"Limpar seleção"</strong> para desmarcar tudo.</Step>
         </Section>
 
         {/* Relatório */}
-        <Section icon={FileText} title="4. Gerar Relatório (PDF ou CSV)">
+        <Section icon={FileText} title="5. Gerar Relatório (PDF ou CSV)">
           <Step number={1} icon={Download}>Clique no botão <strong>"Baixar ▾"</strong> (canto superior direito, ao lado de Filtros).</Step>
           <Step number={2} icon={FileText}>Escolha o formato:</Step>
           <div className="ml-6 mb-2 space-y-1 text-xs text-foreground/60 bg-secondary/30 rounded-lg p-3 print:break-inside-avoid">
@@ -108,6 +116,28 @@ export default function GuiaChamadosGestor() {
           </div>
           <Step number={3} icon={CheckCircle}>O arquivo será baixado automaticamente. Se você selecionou chamados específicos, apenas eles serão incluídos; se não selecionou nenhum, todos os filtrados serão incluídos.</Step>
           <Tip>Aplique os filtros (ex: período do mês + status "Resolvido"), depois clique em "Baixar" para gerar um relatório mensal de atendimentos para prestação de contas.</Tip>
+        </Section>
+
+        {/* Notas internas */}
+        <Section icon={StickyNote} title="6. Notas Internas">
+          <Step number={1} icon={StickyNote}>Ao responder um chamado, clique no ícone de <strong>nota adesiva (📝)</strong> ao lado do campo de texto para ativar o modo de nota interna.</Step>
+          <Step number={2} icon={StickyNote}>No modo ativo, o campo fica com borda âmbar e a mensagem será visível <strong>apenas para técnicos e gestores</strong> — o cliente não recebe a mensagem nem e-mail.</Step>
+          <Step number={3} icon={RotateCcw}>Clique novamente no ícone para voltar ao modo de mensagem normal (enviada ao cliente).</Step>
+          <Tip>Use notas internas para registrar observações entre a equipe técnica — contexto do problema, próximas etapas, instruções para outros técnicos — sem expor ao cliente.</Tip>
+        </Section>
+
+        {/* Modelos de resposta */}
+        <Section icon={MessageSquareText} title="7. Modelos de Resposta">
+          <Step number={1} icon={MessageSquareText}>Clique no ícone de <strong>balão de texto</strong> ao lado do campo de mensagem para abrir a lista de modelos prontos.</Step>
+          <Step number={2} icon={MessageSquareText}>Selecione um modelo e ele será <strong>inserido no campo de texto</strong> automaticamente. Se já houver texto, o modelo é adicionado abaixo.</Step>
+          <Step number={3} icon={CheckCircle}>Edite o texto inserido conforme necessário antes de enviar. Os modelos cobrem saudações, solicitação de acesso remoto, atualizações de status e encerramento.</Step>
+        </Section>
+
+        {/* Anexos */}
+        <Section icon={Paperclip} title="8. Enviar Anexos na Conversa">
+          <Step number={1} icon={Paperclip}>Clique no <strong>clipe (📎)</strong> para selecionar arquivos do computador.</Step>
+          <Step number={2} icon={Paperclip}>Ou <strong>arraste e solte</strong> arquivos diretamente sobre a área da conversa — uma borda laranja indica que o soltar é permitido.</Step>
+          <Step number={3} icon={CheckCircle}>Múltiplos anexos podem ser enviados de uma vez. As miniaturas aparecem antes do envio para revisão.</Step>
         </Section>
 
         {/* Footer */}

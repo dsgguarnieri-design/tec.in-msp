@@ -2,7 +2,7 @@ import React from "react";
 import {
   Download, LifeBuoy, MessageCircle, Star, RotateCcw,
   CheckCircle, Shield, Users, LogIn, ClipboardList, Send, Paperclip,
-  Eye, Plus
+  Eye, Plus, Search, Bell
 } from "lucide-react";
 
 const Step = ({ number, children, icon: Icon }) => (
@@ -95,15 +95,24 @@ export default function GuiaChamadosUsuario() {
           <Tip>Você também pode abrir chamados pelo WhatsApp clicando no botão verde "Agente de IA" — salve o contato e chame quando precisar, sem precisar entrar no painel.</Tip>
         </Section>
 
-        {/* Acompanhar */}
-        <Section icon={MessageCircle} title="3. Acompanhar e Responder um Chamado">
-          <Step number={1} icon={Eye}>Na lista de chamados, <strong>clique no chamado</strong> desejado para abrir a conversa.</Step>
-          <Step number={2} icon={Send}>Digite sua mensagem no campo inferior e clique no botão de <strong>enviar (➤)</strong> ou aperte Enter.</Step>
-          <Step number={3} icon={Paperclip}>Para enviar anexos na mensagem, clique no <strong>clipe (📎)</strong> ao lado do campo de texto.</Step>
+        {/* Buscar e Acompanhar */}
+        <Section icon={Search} title="3. Buscar e Acompanhar Chamados">
+          <Step number={1} icon={Search}>Use o campo de <strong>busca</strong> (canto superior da lista) para encontrar chamados por número, assunto, descrição ou categoria.</Step>
+          <Step number={2} icon={Bell}>Quando o técnico responder, você verá um <strong>badge numérico (laranja)</strong> no chamado indicando quantas mensagens novas você não leu.</Step>
+          <Step number={3} icon={Eye}><strong>Clique no chamado</strong> para abrir a conversa — o badge é zerado automaticamente ao abrir.</Step>
+          <Step number={4} icon={Send}>Digite sua mensagem no campo inferior e clique no botão de <strong>enviar (➤)</strong> ou aperte Enter.</Step>
+        </Section>
+
+        {/* Anexos */}
+        <Section icon={Paperclip} title="4. Enviar Anexos na Conversa">
+          <Step number={1} icon={Paperclip}>Clique no <strong>clipe (📎)</strong> ao lado do campo de texto para selecionar arquivos do computador.</Step>
+          <Step number={2} icon={Paperclip}>Alternativamente, <strong>arraste e solte</strong> arquivos diretamente sobre a área da conversa — uma borda laranja indica que você pode soltar.</Step>
+          <Step number={3} icon={CheckCircle}>Os anexos aparecem como miniaturas antes do envio. Clique no "X" de cada miniatura para remover antes de enviar a mensagem.</Step>
+          <Tip>Você pode enviar múltiplos arquivos de uma vez — fotos, vídeos, prints ou documentos. Arrastar e soltar é mais rápido para enviar vários anexos.</Tip>
         </Section>
 
         {/* Alterar status */}
-        <Section icon={Shield} title="4. Alterar o Status do Chamado">
+        <Section icon={Shield} title="5. Alterar o Status do Chamado">
           <div className="text-xs text-foreground/60 mb-2">Dentro da conversa, você verá botões de status na parte superior:</div>
           <Step number={1} icon={CheckCircle}><strong>Resolver</strong> — marca o chamado como resolvido (vai pedir avaliação).</Step>
           <Step number={2} icon={CheckCircle}><strong>Fechar</strong> — fecha o chamado definitivamente (também pede avaliação).</Step>
@@ -114,14 +123,14 @@ export default function GuiaChamadosUsuario() {
         </Section>
 
         {/* Avaliar */}
-        <Section icon={Star} title="5. Avaliar o Atendimento">
+        <Section icon={Star} title="6. Avaliar o Atendimento">
           <Step number={1} icon={Star}>Ao clicar em Resolver ou Fechar, uma janela de avaliação aparecerá com 5 estrelas.</Step>
           <Step number={2} icon={Star}>Selecione de <strong>1 a 5 estrelas</strong>: 1=Péssimo, 2=Ruim, 3=Bom, 4=Ótimo, 5=Excelente.</Step>
           <Step number={3} icon={CheckCircle}>Clique em <strong>"Concluir"</strong>. O chamado será finalizado e não aceitará mais mensagens.</Step>
         </Section>
 
         {/* Reabrir */}
-        <Section icon={RotateCcw} title="6. Reabrir um Chamado">
+        <Section icon={RotateCcw} title="7. Reabrir um Chamado">
           <Step number={1} icon={Eye}>Se um chamado resolvido voltar a apresentar problemas, clique nele na aba <strong>"Resolvidos"</strong>.</Step>
           <Step number={2} icon={RotateCcw}>Clique em <strong>"Reabrir Chamado"</strong>. O status volta para Reaberto e você pode enviar mensagens novamente.</Step>
         </Section>
