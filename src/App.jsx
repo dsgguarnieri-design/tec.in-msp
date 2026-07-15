@@ -10,6 +10,7 @@ import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 // Landing page loads eagerly — it's the most visited route
 import LandingV2 from './pages/LandingV2';
+import AssinaturaEmail from './pages/AssinaturaEmail';
 const GuiaChamadosUsuario = lazy(() => import('./pages/GuiaChamadosUsuario'));
 const GuiaChamadosGestor = lazy(() => import('./pages/GuiaChamadosGestor'));
 // All other pages are code-split for faster initial load
@@ -81,6 +82,7 @@ const AuthenticatedApp = () => {
       <Route path="/oauth-callback" element={<OAuthCallback />} />
       <Route path="/" element={<LandingV2 />} />
       <Route path="/sentix-ia" element={<SentixIA />} />
+      <Route path="/assinatura-email" element={<AssinaturaEmail />} />
       <Route path="/servicos" element={<Servicos />} />
       <Route path="/sobre" element={<Sobre />} />
       <Route path="/contato" element={<Contato />} />
