@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon, Filter, X, MapPin, Monitor, Download, Loader2, FileText, ChevronDown, CheckSquare, Square, Search } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
@@ -28,6 +29,9 @@ const SERVICE_TYPE_CONFIG = {
 };
 
 export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewTicket }) {
+  const { user } = useAuth();
+  const isStaff = user?.role === "admin" || user?.role === "gestor";
+  const unreadField = isStaff ? "unread_count_admin" : "unread_count_client";
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("open");
@@ -502,6 +506,11 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
                     {ticket.ticket_number && (
                       <span className="font-mono-tech text-xs text-primary font-semibold shrink-0">
                         {ticket.ticket_number}
+                      </span>
+                    )}
+                    {(ticket[unreadField] || 0) > 0 && (
+                      <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-primary text-white text-[10px] font-bold shrink-0">
+                        {ticket[unreadField]}
                       </span>
                     )}
                   </div>

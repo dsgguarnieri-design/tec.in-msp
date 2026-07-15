@@ -152,6 +152,7 @@ Deno.serve(async (req) => {
       attachments: processedAttachments,
       shared_with: sharedWith || sharedWithList,
       asset_id: assetId || '',
+      unread_count_admin: 1,
     });
 
     // Log ticket creation in history

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { LifeBuoy, Clock, Plus, Filter, X, Download, Loader2, FileText, ChevronDown, CheckSquare, Square, MessageCircle as WhatsAppIcon, Search } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
@@ -23,6 +24,9 @@ const PRIORITY_CONFIG = {
 };
 
 export default function MobileSupportTickets({ client, refreshTrigger, onOpenNewTicket }) {
+  const { user } = useAuth();
+  const isStaff = user?.role === "admin" || user?.role === "gestor";
+  const unreadField = isStaff ? "unread_count_admin" : "unread_count_client";
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("open");
@@ -359,9 +363,16 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
                   <LifeBuoy className="w-4 h-4 text-primary" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  {ticket.ticket_number && (
-                    <span className="font-mono-tech text-[10px] text-primary font-semibold">{ticket.ticket_number}</span>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    {ticket.ticket_number && (
+                      <span className="font-mono-tech text-[10px] text-primary font-semibold">{ticket.ticket_number}</span>
+                    )}
+                    {(ticket[unreadField] || 0) > 0 && (
+                      <span className="inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-primary text-white text-[9px] font-bold shrink-0">
+                        {ticket[unreadField]}
+                      </span>
+                    )}
+                  </div>
                   <div className="text-sm font-semibold text-foreground truncate">{ticket.subject}</div>
                   <div className="flex items-center gap-1.5 text-[10px] text-foreground/50 mt-0.5">
                     <span>{ticket.category}</span>

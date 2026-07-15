@@ -137,6 +137,16 @@
         "type": "string"
       },
       "description": "Lista de e-mails de usu\u00e1rios que podem visualizar este chamado"
+    },
+    "unread_count_admin": {
+      "type": "number",
+      "default": 0,
+      "description": "Numero de mensagens nao visualizadas pelo admin"
+    },
+    "unread_count_client": {
+      "type": "number",
+      "default": 0,
+      "description": "Numero de mensagens nao visualizadas pelo cliente"
     }
   },
   "required": [

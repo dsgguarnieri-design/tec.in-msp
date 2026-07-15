@@ -45,6 +45,7 @@ const fmtDateTime = (d) => formatDateTime(d);
 export default function TicketConversation({ ticket, client, onClose }) {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const isStaff = isAdmin || user?.role === "gestor";
   const canChangeInProgress = user?.role === "admin";
   const [updatingServiceType, setUpdatingServiceType] = useState(false);
   const [messages, setMessages] = useState([]);
@@ -60,6 +61,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
   const [linkedAsset, setLinkedAsset] = useState(null);
   const [isInternalMode, setIsInternalMode] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const messagesEndRef = useRef(null);
   const msgFileInputRef = useRef(null);
 
@@ -74,6 +76,11 @@ export default function TicketConversation({ ticket, client, onClose }) {
         200
       );
       setMessages(msgs);
+      const field = isStaff ? "unread_count_admin" : "unread_count_client";
+      if ((currentTicket[field] || 0) > 0) {
+        base44.entities.SupportTicket.update(ticket.id, { [field]: 0 }).catch(() => {});
+        setCurrentTicket((prev) => ({ ...prev, [field]: 0 }));
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -140,6 +147,12 @@ export default function TicketConversation({ ticket, client, onClose }) {
         attachments: messageAttachments,
         shared_with: isInternalMode ? [] : sharedWith,
       });
+      if (!isInternalMode) {
+        const counterField = isStaff ? "unread_count_client" : "unread_count_admin";
+        const newCount = (currentTicket[counterField] || 0) + 1;
+        base44.entities.SupportTicket.update(ticket.id, { [counterField]: newCount }).catch(() => {});
+        setCurrentTicket((prev) => ({ ...prev, [counterField]: newCount }));
+      }
       // Skip email notification for internal notes
       if (!isInternalMode) {
         try {
@@ -169,8 +182,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
     }
   };
 
-  const handleMsgFileSelect = async (e) => {
-    const files = Array.from(e.target.files || []);
+  const handleFiles = async (files) => {
     if (files.length === 0) return;
     setUploadingMsgFiles(true);
     try {
@@ -182,10 +194,35 @@ export default function TicketConversation({ ticket, client, onClose }) {
       setMessageAttachments((prev) => [...prev, ...uploaded]);
     } catch (err) {
       console.error(err);
+      toast({ title: "Erro ao enviar arquivo", description: err.message || "Tente novamente.", variant: "destructive" });
     } finally {
       setUploadingMsgFiles(false);
-      if (msgFileInputRef.current) msgFileInputRef.current.value = "";
     }
+  };
+
+  const handleMsgFileSelect = async (e) => {
+    const files = Array.from(e.target.files || []);
+    await handleFiles(files);
+    if (msgFileInputRef.current) msgFileInputRef.current.value = "";
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    handleFiles(Array.from(e.dataTransfer.files || []));
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer.types?.includes("Files")) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
   };
 
   const handleRemoveMsgAttachment = (index) => {
@@ -576,7 +613,19 @@ export default function TicketConversation({ ticket, client, onClose }) {
             </p>
           </div>
         ) : (
-          <form onSubmit={handleSend} className="p-4 border-t border-border shrink-0">
+          <form
+            onSubmit={handleSend}
+            onDrop={handleDrop}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            className={`p-4 border-t border-t-2 shrink-0 transition-colors ${isDragging ? "bg-primary/5 border-primary" : "border-border"}`}
+          >
+            {isDragging && (
+              <div className="mb-2 rounded-lg border-2 border-dashed border-primary/50 bg-primary/5 px-4 py-3 text-center">
+                <Paperclip className="w-4 h-4 text-primary mx-auto mb-1" />
+                <p className="text-xs text-primary font-semibold">Solte os arquivos aqui para anexar</p>
+              </div>
+            )}
             {messageAttachments.length > 0 && (
               <div className="flex gap-2 mb-2 flex-wrap">
                 {messageAttachments.map((att, idx) => (
