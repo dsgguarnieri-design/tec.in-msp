@@ -53,33 +53,47 @@ export default function AssinaturaEmail() {
         <div className="bg-white rounded-xl border border-border p-6 shadow-sm mb-6">
           {/* Bloco único — assinatura + banner + compliance empilhados sem gap */}
           <div ref={fullRef} className="inline-block bg-white" style={{ padding: "2px", fontFamily: "Inter,Arial,sans-serif" }}>
-            {/* 1. Assinatura (logo + texto) */}
             <table cellPadding="0" cellSpacing="0" border="0" style={{ borderCollapse: "collapse", margin: 0 }}>
               <tbody>
+                {/* 1. Assinatura (logo + texto) */}
                 <tr>
-                  <td style={{ paddingRight: "10px", verticalAlign: "middle" }}>
-                    <img src={LOGO_URL} alt="TEC.IN MSP" width="70" style={{ display: "block", border: "0" }} crossOrigin="anonymous" />
+                  <td style={{ padding: 0, margin: 0, verticalAlign: "top" }}>
+                    <table cellPadding="0" cellSpacing="0" border="0" style={{ borderCollapse: "collapse", margin: 0 }}>
+                      <tbody>
+                        <tr>
+                          <td style={{ paddingRight: "10px", verticalAlign: "middle" }}>
+                            <img src={LOGO_URL} alt="TEC.IN MSP" width="70" style={{ display: "block", border: "0" }} crossOrigin="anonymous" />
+                          </td>
+                          <td style={{ borderLeft: "2px solid #1a365d", paddingLeft: "8px", verticalAlign: "middle" }}>
+                            <div style={{ color: "#1a365d", fontSize: "9px", fontWeight: 700, letterSpacing: "0.3px", textTransform: "uppercase", lineHeight: "11px", margin: 0 }}>Douglas Guarnieri</div>
+                            <div style={{ color: "#f96f3c", fontSize: "7px", fontWeight: 600, lineHeight: "10px", margin: "0 0 2px 0" }}>CEO &amp; Founder</div>
+                            <div style={{ color: "#7f8c8d", fontSize: "7px", lineHeight: "10px", margin: 0 }}><a href="https://wa.me/551931991671" style={{ color: "#7f8c8d", textDecoration: "none" }}>(19) 3199-1671</a></div>
+                            <div style={{ color: "#7f8c8d", fontSize: "7px", lineHeight: "10px", margin: 0 }}><a href="mailto:douglas@tecinmsp.com.br" style={{ color: "#7f8c8d", textDecoration: "none" }}>douglas@tecinmsp.com.br</a></div>
+                            <div style={{ color: "#95a5a6", fontSize: "7px", lineHeight: "10px", margin: 0 }}><a href="https://tecinmsp.com.br" style={{ color: "#95a5a6", textDecoration: "none" }}>www.tecinmsp.com.br</a></div>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
                   </td>
-                  <td style={{ borderLeft: "2px solid #1a365d", paddingLeft: "8px", verticalAlign: "middle" }}>
-                    <div style={{ color: "#1a365d", fontSize: "9px", fontWeight: 700, letterSpacing: "0.3px", textTransform: "uppercase", lineHeight: "11px", margin: 0 }}>Douglas Guarnieri</div>
-                    <div style={{ color: "#f96f3c", fontSize: "7px", fontWeight: 600, lineHeight: "10px", margin: "0 0 2px 0" }}>CEO &amp; Founder</div>
-                    <div style={{ color: "#7f8c8d", fontSize: "7px", lineHeight: "10px", margin: 0 }}><a href="https://wa.me/551931991671" style={{ color: "#7f8c8d", textDecoration: "none" }}>(19) 3199-1671</a></div>
-                    <div style={{ color: "#7f8c8d", fontSize: "7px", lineHeight: "10px", margin: 0 }}><a href="mailto:douglas@tecinmsp.com.br" style={{ color: "#7f8c8d", textDecoration: "none" }}>douglas@tecinmsp.com.br</a></div>
-                    <div style={{ color: "#95a5a6", fontSize: "7px", lineHeight: "10px", margin: 0 }}><a href="https://tecinmsp.com.br" style={{ color: "#95a5a6", textDecoration: "none" }}>www.tecinmsp.com.br</a></div>
+                </tr>
+                {/* 2. Banner Sentix IA */}
+                <tr>
+                  <td style={{ padding: 0, margin: 0, lineHeight: 0, fontSize: 0 }}>
+                    <a href="https://tecinmsp.com.br/sentix-ia" style={{ display: "block", lineHeight: 0, margin: 0, padding: 0 }}>
+                      <img src={BANNER_URL} alt="Sentix IA" width="260" style={{ display: "block", borderRadius: "0", margin: 0, padding: 0 }} crossOrigin="anonymous" />
+                    </a>
+                  </td>
+                </tr>
+                {/* 3. Compliance (LGPD) */}
+                <tr>
+                  <td style={{ padding: 0, margin: 0 }}>
+                    <p style={{ fontSize: "6px", color: "#94a3b8", lineHeight: "8px", margin: 0, maxWidth: "260px", fontFamily: "Inter,Arial,sans-serif" }}>
+                      Esta mensagem é confidencial e destinada exclusivamente ao destinatário. Se você a recebeu por engano, por favor, desconsidere e exclua-a imediatamente. O uso não autorizado das informações contidas nesta mensagem é proibido conforme a LGPD (Lei nº 13.709/2018).
+                    </p>
                   </td>
                 </tr>
               </tbody>
             </table>
-            {/* 2. Banner Sentix IA */}
-            <div style={{ margin: 0, lineHeight: 0 }}>
-              <a href="https://tecinmsp.com.br/sentix-ia" style={{ display: "block", lineHeight: 0 }}>
-                <img src={BANNER_URL} alt="Sentix IA" width="260" style={{ display: "block", borderRadius: "4px" }} crossOrigin="anonymous" />
-              </a>
-            </div>
-            {/* 3. Compliance (LGPD) */}
-            <p style={{ fontSize: "6px", color: "#94a3b8", lineHeight: "8px", margin: 0, maxWidth: "260px", fontFamily: "Inter,Arial,sans-serif" }}>
-              Esta mensagem é confidencial e destinada exclusivamente ao destinatário. Se você a recebeu por engano, por favor, desconsidere e exclua-a imediatamente. O uso não autorizado das informações contidas nesta mensagem é proibido conforme a LGPD (Lei nº 13.709/2018).
-            </p>
           </div>
         </div>
 
