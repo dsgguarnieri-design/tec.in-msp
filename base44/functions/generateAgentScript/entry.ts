@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.6.5";
+const AGENT_VERSION = "4.6.6";
 
 Deno.serve(async (req) => {
   try {
@@ -1167,12 +1167,26 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    catch { Start-Sleep -Seconds 1 }');
   L.push('}');
   L.push('if (`$copied) {');
-  L.push('    Start-Process -FilePath "powershell.exe" -ArgumentList @("-ExecutionPolicy", "Bypass", "-NonInteractive", "-WindowStyle", "Hidden", "-File", "$scriptPath", "-UpdateTasks") -WindowStyle Hidden -ErrorAction SilentlyContinue');
+  L.push('    # Win11: usar wscript.exe + VBS para evitar janela do Windows Terminal');
+  L.push('    `$updaterVbs2 = Join-Path `$env:TEMP "tecin_post_update.vbs"');
+  L.push('    `$vbsContent2 = @"');
+  L.push('Set WshShell = CreateObject("WScript.Shell")');
+  L.push('WshShell.Run "powershell.exe -ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File ""$scriptPath"" -UpdateTasks", 0, False');
+  L.push('"@');
+  L.push('    Set-Content -Path `$updaterVbs2 -Value `$vbsContent2 -Force -Encoding ASCII');
+  L.push('    Start-Process -FilePath "wscript.exe" -ArgumentList "`"`$updaterVbs2`"" -WindowStyle Hidden -ErrorAction SilentlyContinue');
   L.push('    Start-Process -FilePath "schtasks.exe" -ArgumentList "/run /tn TECIN_MSP_Check_Refresh" -WindowStyle Hidden -ErrorAction SilentlyContinue');
   L.push('}');
   L.push('"@');
   L.push('        Set-Content -Path $tempUpdater -Value $updaterScript -Force -Encoding UTF8');
-  L.push('        Start-Process -FilePath "powershell.exe" -ArgumentList "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$tempUpdater`"" -WindowStyle Hidden');
+  L.push('        # Win11: usar wscript.exe + VBS launcher para evitar janela do Windows Terminal');
+  L.push('        $updaterVbs = Join-Path $env:TEMP "tecin_updater.vbs"');
+  L.push('        $updaterVbsContent = @"');
+  L.push('Set WshShell = CreateObject("WScript.Shell")');
+  L.push('WshShell.Run "powershell.exe -ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File ""$tempUpdater""", 0, False');
+  L.push('"@');
+  L.push('        Set-Content -Path $updaterVbs -Value $updaterVbsContent -Force -Encoding ASCII');
+  L.push('        Start-Process -FilePath "wscript.exe" -ArgumentList "`"$updaterVbs`"" -WindowStyle Hidden');
   L.push('        return $true');
   L.push('    } catch {');
   L.push('        return $false');
@@ -1259,7 +1273,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    Unregister-ScheduledTask -TaskName $taskNameActivity -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('    $activityVbsPath = [System.IO.Path]::ChangeExtension($activityScriptPath, ".vbs")');
   L.push('    Create-VbsLauncher -Ps1Path $activityScriptPath -VbsPath $activityVbsPath');
-  L.push('    $actionActivity = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$activityScriptPath`""');
+  L.push('    $actionActivity = New-ScheduledTaskAction -Execute "wscript.exe" -Argument "`"$activityVbsPath`""');
   L.push('    $triggerActivity = New-ScheduledTaskTrigger -AtLogOn');
   L.push('    $settingsActivity = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Days 3650)');
   L.push('    # Usar usuario logado especifico (mais confiavel que BUILTIN\\Users em workstations)');
@@ -1766,7 +1780,11 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
     '            try {',
     '                $agentScript = "C:\\Program Files\\TECIN-MSP\\agente-tecin.ps1"',
     '                if (Test-Path $agentScript) {',
-    '                    Start-Process -FilePath "powershell.exe" -ArgumentList "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `$agentScript -Silent" -WindowStyle Hidden -ErrorAction SilentlyContinue',
+    '                    # Win11: usar wscript + VBS para evitar janela do Windows Terminal',
+    '                    $refreshVbs = Join-Path $env:TEMP "tecin_refresh.vbs"',
+    '                    $refreshVbsContent = "Set WshShell = CreateObject(`"WScript.Shell`")`r`nWshShell.Run `"powershell.exe -ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"`"`"$agentScript`"`"`" -Silent`", 0, False"',
+    '                    Set-Content -Path $refreshVbs -Value $refreshVbsContent -Force -Encoding ASCII',
+    '                    Start-Process -FilePath "wscript.exe" -ArgumentList "`"$refreshVbs`"" -WindowStyle Hidden -ErrorAction SilentlyContinue',
     '                }',
     '            } catch { }',
     '        }',
@@ -1856,7 +1874,7 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.6.5',
+    '# TEC.IN MSP - Monitor de Atividade v4.6.6',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
