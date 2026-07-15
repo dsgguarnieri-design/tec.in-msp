@@ -1131,11 +1131,11 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('# ============================================================');
   L.push('function Do-AutoUpdate {');
   L.push('    try {');
-  L.push('        # Throttle: apenas 1 tentativa de auto-update por hora (evita janelas pop-up repetidas)');
+  L.push('        # Throttle: apenas 1 tentativa de auto-update a cada 5 min (pop-up ja resolvido com WindowStyle Hidden)');
   L.push('        $updateMarker = Join-Path $env:TEMP "tecin_update_marker.txt"');
   L.push('        if (Test-Path $updateMarker) {');
   L.push('            $lastUpdate = (Get-Item $updateMarker).LastWriteTime');
-  L.push('            if (((Get-Date) - $lastUpdate).TotalMinutes -lt 60) { return $false }');
+  L.push('            if (((Get-Date) - $lastUpdate).TotalMinutes -lt 5) { return $false }');
   L.push('        }');
   L.push('        New-Item -Path $updateMarker -ItemType File -Force | Out-Null');
   L.push('        $updateBody = @{ client_id = $CLIENT_ID } | ConvertTo-Json');
