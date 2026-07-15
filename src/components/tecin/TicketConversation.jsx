@@ -142,7 +142,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
         content: content.trim(),
         author_name: user?.full_name || user?.email || "Usuário",
         author_email: user?.email,
-        author_role: isAdmin ? "admin" : "client",
+        author_role: isStaff ? "admin" : "client",
         is_internal: isInternalMode,
         attachments: messageAttachments,
         shared_with: isInternalMode ? [] : sharedWith,
@@ -668,54 +668,54 @@ export default function TicketConversation({ ticket, client, onClose }) {
                 {uploadingMsgFiles ? <Loader2 className="w-4 h-4 animate-spin" /> : <Paperclip className="w-4 h-4" />}
               </button>
               {isAdmin && (
-                <>
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setShowTemplates((v) => !v)}
-                      className="inline-flex items-center justify-center w-10 h-10 rounded-md border border-border text-foreground/60 hover:border-primary hover:text-primary transition-colors shrink-0"
-                      title="Modelos de resposta"
-                    >
-                      <MessageSquareText className="w-4 h-4" />
-                    </button>
-                    {showTemplates && (
-                      <>
-                        <div className="fixed inset-0 z-40" onClick={() => setShowTemplates(false)} />
-                        <div className="absolute bottom-12 left-0 z-50 w-64 max-h-64 overflow-y-auto bg-white rounded-lg border border-border shadow-lg">
-                          <div className="px-3 py-2 bg-secondary/50 border-b border-border">
-                            <span className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">Modelos de Resposta</span>
-                          </div>
-                          {RESPONSE_TEMPLATES.map((tpl, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={() => {
-                                setContent((prev) => prev ? prev + "\n\n" + tpl.content : tpl.content);
-                                setShowTemplates(false);
-                              }}
-                              className="w-full text-left px-3 py-2 hover:bg-secondary/50 transition-colors border-b border-border last:border-b-0"
-                            >
-                              <div className="text-xs font-semibold text-foreground">{tpl.label}</div>
-                              <div className="text-[11px] text-foreground/50 line-clamp-2 mt-0.5">{tpl.content}</div>
-                            </button>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                  </div>
+                <div className="relative">
                   <button
                     type="button"
-                    onClick={() => setIsInternalMode((v) => !v)}
-                    className={`inline-flex items-center justify-center w-10 h-10 rounded-md border transition-colors shrink-0 ${
-                      isInternalMode
-                        ? "border-amber-500 bg-amber-50 text-amber-700"
-                        : "border-border text-foreground/60 hover:border-amber-400 hover:text-amber-600"
-                    }`}
-                    title={isInternalMode ? "Modo nota interna ativo (não enviado ao cliente)" : "Nota interna"}
+                    onClick={() => setShowTemplates((v) => !v)}
+                    className="inline-flex items-center justify-center w-10 h-10 rounded-md border border-border text-foreground/60 hover:border-primary hover:text-primary transition-colors shrink-0"
+                    title="Modelos de resposta"
                   >
-                    <StickyNote className="w-4 h-4" />
+                    <MessageSquareText className="w-4 h-4" />
                   </button>
-                </>
+                  {showTemplates && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setShowTemplates(false)} />
+                      <div className="absolute bottom-12 left-0 z-50 w-64 max-h-64 overflow-y-auto bg-white rounded-lg border border-border shadow-lg">
+                        <div className="px-3 py-2 bg-secondary/50 border-b border-border">
+                          <span className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">Modelos de Resposta</span>
+                        </div>
+                        {RESPONSE_TEMPLATES.map((tpl, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              setContent((prev) => prev ? prev + "\n\n" + tpl.content : tpl.content);
+                              setShowTemplates(false);
+                            }}
+                            className="w-full text-left px-3 py-2 hover:bg-secondary/50 transition-colors border-b border-border last:border-b-0"
+                          >
+                            <div className="text-xs font-semibold text-foreground">{tpl.label}</div>
+                            <div className="text-[11px] text-foreground/50 line-clamp-2 mt-0.5">{tpl.content}</div>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+              {isStaff && (
+                <button
+                  type="button"
+                  onClick={() => setIsInternalMode((v) => !v)}
+                  className={`inline-flex items-center justify-center w-10 h-10 rounded-md border transition-colors shrink-0 ${
+                    isInternalMode
+                      ? "border-amber-500 bg-amber-50 text-amber-700"
+                      : "border-border text-foreground/60 hover:border-amber-400 hover:text-amber-600"
+                  }`}
+                  title={isInternalMode ? "Modo nota interna ativo (não enviado ao cliente)" : "Nota interna"}
+                >
+                  <StickyNote className="w-4 h-4" />
+                </button>
               )}
               <textarea
                 value={content}
