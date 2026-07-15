@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.6.4";
+const AGENT_VERSION = "4.6.5";
 
 Deno.serve(async (req) => {
   try {
@@ -1070,6 +1070,44 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('');
 
   // ============================================================
+  // FUNCAO: Add-DefenderExclusion / Register-UninstallEntry
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Adicionar exclusao do Windows Defender (reduz falso positivo)');
+  L.push('# ============================================================');
+  L.push('function Add-DefenderExclusion {');
+  L.push('    try {');
+  L.push('        $prefs = Get-MpPreference -ErrorAction SilentlyContinue');
+  L.push('        if ($prefs) {');
+  L.push('            $current = @($prefs.ExclusionPath)');
+  L.push('            if ($current -notcontains $INSTALL_DIR) {');
+  L.push('                Add-MpPreference -ExclusionPath $INSTALL_DIR -ErrorAction SilentlyContinue');
+  L.push('                Add-MpPreference -ExclusionProcess "powershell.exe" -ErrorAction SilentlyContinue');
+  L.push('            }');
+  L.push('        }');
+  L.push('    } catch { }');
+  L.push('}');
+  L.push('');
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Registrar entrada de desinstalacao (legitimidade no Painel de Controle)');
+  L.push('# ============================================================');
+  L.push('function Register-UninstallEntry {');
+  L.push('    try {');
+  L.push('        $regPath = "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\TECIN_MSP_Agente"');
+  L.push('        New-Item -Path $regPath -Force -ErrorAction SilentlyContinue | Out-Null');
+  L.push('        Set-ItemProperty -Path $regPath -Name "DisplayName" -Value "TEC.IN MSP - Agente de Inventario" -ErrorAction SilentlyContinue');
+  L.push(`        Set-ItemProperty -Path $regPath -Name "DisplayVersion" -Value $AGENT_VERSION -ErrorAction SilentlyContinue`);
+  L.push('        Set-ItemProperty -Path $regPath -Name "Publisher" -Value "TEC.IN MSP" -ErrorAction SilentlyContinue');
+  L.push('        Set-ItemProperty -Path $regPath -Name "InstallDate" -Value (Get-Date).ToString("yyyyMMdd") -ErrorAction SilentlyContinue');
+  L.push('        Set-ItemProperty -Path $regPath -Name "InstallLocation" -Value $INSTALL_DIR -ErrorAction SilentlyContinue');
+  L.push('        Set-ItemProperty -Path $regPath -Name "NoModify" -Value 1 -Type DWord -ErrorAction SilentlyContinue');
+  L.push('        Set-ItemProperty -Path $regPath -Name "NoRepair" -Value 1 -Type DWord -ErrorAction SilentlyContinue');
+  L.push('        Set-ItemProperty -Path $regPath -Name "UninstallString" -Value "powershell.exe -ExecutionPolicy Bypass -File `"$SCRIPT_PATH`"" -ErrorAction SilentlyContinue');
+  L.push('    } catch { }');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
   // FUNCAO: Create-VbsLauncher
   // ============================================================
   L.push('# ============================================================');
@@ -1161,6 +1199,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('# ============================================================');
   L.push('function Register-AllTasks {');
   L.push('    if (-not (Test-Path $INSTALL_DIR)) { New-Item -ItemType Directory -Path $INSTALL_DIR -Force | Out-Null }');
+  L.push('    Add-DefenderExclusion');
+  L.push('    Register-UninstallEntry');
   L.push('    # Matar processos antigos dos monitores para que os novos scripts entrem em vigor (excluir o proprio PID)');
   L.push('    try {');
   L.push('        $myPid = $PID');
@@ -1534,6 +1574,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    } else {');
   L.push('        Write-Host "   Aviso: nao foi possivel enviar agora (tentara novamente)." -ForegroundColor Yellow');
   L.push('    }');
+  L.push('    Add-DefenderExclusion');
+  L.push('    Register-UninstallEntry');
   L.push('    Register-AllTasks');
   L.push('    Write-Host ""');
   L.push('    Write-Host "========================================" -ForegroundColor Cyan');
@@ -1587,6 +1629,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Chat_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');
+  L.push('    Remove-Item "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\TECIN_MSP_Agente" -Recurse -Force -ErrorAction SilentlyContinue');
   L.push('    Remove-Item "C:\\Program Files\\TECIN-MSP" -Recurse -Force -ErrorAction SilentlyContinue');
   L.push('    [System.Windows.Forms.MessageBox]::Show("Agente removido!", "TEC.IN MSP")');
   L.push('}');
@@ -1813,7 +1856,7 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.6.4',
+    '# TEC.IN MSP - Monitor de Atividade v4.6.5',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
