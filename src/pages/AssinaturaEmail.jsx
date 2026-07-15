@@ -6,35 +6,33 @@ const BANNER_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6
 
 const SIGNATURE_HTML = `<table cellpadding="0" cellspacing="0" border="0" style="font-family:'Inter',Arial,sans-serif;">
   <tr>
-    <td style="padding-right:16px;vertical-align:middle;">
-      <img src="${LOGO_URL}" alt="TEC.IN MSP" width="140" style="display:block;border:0;outline:none;text-decoration:none;">
+    <td style="padding-right:12px;vertical-align:middle;">
+      <img src="${LOGO_URL}" alt="TEC.IN MSP" width="120" style="display:block;border:0;outline:none;text-decoration:none;">
     </td>
-    <td style="border-left:2px solid #1a365d;padding-left:16px;vertical-align:middle;">
-      <div style="color:#1a365d;font-size:16px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;">Douglas Guarnieri</div>
-      <div style="color:#f96f3c;font-size:12px;font-weight:600;margin-bottom:6px;">CEO &amp; Founder</div>
-      <div style="margin-bottom:3px;">
-        <a href="https://wa.me/551931991671" style="color:#7f8c8d;font-size:13px;text-decoration:none;">
-          <img src="https://cdn-icons-png.flaticon.com/128/733/733585.png" alt="WhatsApp" width="14" height="14" style="vertical-align:middle;margin-right:4px;">(19) 3199-1671
-        </a>
+    <td style="border-left:2px solid #1a365d;padding-left:12px;vertical-align:middle;">
+      <div style="color:#1a365d;font-size:15px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;line-height:1.2;">Douglas Guarnieri</div>
+      <div style="color:#f96f3c;font-size:11px;font-weight:600;margin-bottom:4px;">CEO &amp; Founder</div>
+      <div style="margin-bottom:2px;">
+        <a href="https://wa.me/551931991671" style="color:#7f8c8d;font-size:12px;text-decoration:none;">(19) 3199-1671</a>
       </div>
-      <div style="margin-bottom:3px;">
-        <a href="mailto:douglas@tecinmsp.com.br" style="color:#7f8c8d;font-size:13px;text-decoration:none;">douglas@tecinmsp.com.br</a>
+      <div style="margin-bottom:2px;">
+        <a href="mailto:douglas@tecinmsp.com.br" style="color:#7f8c8d;font-size:12px;text-decoration:none;">douglas@tecinmsp.com.br</a>
       </div>
       <div>
-        <a href="https://tecinmsp.com.br" style="color:#95a5a6;font-size:13px;text-decoration:none;">www.tecinmsp.com.br</a>
+        <a href="https://tecinmsp.com.br" style="color:#95a5a6;font-size:12px;text-decoration:none;">www.tecinmsp.com.br</a>
       </div>
     </td>
   </tr>
   <tr>
-    <td colspan="2" style="padding-top:16px;">
+    <td colspan="2" style="padding-top:8px;">
       <a href="https://tecinmsp.com.br/sentix-ia" style="text-decoration:none;border:0;outline:none;">
-        <img src="${BANNER_URL}" alt="Sentix IA - Inteligência em Gestão de TI" width="480" style="display:block;border:0;outline:none;text-decoration:none;border-radius:6px;">
+        <img src="${BANNER_URL}" alt="Sentix IA - Inteligência em Gestão de TI" width="420" style="display:block;border:0;outline:none;text-decoration:none;border-radius:6px;">
       </a>
     </td>
   </tr>
   <tr>
-    <td colspan="2" style="padding-top:12px;">
-      <p style="font-size:10px;color:#bdc3c7;line-height:1.5;margin:0;border-top:1px solid #ecf0f1;padding-top:8px;">
+    <td colspan="2" style="padding-top:8px;">
+      <p style="font-size:9px;color:#bdc3c7;line-height:1.4;margin:0;border-top:1px solid #ecf0f1;padding-top:6px;">
         Esta mensagem é confidencial e destinada exclusivamente ao destinatário. Se você a recebeu por engano, por favor, desconsidere e exclua-a imediatamente. O uso não autorizado das informações contidas nesta mensagem é proibido conforme a Lei Geral de Proteção de Dados (LGPD - Lei nº 13.709/2018).
       </p>
     </td>
@@ -92,39 +90,37 @@ export default function AssinaturaEmail() {
             <table cellPadding="0" cellSpacing="0" border="0" style={{ fontFamily: "Inter,Arial,sans-serif" }}>
               <tbody>
                 <tr>
-                  <td style={{ paddingRight: "16px", verticalAlign: "middle" }}>
-                    <img src={LOGO_URL} alt="TEC.IN MSP" width="140" style={{ display: "block", border: "0", outline: "none" }} />
+                  <td style={{ paddingRight: "12px", verticalAlign: "middle" }}>
+                    <img src={LOGO_URL} alt="TEC.IN MSP" width="120" style={{ display: "block", border: "0", outline: "none" }} />
                   </td>
-                  <td style={{ borderLeft: "2px solid #1a365d", paddingLeft: "16px", verticalAlign: "middle" }}>
-                    <div style={{ color: "#1a365d", fontSize: "16px", fontWeight: 700, letterSpacing: "0.5px", textTransform: "uppercase" }}>Douglas Guarnieri</div>
-                    <div style={{ color: "#f96f3c", fontSize: "12px", fontWeight: 600, marginBottom: "6px" }}>CEO &amp; Founder</div>
-                    <div style={{ marginBottom: "3px" }}>
-                      <a href="https://wa.me/551931991671" style={{ color: "#7f8c8d", fontSize: "13px", textDecoration: "none" }}>
-                        <img src="https://cdn-icons-png.flaticon.com/128/733/733585.png" alt="WhatsApp" width="14" height="14" style={{ verticalAlign: "middle", marginRight: "4px" }} />(19) 3199-1671
-                      </a>
+                  <td style={{ borderLeft: "2px solid #1a365d", paddingLeft: "12px", verticalAlign: "middle" }}>
+                    <div style={{ color: "#1a365d", fontSize: "15px", fontWeight: 700, letterSpacing: "0.5px", textTransform: "uppercase", lineHeight: 1.2 }}>Douglas Guarnieri</div>
+                    <div style={{ color: "#f96f3c", fontSize: "11px", fontWeight: 600, marginBottom: "4px" }}>CEO &amp; Founder</div>
+                    <div style={{ marginBottom: "2px" }}>
+                      <a href="https://wa.me/551931991671" style={{ color: "#7f8c8d", fontSize: "12px", textDecoration: "none" }}>(19) 3199-1671</a>
                     </div>
-                    <div style={{ marginBottom: "3px" }}>
-                      <a href="mailto:douglas@tecinmsp.com.br" style={{ color: "#7f8c8d", fontSize: "13px", textDecoration: "none" }}>
+                    <div style={{ marginBottom: "2px" }}>
+                      <a href="mailto:douglas@tecinmsp.com.br" style={{ color: "#7f8c8d", fontSize: "12px", textDecoration: "none" }}>
                         douglas@tecinmsp.com.br
                       </a>
                     </div>
                     <div>
-                      <a href="https://tecinmsp.com.br" style={{ color: "#95a5a6", fontSize: "13px", textDecoration: "none" }}>
+                      <a href="https://tecinmsp.com.br" style={{ color: "#95a5a6", fontSize: "12px", textDecoration: "none" }}>
                         www.tecinmsp.com.br
                       </a>
                     </div>
                   </td>
                 </tr>
                 <tr>
-                  <td colSpan="2" style={{ paddingTop: "16px" }}>
+                  <td colSpan="2" style={{ paddingTop: "8px" }}>
                     <a href="https://tecinmsp.com.br/sentix-ia" style={{ textDecoration: "none", border: "0", outline: "none" }}>
-                      <img src={BANNER_URL} alt="Sentix IA - Inteligência em Gestão de TI" width="480" style={{ display: "block", border: "0", outline: "none", borderRadius: "6px" }} />
+                      <img src={BANNER_URL} alt="Sentix IA - Inteligência em Gestão de TI" width="420" style={{ display: "block", border: "0", outline: "none", borderRadius: "6px" }} />
                     </a>
                   </td>
                 </tr>
                 <tr>
-                  <td colSpan="2" style={{ paddingTop: "12px" }}>
-                    <p style={{ fontSize: "10px", color: "#bdc3c7", lineHeight: 1.5, margin: 0, borderTop: "1px solid #ecf0f1", paddingTop: "8px" }}>
+                  <td colSpan="2" style={{ paddingTop: "8px" }}>
+                    <p style={{ fontSize: "9px", color: "#bdc3c7", lineHeight: 1.4, margin: 0, borderTop: "1px solid #ecf0f1", paddingTop: "6px" }}>
                       Esta mensagem é confidencial e destinada exclusivamente ao destinatário. Se você a recebeu por engano, por favor, desconsidere e exclua-a imediatamente. O uso não autorizado das informações contidas nesta mensagem é proibido conforme a Lei Geral de Proteção de Dados (LGPD - Lei nº 13.709/2018).
                     </p>
                   </td>
