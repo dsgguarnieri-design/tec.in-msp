@@ -52,7 +52,8 @@ export default function AssinaturaEmail() {
 
         <div className="bg-white rounded-xl border border-border p-6 shadow-sm mb-6">
           {/* Bloco único — assinatura + banner + compliance empilhados sem gap */}
-          <div ref={fullRef} className="inline-block bg-white" style={{ padding: "2px", fontFamily: "Inter,Arial,sans-serif" }}>
+          <div ref={fullRef} id="sig-container" className="inline-block bg-white" style={{ padding: 0, margin: 0, fontFamily: "Inter,Arial,sans-serif", lineHeight: 0, fontSize: 0 }}>
+            <style>{`#sig-container { line-height: 0; font-size: 0; } #sig-container table, #sig-container td, #sig-container tr, #sig-container tbody, #sig-container div, #sig-container p, #sig-container a { margin: 0 !important; } #sig-container img { display: block; vertical-align: top; }`}</style>
             <table cellPadding="0" cellSpacing="0" border="0" style={{ borderCollapse: "collapse", margin: 0 }}>
               <tbody>
                 {/* 1. Assinatura (logo + texto) */}
