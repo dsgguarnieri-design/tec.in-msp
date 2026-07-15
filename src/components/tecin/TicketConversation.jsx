@@ -2,11 +2,12 @@ import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
-import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, FileText, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon, AlertCircle } from "lucide-react";
+import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, FileText, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon, AlertCircle, StickyNote, MessageSquareText, ChevronDown } from "lucide-react";
 import TicketRatingModal from "@/components/tecin/TicketRatingModal";
 import TicketHistoryPanel from "@/components/tecin/TicketHistoryPanel";
 import { formatDateTime } from "@/utils/formatDate";
 import RemoteAccessButton from "@/components/tecin/RemoteAccessButton";
+import { RESPONSE_TEMPLATES } from "@/components/tecin/TicketResponseTemplates";
 
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -57,6 +58,8 @@ export default function TicketConversation({ ticket, client, onClose }) {
   const [messageAttachments, setMessageAttachments] = useState([]);
   const [uploadingMsgFiles, setUploadingMsgFiles] = useState(false);
   const [linkedAsset, setLinkedAsset] = useState(null);
+  const [isInternalMode, setIsInternalMode] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
   const messagesEndRef = useRef(null);
   const msgFileInputRef = useRef(null);
 
@@ -114,6 +117,8 @@ export default function TicketConversation({ ticket, client, onClose }) {
   const isLocked = currentTicket.status === "resolved" || currentTicket.status === "closed";
   const isServiceCompleted = currentTicket.status === "service_completed";
 
+  const visibleMessages = isAdmin ? messages : messages.filter((m) => !m.is_internal);
+
   const handleSend = async (e) => {
     e.preventDefault();
     if ((!content.trim() && messageAttachments.length === 0) || isLocked) return;
@@ -131,27 +136,31 @@ export default function TicketConversation({ ticket, client, onClose }) {
         author_name: user?.full_name || user?.email || "Usuário",
         author_email: user?.email,
         author_role: isAdmin ? "admin" : "client",
+        is_internal: isInternalMode,
         attachments: messageAttachments,
-        shared_with: sharedWith,
+        shared_with: isInternalMode ? [] : sharedWith,
       });
-      // Notify external email function: message_added
-      try {
-        await base44.functions.invoke("sendTicketEmail", {
-          event: "message_added",
-          ticket_data: {
-            ticket_id: ticket.id,
-            ticket_number: ticket.ticket_number || "",
-            subject: ticket.subject,
-            status: currentTicket.status,
-          },
-          author_name: msg.author_name,
-          content: msg.content,
-        });
-      } catch (e) {
-        // Non-blocking
+      // Skip email notification for internal notes
+      if (!isInternalMode) {
+        try {
+          await base44.functions.invoke("sendTicketEmail", {
+            event: "message_added",
+            ticket_data: {
+              ticket_id: ticket.id,
+              ticket_number: ticket.ticket_number || "",
+              subject: ticket.subject,
+              status: currentTicket.status,
+            },
+            author_name: msg.author_name,
+            content: msg.content,
+          });
+        } catch (e) {
+          // Non-blocking
+        }
       }
       setContent("");
       setMessageAttachments([]);
+      setIsInternalMode(false);
       loadMessages();
     } catch (err) {
       console.error(err);
@@ -492,32 +501,47 @@ export default function TicketConversation({ ticket, client, onClose }) {
           {loading ? (
             <div className="text-center py-6 text-sm text-foreground/50">Carregando mensagens...</div>
           ) : (
-            messages.map((msg) => {
+            visibleMessages.map((msg) => {
               const isOwn = msg.author_email === user?.email;
               const isTech = msg.author_role === "admin";
+              const isInternal = msg.is_internal;
               return (
                 <div key={msg.id} className={`flex ${isOwn ? "justify-end" : "justify-start"}`}>
                   <div className={`max-w-[80%] ${isOwn ? "items-end" : "items-start"} flex flex-col`}>
-                    <div className={`text-xs text-foreground/50 mb-1 ${isOwn ? "text-right" : ""}`}>
+                    <div className={`text-xs text-foreground/50 mb-1 ${isOwn ? "text-right" : ""} flex items-center gap-1.5`}>
                       {isOwn ? "Você" : msg.author_name}
                       {isTech && !isOwn ? " · Técnico" : ""}
                       {" · "}
                       {fmtDateTime(msg.created_date)}
+                      {isInternal && (
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold border border-amber-200">
+                          <StickyNote className="w-2.5 h-2.5" />
+                          Nota Interna
+                        </span>
+                      )}
                     </div>
                     <div
                       className={`rounded-2xl px-4 py-3 ${
-                        isOwn
-                          ? "rounded-tr-sm bg-primary text-white"
-                          : "rounded-tl-sm bg-secondary/40 border border-border"
+                        isInternal
+                          ? "rounded-tl-sm bg-amber-50 border border-amber-300"
+                          : isOwn
+                            ? "rounded-tr-sm bg-primary text-white"
+                            : "rounded-tl-sm bg-secondary/40 border border-border"
                       }`}
                     >
-                      <p className={`text-sm whitespace-pre-wrap ${isOwn ? "text-white" : "text-foreground"}`}>
+                      <p className={`text-sm whitespace-pre-wrap ${isInternal ? "text-foreground" : isOwn ? "text-white" : "text-foreground"}`}>
                         {msg.content}
                       </p>
                       {msg.attachments?.length > 0 && (
                         <div className="mt-2 grid grid-cols-2 gap-1.5">
                           {msg.attachments.map((att, idx) => (
-                            <a key={idx} href={att.file_url} target="_blank" rel="noopener noreferrer" className="block rounded-lg overflow-hidden border border-white/20 hover:border-white/50 transition-colors">
+                            <a key={idx} href={att.file_url} target="_blank" rel="noopener noreferrer" className={`block rounded-lg overflow-hidden border transition-colors ${
+                              isInternal
+                                ? "border-amber-200 hover:border-amber-400"
+                                : isOwn
+                                  ? "border-white/20 hover:border-white/50"
+                                  : "border-border hover:border-primary/40"
+                            }`}>
                               {isImage(att.file_type) ? (
                                 <img src={att.file_url} alt={att.file_name} className="w-full h-20 object-cover" />
                               ) : isVideo(att.file_type) ? (
@@ -596,12 +620,66 @@ export default function TicketConversation({ ticket, client, onClose }) {
               >
                 {uploadingMsgFiles ? <Loader2 className="w-4 h-4 animate-spin" /> : <Paperclip className="w-4 h-4" />}
               </button>
+              {isAdmin && (
+                <>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setShowTemplates((v) => !v)}
+                      className="inline-flex items-center justify-center w-10 h-10 rounded-md border border-border text-foreground/60 hover:border-primary hover:text-primary transition-colors shrink-0"
+                      title="Modelos de resposta"
+                    >
+                      <MessageSquareText className="w-4 h-4" />
+                    </button>
+                    {showTemplates && (
+                      <>
+                        <div className="fixed inset-0 z-40" onClick={() => setShowTemplates(false)} />
+                        <div className="absolute bottom-12 left-0 z-50 w-64 max-h-64 overflow-y-auto bg-white rounded-lg border border-border shadow-lg">
+                          <div className="px-3 py-2 bg-secondary/50 border-b border-border">
+                            <span className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">Modelos de Resposta</span>
+                          </div>
+                          {RESPONSE_TEMPLATES.map((tpl, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => {
+                                setContent((prev) => prev ? prev + "\n\n" + tpl.content : tpl.content);
+                                setShowTemplates(false);
+                              }}
+                              className="w-full text-left px-3 py-2 hover:bg-secondary/50 transition-colors border-b border-border last:border-b-0"
+                            >
+                              <div className="text-xs font-semibold text-foreground">{tpl.label}</div>
+                              <div className="text-[11px] text-foreground/50 line-clamp-2 mt-0.5">{tpl.content}</div>
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsInternalMode((v) => !v)}
+                    className={`inline-flex items-center justify-center w-10 h-10 rounded-md border transition-colors shrink-0 ${
+                      isInternalMode
+                        ? "border-amber-500 bg-amber-50 text-amber-700"
+                        : "border-border text-foreground/60 hover:border-amber-400 hover:text-amber-600"
+                    }`}
+                    title={isInternalMode ? "Modo nota interna ativo (não enviado ao cliente)" : "Nota interna"}
+                  >
+                    <StickyNote className="w-4 h-4" />
+                  </button>
+                </>
+              )}
               <textarea
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 rows={2}
-                placeholder="Escreva uma mensagem..."
-                className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none"
+                placeholder={isInternalMode ? "Escreva uma nota interna (visível apenas para técnicos)..." : "Escreva uma mensagem..."}
+                className={`flex-1 rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-2 transition-colors resize-none ${
+                  isInternalMode
+                    ? "border-amber-400 bg-amber-50/50 focus:ring-amber-300/40 focus:border-amber-500"
+                    : "border-input bg-background focus:ring-primary/30 focus:border-primary"
+                }`}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
@@ -612,9 +690,12 @@ export default function TicketConversation({ ticket, client, onClose }) {
               <button
                 type="submit"
                 disabled={(!content.trim() && messageAttachments.length === 0) || sending}
-                className="inline-flex items-center justify-center w-10 h-10 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 shrink-0"
+                className={`inline-flex items-center justify-center w-10 h-10 rounded-md text-white font-semibold transition-colors disabled:opacity-50 shrink-0 ${
+                  isInternalMode ? "bg-amber-600 hover:bg-amber-700" : "bg-primary hover:bg-primary/90"
+                }`}
+                title={isInternalMode ? "Salvar nota interna" : "Enviar mensagem"}
               >
-                {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : isInternalMode ? <StickyNote className="w-4 h-4" /> : <Send className="w-4 h-4" />}
               </button>
             </div>
           </form>

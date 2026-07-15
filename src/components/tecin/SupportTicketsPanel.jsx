@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/use-toast";
-import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon, Filter, X, MapPin, Monitor, Download, Loader2, FileText, ChevronDown, CheckSquare, Square } from "lucide-react";
+import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon, Filter, X, MapPin, Monitor, Download, Loader2, FileText, ChevronDown, CheckSquare, Square, Search } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import { exportTicketsPDF } from "@/utils/exportTicketPDF";
 import { formatDate, formatDateTime, toUTCTime } from "@/utils/formatDate";
@@ -41,6 +41,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
   const [exportingPDF, setExportingPDF] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [selectedTicketIds, setSelectedTicketIds] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const loadTickets = async () => {
     try {
@@ -82,16 +83,18 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
     return Array.from(map.entries()).map(([email, name]) => ({ email, name }));
   }, [tickets]);
 
-  const hasActiveFilters = filterStatus !== "all" || filterUser !== "all" || filterStartDate || filterEndDate;
+  const hasActiveFilters = filterStatus !== "all" || filterUser !== "all" || filterStartDate || filterEndDate || searchQuery.trim();
 
   const clearFilters = () => {
     setFilterStatus("all");
     setFilterUser("all");
     setFilterStartDate("");
     setFilterEndDate("");
+    setSearchQuery("");
   };
 
   const applyFilters = (list) => {
+    const q = searchQuery.trim().toLowerCase();
     return list.filter((t) => {
       if (filterStatus !== "all" && t.status !== filterStatus) return false;
       if (filterUser !== "all" && (t.opened_by_email || t.created_by_id) !== filterUser) return false;
@@ -103,6 +106,13 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
       if (filterEndDate) {
         const end = new Date(filterEndDate + "T23:59:59-03:00");
         if (ticketDate > end) return false;
+      }
+      if (q) {
+        const haystack = [
+          t.ticket_number, t.subject, t.description, t.category,
+          t.opened_by_name, t.opened_by_email, t.assigned_technician,
+        ].filter(Boolean).join(" ").toLowerCase();
+        if (!haystack.includes(q)) return false;
       }
       return true;
     });
@@ -257,9 +267,27 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
         >
           Resolvidos ({filteredResolved.length})
         </button>
+        <div className="relative flex-1 max-w-xs ml-auto">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-foreground/40" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Buscar chamados..."
+            className="w-full h-8 pl-8 pr-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery("")}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-foreground/40 hover:text-foreground"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
         <button
           onClick={() => setShowFilters((v) => !v)}
-          className={`ml-auto px-4 py-1.5 rounded-md text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
+          className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
             showFilters || hasActiveFilters ? "bg-primary/10 text-primary border border-primary/20" : "bg-secondary text-foreground/60 hover:text-primary"
           }`}
         >
@@ -267,7 +295,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
           Filtros
           {(hasActiveFilters || selectedTicketIds.length > 0) && (
             <span className="ml-1 px-1.5 py-0.5 rounded-full bg-primary text-white text-[10px] font-bold">
-              {[filterStatus !== "all", filterUser !== "all", filterStartDate, filterEndDate, selectedTicketIds.length > 0].filter(Boolean).length}
+              {[filterStatus !== "all", filterUser !== "all", filterStartDate, filterEndDate, searchQuery.trim(), selectedTicketIds.length > 0].filter(Boolean).length}
             </span>
           )}
         </button>

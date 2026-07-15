@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/use-toast";
-import { LifeBuoy, Clock, Plus, Filter, X, Download, Loader2, FileText, ChevronDown, CheckSquare, Square, MessageCircle as WhatsAppIcon } from "lucide-react";
+import { LifeBuoy, Clock, Plus, Filter, X, Download, Loader2, FileText, ChevronDown, CheckSquare, Square, MessageCircle as WhatsAppIcon, Search } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import { exportTicketsPDF } from "@/utils/exportTicketPDF";
 import { formatDate, formatDateTime } from "@/utils/formatDate";
@@ -36,6 +36,7 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
   const [exportingPDF, setExportingPDF] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [selectedTicketIds, setSelectedTicketIds] = useState([]);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const loadTickets = async () => {
     try {
@@ -67,20 +68,27 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
     return Array.from(map.entries()).map(([email, name]) => ({ email, name }));
   }, [tickets]);
 
-  const hasActiveFilters = filterStatus !== "all" || filterUser !== "all" || filterStartDate || filterEndDate;
+  const hasActiveFilters = filterStatus !== "all" || filterUser !== "all" || filterStartDate || filterEndDate || searchQuery.trim();
 
   const clearFilters = () => {
-    setFilterStatus("all"); setFilterUser("all"); setFilterStartDate(""); setFilterEndDate("");
+    setFilterStatus("all"); setFilterUser("all"); setFilterStartDate(""); setFilterEndDate(""); setSearchQuery("");
   };
 
-  const applyFilters = (list) => list.filter(t => {
-    if (filterStatus !== "all" && t.status !== filterStatus) return false;
-    if (filterUser !== "all" && (t.opened_by_email || t.created_by_id) !== filterUser) return false;
-    const ticketDate = new Date(t.created_date.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(t.created_date) ? t.created_date : t.created_date + "Z");
-    if (filterStartDate && ticketDate < new Date(filterStartDate + "T00:00:00-03:00")) return false;
-    if (filterEndDate && ticketDate > new Date(filterEndDate + "T23:59:59-03:00")) return false;
-    return true;
-  });
+  const applyFilters = (list) => {
+    const q = searchQuery.trim().toLowerCase();
+    return list.filter(t => {
+      if (filterStatus !== "all" && t.status !== filterStatus) return false;
+      if (filterUser !== "all" && (t.opened_by_email || t.created_by_id) !== filterUser) return false;
+      const ticketDate = new Date(t.created_date.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(t.created_date) ? t.created_date : t.created_date + "Z");
+      if (filterStartDate && ticketDate < new Date(filterStartDate + "T00:00:00-03:00")) return false;
+      if (filterEndDate && ticketDate > new Date(filterEndDate + "T23:59:59-03:00")) return false;
+      if (q) {
+        const haystack = [t.ticket_number, t.subject, t.description, t.category, t.opened_by_name, t.opened_by_email, t.assigned_technician].filter(Boolean).join(" ").toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  };
 
   const filteredOpen = applyFilters(openTickets);
   const filteredResolved = applyFilters(resolvedTickets);
@@ -185,6 +193,23 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
         </button>
       </div>
 
+      {/* Search */}
+      <div className="relative mb-3">
+        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-foreground/40" />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={e => setSearchQuery(e.target.value)}
+          placeholder="Buscar chamados..."
+          className="w-full h-9 pl-8 pr-8 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+        />
+        {searchQuery && (
+          <button onClick={() => setSearchQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-foreground/40">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+
       {/* Filter + Export row */}
       <div className="flex gap-2 mb-3">
         <button
@@ -197,7 +222,7 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
           Filtros
           {(hasActiveFilters || selectedTicketIds.length > 0) && (
             <span className="px-1.5 py-0.5 rounded-full bg-primary text-white text-[10px] font-bold">
-              {[filterStatus !== "all", filterUser !== "all", filterStartDate, filterEndDate, selectedTicketIds.length > 0].filter(Boolean).length}
+              {[filterStatus !== "all", filterUser !== "all", filterStartDate, filterEndDate, searchQuery.trim(), selectedTicketIds.length > 0].filter(Boolean).length}
             </span>
           )}
         </button>
