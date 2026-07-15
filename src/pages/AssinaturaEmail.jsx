@@ -4,35 +4,19 @@ import { Check, Copy, Mail } from "lucide-react";
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 const BANNER_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/94bb7a6e3_generated_image.png";
 
-const SIGNATURE_HTML = `<table cellpadding="0" cellspacing="0" border="0" style="font-family:'Inter',Arial,sans-serif;">
+const SIGNATURE_HTML = `<table cellpadding="0" cellspacing="0" border="0" style="font-family:'Inter',Arial,sans-serif;border-collapse:collapse;">
   <tr>
-    <td style="padding-right:12px;vertical-align:middle;">
+    <td style="padding-right:12px;vertical-align:top;">
       <img src="${LOGO_URL}" alt="TEC.IN MSP" width="120" style="display:block;border:0;outline:none;text-decoration:none;">
     </td>
-    <td style="border-left:2px solid #1a365d;padding-left:12px;vertical-align:middle;">
+    <td style="border-left:2px solid #1a365d;padding-left:12px;vertical-align:top;">
       <div style="color:#1a365d;font-size:15px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;line-height:1.2;">Douglas Guarnieri</div>
-      <div style="color:#f96f3c;font-size:11px;font-weight:600;margin-bottom:4px;">CEO &amp; Founder</div>
-      <div style="margin-bottom:2px;">
-        <a href="https://wa.me/551931991671" style="color:#7f8c8d;font-size:12px;text-decoration:none;">(19) 3199-1671</a>
-      </div>
-      <div style="margin-bottom:2px;">
-        <a href="mailto:douglas@tecinmsp.com.br" style="color:#7f8c8d;font-size:12px;text-decoration:none;">douglas@tecinmsp.com.br</a>
-      </div>
-      <div>
-        <a href="https://tecinmsp.com.br" style="color:#95a5a6;font-size:12px;text-decoration:none;">www.tecinmsp.com.br</a>
-      </div>
-    </td>
-  </tr>
-  <tr>
-    <td colspan="2" style="padding-top:4px;">
-      <a href="https://tecinmsp.com.br/sentix-ia" style="text-decoration:none;border:0;outline:none;">
-        <img src="${BANNER_URL}" alt="Sentix IA - Inteligência em Gestão de TI" width="360" style="display:block;border:0;outline:none;text-decoration:none;border-radius:6px;">
-      </a>
-    </td>
-  </tr>
-  <tr>
-    <td colspan="2" style="padding-top:4px;">
-      <p style="font-size:8px;color:#bdc3c7;line-height:1.3;margin:0;border-top:1px solid #ecf0f1;padding-top:4px;">
+      <div style="color:#f96f3c;font-size:11px;font-weight:600;margin:0 0 4px 0;">CEO &amp; Founder</div>
+      <div style="margin:0 0 1px 0;"><a href="https://wa.me/551931991671" style="color:#7f8c8d;font-size:12px;text-decoration:none;">(19) 3199-1671</a></div>
+      <div style="margin:0 0 1px 0;"><a href="mailto:douglas@tecinmsp.com.br" style="color:#7f8c8d;font-size:12px;text-decoration:none;">douglas@tecinmsp.com.br</a></div>
+      <div style="margin:0 0 6px 0;"><a href="https://tecinmsp.com.br" style="color:#95a5a6;font-size:12px;text-decoration:none;">www.tecinmsp.com.br</a></div>
+      <a href="https://tecinmsp.com.br/sentix-ia" style="text-decoration:none;border:0;outline:none;"><img src="${BANNER_URL}" alt="Sentix IA - Inteligência em Gestão de TI" width="320" style="display:block;border:0;outline:none;text-decoration:none;border-radius:6px;"></a>
+      <p style="font-size:8px;color:#bdc3c7;line-height:1.3;margin:4px 0 0 0;border-top:1px solid #ecf0f1;padding-top:3px;">
         Esta mensagem é confidencial e destinada exclusivamente ao destinatário. Se você a recebeu por engano, por favor, desconsidere e exclua-a imediatamente. O uso não autorizado das informações contidas nesta mensagem é proibido conforme a Lei Geral de Proteção de Dados (LGPD - Lei nº 13.709/2018).
       </p>
     </td>
@@ -87,40 +71,22 @@ export default function AssinaturaEmail() {
             Pré-visualização
           </h2>
           <div ref={previewRef} className="overflow-x-auto">
-            <table cellPadding="0" cellSpacing="0" border="0" style={{ fontFamily: "Inter,Arial,sans-serif" }}>
+            <table cellPadding="0" cellSpacing="0" border="0" style={{ fontFamily: "Inter,Arial,sans-serif", borderCollapse: "collapse" }}>
               <tbody>
                 <tr>
-                  <td style={{ paddingRight: "12px", verticalAlign: "middle" }}>
+                  <td style={{ paddingRight: "12px", verticalAlign: "top" }}>
                     <img src={LOGO_URL} alt="TEC.IN MSP" width="120" style={{ display: "block", border: "0", outline: "none" }} />
                   </td>
-                  <td style={{ borderLeft: "2px solid #1a365d", paddingLeft: "12px", verticalAlign: "middle" }}>
+                  <td style={{ borderLeft: "2px solid #1a365d", paddingLeft: "12px", verticalAlign: "top" }}>
                     <div style={{ color: "#1a365d", fontSize: "15px", fontWeight: 700, letterSpacing: "0.5px", textTransform: "uppercase", lineHeight: 1.2 }}>Douglas Guarnieri</div>
-                    <div style={{ color: "#f96f3c", fontSize: "11px", fontWeight: 600, marginBottom: "4px" }}>CEO &amp; Founder</div>
-                    <div style={{ marginBottom: "2px" }}>
-                      <a href="https://wa.me/551931991671" style={{ color: "#7f8c8d", fontSize: "12px", textDecoration: "none" }}>(19) 3199-1671</a>
-                    </div>
-                    <div style={{ marginBottom: "2px" }}>
-                      <a href="mailto:douglas@tecinmsp.com.br" style={{ color: "#7f8c8d", fontSize: "12px", textDecoration: "none" }}>
-                        douglas@tecinmsp.com.br
-                      </a>
-                    </div>
-                    <div>
-                      <a href="https://tecinmsp.com.br" style={{ color: "#95a5a6", fontSize: "12px", textDecoration: "none" }}>
-                        www.tecinmsp.com.br
-                      </a>
-                    </div>
-                  </td>
-                </tr>
-                <tr>
-                  <td colSpan="2" style={{ paddingTop: "4px" }}>
+                    <div style={{ color: "#f96f3c", fontSize: "11px", fontWeight: 600, margin: "0 0 4px 0" }}>CEO &amp; Founder</div>
+                    <div style={{ margin: "0 0 1px 0" }}><a href="https://wa.me/551931991671" style={{ color: "#7f8c8d", fontSize: "12px", textDecoration: "none" }}>(19) 3199-1671</a></div>
+                    <div style={{ margin: "0 0 1px 0" }}><a href="mailto:douglas@tecinmsp.com.br" style={{ color: "#7f8c8d", fontSize: "12px", textDecoration: "none" }}>douglas@tecinmsp.com.br</a></div>
+                    <div style={{ margin: "0 0 6px 0" }}><a href="https://tecinmsp.com.br" style={{ color: "#95a5a6", fontSize: "12px", textDecoration: "none" }}>www.tecinmsp.com.br</a></div>
                     <a href="https://tecinmsp.com.br/sentix-ia" style={{ textDecoration: "none", border: "0", outline: "none" }}>
-                      <img src={BANNER_URL} alt="Sentix IA - Inteligência em Gestão de TI" width="360" style={{ display: "block", border: "0", outline: "none", borderRadius: "6px" }} />
+                      <img src={BANNER_URL} alt="Sentix IA - Inteligência em Gestão de TI" width="320" style={{ display: "block", border: "0", outline: "none", borderRadius: "6px" }} />
                     </a>
-                  </td>
-                </tr>
-                <tr>
-                  <td colSpan="2" style={{ paddingTop: "4px" }}>
-                    <p style={{ fontSize: "8px", color: "#bdc3c7", lineHeight: 1.3, margin: 0, borderTop: "1px solid #ecf0f1", paddingTop: "4px" }}>
+                    <p style={{ fontSize: "8px", color: "#bdc3c7", lineHeight: 1.3, margin: "4px 0 0 0", borderTop: "1px solid #ecf0f1", paddingTop: "3px" }}>
                       Esta mensagem é confidencial e destinada exclusivamente ao destinatário. Se você a recebeu por engano, por favor, desconsidere e exclua-a imediatamente. O uso não autorizado das informações contidas nesta mensagem é proibido conforme a Lei Geral de Proteção de Dados (LGPD - Lei nº 13.709/2018).
                     </p>
                   </td>
