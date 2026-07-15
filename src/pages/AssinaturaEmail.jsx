@@ -71,13 +71,13 @@ export default function AssinaturaEmail() {
               </tbody>
             </table>
             {/* 2. Banner Sentix IA */}
-            <div style={{ marginTop: "4px" }}>
+            <div style={{ marginTop: 0 }}>
               <a href="https://tecinmsp.com.br/sentix-ia">
                 <img src={BANNER_URL} alt="Sentix IA" width="260" style={{ display: "block", borderRadius: "4px" }} crossOrigin="anonymous" />
               </a>
             </div>
             {/* 3. Compliance (LGPD) */}
-            <p style={{ fontSize: "6px", color: "#94a3b8", lineHeight: "8px", margin: "4px 0 0 0", maxWidth: "260px", fontFamily: "Inter,Arial,sans-serif" }}>
+            <p style={{ fontSize: "6px", color: "#94a3b8", lineHeight: "8px", margin: 0, maxWidth: "260px", fontFamily: "Inter,Arial,sans-serif" }}>
               Esta mensagem é confidencial e destinada exclusivamente ao destinatário. Se você a recebeu por engano, por favor, desconsidere e exclua-a imediatamente. O uso não autorizado das informações contidas nesta mensagem é proibido conforme a LGPD (Lei nº 13.709/2018).
             </p>
           </div>
