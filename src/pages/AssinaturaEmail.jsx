@@ -141,7 +141,7 @@ export default function AssinaturaEmail() {
             </button>
           </div>
           <div ref={complianceRef} className="inline-block bg-white" style={{ padding: "2px" }}>
-            <p style={{ fontSize: "6px", color: "#94a3b8", lineHeight: "8px", margin: 0, maxWidth: "220px", fontFamily: "Inter,Arial,sans-serif" }}>
+            <p style={{ fontSize: "6px", color: "#94a3b8", lineHeight: "8px", margin: 0, maxWidth: "180px", fontFamily: "Inter,Arial,sans-serif" }}>
               Esta mensagem é confidencial e destinada exclusivamente ao destinatário. Se você a recebeu por engano, por favor, desconsidere e exclua-a imediatamente. O uso não autorizado das informações contidas nesta mensagem é proibido conforme a LGPD (Lei nº 13.709/2018).
             </p>
           </div>
