@@ -1,47 +1,33 @@
 import React, { useState, useRef } from "react";
-import { Check, Copy, Mail, Download, Loader2 } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 import html2canvas from "html2canvas";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 const BANNER_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/94bb7a6e3_generated_image.png";
 
 export default function AssinaturaEmail() {
-  const [copied, setCopied] = useState(false);
-  const [downloading, setDownloading] = useState(null);
-  const sigRef = useRef(null);
-  const bannerRef = useRef(null);
-  const complianceRef = useRef(null);
+  const [downloading, setDownloading] = useState(false);
+  const fullRef = useRef(null);
 
-  const exportImage = async (ref, name) => {
-    if (!ref.current) return;
-    setDownloading(name);
+  const exportImage = async () => {
+    if (!fullRef.current) return;
+    setDownloading(true);
     try {
-      const canvas = await html2canvas(ref.current, {
+      const canvas = await html2canvas(fullRef.current, {
         scale: 3,
         backgroundColor: "#ffffff",
         useCORS: true,
         logging: false,
       });
       const link = document.createElement("a");
-      link.download = `${name}.png`;
+      link.download = "assinatura-tecin.png";
       link.href = canvas.toDataURL("image/png");
       link.click();
     } catch (err) {
       console.error(err);
     } finally {
-      setDownloading(null);
+      setDownloading(false);
     }
-  };
-
-  const exportAll = async () => {
-    await exportImage(sigRef, "assinatura");
-    await exportImage(bannerRef, "banner-sentix");
-    await exportImage(complianceRef, "compliance");
-  };
-
-  const copyImageUrl = async () => {
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
@@ -50,38 +36,24 @@ export default function AssinaturaEmail() {
         <div className="text-center mb-8">
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// ASSINATURA DE E-MAIL</div>
           <h1 className="text-2xl font-heading font-bold text-foreground mb-2">Assinatura Profissional</h1>
-          <p className="text-sm text-foreground/60">Baixe as 3 imagens separadas e cole cada uma empilhada no Outlook para evitar espaçamento.</p>
+          <p className="text-sm text-foreground/60">Tudo em uma única imagem — baixe e cole no Outlook.</p>
         </div>
 
-        {/* Botão baixar tudo */}
         <div className="mb-6 flex justify-center">
           <button
-            onClick={exportAll}
-            disabled={downloading !== null}
+            onClick={exportImage}
+            disabled={downloading}
             className="inline-flex items-center gap-2 px-6 py-3 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
           >
             {downloading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-            {downloading ? "Gerando imagens..." : "Baixar as 3 imagens"}
+            {downloading ? "Gerando imagem..." : "Baixar assinatura completa"}
           </button>
         </div>
 
-        {/* Imagem 1 - Assinatura */}
-        <div className="bg-white rounded-xl border border-border p-6 shadow-sm mb-4">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-2">
-              <Mail className="w-4 h-4 text-primary" />
-              1. Assinatura
-            </h2>
-            <button
-              onClick={() => exportImage(sigRef, "assinatura")}
-              disabled={downloading !== null}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border text-sm font-medium hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
-            >
-              {downloading === "assinatura" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-              PNG
-            </button>
-          </div>
-          <div ref={sigRef} className="inline-block bg-white" style={{ padding: "2px", fontFamily: "Inter,Arial,sans-serif" }}>
+        <div className="bg-white rounded-xl border border-border p-6 shadow-sm mb-6">
+          {/* Bloco único — assinatura + banner + compliance empilhados sem gap */}
+          <div ref={fullRef} className="inline-block bg-white" style={{ padding: "2px", fontFamily: "Inter,Arial,sans-serif" }}>
+            {/* 1. Assinatura (logo + texto) */}
             <table cellPadding="0" cellSpacing="0" border="0" style={{ borderCollapse: "collapse" }}>
               <tbody>
                 <tr>
@@ -98,50 +70,14 @@ export default function AssinaturaEmail() {
                 </tr>
               </tbody>
             </table>
-          </div>
-        </div>
-
-        {/* Imagem 2 - Banner Sentix */}
-        <div className="bg-white rounded-xl border border-border p-6 shadow-sm mb-4">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-2">
-              <Mail className="w-4 h-4 text-primary" />
-              2. Banner Sentix IA
-            </h2>
-            <button
-              onClick={() => exportImage(bannerRef, "banner-sentix")}
-              disabled={downloading !== null}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border text-sm font-medium hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
-            >
-              {downloading === "banner-sentix" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-              PNG
-            </button>
-          </div>
-          <div ref={bannerRef} className="inline-block bg-white" style={{ padding: "2px" }}>
-            <a href="https://tecinmsp.com.br/sentix-ia">
-              <img src={BANNER_URL} alt="Sentix IA" width="200" style={{ display: "block", borderRadius: "4px" }} crossOrigin="anonymous" />
-            </a>
-          </div>
-        </div>
-
-        {/* Imagem 3 - Compliance */}
-        <div className="bg-white rounded-xl border border-border p-6 shadow-sm mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-foreground/70 uppercase tracking-wide flex items-center gap-2">
-              <Mail className="w-4 h-4 text-primary" />
-              3. Compliance (LGPD)
-            </h2>
-            <button
-              onClick={() => exportImage(complianceRef, "compliance")}
-              disabled={downloading !== null}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border text-sm font-medium hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
-            >
-              {downloading === "compliance" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-              PNG
-            </button>
-          </div>
-          <div ref={complianceRef} className="inline-block bg-white" style={{ padding: "2px" }}>
-            <p style={{ fontSize: "6px", color: "#94a3b8", lineHeight: "8px", margin: 0, maxWidth: "260px", fontFamily: "Inter,Arial,sans-serif" }}>
+            {/* 2. Banner Sentix IA */}
+            <div style={{ marginTop: "4px" }}>
+              <a href="https://tecinmsp.com.br/sentix-ia">
+                <img src={BANNER_URL} alt="Sentix IA" width="260" style={{ display: "block", borderRadius: "4px" }} crossOrigin="anonymous" />
+              </a>
+            </div>
+            {/* 3. Compliance (LGPD) */}
+            <p style={{ fontSize: "6px", color: "#94a3b8", lineHeight: "8px", margin: "4px 0 0 0", maxWidth: "260px", fontFamily: "Inter,Arial,sans-serif" }}>
               Esta mensagem é confidencial e destinada exclusivamente ao destinatário. Se você a recebeu por engano, por favor, desconsidere e exclua-a imediatamente. O uso não autorizado das informações contidas nesta mensagem é proibido conforme a LGPD (Lei nº 13.709/2018).
             </p>
           </div>
@@ -150,11 +86,9 @@ export default function AssinaturaEmail() {
         <div className="bg-secondary/30 rounded-lg border border-border p-4">
           <p className="text-xs text-foreground/60 leading-relaxed">
             <strong className="text-foreground/80">Como usar no Outlook:</strong>
-            <br />1. Clique em "Baixar as 3 imagens" (ou baixe individualmente)
-            <br />2. No Outlook → Assinaturas → cole a imagem da assinatura
-            <br />3. Posicione o cursor logo abaixo e cole o banner Sentix
-            <br />4. Posicione o cursor logo abaixo e cole o compliance
-            <br />5. Como são imagens, não há espaçamento extra do Outlook
+            <br />1. Clique em "Baixar assinatura completa"
+            <br />2. No Outlook → Assinaturas → cole a imagem
+            <br />3. Como é uma única imagem, não há espaçamento extra do Outlook
           </p>
         </div>
       </div>
