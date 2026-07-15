@@ -24,15 +24,15 @@ const SIGNATURE_HTML = `<table cellpadding="0" cellspacing="0" border="0" style=
     </td>
   </tr>
   <tr>
-    <td colspan="2" style="padding-top:8px;">
+    <td colspan="2" style="padding-top:4px;">
       <a href="https://tecinmsp.com.br/sentix-ia" style="text-decoration:none;border:0;outline:none;">
-        <img src="${BANNER_URL}" alt="Sentix IA - Inteligência em Gestão de TI" width="420" style="display:block;border:0;outline:none;text-decoration:none;border-radius:6px;">
+        <img src="${BANNER_URL}" alt="Sentix IA - Inteligência em Gestão de TI" width="360" style="display:block;border:0;outline:none;text-decoration:none;border-radius:6px;">
       </a>
     </td>
   </tr>
   <tr>
-    <td colspan="2" style="padding-top:8px;">
-      <p style="font-size:9px;color:#bdc3c7;line-height:1.4;margin:0;border-top:1px solid #ecf0f1;padding-top:6px;">
+    <td colspan="2" style="padding-top:4px;">
+      <p style="font-size:8px;color:#bdc3c7;line-height:1.3;margin:0;border-top:1px solid #ecf0f1;padding-top:4px;">
         Esta mensagem é confidencial e destinada exclusivamente ao destinatário. Se você a recebeu por engano, por favor, desconsidere e exclua-a imediatamente. O uso não autorizado das informações contidas nesta mensagem é proibido conforme a Lei Geral de Proteção de Dados (LGPD - Lei nº 13.709/2018).
       </p>
     </td>
@@ -112,15 +112,15 @@ export default function AssinaturaEmail() {
                   </td>
                 </tr>
                 <tr>
-                  <td colSpan="2" style={{ paddingTop: "8px" }}>
+                  <td colSpan="2" style={{ paddingTop: "4px" }}>
                     <a href="https://tecinmsp.com.br/sentix-ia" style={{ textDecoration: "none", border: "0", outline: "none" }}>
-                      <img src={BANNER_URL} alt="Sentix IA - Inteligência em Gestão de TI" width="420" style={{ display: "block", border: "0", outline: "none", borderRadius: "6px" }} />
+                      <img src={BANNER_URL} alt="Sentix IA - Inteligência em Gestão de TI" width="360" style={{ display: "block", border: "0", outline: "none", borderRadius: "6px" }} />
                     </a>
                   </td>
                 </tr>
                 <tr>
-                  <td colSpan="2" style={{ paddingTop: "8px" }}>
-                    <p style={{ fontSize: "9px", color: "#bdc3c7", lineHeight: 1.4, margin: 0, borderTop: "1px solid #ecf0f1", paddingTop: "6px" }}>
+                  <td colSpan="2" style={{ paddingTop: "4px" }}>
+                    <p style={{ fontSize: "8px", color: "#bdc3c7", lineHeight: 1.3, margin: 0, borderTop: "1px solid #ecf0f1", paddingTop: "4px" }}>
                       Esta mensagem é confidencial e destinada exclusivamente ao destinatário. Se você a recebeu por engano, por favor, desconsidere e exclua-a imediatamente. O uso não autorizado das informações contidas nesta mensagem é proibido conforme a Lei Geral de Proteção de Dados (LGPD - Lei nº 13.709/2018).
                     </p>
                   </td>
