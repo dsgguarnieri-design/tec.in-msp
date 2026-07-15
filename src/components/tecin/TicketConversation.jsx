@@ -80,8 +80,15 @@ export default function TicketConversation({ ticket, client, onClose }) {
       setMessages(msgs);
       const field = isStaff ? "unread_count_admin" : "unread_count_client";
       if ((currentTicket[field] || 0) > 0) {
-        base44.entities.SupportTicket.update(ticket.id, { [field]: 0 }).catch(() => {});
-        setCurrentTicket((prev) => ({ ...prev, [field]: 0 }));
+        // Only zero the counter if the last visible message is NOT from the current user.
+        // If the user just sent a message, the counter was incremented for the OTHER party
+        // and should not be zeroed here.
+        const lastMsg = msgs[msgs.length - 1];
+        const lastMsgIsOwn = lastMsg && lastMsg.author_email === user?.email;
+        if (!lastMsgIsOwn) {
+          base44.entities.SupportTicket.update(ticket.id, { [field]: 0 }).catch(() => {});
+          setCurrentTicket((prev) => ({ ...prev, [field]: 0 }));
+        }
       }
     } catch (err) {
       console.error(err);
