@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.6.3";
+const AGENT_VERSION = "4.6.4";
 
 Deno.serve(async (req) => {
   try {
@@ -1052,7 +1052,10 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, chat
   L.push('                    $si.dwFlags = 0x00000001');
   L.push('                    $si.wShowWindow = 0');
   L.push('                    $pi = New-Object WTSLaunch+PROCESS_INFORMATION');
-  L.push('                    $cmdLine = "powershell.exe -ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$Ps1Path`""');
+  L.push('                    # Win11: usar wscript.exe + VBS launcher para evitar janela do Windows Terminal');
+  L.push('                    $vbsPath = [System.IO.Path]::ChangeExtension($Ps1Path, ".vbs")');
+  L.push('                    if (-not (Test-Path $vbsPath)) { Create-VbsLauncher -Ps1Path $Ps1Path -VbsPath $vbsPath }');
+  L.push('                    $cmdLine = "wscript.exe `"$vbsPath`""');
   L.push('                    $ok = [WTSLaunch]::CreateProcessAsUser($userToken, $null, $cmdLine, [IntPtr]::Zero, [IntPtr]::Zero, $false, 0x08000000, [IntPtr]::Zero, "$env:WINDIR", [ref]$si, [ref]$pi)');
   L.push('                    if ($userToken -ne [IntPtr]::Zero) { [WTSLaunch]::CloseHandle($userToken) | Out-Null }');
   L.push('                    if ($pi.hProcess -ne [IntPtr]::Zero) { [WTSLaunch]::CloseHandle($pi.hProcess) | Out-Null }');
@@ -1810,7 +1813,7 @@ function buildChatMonitorBase64(clientId, pollUrl, replyUrl, confirmUrl) {
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.6.3',
+    '# TEC.IN MSP - Monitor de Atividade v4.6.4',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
