@@ -193,7 +193,7 @@ export default function Ativos() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `agente-tecin-${(clientName || "cliente").replace(/\s+/g, "-").toLowerCase()}.bat`;
+      a.download = `agente-tecin-v${LATEST_AGENT_VERSION}-${(clientName || "cliente").replace(/\s+/g, "-").toLowerCase()}.bat`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
