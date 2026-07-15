@@ -135,7 +135,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
         return s;
       };
 
-      const statusLabels = { open: "Aberto", in_progress: "Em Andamento", resolved: "Resolvido", closed: "Fechado" };
+      const statusLabels = { open: "Aberto", in_progress: "Em Andamento", service_completed: "Serviço Concluído", reopened: "Reaberto", resolved: "Resolvido", closed: "Fechado" };
       const serviceTypeLabels = { local: "Local", remoto: "Remoto" };
 
       const rows = allTickets.map((t) => [

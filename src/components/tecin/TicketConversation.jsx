@@ -2,12 +2,11 @@ import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
-import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, FileText, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon, AlertCircle, MessageSquare, ChevronDown, ChevronRight } from "lucide-react";
+import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, FileText, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon, AlertCircle } from "lucide-react";
 import TicketRatingModal from "@/components/tecin/TicketRatingModal";
 import TicketHistoryPanel from "@/components/tecin/TicketHistoryPanel";
 import { formatDateTime } from "@/utils/formatDate";
 import RemoteAccessButton from "@/components/tecin/RemoteAccessButton";
-import AssetChatPanel from "@/components/tecin/AssetChatPanel";
 
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -58,7 +57,6 @@ export default function TicketConversation({ ticket, client, onClose }) {
   const [messageAttachments, setMessageAttachments] = useState([]);
   const [uploadingMsgFiles, setUploadingMsgFiles] = useState(false);
   const [linkedAsset, setLinkedAsset] = useState(null);
-  const [showMachineChat, setShowMachineChat] = useState(false);
   const messagesEndRef = useRef(null);
   const msgFileInputRef = useRef(null);
 
@@ -124,7 +122,6 @@ export default function TicketConversation({ ticket, client, onClose }) {
       const sharedWith = [
         ...(ticket.shared_with || []),
         ...(currentTicket.shared_with || []),
-        currentTicket.opened_by_email,
         currentTicket.opened_by_email || ticket.opened_by_email,
       ].filter((v, i, arr) => v && arr.indexOf(v) === i);
 
@@ -459,27 +456,6 @@ export default function TicketConversation({ ticket, client, onClose }) {
 
           {/* Remote Access */}
           {isAdmin && <RemoteAccessButton asset={linkedAsset} />}
-
-          {/* Chat with machine */}
-          {isAdmin && linkedAsset && (
-            <div className="rounded-lg border border-border overflow-hidden">
-              <button
-                onClick={() => setShowMachineChat(!showMachineChat)}
-                className="flex items-center justify-between w-full px-4 py-2.5 bg-secondary/30 hover:bg-secondary/50 transition-colors"
-              >
-                <span className="text-xs font-heading font-bold text-foreground/60 uppercase tracking-wider flex items-center gap-1.5">
-                  <MessageSquare className="w-3.5 h-3.5" />
-                  Chat com a Máquina
-                </span>
-                {showMachineChat ? <ChevronDown className="w-4 h-4 text-foreground/40" /> : <ChevronRight className="w-4 h-4 text-foreground/40" />}
-              </button>
-              {showMachineChat && (
-                <div className="p-3">
-                  <AssetChatPanel asset={linkedAsset} isAdmin={isAdmin} />
-                </div>
-              )}
-            </div>
-          )}
 
           {/* Original ticket description */}
           <div className="flex justify-start">
