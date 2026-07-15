@@ -75,6 +75,7 @@ export default function Ativos() {
   const [showMaintenance, setShowMaintenance] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [generatingAgent, setGeneratingAgent] = useState(false);
+  const [generatingKaspersky, setGeneratingKaspersky] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [forceUpdatingAll, setForceUpdatingAll] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
@@ -224,6 +225,35 @@ export default function Ativos() {
       toast({ title: "Erro ao gerar agente", description: err.message || "Tente novamente.", variant: "destructive" });
     } finally {
       setGeneratingAgent(false);
+    }
+  };
+
+  const handleGenerateKasperskyScript = async (clientId, clientName) => {
+    if (!clientId) {
+      toast({ title: "Selecione uma empresa", description: "Selecione uma empresa no filtro para gerar o script.", variant: "destructive" });
+      return;
+    }
+    setGeneratingKaspersky(true);
+    try {
+      const res = await base44.functions.invoke("generateKasperskySetupScript", { client_id: clientId });
+      if (res.data?.error) throw new Error(res.data.error);
+      const script = res.data?.script;
+      if (!script) throw new Error("Script vazio recebido do endpoint.");
+
+      const blob = new Blob([script], { type: "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `setup-kaspersky-${(clientName || "cliente").replace(/\s+/g, "-").toLowerCase()}.bat`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast({ title: "Script Kaspersky gerado!", description: "Baixe o .bat e execute na máquina com Kaspersky. Ele abrirá o Kaspersky e mostrará as instruções." });
+    } catch (err) {
+      toast({ title: "Erro ao gerar script Kaspersky", description: err.message || "Tente novamente.", variant: "destructive" });
+    } finally {
+      setGeneratingKaspersky(false);
     }
   };
 
@@ -400,6 +430,17 @@ export default function Ativos() {
             >
               {generatingAgent ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
               Gerar Agente
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              onClick={() => handleGenerateKasperskyScript(filters.client_id, selectedClient?.name)}
+              disabled={generatingKaspersky}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-green-600 text-white text-sm font-semibold hover:bg-green-700 transition-colors disabled:opacity-50 shrink-0"
+              title="Gera um script que abre o Kaspersky e mostra como adicionar exclusões do agente"
+            >
+              {generatingKaspersky ? <Loader2 className="w-4 h-4 animate-spin" /> : <Shield className="w-4 h-4" />}
+              Script Kaspersky
             </button>
           )}
         </div>
