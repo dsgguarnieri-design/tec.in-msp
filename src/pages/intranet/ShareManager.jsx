@@ -132,7 +132,7 @@ export default function ShareManager() {
       <UserPicker users={users} selectedUserId={selectedUserId} onSelect={setSelectedUserId} />
 
       {selectedUser && (
-        <div className="bg-white rounded-xl border border-border p-6">
+        <div className="bg-card rounded-xl border border-border p-6">
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-lg font-heading font-bold text-foreground">

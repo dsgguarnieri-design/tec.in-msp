@@ -257,7 +257,7 @@ export default function Ativos() {
   const selectedClient = filters.client_id ? clientMap[filters.client_id] : null;
 
   const StatCard = ({ icon: Icon, label, value, color }) => (
-    <div className="bg-white rounded-xl border border-border p-4 flex items-center gap-3">
+    <div className="bg-card rounded-xl border border-border p-4 flex items-center gap-3">
       <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${color}`}>
         <Icon className="w-5 h-5" />
       </div>
@@ -341,7 +341,7 @@ export default function Ativos() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-xl border border-border p-4 mb-4">
+      <div className="bg-card rounded-xl border border-border p-4 mb-4">
         <div className="flex items-center gap-2 overflow-x-auto flex-nowrap pb-1">
           <Filter className="w-4 h-4 text-foreground/40 shrink-0" />
           <div className="relative w-[200px] shrink-0">
@@ -415,7 +415,7 @@ export default function Ativos() {
       </div>
 
       {/* Table */}
-      <div className="bg-white rounded-xl border border-border overflow-hidden">
+      <div className="bg-card rounded-xl border border-border overflow-hidden">
         {loading ? (
           <div className="text-center py-12 text-sm text-foreground/50">
             <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-foreground/30" />

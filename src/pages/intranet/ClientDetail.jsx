@@ -161,7 +161,7 @@ export default function ClientDetail() {
       </Link>
 
       {/* Client info */}
-      <div className="bg-white rounded-xl border border-border p-6 mb-6">
+      <div className="bg-card rounded-xl border border-border p-6 mb-6">
         <div className="flex items-start justify-between gap-4 mb-6">
           <div className="flex items-center gap-4">
             {/* Logo display */}
@@ -239,7 +239,7 @@ export default function ClientDetail() {
       />
 
       {/* Documents */}
-      <div className="bg-white rounded-xl border border-border p-6">
+      <div className="bg-card rounded-xl border border-border p-6">
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// DOCUMENTOS</div>
         <h2 className="text-xl font-heading font-bold text-foreground mb-4">Arquivos &amp; Documentos</h2>
 
@@ -325,7 +325,7 @@ export default function ClientDetail() {
       </div>
 
       {/* Notes */}
-      <div className="bg-white rounded-xl border border-border p-6 mt-6">
+      <div className="bg-card rounded-xl border border-border p-6 mt-6">
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// ANOTAÇÕES</div>
         <h2 className="text-xl font-heading font-bold text-foreground mb-4">Anotações da Empresa</h2>
 

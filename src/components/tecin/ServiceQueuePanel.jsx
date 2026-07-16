@@ -168,7 +168,7 @@ export default function ServiceQueuePanel() {
   };
 
   return (
-    <div className="bg-white rounded-xl border border-border p-6">
+    <div className="bg-card rounded-xl border border-border p-6">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <ListOrdered className="w-5 h-5 text-primary" />
@@ -394,7 +394,7 @@ export default function ServiceQueuePanel() {
           onClick={() => !deleting && setDeleteTarget(null)}
         >
           <div
-            className="w-full max-w-md bg-white rounded-2xl border border-border shadow-xl p-6"
+            className="w-full max-w-md bg-card rounded-2xl border border-border shadow-xl p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3 mb-4">

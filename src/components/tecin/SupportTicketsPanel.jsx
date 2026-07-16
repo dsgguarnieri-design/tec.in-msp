@@ -238,7 +238,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
   const clearSelection = () => setSelectedTicketIds([]);
 
   return (
-    <div className="bg-white rounded-xl border border-border p-6">
+    <div className="bg-card rounded-xl border border-border p-6">
       <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// CHAMADOS</div>
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-xl font-heading font-bold text-foreground">Chamados de Suporte</h2>
@@ -325,7 +325,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
           {showExportMenu && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setShowExportMenu(false)} />
-              <div className="absolute right-0 mt-1 z-50 w-56 bg-white rounded-lg border border-border shadow-lg overflow-hidden">
+              <div className="absolute right-0 mt-1 z-50 w-56 bg-popover rounded-lg border border-border shadow-lg overflow-hidden">
                 <div className="px-3 py-2 bg-secondary/50 border-b border-border">
                   <p className="text-xs font-semibold text-foreground/70">
                     {selectedTicketIds.length > 0

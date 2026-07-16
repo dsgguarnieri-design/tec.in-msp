@@ -103,7 +103,7 @@ export default function MobileAgentChat() {
   }
 
   return (
-    <div className="bg-white rounded-xl border border-border overflow-hidden" style={{ height: "calc(100vh - 160px)" }}>
+    <div className="bg-card rounded-xl border border-border overflow-hidden" style={{ height: "calc(100vh - 160px)" }}>
       <div className="flex h-full">
         {/* Conversation list */}
         <div className={`border-r border-border flex flex-col ${selectedId ? "hidden flex-none" : "flex flex-1"}`}>

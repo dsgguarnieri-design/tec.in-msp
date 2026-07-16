@@ -161,7 +161,7 @@ export default function ModulesModal({ asset, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
-      <div className="bg-white rounded-xl border border-border shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
+      <div className="bg-card rounded-xl border border-border shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div className="flex items-center gap-2">
@@ -220,7 +220,7 @@ export default function ModulesModal({ asset, onClose }) {
                     {showPolicyMenu && (
                       <>
                         <div className="fixed inset-0 z-40" onClick={() => setShowPolicyMenu(false)} />
-                        <div className="absolute right-0 top-full mt-1 z-50 w-72 bg-white rounded-lg border border-border shadow-lg overflow-hidden">
+                        <div className="absolute right-0 top-full mt-1 z-50 w-72 bg-popover rounded-lg border border-border shadow-lg overflow-hidden">
                           <div className="px-3 py-2 bg-secondary/50 border-b border-border">
                             <span className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">Políticas Disponíveis</span>
                           </div>

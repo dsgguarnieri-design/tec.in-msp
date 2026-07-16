@@ -49,7 +49,7 @@ export default function ActivityCharts({ activities }) {
   return (
     <div className="space-y-4 mb-6">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="bg-white rounded-xl border border-border p-4 lg:col-span-2">
+        <div className="bg-card rounded-xl border border-border p-4 lg:col-span-2">
           <h3 className="text-sm font-heading font-bold text-foreground/60 uppercase tracking-wider mb-4">Top Aplicativos e Sites</h3>
           {topApps.length === 0 ? (
             <p className="text-sm text-foreground/40 text-center py-12">Sem dados de atividade.</p>
@@ -64,7 +64,7 @@ export default function ActivityCharts({ activities }) {
             </ResponsiveContainer>
           )}
         </div>
-        <div className="bg-white rounded-xl border border-border p-4">
+        <div className="bg-card rounded-xl border border-border p-4">
           <h3 className="text-sm font-heading font-bold text-foreground/60 uppercase tracking-wider mb-4">Distribuição</h3>
           {categoryData.length === 0 ? (
             <p className="text-sm text-foreground/40 text-center py-12">Sem dados.</p>
@@ -81,7 +81,7 @@ export default function ActivityCharts({ activities }) {
         </div>
       </div>
       {hasHourlyData && (
-        <div className="bg-white rounded-xl border border-border p-4">
+        <div className="bg-card rounded-xl border border-border p-4">
           <h3 className="text-sm font-heading font-bold text-foreground/60 uppercase tracking-wider mb-4">Atividade por Hora do Dia</h3>
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={hourlyData} margin={{ left: 0, right: 10 }}>

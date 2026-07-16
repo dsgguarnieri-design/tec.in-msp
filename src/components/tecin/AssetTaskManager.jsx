@@ -180,7 +180,7 @@ export default function AssetTaskManager({ asset, isAdmin }) {
                   value={searchProc}
                   onChange={e => setSearchProc(e.target.value)}
                   placeholder="Filtrar..."
-                  className="w-full pl-7 pr-3 py-1.5 text-xs rounded-md border border-border bg-white"
+                  className="w-full pl-7 pr-3 py-1.5 text-xs rounded-md border border-border bg-input"
                 />
                 {searchProc && (
                   <button onClick={() => setSearchProc("")} className="absolute right-2 top-1/2 -translate-y-1/2">
@@ -253,7 +253,7 @@ export default function AssetTaskManager({ asset, isAdmin }) {
                   value={searchSvc}
                   onChange={e => setSearchSvc(e.target.value)}
                   placeholder="Filtrar..."
-                  className="w-full pl-7 pr-3 py-1.5 text-xs rounded-md border border-border bg-white"
+                  className="w-full pl-7 pr-3 py-1.5 text-xs rounded-md border border-border bg-input"
                 />
                 {searchSvc && (
                   <button onClick={() => setSearchSvc("")} className="absolute right-2 top-1/2 -translate-y-1/2">

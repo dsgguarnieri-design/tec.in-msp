@@ -73,7 +73,7 @@ export default function UserManagement() {
       </div>
 
       {/* Invite form */}
-      <div className="bg-white rounded-xl border border-border p-6 mb-6">
+      <div className="bg-card rounded-xl border border-border p-6 mb-6">
         <div className="flex items-center gap-2 mb-4">
           <UserPlus className="w-5 h-5 text-primary" />
           <h2 className="text-lg font-heading font-bold text-foreground">Convidar Usuário</h2>
@@ -119,7 +119,7 @@ export default function UserManagement() {
       <BulkInvite onDone={loadUsers} />
 
       {/* User list */}
-      <div className="bg-white rounded-xl border border-border p-6">
+      <div className="bg-card rounded-xl border border-border p-6">
         <div className="flex items-center gap-2 mb-4">
           <Users className="w-5 h-5 text-primary" />
           <h2 className="text-lg font-heading font-bold text-foreground">Usuários Cadastrados</h2>

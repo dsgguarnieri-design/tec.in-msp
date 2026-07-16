@@ -24,7 +24,7 @@ export default function WebsiteUsagePanel({ activities }) {
   const maxDuration = topSites[0]?.duration || 1;
 
   return (
-    <div className="bg-white rounded-xl border border-border p-4 flex flex-col">
+    <div className="bg-card rounded-xl border border-border p-4 flex flex-col">
       <div className="flex items-center gap-2 mb-4 shrink-0">
         <Globe className="w-4 h-4 text-primary" />
         <h3 className="text-sm font-heading font-bold text-foreground/60 uppercase tracking-wider">Sites Mais Acessados</h3>

@@ -93,7 +93,7 @@ export default function AssetForm({ asset, clients, onSave, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4" onClick={() => !saving && onClose()}>
-      <div className="w-full max-w-2xl bg-white rounded-2xl border border-border shadow-xl flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
+      <div className="w-full max-w-2xl bg-card rounded-2xl border border-border shadow-xl flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between p-5 border-b border-border shrink-0">
           <h3 className="text-lg font-heading font-bold text-foreground">{asset ? "Editar Ativo" : "Novo Ativo"}</h3>
           <button onClick={() => !saving && onClose()} className="p-2 rounded-md hover:bg-secondary transition-colors shrink-0">

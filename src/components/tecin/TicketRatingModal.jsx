@@ -26,7 +26,7 @@ export default function TicketRatingModal({ ticket, onConfirm, onCancel, loading
       onClick={() => !loading && onCancel()}
     >
       <div
-        className="w-full max-w-md bg-white rounded-2xl border border-border shadow-xl p-6"
+        className="w-full max-w-md bg-card rounded-2xl border border-border shadow-xl p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="text-center mb-5">

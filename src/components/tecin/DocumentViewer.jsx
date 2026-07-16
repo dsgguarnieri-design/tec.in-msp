@@ -35,7 +35,7 @@ export default function DocumentViewer({ doc, onClose }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
       <div
-        className="bg-white rounded-xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col"
+        className="bg-card rounded-xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3 p-4 border-b border-border">
@@ -71,7 +71,7 @@ export default function DocumentViewer({ doc, onClose }) {
             <iframe
               src={url}
               title={doc.file_name}
-              className="w-full h-[75vh] rounded-lg border border-border bg-white"
+              className="w-full h-[75vh] rounded-lg border border-border bg-card"
             />
           ) : (
             <div className="flex flex-col items-center justify-center py-20 text-center">

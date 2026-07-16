@@ -87,7 +87,7 @@ export default function DashboardClientsManager() {
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder="Buscar por nome, empresa ou e-mail..."
-          className="w-full rounded-md border border-input bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+          className="w-full rounded-md border border-input bg-input pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
         />
       </div>
 

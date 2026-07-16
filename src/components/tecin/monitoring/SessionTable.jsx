@@ -12,7 +12,7 @@ function formatDuration(ms) {
 
 export default function SessionTable({ sessions }) {
   return (
-    <div className="bg-white rounded-xl border border-border overflow-hidden flex flex-col">
+    <div className="bg-card rounded-xl border border-border overflow-hidden flex flex-col">
       <div className="px-4 py-3 border-b border-border shrink-0">
         <h3 className="text-sm font-heading font-bold text-foreground/60 uppercase tracking-wider">Sessões Recentes</h3>
       </div>

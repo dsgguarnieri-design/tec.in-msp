@@ -152,7 +152,7 @@ export default function MonitoringDashboard() {
       </div>
 
       {/* Asset filter */}
-      <div className="bg-white rounded-xl border border-border p-3 mb-4 flex items-center gap-2 flex-wrap">
+      <div className="bg-card rounded-xl border border-border p-3 mb-4 flex items-center gap-2 flex-wrap">
         <Filter className="w-4 h-4 text-foreground/40 shrink-0" />
         <div className="relative flex-1 min-w-[180px]">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/30" />

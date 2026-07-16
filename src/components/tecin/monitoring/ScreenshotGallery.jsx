@@ -12,7 +12,7 @@ export default function ScreenshotGallery({ screenshots }) {
   const visible = sorted.slice(0, visibleCount);
 
   return (
-    <div className="bg-white rounded-xl border border-border p-4 flex flex-col">
+    <div className="bg-card rounded-xl border border-border p-4 flex flex-col">
       <div className="flex items-center justify-between mb-4 shrink-0">
         <h3 className="text-sm font-heading font-bold text-foreground/60 uppercase tracking-wider">Capturas de Tela</h3>
         {screenshots.length > 0 && (

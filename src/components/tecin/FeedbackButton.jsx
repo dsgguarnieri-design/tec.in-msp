@@ -42,7 +42,7 @@ export default function FeedbackButton({ variant = "menu" }) {
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4" onClick={() => !sending && setOpen(false)}>
-          <div className="w-full max-w-md bg-white rounded-2xl border border-border shadow-xl flex flex-col" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-md bg-card rounded-2xl border border-border shadow-xl flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 border-b border-border shrink-0">
               <div className="flex items-center gap-2">
                 <MessageSquare className="w-5 h-5 text-primary" />

@@ -49,7 +49,7 @@ export default function BackupSlaPanel() {
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white rounded-lg border border-border p-4">
+        <div className="bg-card rounded-lg border border-border p-4">
           <div className="flex items-center justify-between mb-1">
             <span className="text-xs text-foreground/50 uppercase">Taxa de Sucesso</span>
             <TrendingUp className="w-4 h-4 text-foreground/30" />
@@ -57,7 +57,7 @@ export default function BackupSlaPanel() {
           <p className={`text-2xl font-bold ${successColor}`}>{summary.success_rate}%</p>
           <p className="text-xs text-foreground/40">{summary.total_backups_run} execuções</p>
         </div>
-        <div className="bg-white rounded-lg border border-border p-4">
+        <div className="bg-card rounded-lg border border-border p-4">
           <div className="flex items-center justify-between mb-1">
             <span className="text-xs text-foreground/50 uppercase">Duração Média</span>
             <Clock className="w-4 h-4 text-foreground/30" />
@@ -65,7 +65,7 @@ export default function BackupSlaPanel() {
           <p className="text-2xl font-bold text-foreground">{formatDuration(summary.avg_duration_ms)}</p>
           <p className="text-xs text-foreground/40">por backup</p>
         </div>
-        <div className="bg-white rounded-lg border border-border p-4">
+        <div className="bg-card rounded-lg border border-border p-4">
           <div className="flex items-center justify-between mb-1">
             <span className="text-xs text-foreground/50 uppercase">Nunca Executaram</span>
             <AlertTriangle className="w-4 h-4 text-yellow-500" />
@@ -73,7 +73,7 @@ export default function BackupSlaPanel() {
           <p className="text-2xl font-bold text-yellow-500">{summary.never_ran_jobs}</p>
           <p className="text-xs text-foreground/40">de {summary.total_jobs} jobs</p>
         </div>
-        <div className="bg-white rounded-lg border border-border p-4">
+        <div className="bg-card rounded-lg border border-border p-4">
           <div className="flex items-center justify-between mb-1">
             <span className="text-xs text-foreground/50 uppercase">Falhas (24h)</span>
             <XCircle className="w-4 h-4 text-red-500" />
@@ -85,7 +85,7 @@ export default function BackupSlaPanel() {
 
       {/* Overdue jobs */}
       {overdue_jobs.length > 0 && (
-        <div className="bg-white rounded-lg border border-border p-4">
+        <div className="bg-card rounded-lg border border-border p-4">
           <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-1.5">
             <AlertTriangle className="w-4 h-4 text-yellow-500" /> Jobs Atrasados ({overdue_jobs.length})
           </h3>
@@ -107,7 +107,7 @@ export default function BackupSlaPanel() {
       )}
 
       {/* Per-client table */}
-      <div className="bg-white rounded-lg border border-border overflow-hidden">
+      <div className="bg-card rounded-lg border border-border overflow-hidden">
         <div className="p-4 border-b border-border">
           <h3 className="text-sm font-semibold text-foreground">Métricas por Cliente</h3>
         </div>
@@ -147,7 +147,7 @@ export default function BackupSlaPanel() {
 
       {/* Recent failures */}
       {failed_recent.length > 0 && (
-        <div className="bg-white rounded-lg border border-border p-4">
+        <div className="bg-card rounded-lg border border-border p-4">
           <h3 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-1.5">
             <XCircle className="w-4 h-4 text-red-500" /> Falhas Recentes (24h)
           </h3>

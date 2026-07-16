@@ -51,7 +51,7 @@ export default function BulkInvite({ onDone }) {
   const validCount = parseEmails(emails).length;
 
   return (
-    <div className="bg-white rounded-xl border border-border p-6 mb-6">
+    <div className="bg-card rounded-xl border border-border p-6 mb-6">
       <div className="flex items-center gap-2 mb-4">
         <Mail className="w-5 h-5 text-primary" />
         <h2 className="text-lg font-heading font-bold text-foreground">Convite em Lote</h2>

@@ -26,7 +26,7 @@ export default function BackupSummaryCards({ connections, jobs, history }) {
       {cards.map((card, i) => {
         const Icon = card.icon;
         return (
-          <div key={i} className="bg-white rounded-lg border border-border p-4">
+          <div key={i} className="bg-card rounded-lg border border-border p-4">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs text-foreground/60 font-medium">{card.label}</span>
               <div className={`w-8 h-8 rounded-lg ${card.bg} flex items-center justify-center`}>

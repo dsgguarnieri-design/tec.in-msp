@@ -60,7 +60,7 @@ export default function StorageConnectionPanel({ connections, clients, assets, o
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {connections.map(conn => (
-            <div key={conn.id} className="bg-white rounded-lg border border-border p-4">
+            <div key={conn.id} className="bg-card rounded-lg border border-border p-4">
               <div className="flex items-start justify-between mb-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">

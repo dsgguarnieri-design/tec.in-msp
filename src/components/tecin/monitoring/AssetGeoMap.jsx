@@ -15,7 +15,7 @@ export default function AssetGeoMap({ assets }) {
 
   if (geoAssets.length === 0) {
     return (
-      <div className="bg-white rounded-xl border border-border p-4">
+      <div className="bg-card rounded-xl border border-border p-4">
         <h3 className="text-sm font-heading font-bold text-foreground/60 uppercase tracking-wider mb-4">Geo-localização de Ativos</h3>
         <p className="text-sm text-foreground/40 text-center py-12">Nenhum ativo com localização disponível.</p>
       </div>
@@ -26,7 +26,7 @@ export default function AssetGeoMap({ assets }) {
   const avgLng = geoAssets.reduce((s, a) => s + a.geo_lng, 0) / geoAssets.length;
 
   return (
-    <div className="bg-white rounded-xl border border-border p-4">
+    <div className="bg-card rounded-xl border border-border p-4">
       <h3 className="text-sm font-heading font-bold text-foreground/60 uppercase tracking-wider mb-4">Geo-localização de Ativos ({geoAssets.length})</h3>
       <div className="rounded-lg overflow-hidden border border-border">
         <MapContainer center={[avgLat, avgLng]} zoom={5} style={{ height: "400px", width: "100%" }}>

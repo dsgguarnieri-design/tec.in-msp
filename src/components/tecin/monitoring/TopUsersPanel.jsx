@@ -34,7 +34,7 @@ export default function TopUsersPanel({ activities }) {
   const maxSeconds = topUsers[0]?.totalSeconds || 1;
 
   return (
-    <div className="bg-white rounded-xl border border-border p-4 flex flex-col">
+    <div className="bg-card rounded-xl border border-border p-4 flex flex-col">
       <div className="flex items-center gap-2 mb-4 shrink-0">
         <Users className="w-4 h-4 text-primary" />
         <h3 className="text-sm font-heading font-bold text-foreground/60 uppercase tracking-wider">Usuários Mais Ativos</h3>

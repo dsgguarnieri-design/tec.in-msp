@@ -170,7 +170,7 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
   };
 
   return (
-    <div className="bg-white rounded-xl border border-border p-4">
+    <div className="bg-card rounded-xl border border-border p-4">
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-base font-heading font-bold text-foreground">Chamados</h2>
         <div className="flex items-center gap-2">
@@ -254,7 +254,7 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
           {showExportMenu && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setShowExportMenu(false)} />
-              <div className="absolute right-0 mt-1 z-50 w-52 bg-white rounded-lg border border-border shadow-lg overflow-hidden">
+              <div className="absolute right-0 mt-1 z-50 w-52 bg-popover rounded-lg border border-border shadow-lg overflow-hidden">
                 <div className="px-3 py-2 bg-secondary/50 border-b border-border">
                   <p className="text-xs font-semibold text-foreground/70">
                     {selectedTicketIds.length > 0 ? `${selectedTicketIds.length} selecionado(s)` : "Todos os chamados"}

@@ -29,7 +29,7 @@ export default function UserPicker({ users, selectedUserId, onSelect }) {
   }, [users, search]);
 
   return (
-    <div className="bg-white rounded-xl border border-border p-6 mb-6">
+    <div className="bg-card rounded-xl border border-border p-6 mb-6">
       <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Usuário</label>
       <div className="relative mb-3">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/40" />

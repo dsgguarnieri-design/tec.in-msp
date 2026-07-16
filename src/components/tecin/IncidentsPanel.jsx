@@ -95,7 +95,7 @@ export default function IncidentsPanel() {
   };
 
   return (
-    <div className="bg-white rounded-xl border border-border p-6">
+    <div className="bg-card rounded-xl border border-border p-6">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div>
@@ -251,7 +251,7 @@ export default function IncidentsPanel() {
                     ? <ChevronDown className="w-4 h-4 shrink-0" />
                     : <ChevronRight className="w-4 h-4 shrink-0" />
                   }
-                  <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-white/50">
+                  <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-card/50">
                     <SevIcon className="w-4 h-4" />
                   </div>
                   <div className="min-w-0 flex-1">
@@ -278,7 +278,7 @@ export default function IncidentsPanel() {
                 </button>
 
                 {isExpanded && (
-                  <div className="px-4 pb-3 pt-1 border-t border-black/10 bg-white/30">
+                  <div className="px-4 pb-3 pt-1 border-t border-black/10 bg-card/30">
                     {/* Attack info */}
                     {inc.attackTypes && inc.attackTypes.length > 0 && (
                       <div className="text-xs text-foreground/60 mb-1 mt-2">

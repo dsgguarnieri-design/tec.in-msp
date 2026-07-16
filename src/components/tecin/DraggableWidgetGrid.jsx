@@ -55,7 +55,7 @@ export default function DraggableWidgetGrid({ id, widgets, direction = "horizont
                     <div className="group relative h-full">
                       <div
                         {...provided.dragHandleProps}
-                        className="absolute top-2 right-2 z-20 p-1 rounded-md bg-white border border-border shadow-sm cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="absolute top-2 right-2 z-20 p-1 rounded-md bg-card border border-border shadow-sm cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity"
                         title="Arraste para reordenar"
                       >
                         <GripVertical className="w-3.5 h-3.5 text-foreground/40" />

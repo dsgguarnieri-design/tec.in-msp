@@ -49,7 +49,7 @@ export default function MobileDashboard() {
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder="Buscar empresa..."
-          className="w-full rounded-lg border border-input bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+          className="w-full rounded-lg border border-input bg-input pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
         />
       </div>
 
@@ -67,7 +67,7 @@ export default function MobileDashboard() {
             <Link
               key={client.id}
               to={`/m/clientes/${client.id}`}
-              className="block bg-white rounded-lg border border-border p-3 active:border-primary/40 transition-colors"
+              className="block bg-card rounded-lg border border-border p-3 active:border-primary/40 transition-colors"
             >
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center overflow-hidden shrink-0">

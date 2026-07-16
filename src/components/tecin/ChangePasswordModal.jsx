@@ -64,7 +64,7 @@ export default function ChangePasswordModal({ open, onOpenChange }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4" onClick={handleClose}>
       <div
-        className="w-full max-w-md bg-white rounded-2xl border border-border shadow-xl"
+        className="w-full max-w-md bg-card rounded-2xl border border-border shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         {success ? (

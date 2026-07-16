@@ -150,7 +150,7 @@ export default function MobileClientDetail() {
       </Link>
 
       {/* Client header */}
-      <div className="bg-white rounded-xl border border-border p-4 mb-4">
+      <div className="bg-card rounded-xl border border-border p-4 mb-4">
         <div className="flex items-start gap-3">
           {client.logo_url ? (
             <div className="w-16 h-16 rounded-lg border border-border bg-secondary/30 flex items-center justify-center overflow-hidden shrink-0">
@@ -184,7 +184,7 @@ export default function MobileClientDetail() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 mb-4 bg-white rounded-lg border border-border p-1">
+      <div className="flex gap-1 mb-4 bg-card rounded-lg border border-border p-1">
         {tabs.map(tab => (
           <button
             key={tab.key}
@@ -202,7 +202,7 @@ export default function MobileClientDetail() {
       )}
 
       {activeTab === "info" && (
-        <div className="bg-white rounded-xl border border-border p-4 space-y-3">
+        <div className="bg-card rounded-xl border border-border p-4 space-y-3">
           <div className="flex items-center gap-2 text-sm">
             <Building2 className="w-4 h-4 text-primary shrink-0" />
             <span className="text-foreground/60">Empresa:</span>
@@ -234,7 +234,7 @@ export default function MobileClientDetail() {
       )}
 
       {activeTab === "docs" && (
-        <div className="bg-white rounded-xl border border-border p-4">
+        <div className="bg-card rounded-xl border border-border p-4">
           <form onSubmit={handleUpload} className="border border-dashed border-border rounded-lg p-3 mb-4">
             <div className="space-y-2 mb-3">
               <input type="file" onChange={e => setFile(e.target.files[0])} className="text-sm w-full" />
@@ -276,7 +276,7 @@ export default function MobileClientDetail() {
       )}
 
       {activeTab === "notes" && (
-        <div className="bg-white rounded-xl border border-border p-4">
+        <div className="bg-card rounded-xl border border-border p-4">
           <form onSubmit={handleAddNote} className="mb-4">
             <textarea value={noteContent} onChange={e => setNoteContent(e.target.value)} rows={3} placeholder="Escreva uma anotação..." className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm mb-2 resize-none" />
             <button type="submit" disabled={!noteContent.trim() || savingNote} className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-md bg-primary text-white font-semibold text-sm disabled:opacity-50">

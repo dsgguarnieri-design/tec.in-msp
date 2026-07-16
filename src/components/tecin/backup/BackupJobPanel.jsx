@@ -104,7 +104,7 @@ export default function BackupJobPanel({ jobs, clients, connections, assets, onD
       ) : (
         <div className="space-y-2">
           {jobs.map(job => (
-            <div key={job.id} className="bg-white rounded-lg border border-border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div key={job.id} className="bg-card rounded-lg border border-border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
                   <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full uppercase ${STATUS_STYLES[job.status] || ""}`}>

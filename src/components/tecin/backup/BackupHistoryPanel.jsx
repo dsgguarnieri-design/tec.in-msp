@@ -43,7 +43,7 @@ export default function BackupHistoryPanel({ history, jobs, clients, onDataChang
           <p>Nenhum backup executado ainda.</p>
         </div>
       ) : (
-        <div className="bg-white rounded-lg border border-border overflow-hidden">
+        <div className="bg-card rounded-lg border border-border overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-secondary/50 text-foreground/60 text-xs">

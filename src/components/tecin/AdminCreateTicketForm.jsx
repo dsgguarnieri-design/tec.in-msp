@@ -124,7 +124,7 @@ export default function AdminCreateTicketForm({ clients, onClose, onTicketCreate
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4" onClick={handleClose}>
       <div
-        className="w-full max-w-lg bg-white rounded-2xl border border-border shadow-xl max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-lg bg-card rounded-2xl border border-border shadow-xl max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {success ? (

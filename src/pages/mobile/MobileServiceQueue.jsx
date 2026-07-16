@@ -259,7 +259,7 @@ export default function MobileServiceQueue() {
 
       {deleteTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4" onClick={() => !deleting && setDeleteTarget(null)}>
-          <div className="w-full max-w-sm bg-white rounded-2xl border border-border shadow-xl p-6" onClick={e => e.stopPropagation()}>
+          <div className="w-full max-w-sm bg-card rounded-2xl border border-border shadow-xl p-6" onClick={e => e.stopPropagation()}>
             <div className="flex items-start gap-3 mb-4">
               <div className="p-2 rounded-full bg-destructive/10 shrink-0"><AlertCircle className="w-5 h-5 text-destructive" /></div>
               <div>

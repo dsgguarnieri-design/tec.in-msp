@@ -141,9 +141,9 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-foreground/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="w-full max-w-lg bg-white h-full overflow-y-auto shadow-2xl flex flex-col" onClick={e => e.stopPropagation()}>
+      <div className="w-full max-w-lg bg-card h-full overflow-y-auto shadow-2xl flex flex-col" onClick={e => e.stopPropagation()}>
         {/* Header */}
-        <div className="sticky top-0 z-10 bg-white border-b border-border p-5 shrink-0">
+        <div className="sticky top-0 z-10 bg-card border-b border-border p-5 shrink-0">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
@@ -437,7 +437,7 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
 
         {/* Footer actions (admin) */}
         {isAdmin && (
-          <div className="sticky bottom-0 bg-white border-t border-border p-4 flex gap-2 shrink-0">
+          <div className="sticky bottom-0 bg-card border-t border-border p-4 flex gap-2 shrink-0">
             <button
               onClick={onEdit}
               className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm text-foreground/70 hover:border-primary hover:text-primary font-medium transition-colors"

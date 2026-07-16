@@ -43,7 +43,7 @@ export default function PartnerPanel({ partners, onDataChange }) {
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {partners.map(p => (
-            <div key={p.id} className="bg-white rounded-lg border border-border p-4">
+            <div key={p.id} className="bg-card rounded-lg border border-border p-4">
               <div className="flex items-start justify-between mb-2">
                 <div className="flex items-center gap-2">
                   {p.logo_url ? (

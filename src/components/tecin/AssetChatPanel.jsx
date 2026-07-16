@@ -116,7 +116,7 @@ export default function AssetChatPanel({ asset, isAdmin }) {
                   const fromAdmin = msg.sender_role === "admin";
                   return (
                     <div key={msg.id} className={`flex flex-col ${fromAdmin ? "items-end" : "items-start"}`}>
-                      <div className={`max-w-[80%] rounded-lg px-3 py-2 ${fromAdmin ? "bg-primary text-white" : "bg-white border border-border text-foreground"}`}>
+                      <div className={`max-w-[80%] rounded-lg px-3 py-2 ${fromAdmin ? "bg-primary text-white" : "bg-card border border-border text-foreground"}`}>
                         {!fromAdmin && msg.author_name && (
                           <span className="text-[10px] font-semibold text-foreground/50 block mb-0.5">{msg.author_name}</span>
                         )}
@@ -147,7 +147,7 @@ export default function AssetChatPanel({ asset, isAdmin }) {
 
             {/* Input area */}
             {isAdmin && (
-              <form onSubmit={handleSend} className="border-t border-border p-2 bg-white flex items-end gap-2">
+              <form onSubmit={handleSend} className="border-t border-border p-2 bg-card flex items-end gap-2">
                 <textarea
                   value={input}
                   onChange={(e) => setInput(e.target.value)}

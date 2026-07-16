@@ -254,7 +254,7 @@ export default function BitdefenderPanel({ compact = false }) {
   ];
 
   return (
-    <div className="bg-white rounded-xl border border-border p-6">
+    <div className="bg-card rounded-xl border border-border p-6">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div>
@@ -278,7 +278,7 @@ export default function BitdefenderPanel({ compact = false }) {
             {showDownloadMenu && installLinks && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setShowDownloadMenu(false)} />
-                <div className="absolute right-0 top-full mt-1 z-50 w-72 bg-white rounded-lg border border-border shadow-lg overflow-hidden">
+                <div className="absolute right-0 top-full mt-1 z-50 w-72 bg-popover rounded-lg border border-border shadow-lg overflow-hidden">
                   <div className="px-3 py-2 bg-secondary/50 border-b border-border">
                     <span className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">Instalador Bitdefender</span>
                   </div>
@@ -453,7 +453,7 @@ export default function BitdefenderPanel({ compact = false }) {
                                   {companyMenuAsset === asset.id && (
                                     <>
                                       <div className="fixed inset-0 z-40" onClick={() => setCompanyMenuAsset(null)} />
-                                      <div className="absolute right-0 top-full mt-1 z-50 w-64 bg-white rounded-lg border border-border shadow-lg overflow-hidden max-h-72 flex flex-col">
+                                      <div className="absolute right-0 top-full mt-1 z-50 w-64 bg-popover rounded-lg border border-border shadow-lg overflow-hidden max-h-72 flex flex-col">
                                         <div className="px-3 py-2 bg-secondary/50 border-b border-border shrink-0">
                                           <span className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">Mover para Empresa</span>
                                         </div>
@@ -531,7 +531,7 @@ export default function BitdefenderPanel({ compact = false }) {
                                   {scanMenuAsset === asset.id && (
                                     <>
                                       <div className="fixed inset-0 z-40" onClick={() => setScanMenuAsset(null)} />
-                                      <div className="absolute right-0 top-full mt-1 z-50 w-48 bg-white rounded-lg border border-border shadow-lg overflow-hidden">
+                                      <div className="absolute right-0 top-full mt-1 z-50 w-48 bg-popover rounded-lg border border-border shadow-lg overflow-hidden">
                                         <button
                                           onClick={() => handleScan(asset, 1)}
                                           className="w-full flex items-center gap-2 px-3 py-2 hover:bg-secondary/50 transition-colors text-left"

@@ -128,7 +128,7 @@ export default function AgentChat() {
         </a>
       </div>
 
-      <div className="bg-white rounded-xl border border-border overflow-hidden" style={{ height: "70vh" }}>
+      <div className="bg-card rounded-xl border border-border overflow-hidden" style={{ height: "70vh" }}>
         <div className="flex h-full">
           {/* Conversation list */}
           <div className={`border-r border-border flex flex-col ${selectedId ? "hidden md:flex w-72" : "flex flex-1"}`}>

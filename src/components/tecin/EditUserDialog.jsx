@@ -42,7 +42,7 @@ export default function EditUserDialog({ user, open, onOpenChange, onUserUpdated
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4" onClick={() => onOpenChange(false)}>
-      <div className="w-full max-w-md bg-white rounded-2xl border border-border shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div className="w-full max-w-md bg-card rounded-2xl border border-border shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between p-5 border-b border-border">
           <div>
             <h3 className="text-lg font-heading font-bold text-foreground">Editar Usuário</h3>

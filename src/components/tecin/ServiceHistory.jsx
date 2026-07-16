@@ -78,7 +78,7 @@ export default function ServiceHistory({ clients, onClose }) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl bg-white rounded-2xl border border-border shadow-xl flex flex-col max-h-[90vh]"
+        className="w-full max-w-3xl bg-card rounded-2xl border border-border shadow-xl flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

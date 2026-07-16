@@ -159,7 +159,7 @@ export default function MobileMonitoring() {
         {cards.map((card, i) => {
           const Icon = card.icon;
           return (
-            <div key={i} className="bg-white rounded-xl border border-border p-3 flex items-center gap-3">
+            <div key={i} className="bg-card rounded-xl border border-border p-3 flex items-center gap-3">
               <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${card.color}`}>
                 <Icon className="w-4 h-4" />
               </div>
@@ -173,7 +173,7 @@ export default function MobileMonitoring() {
       </div>
 
       {/* Collapsible: Sessions */}
-      <div className="bg-white rounded-xl border border-border overflow-hidden">
+      <div className="bg-card rounded-xl border border-border overflow-hidden">
         <button
           onClick={() => toggleSection("sessions")}
           className="w-full flex items-center justify-between p-3"
@@ -197,7 +197,7 @@ export default function MobileMonitoring() {
       </div>
 
       {/* Collapsible: Top Users */}
-      <div className="bg-white rounded-xl border border-border overflow-hidden">
+      <div className="bg-card rounded-xl border border-border overflow-hidden">
         <button
           onClick={() => toggleSection("users")}
           className="w-full flex items-center justify-between p-3"
@@ -216,7 +216,7 @@ export default function MobileMonitoring() {
       </div>
 
       {/* Collapsible: Websites */}
-      <div className="bg-white rounded-xl border border-border overflow-hidden">
+      <div className="bg-card rounded-xl border border-border overflow-hidden">
         <button
           onClick={() => toggleSection("websites")}
           className="w-full flex items-center justify-between p-3"
@@ -235,7 +235,7 @@ export default function MobileMonitoring() {
       </div>
 
       {/* Collapsible: Screenshots */}
-      <div className="bg-white rounded-xl border border-border overflow-hidden">
+      <div className="bg-card rounded-xl border border-border overflow-hidden">
         <button
           onClick={() => toggleSection("screenshots")}
           className="w-full flex items-center justify-between p-3"
@@ -259,7 +259,7 @@ export default function MobileMonitoring() {
                   <select
                     value={selectedAssetId}
                     onChange={(e) => setSelectedAssetId(e.target.value)}
-                    className="flex-1 min-w-0 text-sm rounded-lg border border-border bg-white px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    className="flex-1 min-w-0 text-sm rounded-lg border border-border bg-input px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-primary/30"
                   >
                     <option value="">Selecionar ativo...</option>
                     {assets.map(a => (

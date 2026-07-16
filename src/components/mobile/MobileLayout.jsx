@@ -3,9 +3,10 @@ import { Outlet, Link, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
-import { LogOut, ExternalLink, Home, ListOrdered, Bot, Menu, X, Share2, Users, Clock, User, Bell, Cpu, Activity, ShieldCheck } from "lucide-react";
+import { LogOut, ExternalLink, Home, ListOrdered, Bot, Menu, X, Share2, Users, Clock, User, Bell, Cpu, Activity, ShieldCheck, Moon, Sun } from "lucide-react";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
+import { useTheme } from "@/hooks/useTheme";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
@@ -18,6 +19,7 @@ export default function MobileLayout() {
   const [showMenu, setShowMenu] = useState(false);
   const [showWarning, setShowWarning] = useState(false);
   const location = useLocation();
+  const { theme, toggleTheme } = useTheme();
 
   const handleLogout = async () => {
     await base44.auth.logout("/login");
@@ -48,7 +50,7 @@ export default function MobileLayout() {
   return (
     <div className="min-h-screen bg-secondary/20 flex flex-col">
       {/* Top bar */}
-      <header className="sticky top-0 z-30 bg-white border-b border-border shadow-sm">
+      <header className="sticky top-0 z-30 bg-background border-b border-border shadow-sm">
         <div className="px-4 py-2 flex items-center justify-between">
           <Link to="/m" className="flex items-center">
             <img src={LOGO_URL} alt="TEC.IN MSP" className="h-10 w-auto" />
@@ -68,7 +70,7 @@ export default function MobileLayout() {
       </main>
 
       {/* Bottom navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-border shadow-lg">
+      <nav className="fixed bottom-0 left-0 right-0 z-30 bg-background border-t border-border shadow-lg">
         <div className="flex items-center justify-around max-w-md mx-auto">
           {bottomTabs.map(tab => {
             const Icon = tab.icon;
@@ -98,7 +100,7 @@ export default function MobileLayout() {
       {showMenu && (
         <div className="fixed inset-0 z-50">
           <div className="absolute inset-0 bg-foreground/40 backdrop-blur-sm" onClick={() => !showWarning && setShowMenu(false)} />
-          <div className="absolute right-0 top-0 bottom-0 w-72 max-w-[85vw] bg-white shadow-xl flex flex-col">
+          <div className="absolute right-0 top-0 bottom-0 w-72 max-w-[85vw] bg-background shadow-xl flex flex-col">
             <div className="flex items-center justify-between p-4 border-b border-border">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -160,6 +162,14 @@ export default function MobileLayout() {
                   <span className="text-sm text-foreground">Usuários</span>
                 </Link>
               )}
+              <button
+                onClick={toggleTheme}
+                className="w-full flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors text-left"
+              >
+                {theme === "dark" ? <Sun className="w-4 h-4 text-foreground/60" /> : <Moon className="w-4 h-4 text-foreground/60" />}
+                <span className="text-sm text-foreground">{theme === "dark" ? "Modo Claro" : "Modo Escuro"}</span>
+              </button>
+
               <div className="border-t border-border my-2" />
               {isAdmin && (
                 <button
@@ -193,7 +203,7 @@ export default function MobileLayout() {
       )}
 
       {showWarning && (
-        <div className="fixed bottom-24 left-4 right-4 z-[60] max-w-sm bg-white rounded-lg border border-primary/30 shadow-lg p-4 flex items-start gap-3 mx-auto">
+        <div className="fixed bottom-24 left-4 right-4 z-[60] max-w-sm bg-background rounded-lg border border-primary/30 shadow-lg p-4 flex items-start gap-3 mx-auto">
           <Clock className="w-5 h-5 text-primary shrink-0 mt-0.5" />
           <div className="flex-1">
             <p className="text-sm font-semibold text-foreground">Sessão expirando</p>

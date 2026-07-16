@@ -355,7 +355,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl bg-white rounded-2xl border border-border shadow-xl flex flex-col max-h-[90vh]"
+        className="w-full max-w-2xl bg-card rounded-2xl border border-border shadow-xl flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -734,7 +734,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
                   {showTemplates && (
                     <>
                       <div className="fixed inset-0 z-40" onClick={() => setShowTemplates(false)} />
-                      <div className="absolute bottom-12 left-0 z-50 w-64 max-h-64 overflow-y-auto bg-white rounded-lg border border-border shadow-lg">
+                      <div className="absolute bottom-12 left-0 z-50 w-64 max-h-64 overflow-y-auto bg-card rounded-lg border border-border shadow-lg">
                         <div className="px-3 py-2 bg-secondary/50 border-b border-border">
                           <span className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">Modelos de Resposta</span>
                         </div>
