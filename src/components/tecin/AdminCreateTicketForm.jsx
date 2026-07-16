@@ -6,9 +6,11 @@ const CATEGORIES = [
   "Acesso & Permissões",
   "Backup & Restauração",
   "Conectividade & Rede",
+  "Hardware",
   "Infraestrutura & Servidores",
   "Microsoft 365 / Google Workspace",
   "Segurança & Ransomware",
+  "Softwares",
   "Suporte em Geral",
   "Outro",
 ];
