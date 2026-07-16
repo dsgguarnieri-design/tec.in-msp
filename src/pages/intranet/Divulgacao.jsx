@@ -121,6 +121,13 @@ export default function Divulgacao() {
                 Olá, <strong className="text-foreground">{recipientName || "[Nome do destinatário]"}</strong>!
               </p>
               <p className="text-foreground/70 leading-relaxed">
+                Você está recebendo este e-mail como <strong className="text-primary">{isGestor ? 'Gestor' : 'Colaborador'}</strong>
+                {companyName ? ` da empresa ${companyName}` : ''}.
+                {isGestor
+                  ? ' Como gestor, você terá acesso administrativo para visualizar e gerenciar todos os chamados da empresa.'
+                  : ' Como colaborador, você poderá abrir chamados de suporte e acompanhar o atendimento da sua empresa.'}
+              </p>
+              <p className="text-foreground/70 leading-relaxed">
                 Estamos felizes em anunciar o lançamento da nossa nova plataforma de chamados, a
                 <strong className="text-foreground"> Sentix IA</strong>{companyName ? ` para a empresa ${companyName}` : ''}.
                 A partir de agora, todo o suporte técnico da TEC.IN será centralizado nesta plataforma.

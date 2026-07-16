@@ -74,6 +74,14 @@ Deno.serve(async (req) => {
             <p style="margin:0 0 16px 0;color:#1e3a50;font-size:18px;font-weight:600;">Olá, ${toName}!</p>
 
             <p style="margin:0 0 16px 0;color:#475569;font-size:15px;line-height:1.7;">
+              Você está recebendo este e-mail como <strong style="color:#e64729;">${isGestor ? 'Gestor' : 'Colaborador'}</strong>
+              ${companyName ? ` da empresa <strong style="color:#1e3a50;">${companyName}</strong>` : ''}.
+              ${isGestor
+                ? 'Como gestor, você terá acesso administrativo para visualizar e gerenciar todos os chamados da empresa.'
+                : 'Como colaborador, você poderá abrir chamados de suporte e acompanhar o atendimento da sua empresa.'}
+            </p>
+
+            <p style="margin:0 0 16px 0;color:#475569;font-size:15px;line-height:1.7;">
               Estamos felizes em anunciar o lançamento da nossa nova plataforma de chamados, a
               <strong style="color:#1e3a50;">Sentix IA</strong>${companyName ? ` para a empresa <strong style="color:#1e3a50;">${companyName}</strong>` : ''}.
               A partir de agora, todo o suporte técnico da TEC.IN será centralizado nesta plataforma,
