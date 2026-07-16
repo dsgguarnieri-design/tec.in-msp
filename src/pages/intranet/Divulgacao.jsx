@@ -164,13 +164,26 @@ export default function Divulgacao() {
                 <li>Acesse o painel pelo endereço: <span className="text-primary font-medium">https://tecinmsp.com.br/login</span></li>
               </ol>
               <div className="bg-foreground rounded-lg p-4 text-center">
-                <p className="text-white/80 text-xs mb-2">📖 Consulte o guia completo de uso:</p>
-                <div className="inline-block bg-primary text-white px-6 py-2 rounded-md text-xs font-semibold">
-                  Acessar {isGestor ? "Guia do Gestor" : "Guia do Usuário"}
+                <p className="text-white/80 text-xs mb-3">📖 Consulte os guias de uso da plataforma:</p>
+                <div className="flex flex-col gap-2 items-center">
+                  <div className="inline-block bg-primary text-white px-6 py-2 rounded-md text-xs font-semibold">
+                    Guia do Gestor
+                  </div>
+                  {isGestor && (
+                    <div className="inline-block bg-white text-foreground px-6 py-2 rounded-md text-xs font-semibold border border-border">
+                      Guia do Usuário
+                    </div>
+                  )}
                 </div>
+                {isGestor && (
+                  <p className="text-white/50 text-xs mt-3">
+                    O guia do gestor contém informações administrativas avançadas.
+                    O guia do usuário explica como a sua equipe deve abrir e acompanhar chamados.
+                  </p>
+                )}
               </div>
               <p className="text-foreground/70 text-xs">
-                Link do guia: <span className="text-primary">{guideLink}</span>
+                Links dos guias: <span className="text-primary">{appUrl}/guia-gestor</span>{isGestor && <> · <span className="text-primary">{appUrl}/guia-usuario</span></>}
               </p>
             </div>
           </div>

@@ -106,14 +106,24 @@ Deno.serve(async (req) => {
               <li>Acesse o painel pelo endereço: <a href="${loginUrl}" style="color:#e64729;font-weight:600;">${loginUrl}</a></li>
             </ol>
 
-            <!-- CTA Guide -->
+            <!-- CTA Guides -->
             <table width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px 0;">
               <tr>
                 <td style="background:#1e3a50;border-radius:8px;padding:20px;text-align:center;">
-                  <p style="margin:0 0 12px 0;color:#ffffff;font-size:14px;">📖 Consulte o guia completo de uso da plataforma:</p>
-                  <a href="${guideUrl}" style="display:inline-block;background:#e64729;color:#ffffff;text-decoration:none;padding:12px 32px;border-radius:6px;font-size:14px;font-weight:600;">
-                    Acessar ${guideLabel}
-                  </a>
+                  <p style="margin:0 0 16px 0;color:#ffffff;font-size:14px;">📖 Consulte os guias de uso da plataforma:</p>
+                  <div style="display:flex;flex-direction:column;gap:10px;align-items:center;">
+                    <a href="${productionDomain}/guia-gestor" style="display:inline-block;background:#e64729;color:#ffffff;text-decoration:none;padding:12px 32px;border-radius:6px;font-size:14px;font-weight:600;">
+                      Guia do Gestor
+                    </a>
+                    ${isGestor ? `
+                    <a href="${productionDomain}/guia-usuario" style="display:inline-block;background:#ffffff;color:#1e3a50;text-decoration:none;padding:12px 32px;border-radius:6px;font-size:14px;font-weight:600;border:1px solid #e2e8f0;">
+                      Guia do Usuário
+                    </a>
+                    ` : ''}
+                  </div>
+                  ${isGestor ? `
+                  <p style="margin:12px 0 0 0;color:#94a3b8;font-size:12px;">O guia do gestor contém informações administrativas avançadas.<br>O guia do usuário explica como a sua equipe deve abrir e acompanhar chamados.</p>
+                  ` : ''}
                 </td>
               </tr>
             </table>
