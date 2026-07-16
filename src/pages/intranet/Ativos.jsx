@@ -228,9 +228,9 @@ export default function Ativos() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      toast({ title: "Script Kaspersky gerado!", description: "Baixe o .bat e execute na máquina com Kaspersky. Ele abrirá o Kaspersky e mostrará as instruções." });
+      toast({ title: "Script Antivírus gerado!", description: "Baixe o .bat e execute na máquina com antivírus. Ele abrirá o antivírus e mostrará as instruções de exclusão." });
     } catch (err) {
-      toast({ title: "Erro ao gerar script Kaspersky", description: err.message || "Tente novamente.", variant: "destructive" });
+      toast({ title: "Erro ao gerar script Antivírus", description: err.message || "Tente novamente.", variant: "destructive" });
     } finally {
       setGeneratingKaspersky(false);
     }
@@ -405,10 +405,10 @@ export default function Ativos() {
               onClick={() => handleGenerateKasperskyScript(filters.client_id, selectedClient?.name)}
               disabled={generatingKaspersky}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-green-600 text-white text-sm font-semibold hover:bg-green-700 transition-colors disabled:opacity-50 shrink-0"
-              title="Gera um script que abre o Kaspersky e mostra como adicionar exclusões do agente"
+              title="Gera um script que abre o antivírus e mostra como adicionar exclusões do agente"
             >
               {generatingKaspersky ? <Loader2 className="w-4 h-4 animate-spin" /> : <Shield className="w-4 h-4" />}
-              Script Kaspersky
+              Script Antivírus
             </button>
           )}
         </div>
