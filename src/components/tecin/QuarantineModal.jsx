@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Loader2, Shield, FileWarning, AlertCircle } from "lucide-react";
+import { X, Loader2, Shield, FileWarning, AlertCircle, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 
 export default function QuarantineModal({ asset, onClose }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(null);
 
   const loadQuarantine = useCallback(async () => {
     if (!asset?.av_endpoint_id) return;
@@ -30,6 +31,46 @@ export default function QuarantineModal({ asset, onClose }) {
   useEffect(() => {
     if (asset) loadQuarantine();
   }, [asset, loadQuarantine]);
+
+  const handleRestore = async (item) => {
+    setActionLoading(`restore-${item.id}`);
+    try {
+      const res = await base44.functions.invoke("bitdefenderApi", {
+        action: "restoreQuarantine",
+        params: { itemIds: [item.id] }
+      });
+      if (res.data?.success) {
+        toast({ title: "Restauração solicitada", description: "O arquivo será restaurado no endpoint." });
+        loadQuarantine();
+      } else {
+        toast({ title: "Erro ao restaurar", description: res.data?.error, variant: "destructive" });
+      }
+    } catch (err) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleRemove = async (item) => {
+    setActionLoading(`remove-${item.id}`);
+    try {
+      const res = await base44.functions.invoke("bitdefenderApi", {
+        action: "removeQuarantine",
+        params: { itemIds: [item.id] }
+      });
+      if (res.data?.success) {
+        toast({ title: "Remoção solicitada", description: "O arquivo será removido permanentemente." });
+        loadQuarantine();
+      } else {
+        toast({ title: "Erro ao remover", description: res.data?.error, variant: "destructive" });
+      }
+    } catch (err) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
   if (!asset) return null;
 
@@ -89,6 +130,25 @@ export default function QuarantineModal({ asset, onClose }) {
                             {item.canBeRestored ? "Restaurável" : "Bloqueado"}
                           </span>
                         )}
+                      </div>
+                      {/* Action buttons */}
+                      <div className="flex items-center gap-1.5 mt-2">
+                        <button
+                          onClick={() => handleRestore(item)}
+                          disabled={!item.canBeRestored || actionLoading === `restore-${item.id}`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-border text-xs font-medium text-foreground/70 hover:border-green-500 hover:text-green-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          {actionLoading === `restore-${item.id}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
+                          Restaurar
+                        </button>
+                        <button
+                          onClick={() => handleRemove(item)}
+                          disabled={!item.canBeRemoved || actionLoading === `remove-${item.id}`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-border text-xs font-medium text-foreground/70 hover:border-red-500 hover:text-red-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          {actionLoading === `remove-${item.id}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                          Remover
+                        </button>
                       </div>
                     </div>
                   </div>

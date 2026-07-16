@@ -102,6 +102,28 @@ Deno.serve(async (req) => {
         break;
       }
 
+      case "restoreQuarantine": {
+        // Quarantine API: createRestoreQuarantineItemTask — restore quarantined items
+        if (!params?.itemIds || !Array.isArray(params.itemIds)) {
+          throw new Error("itemIds array required");
+        }
+        result = await rpcCall("quarantine", "createRestoreQuarantineItemTask", {
+          quarantineItemsIds: params.itemIds
+        }, "v1.0", "/computers");
+        break;
+      }
+
+      case "removeQuarantine": {
+        // Quarantine API: createRemoveQuarantineItemTask — permanently remove quarantined items
+        if (!params?.itemIds || !Array.isArray(params.itemIds)) {
+          throw new Error("itemIds array required");
+        }
+        result = await rpcCall("quarantine", "createRemoveQuarantineItemTask", {
+          quarantineItemsIds: params.itemIds
+        }, "v1.0", "/computers");
+        break;
+      }
+
       case "triggerScan": {
         // Network API: createScanTask — start a scan on endpoints
         if (!params?.endpointIds || !Array.isArray(params.endpointIds)) {

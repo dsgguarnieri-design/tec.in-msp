@@ -264,11 +264,11 @@ export default function BitdefenderPanel({ compact = false }) {
                 const compAtRisk = companyAssets.filter(a => a.av_protection_status === "at_risk").length;
                 const compUnprotected = companyAssets.filter(a => a.av_protection_status === "unprotected").length;
                 return (
-                  <div key={companyName} className="rounded-lg border border-border overflow-hidden">
+                  <div key={companyName} className="rounded-lg border border-border">
                     {/* Company header */}
                     <button
                       onClick={() => toggleCompany(companyName)}
-                      className="w-full flex items-center gap-2 px-4 py-3 bg-secondary/30 hover:bg-secondary/50 transition-colors text-left"
+                      className="w-full flex items-center gap-2 px-4 py-3 bg-secondary/30 hover:bg-secondary/50 transition-colors text-left rounded-t-lg"
                     >
                       <ChevronRight className={`w-4 h-4 text-foreground/50 transition-transform shrink-0 ${isExpanded ? "rotate-90" : ""}`} />
                       <Building2 className="w-4 h-4 text-primary shrink-0" />
