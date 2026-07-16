@@ -9,8 +9,8 @@ function makeAuthHeader() {
   return { "Authorization": `Basic ${credentials}` };
 }
 
-async function rpcCall(apiName: string, method: string, params: object = {}, version = "v1.0") {
-  const url = `${ACCESS_URL}/${version}/jsonrpc/${apiName}`;
+async function rpcCall(apiName: string, method: string, params: object = {}, version = "v1.0", urlSuffix = "") {
+  const url = `${ACCESS_URL}/${version}/jsonrpc/${apiName}${urlSuffix}`;
   const body = JSON.stringify({
     id: crypto.randomUUID(),
     jsonrpc: "2.0",
@@ -88,12 +88,16 @@ Deno.serve(async (req) => {
       }
 
       case "listQuarantine": {
-        // Quarantine API: getQuarantineItemsList
-        const items = await rpcCall("quarantine", "getQuarantineItemsList", {
+        // Quarantine API: getQuarantineItemsList — filter by endpointId when provided
+        const quarantineParams: any = {
           perPage: params?.perPage || 100,
-          page: params?.page || 1,
-          ...params
-        });
+          page: params?.page || 1
+        };
+        if (params?.endpointId) {
+          quarantineParams.endpointId = params.endpointId;
+        }
+        // Quarantine API requires a service suffix: /computers or /exchange
+        const items = await rpcCall("quarantine", "getQuarantineItemsList", quarantineParams, "v1.0", "/computers");
         result = items;
         break;
       }
@@ -104,9 +108,9 @@ Deno.serve(async (req) => {
           throw new Error("endpointIds array required");
         }
         result = await rpcCall("network", "createScanTask", {
-          targetIds: params.endpointIds,
-          type: params?.scanType || 1, // 1 = quick scan, 0 = full scan
-          name: params?.name || "Sentix IA Scan"
+        targetIds: params.endpointIds,
+        type: params?.scanType ?? 1, // 1 = quick scan, 0 = full scan (?? needed since 0 is falsy)
+        name: params?.name || "Sentix IA Scan"
         });
         break;
       }

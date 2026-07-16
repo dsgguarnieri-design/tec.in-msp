@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { Shield, ShieldAlert, ShieldOff, RefreshCw, ScanLine, Loader2, Bug, CheckCircle, AlertTriangle, XCircle, Download, Monitor, ChevronDown, FileArchive } from "lucide-react";
+import {
+  Shield, ShieldAlert, ShieldOff, RefreshCw, ScanLine, Loader2, Bug,
+  CheckCircle, AlertTriangle, XCircle, Download, Monitor, ChevronDown,
+  FileArchive, ChevronRight, Building2, FileWarning, Zap
+} from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
+import QuarantineModal from "./QuarantineModal";
 
 const PROTECTION_CONFIG = {
   protected: { label: "Protegido", className: "bg-green-100 text-green-700", icon: CheckCircle },
@@ -17,17 +22,25 @@ const LICENSE_CONFIG = {
 
 export default function BitdefenderPanel({ compact = false }) {
   const [assets, setAssets] = useState([]);
+  const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [scanning, setScanning] = useState(null);
   const [downloading, setDownloading] = useState(false);
   const [installLinks, setInstallLinks] = useState(null);
   const [showDownloadMenu, setShowDownloadMenu] = useState(false);
+  const [expandedCompanies, setExpandedCompanies] = useState({});
+  const [scanMenuAsset, setScanMenuAsset] = useState(null);
+  const [quarantineAsset, setQuarantineAsset] = useState(null);
 
   const loadAssets = useCallback(async () => {
     try {
-      const data = await base44.entities.Asset.list("-av_last_sync", 500);
-      setAssets(data);
+      const [assetData, clientData] = await Promise.all([
+        base44.entities.Asset.list("-av_last_sync", 500),
+        base44.entities.Client.list("-created_date", 500)
+      ]);
+      setAssets(assetData);
+      setClients(clientData);
     } catch (err) {
       console.error(err);
     } finally {
@@ -42,11 +55,27 @@ export default function BitdefenderPanel({ compact = false }) {
     return unsubscribe;
   }, [loadAssets]);
 
+  const clientMap = {};
+  clients.forEach(c => { clientMap[c.id] = c.name || c.company || "Sem Nome"; });
+
   const avAssets = assets.filter(a => a.av_endpoint_id);
   const protectedCount = avAssets.filter(a => a.av_protection_status === "protected").length;
   const atRiskCount = avAssets.filter(a => a.av_protection_status === "at_risk").length;
   const unprotectedCount = avAssets.filter(a => a.av_protection_status === "unprotected").length;
   const totalThreats = avAssets.reduce((sum, a) => sum + (a.av_threats_count || 0), 0);
+
+  // Group by company
+  const grouped = {};
+  avAssets.forEach(a => {
+    const name = clientMap[a.client_id] || "Sem Empresa";
+    if (!grouped[name]) grouped[name] = [];
+    grouped[name].push(a);
+  });
+  const companyGroups = Object.entries(grouped).sort((a, b) => a[0].localeCompare(b[0]));
+
+  const toggleCompany = (name) => {
+    setExpandedCompanies(prev => ({ ...prev, [name]: !prev[name] }));
+  };
 
   const handleSync = async () => {
     setSyncing(true);
@@ -65,16 +94,18 @@ export default function BitdefenderPanel({ compact = false }) {
     }
   };
 
-  const handleScan = async (asset) => {
+  const handleScan = async (asset, scanType) => {
     if (!asset.av_endpoint_id) return;
+    setScanMenuAsset(null);
     setScanning(asset.id);
     try {
       const res = await base44.functions.invoke("bitdefenderApi", {
         action: "triggerScan",
-        params: { endpointIds: [asset.av_endpoint_id], scanType: 1 }
+        params: { endpointIds: [asset.av_endpoint_id], scanType }
       });
       if (res.data?.success) {
-        toast({ title: "Scan iniciado", description: `Scan solicitado para ${asset.hostname}.` });
+        const scanLabel = scanType === 0 ? "Scan completo" : "Scan rápido";
+        toast({ title: `${scanLabel} iniciado`, description: `Solicitado para ${asset.hostname}.` });
       } else {
         toast({ title: "Erro ao iniciar scan", description: res.data?.error, variant: "destructive" });
       }
@@ -122,12 +153,14 @@ export default function BitdefenderPanel({ compact = false }) {
 
   return (
     <div className="bg-white rounded-xl border border-border p-6">
+      {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div>
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// SEGURANÇA BITDEFENDER</div>
           <h2 className="text-xl font-heading font-bold text-foreground">Proteção de Endpoints</h2>
         </div>
         <div className="flex items-center gap-2">
+          {/* Download installer dropdown */}
           <div className="relative">
             <button
               onClick={handleDownloadInstaller}
@@ -180,6 +213,7 @@ export default function BitdefenderPanel({ compact = false }) {
               </>
             )}
           </div>
+          {/* Sync button */}
           <button
             onClick={handleSync}
             disabled={syncing}
@@ -210,8 +244,8 @@ export default function BitdefenderPanel({ compact = false }) {
       {!compact && (
         <>
           <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-heading font-bold text-foreground">Endpoints Monitorados</h3>
-            <span className="text-xs text-foreground/50">{avAssets.length} de {assets.length} ativos</span>
+            <h3 className="text-sm font-heading font-bold text-foreground">Endpoints por Empresa</h3>
+            <span className="text-xs text-foreground/50">{avAssets.length} endpoints · {companyGroups.length} empresas</span>
           </div>
 
           {loading ? (
@@ -223,44 +257,125 @@ export default function BitdefenderPanel({ compact = false }) {
               <p className="text-xs text-foreground/40 mt-1">Clique em "Sincronizar" para buscar endpoints do Bitdefender.</p>
             </div>
           ) : (
-            <div className="space-y-2 max-h-96 overflow-y-auto">
-              {avAssets.map(asset => {
-                const protConfig = PROTECTION_CONFIG[asset.av_protection_status] || PROTECTION_CONFIG.unprotected;
-                const licConfig = LICENSE_CONFIG[asset.av_license_status] || LICENSE_CONFIG.inactive;
-                const ProtIcon = protConfig.icon;
+            <div className="space-y-2">
+              {companyGroups.map(([companyName, companyAssets]) => {
+                const isExpanded = expandedCompanies[companyName] !== false; // default expanded
+                const compProtected = companyAssets.filter(a => a.av_protection_status === "protected").length;
+                const compAtRisk = companyAssets.filter(a => a.av_protection_status === "at_risk").length;
+                const compUnprotected = companyAssets.filter(a => a.av_protection_status === "unprotected").length;
                 return (
-                  <div key={asset.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${protConfig.className}`}>
-                        <ProtIcon className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-semibold text-foreground truncate">{asset.hostname}</div>
-                        <div className="flex items-center gap-2 text-xs text-foreground/50 mt-0.5">
-                          <span className={`px-1.5 py-0.5 rounded-full font-medium ${protConfig.className}`}>{protConfig.label}</span>
-                          <span className={`px-1.5 py-0.5 rounded-full font-medium ${licConfig.className}`}>Licença: {licConfig.label}</span>
-                          {asset.av_threats_count > 0 && (
-                            <span className="px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 font-medium flex items-center gap-0.5">
-                              <Bug className="w-2.5 h-2.5" /> {asset.av_threats_count}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                  <div key={companyName} className="rounded-lg border border-border overflow-hidden">
+                    {/* Company header */}
                     <button
-                      onClick={() => handleScan(asset)}
-                      disabled={scanning === asset.id}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs font-medium text-foreground/70 hover:border-primary hover:text-primary transition-colors disabled:opacity-50 shrink-0"
+                      onClick={() => toggleCompany(companyName)}
+                      className="w-full flex items-center gap-2 px-4 py-3 bg-secondary/30 hover:bg-secondary/50 transition-colors text-left"
                     >
-                      {scanning === asset.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <ScanLine className="w-3 h-3" />}
-                      Scan
+                      <ChevronRight className={`w-4 h-4 text-foreground/50 transition-transform shrink-0 ${isExpanded ? "rotate-90" : ""}`} />
+                      <Building2 className="w-4 h-4 text-primary shrink-0" />
+                      <span className="text-sm font-semibold text-foreground flex-1 truncate">{companyName}</span>
+                      <div className="flex items-center gap-1.5 text-xs">
+                        {compProtected > 0 && <span className="px-1.5 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">{compProtected} ok</span>}
+                        {compAtRisk > 0 && <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">{compAtRisk} risco</span>}
+                        {compUnprotected > 0 && <span className="px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 font-medium">{compUnprotected} desc</span>}
+                        <span className="text-foreground/40 ml-1">{companyAssets.length}</span>
+                      </div>
                     </button>
+
+                    {/* Endpoints list */}
+                    {isExpanded && (
+                      <div className="divide-y divide-border">
+                        {companyAssets.map(asset => {
+                          const protConfig = PROTECTION_CONFIG[asset.av_protection_status] || PROTECTION_CONFIG.unprotected;
+                          const licConfig = LICENSE_CONFIG[asset.av_license_status] || LICENSE_CONFIG.inactive;
+                          const ProtIcon = protConfig.icon;
+                          return (
+                            <div key={asset.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                              <div className="flex items-center gap-3 min-w-0 flex-1">
+                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${protConfig.className}`}>
+                                  <ProtIcon className="w-3.5 h-3.5" />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-sm font-semibold text-foreground truncate">{asset.hostname}</div>
+                                  <div className="flex items-center gap-1.5 text-xs text-foreground/50 mt-0.5 flex-wrap">
+                                    <span className={`px-1.5 py-0.5 rounded-full font-medium ${protConfig.className}`}>{protConfig.label}</span>
+                                    <span className={`px-1.5 py-0.5 rounded-full font-medium ${licConfig.className}`}>Licença: {licConfig.label}</span>
+                                    {asset.av_threats_count > 0 && (
+                                      <span className="px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 font-medium flex items-center gap-0.5">
+                                        <Bug className="w-2.5 h-2.5" /> {asset.av_threats_count}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Action buttons */}
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {/* Quarantine button */}
+                                <button
+                                  onClick={() => setQuarantineAsset(asset)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-border text-xs font-medium text-foreground/70 hover:border-primary hover:text-primary transition-colors"
+                                  title="Ver quarentena"
+                                >
+                                  <FileWarning className="w-3.5 h-3.5" />
+                                  <span className="hidden sm:inline">Quarentena</span>
+                                </button>
+
+                                {/* Scan dropdown */}
+                                <div className="relative">
+                                  <button
+                                    onClick={() => setScanMenuAsset(scanMenuAsset === asset.id ? null : asset.id)}
+                                    disabled={scanning === asset.id}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-border text-xs font-medium text-foreground/70 hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+                                  >
+                                    {scanning === asset.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ScanLine className="w-3.5 h-3.5" />}
+                                    <span className="hidden sm:inline">Scan</span>
+                                    <ChevronDown className="w-3 h-3" />
+                                  </button>
+                                  {scanMenuAsset === asset.id && (
+                                    <>
+                                      <div className="fixed inset-0 z-40" onClick={() => setScanMenuAsset(null)} />
+                                      <div className="absolute right-0 top-full mt-1 z-50 w-48 bg-white rounded-lg border border-border shadow-lg overflow-hidden">
+                                        <button
+                                          onClick={() => handleScan(asset, 1)}
+                                          className="w-full flex items-center gap-2 px-3 py-2 hover:bg-secondary/50 transition-colors text-left"
+                                        >
+                                          <Zap className="w-3.5 h-3.5 text-primary shrink-0" />
+                                          <div>
+                                            <div className="text-xs font-semibold text-foreground">Scan Rápido</div>
+                                            <div className="text-[10px] text-foreground/50">Verifica áreas críticas</div>
+                                          </div>
+                                        </button>
+                                        <button
+                                          onClick={() => handleScan(asset, 0)}
+                                          className="w-full flex items-center gap-2 px-3 py-2 hover:bg-secondary/50 transition-colors text-left border-t border-border"
+                                        >
+                                          <ScanLine className="w-3.5 h-3.5 text-primary shrink-0" />
+                                          <div>
+                                            <div className="text-xs font-semibold text-foreground">Scan Completo</div>
+                                            <div className="text-[10px] text-foreground/50">Verificação profunda do sistema</div>
+                                          </div>
+                                        </button>
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
           )}
         </>
+      )}
+
+      {/* Quarantine modal */}
+      {quarantineAsset && (
+        <QuarantineModal asset={quarantineAsset} onClose={() => setQuarantineAsset(null)} />
       )}
     </div>
   );
