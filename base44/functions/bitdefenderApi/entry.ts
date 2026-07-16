@@ -9,6 +9,20 @@ function makeAuthHeader() {
   return { "Authorization": `Basic ${credentials}` };
 }
 
+// Maps module keys from getManagedEndpointDetails to setPolicyModulesState settings paths
+const MODULE_SETTINGS_PATHS: Record<string, string> = {
+  antimalware: "antimalware.onAccess.onAccessScanning",
+  firewall: "firewall.general.firewall",
+  advancedThreatControl: "antimalware.onExecute.advancedThreatControl",
+  advancedAntiExploit: "antimalware.advancedAntiExploit",
+  antiTampering: "antimalware.antiTampering",
+  hyperDetect: "antimalware.hyperDetect",
+  networkAttackDefense: "networkProtection.networkAttacks.networkAttackDefense",
+  antiphishing: "networkProtection.webProtection.antiphishing",
+  trafficScan: "networkProtection.webProtection.webTrafficScan",
+  contentControl: "networkProtection.contentControl.webAccessControl",
+};
+
 async function rpcCall(apiName: string, method: string, params: object = {}, version = "v1.0", urlSuffix = "") {
   const url = `${ACCESS_URL}/${version}/jsonrpc/${apiName}${urlSuffix}`;
   const body = JSON.stringify({
@@ -67,9 +81,11 @@ Deno.serve(async (req) => {
 
       case "getEndpointDetails": {
         // Network API: getManagedEndpointDetails — full info for a single endpoint
+        // includeScanLogs: true returns lastSuccessfulScan with name + date
         if (!params?.endpointId) throw new Error("endpointId required");
         result = await rpcCall("network", "getManagedEndpointDetails", {
-          endpointId: params.endpointId
+          endpointId: params.endpointId,
+          options: { includeScanLogs: true }
         });
         break;
       }
@@ -193,16 +209,20 @@ Deno.serve(async (req) => {
           if (assets.length === 0) continue;
           const asset = assets[0];
 
-          // Fetch detailed endpoint info for real risk indicators
+          // Fetch detailed endpoint info for real risk indicators (includeScanLogs for lastSuccessfulScan)
           let details: any = null;
           try {
-            details = await rpcCall("network", "getManagedEndpointDetails", { endpointId: ep.id });
+            details = await rpcCall("network", "getManagedEndpointDetails", {
+              endpointId: ep.id,
+              options: { includeScanLogs: true }
+            });
           } catch (e) { /* fall back to basic info */ }
 
           const isManaged = ep.managedWithBest === true;
           let protectionStatus = "unprotected";
           let threatsCount = 0;
           let licenseStatus = isManaged ? "active" : "inactive";
+          let endpointLastScan: string | null = lastFullScanDate;
 
           if (details) {
             const infected = details.malwareStatus?.infected === true;
@@ -223,6 +243,12 @@ Deno.serve(async (req) => {
             if (details.agent?.licensed !== undefined) {
               licenseStatus = details.agent.licensed === 1 ? "active" : "inactive";
             }
+
+            // Use per-endpoint lastSuccessfulScan if available (more precise than global scan task date)
+            const epScanDate = details.lastSuccessfulScan?.date;
+            if (epScanDate) {
+              endpointLastScan = epScanDate;
+            }
           } else {
             // No details — use basic info + scan history
             if (isManaged) {
@@ -235,7 +261,7 @@ Deno.serve(async (req) => {
             av_protection_status: protectionStatus,
             av_threats_count: threatsCount,
             av_license_status: licenseStatus,
-            av_last_scan: lastFullScanDate,
+            av_last_scan: endpointLastScan,
             av_last_sync: new Date().toISOString()
           });
           updated++;
@@ -262,6 +288,68 @@ Deno.serve(async (req) => {
         if (!params?.taskId) throw new Error("taskId required");
         result = await rpcCall("network", "getTaskStatus", {
           taskId: params.taskId
+        });
+        break;
+      }
+
+      case "getEndpointModules": {
+        // Network API: getManagedEndpointDetails with includeScanLogs — returns modules + policy + lastSuccessfulScan
+        if (!params?.endpointId) throw new Error("endpointId required");
+        const epDetails = await rpcCall("network", "getManagedEndpointDetails", {
+          endpointId: params.endpointId,
+          options: { includeScanLogs: true }
+        });
+        // Return only the relevant fields
+        result = {
+          modules: epDetails.modules || {},
+          policy: epDetails.policy || {},
+          lastSuccessfulScan: epDetails.lastSuccessfulScan || null,
+          riskScore: epDetails.riskScore || null,
+          managedWithBest: epDetails.managedWithBest,
+          malwareStatus: epDetails.malwareStatus || {}
+        };
+        break;
+      }
+
+      case "setModuleState": {
+        // Policies API: setPolicyModulesState — enable/disable a module on a policy
+        if (!params?.policyId) throw new Error("policyId required");
+        if (!params?.moduleKey) throw new Error("moduleKey required");
+        if (params?.enabled === undefined) throw new Error("enabled (boolean) required");
+
+        const settingsPath = MODULE_SETTINGS_PATHS[params.moduleKey];
+        if (!settingsPath) {
+          throw new Error(`Module "${params.moduleKey}" is not supported for toggling via API`);
+        }
+
+        const settings: any = {};
+        settings[settingsPath] = params.enabled ? "enabled" : "disabled";
+
+        result = await rpcCall("policies", "setPolicyModulesState", {
+          policyId: params.policyId,
+          settings
+        });
+        break;
+      }
+
+      case "getPoliciesList": {
+        // Policies API: getPoliciesList — list available security policies
+        const policiesParams: any = { perPage: params?.perPage || 100 };
+        if (params?.page) policiesParams.page = params.page;
+        result = await rpcCall("policies", "getPoliciesList", policiesParams);
+        break;
+      }
+
+      case "assignPolicy": {
+        // Network API: assignPolicy — assign a policy to one or more endpoints
+        if (!params?.targetIds || !Array.isArray(params.targetIds)) {
+          throw new Error("targetIds array required");
+        }
+        if (!params?.policyId) throw new Error("policyId required");
+        result = await rpcCall("network", "assignPolicy", {
+          targetIds: params.targetIds,
+          policyId: params.policyId,
+          inheritFromAbove: false
         });
         break;
       }

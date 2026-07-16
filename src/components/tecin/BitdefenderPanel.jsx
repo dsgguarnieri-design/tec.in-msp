@@ -3,10 +3,11 @@ import { base44 } from "@/api/base44Client";
 import {
   Shield, ShieldAlert, ShieldOff, RefreshCw, ScanLine, Loader2, Bug,
   CheckCircle, AlertTriangle, XCircle, Download, Monitor, ChevronDown,
-  FileArchive, ChevronRight, Building2, FileWarning, Zap
+  FileArchive, ChevronRight, Building2, FileWarning, Zap, Settings2
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import QuarantineModal from "./QuarantineModal";
+import ModulesModal from "./ModulesModal";
 
 const PROTECTION_CONFIG = {
   protected: { label: "Protegido", className: "bg-green-100 text-green-700", icon: CheckCircle },
@@ -32,6 +33,7 @@ export default function BitdefenderPanel({ compact = false }) {
   const [expandedCompanies, setExpandedCompanies] = useState({});
   const [scanMenuAsset, setScanMenuAsset] = useState(null);
   const [quarantineAsset, setQuarantineAsset] = useState(null);
+  const [modulesAsset, setModulesAsset] = useState(null);
 
   const loadAssets = useCallback(async () => {
     try {
