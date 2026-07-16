@@ -28,7 +28,7 @@ export default function DashboardClientsSummary({ onShowAll }) {
           <h3 className="text-sm font-heading font-bold text-foreground">Empresas</h3>
         </div>
         <button onClick={onShowAll} className="text-xs text-primary hover:underline flex items-center gap-0.5">
-          Ver tudo <ChevronRight className="w-3 h-3" />
+          Gerenciar <ChevronRight className="w-3 h-3" />
         </button>
       </div>
       {loading ? (
