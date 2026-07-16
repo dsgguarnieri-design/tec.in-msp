@@ -230,7 +230,8 @@ Deno.serve(async (req) => {
             av_threats_count: threatsCount,
             av_license_status: licenseStatus,
             av_last_scan: endpointLastScan,
-            av_last_sync: new Date().toISOString()
+            av_last_sync: new Date().toISOString(),
+            av_is_isolated: details?.isIsolated === true
           });
           updated++;
         }
@@ -343,6 +344,38 @@ Deno.serve(async (req) => {
       case "getLicenseInfo": {
         // Licensing API: getLicenseInfo
         result = await rpcCall("licensing", "getLicenseInfo", {});
+        break;
+      }
+
+      case "isolateEndpoint": {
+        // Incidents API v1.1: createIsolateEndpointTask — isolate a compromised endpoint from the network
+        if (!params?.endpointId) throw new Error("endpointId required");
+        result = await rpcCall("incidents", "createIsolateEndpointTask", {
+          endpointId: params.endpointId
+        }, "v1.1");
+        break;
+      }
+
+      case "restoreEndpoint": {
+        // Incidents API v1.1: createRestoreEndpointFromIsolationTask — restore an isolated endpoint
+        if (!params?.endpointId) throw new Error("endpointId required");
+        result = await rpcCall("incidents", "createRestoreEndpointFromIsolationTask", {
+          endpointId: params.endpointId
+        }, "v1.1");
+        break;
+      }
+
+      case "getEndpointIsolationStatus": {
+        // Network API: getManagedEndpointDetails — check isolation status
+        if (!params?.endpointId) throw new Error("endpointId required");
+        const details = await rpcCall("network", "getManagedEndpointDetails", {
+          endpointId: params.endpointId
+        });
+        result = {
+          isIsolated: details.isIsolated === true,
+          isolationType: details.isolationType || null,
+          managedWithBest: details.managedWithBest
+        };
         break;
       }
 

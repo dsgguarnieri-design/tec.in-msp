@@ -357,6 +357,11 @@
       "type": "string",
       "format": "date-time",
       "description": "Ultima sincronizacao de status AV com o GravityZone"
+    },
+    "av_is_isolated": {
+      "type": "boolean",
+      "default": false,
+      "description": "Se o endpoint esta isolado da rede pelo Bitdefender (EDR isolation)"
     }
   },
   "required": [

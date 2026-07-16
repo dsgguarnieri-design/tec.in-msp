@@ -3,11 +3,13 @@ import { base44 } from "@/api/base44Client";
 import {
   Shield, ShieldAlert, ShieldOff, RefreshCw, ScanLine, Loader2, Bug,
   CheckCircle, AlertTriangle, XCircle, Download, Monitor, ChevronDown,
-  FileArchive, ChevronRight, Building2, FileWarning, Zap, Settings2
+  FileArchive, ChevronRight, Building2, FileWarning, Zap, Settings2,
+  ShieldBan, ShieldCheck
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import QuarantineModal from "./QuarantineModal";
 import ModulesModal from "./ModulesModal";
+import LicenseCard from "./LicenseCard";
 
 const PROTECTION_CONFIG = {
   protected: { label: "Protegido", className: "bg-green-100 text-green-700", icon: CheckCircle },
@@ -34,6 +36,7 @@ export default function BitdefenderPanel({ compact = false }) {
   const [scanMenuAsset, setScanMenuAsset] = useState(null);
   const [quarantineAsset, setQuarantineAsset] = useState(null);
   const [modulesAsset, setModulesAsset] = useState(null);
+  const [isolating, setIsolating] = useState(null);
 
   const loadAssets = useCallback(async () => {
     try {
@@ -146,6 +149,60 @@ export default function BitdefenderPanel({ compact = false }) {
     toast({ title: "Download iniciado", description: `${label} — verifique seu navegador.` });
   };
 
+  const handleIsolate = async (asset) => {
+    if (!asset.av_endpoint_id) return;
+    const confirmed = window.confirm(
+      `ATENÇÃO: Isolar o endpoint "${asset.hostname}" da rede?\n\n` +
+      `O endpoint será desconectado da rede, impedindo comunicação com outros dispositivos.\n` +
+      `O Bitdefender continuará ativo e o endpoint poderá ser restaurado a qualquer momento.\n\n` +
+      `Confirma o isolamento?`
+    );
+    if (!confirmed) return;
+    setIsolating(asset.id);
+    try {
+      const res = await base44.functions.invoke("bitdefenderApi", {
+        action: "isolateEndpoint",
+        params: { endpointId: asset.av_endpoint_id }
+      });
+      if (res.data?.success) {
+        toast({ title: "Isolamento solicitado", description: `${asset.hostname} será isolado da rede.` });
+        await base44.entities.Asset.update(asset.id, { av_is_isolated: true });
+      } else {
+        toast({ title: "Erro ao isolar", description: res.data?.error, variant: "destructive" });
+      }
+    } catch (err) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setIsolating(null);
+    }
+  };
+
+  const handleRestoreFromIsolation = async (asset) => {
+    if (!asset.av_endpoint_id) return;
+    const confirmed = window.confirm(
+      `Restaurar o endpoint "${asset.hostname}" para a rede?\n\n` +
+      `O isolamento será removido e o endpoint voltará a se comunicar normalmente.`
+    );
+    if (!confirmed) return;
+    setIsolating(asset.id);
+    try {
+      const res = await base44.functions.invoke("bitdefenderApi", {
+        action: "restoreEndpoint",
+        params: { endpointId: asset.av_endpoint_id }
+      });
+      if (res.data?.success) {
+        toast({ title: "Restauração solicitada", description: `${asset.hostname} será reconectado à rede.` });
+        await base44.entities.Asset.update(asset.id, { av_is_isolated: false });
+      } else {
+        toast({ title: "Erro ao restaurar", description: res.data?.error, variant: "destructive" });
+      }
+    } catch (err) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setIsolating(null);
+    }
+  };
+
   const summaryCards = [
     { label: "Protegidos", value: protectedCount, icon: Shield, className: "bg-green-50 text-green-700 border-green-200" },
     { label: "Em Risco", value: atRiskCount, icon: ShieldAlert, className: "bg-amber-50 text-amber-700 border-amber-200" },
@@ -162,6 +219,8 @@ export default function BitdefenderPanel({ compact = false }) {
           <h2 className="text-xl font-heading font-bold text-foreground">Proteção de Endpoints</h2>
         </div>
         <div className="flex items-center gap-2">
+          {/* License card */}
+          <LicenseCard />
           {/* Download installer dropdown */}
           <div className="relative">
             <button
@@ -300,6 +359,11 @@ export default function BitdefenderPanel({ compact = false }) {
                                   <div className="text-sm font-semibold text-foreground truncate">{asset.hostname}</div>
                                   <div className="flex items-center gap-1.5 text-xs text-foreground/50 mt-0.5 flex-wrap">
                                     <span className={`px-1.5 py-0.5 rounded-full font-medium ${protConfig.className}`}>{protConfig.label}</span>
+                                    {asset.av_is_isolated && (
+                                      <span className="px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-medium flex items-center gap-0.5">
+                                        <ShieldBan className="w-2.5 h-2.5" /> Isolado
+                                      </span>
+                                    )}
                                     <span className={`px-1.5 py-0.5 rounded-full font-medium ${licConfig.className}`}>Licença: {licConfig.label}</span>
                                     {asset.av_threats_count > 0 && (
                                       <span className="px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 font-medium flex items-center gap-0.5">
@@ -312,6 +376,29 @@ export default function BitdefenderPanel({ compact = false }) {
 
                               {/* Action buttons */}
                               <div className="flex items-center gap-1.5 shrink-0">
+                                {/* Isolate/Restore button */}
+                                {asset.av_is_isolated ? (
+                                  <button
+                                    onClick={() => handleRestoreFromIsolation(asset)}
+                                    disabled={isolating === asset.id}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-green-500 text-xs font-medium text-green-600 hover:bg-green-50 transition-colors disabled:opacity-50"
+                                    title="Restaurar endpoint da isolamento"
+                                  >
+                                    {isolating === asset.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+                                    <span className="hidden sm:inline">Restaurar</span>
+                                  </button>
+                                ) : (
+                                  <button
+                                    onClick={() => handleIsolate(asset)}
+                                    disabled={isolating === asset.id}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-red-500 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+                                    title="Isolar endpoint da rede"
+                                  >
+                                    {isolating === asset.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldBan className="w-3.5 h-3.5" />}
+                                    <span className="hidden sm:inline">Isolar</span>
+                                  </button>
+                                )}
+
                                 {/* Modules button */}
                                 <button
                                   onClick={() => setModulesAsset(asset)}
