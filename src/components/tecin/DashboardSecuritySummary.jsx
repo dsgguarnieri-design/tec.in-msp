@@ -12,7 +12,7 @@ export default function DashboardSecuritySummary() {
   useEffect(() => {
     const load = async () => {
       try {
-        const assets = await base44.entities.Asset.list("-av_last_sync", 500);
+        const assets = await base44.entities.Asset.list("-av_last_sync", 200);
         const avAssets = assets.filter(a => a.av_endpoint_id);
         setStats({
           protected: avAssets.filter(a => a.av_protection_status === "protected").length,

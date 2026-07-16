@@ -10,11 +10,11 @@ export default function DashboardKpiBar() {
     const loadKpis = async () => {
       try {
         const [openTix, inProgressTix, reopenedTix, assets, clients] = await Promise.all([
-          base44.entities.SupportTicket.filter({ status: "open" }, "-created_date", 200),
-          base44.entities.SupportTicket.filter({ status: "in_progress" }, "-created_date", 200),
-          base44.entities.SupportTicket.filter({ status: "reopened" }, "-created_date", 200),
-          base44.entities.Asset.list("-av_last_sync", 500),
-          base44.entities.Client.list("-updated_date", 200),
+          base44.entities.SupportTicket.filter({ status: "open" }, "-created_date", 100),
+          base44.entities.SupportTicket.filter({ status: "in_progress" }, "-created_date", 100),
+          base44.entities.SupportTicket.filter({ status: "reopened" }, "-created_date", 100),
+          base44.entities.Asset.list("-av_last_sync", 200),
+          base44.entities.Client.list("-updated_date", 100),
         ]);
 
         setKpis({
@@ -31,10 +31,9 @@ export default function DashboardKpiBar() {
       }
     };
     loadKpis();
-    const unsubTicket = base44.entities.SupportTicket.subscribe(loadKpis);
-    const unsubAsset = base44.entities.Asset.subscribe(loadKpis);
-    const unsubClient = base44.entities.Client.subscribe(loadKpis);
-    return () => { unsubTicket(); unsubAsset(); unsubClient(); };
+    // No realtime subscriptions here — ServiceQueuePanel and other widgets
+    // already subscribe to these entities; duplicating causes 14+ API calls
+    // per single ticket change. KPIs are aggregate counts, not realtime data.
   }, []);
 
   const cards = [

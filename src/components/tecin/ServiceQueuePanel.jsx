@@ -1,12 +1,19 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, ChevronLeft, ChevronRight, RefreshCw, Plus } from "lucide-react";
-import AdminCreateTicketForm from "@/components/tecin/AdminCreateTicketForm";
 import TicketTimer from "@/components/tecin/TicketTimer";
-import TicketConversation from "@/components/tecin/TicketConversation";
-import ServiceHistory from "@/components/tecin/ServiceHistory";
 import { toUTCTime } from "@/utils/formatDate";
+
+const AdminCreateTicketForm = lazy(() => import("@/components/tecin/AdminCreateTicketForm"));
+const TicketConversation = lazy(() => import("@/components/tecin/TicketConversation"));
+const ServiceHistory = lazy(() => import("@/components/tecin/ServiceHistory"));
+
+const ModalFallback = () => (
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm">
+    <Loader2 className="w-6 h-6 animate-spin text-white" />
+  </div>
+);
 
 const PRIORITY_WEIGHT = { "Crítica": 4, "Alta": 3, "Média": 2, "Baixa": 1 };
 
@@ -55,10 +62,10 @@ export default function ServiceQueuePanel() {
   const loadAll = useCallback(async () => {
     try {
       const [openTix, inProgressTix, reopenedTix, clientList] = await Promise.all([
-        base44.entities.SupportTicket.filter({ status: "open" }, "-created_date", 200),
-        base44.entities.SupportTicket.filter({ status: "in_progress" }, "-created_date", 200),
-        base44.entities.SupportTicket.filter({ status: "reopened" }, "-created_date", 200),
-        base44.entities.Client.list("-updated_date", 200),
+        base44.entities.SupportTicket.filter({ status: "open" }, "-created_date", 100),
+        base44.entities.SupportTicket.filter({ status: "in_progress" }, "-created_date", 100),
+        base44.entities.SupportTicket.filter({ status: "reopened" }, "-created_date", 100),
+        base44.entities.Client.list("-updated_date", 100),
       ]);
       setTickets([...openTix, ...inProgressTix, ...reopenedTix]);
       setClients(clientList);
@@ -72,8 +79,8 @@ export default function ServiceQueuePanel() {
   const loadRatings = useCallback(async () => {
     try {
       const [resolved, closed] = await Promise.all([
-        base44.entities.SupportTicket.filter({ status: "resolved" }, "-updated_date", 500),
-        base44.entities.SupportTicket.filter({ status: "closed" }, "-updated_date", 500),
+        base44.entities.SupportTicket.filter({ status: "resolved" }, "-updated_date", 100),
+        base44.entities.SupportTicket.filter({ status: "closed" }, "-updated_date", 100),
       ]);
       const rated = [...resolved, ...closed].filter(t => t.satisfaction_rating != null);
       if (rated.length > 0) {
@@ -94,15 +101,6 @@ export default function ServiceQueuePanel() {
   useEffect(() => {
     const unsub = base44.entities.SupportTicket.subscribe(() => { loadAll(); loadRatings(); });
     return unsub;
-  }, [loadAll, loadRatings]);
-
-  // Polling fallback — refresh every 15s to catch counter updates
-  useEffect(() => {
-    const interval = setInterval(() => {
-      loadAll();
-      loadRatings();
-    }, 15000);
-    return () => clearInterval(interval);
   }, [loadAll, loadRatings]);
 
   const clientMap = useMemo(() => {
@@ -359,32 +357,38 @@ export default function ServiceQueuePanel() {
       )}
 
       {selectedTicket && (
-        <TicketConversation
-          ticket={selectedTicket}
-          client={clientMap[selectedTicket.client_id]}
-          onClose={() => {
-            setSelectedTicket(null);
-            loadAll();
-          }}
-        />
+        <Suspense fallback={<ModalFallback />}>
+          <TicketConversation
+            ticket={selectedTicket}
+            client={clientMap[selectedTicket.client_id]}
+            onClose={() => {
+              setSelectedTicket(null);
+              loadAll();
+            }}
+          />
+        </Suspense>
       )}
 
       {showCreateTicket && (
-        <AdminCreateTicketForm
-          clients={clients}
-          onClose={() => setShowCreateTicket(false)}
-          onTicketCreated={() => { setShowCreateTicket(false); loadAll(); }}
-        />
+        <Suspense fallback={<ModalFallback />}>
+          <AdminCreateTicketForm
+            clients={clients}
+            onClose={() => setShowCreateTicket(false)}
+            onTicketCreated={() => { setShowCreateTicket(false); loadAll(); }}
+          />
+        </Suspense>
       )}
 
       {showHistory && (
-        <ServiceHistory
-          clients={clients}
-          onClose={() => {
-            setShowHistory(false);
-            loadAll();
-          }}
-        />
+        <Suspense fallback={<ModalFallback />}>
+          <ServiceHistory
+            clients={clients}
+            onClose={() => {
+              setShowHistory(false);
+              loadAll();
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Delete confirmation */}

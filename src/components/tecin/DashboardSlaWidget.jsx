@@ -24,9 +24,9 @@ export default function DashboardSlaWidget() {
     const load = async () => {
       try {
         const [openTix, inProgressTix, reopenedTix] = await Promise.all([
-          base44.entities.SupportTicket.filter({ status: "open" }, "-created_date", 200),
-          base44.entities.SupportTicket.filter({ status: "in_progress" }, "-created_date", 200),
-          base44.entities.SupportTicket.filter({ status: "reopened" }, "-created_date", 200),
+          base44.entities.SupportTicket.filter({ status: "open" }, "-created_date", 100),
+          base44.entities.SupportTicket.filter({ status: "in_progress" }, "-created_date", 100),
+          base44.entities.SupportTicket.filter({ status: "reopened" }, "-created_date", 100),
         ]);
         const tickets = [...openTix, ...inProgressTix, ...reopenedTix];
 
@@ -50,8 +50,8 @@ export default function DashboardSlaWidget() {
       finally { setLoading(false); }
     };
     load();
-    const unsub = base44.entities.SupportTicket.subscribe(load);
-    return unsub;
+    // No realtime subscription — ServiceQueuePanel already subscribes to
+    // SupportTicket changes; duplicating triggers cascading API reloads.
   }, []);
 
   return (

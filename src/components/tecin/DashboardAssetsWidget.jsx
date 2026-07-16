@@ -9,7 +9,7 @@ export default function DashboardAssetsWidget() {
   useEffect(() => {
     const load = async () => {
       try {
-        const assets = await base44.entities.Asset.list("-updated_date", 500);
+        const assets = await base44.entities.Asset.list("-updated_date", 200);
         setData({
           online: assets.filter(a => a.status === "online").length,
           offline: assets.filter(a => a.status === "offline").length,
@@ -20,8 +20,8 @@ export default function DashboardAssetsWidget() {
       finally { setLoading(false); }
     };
     load();
-    const unsub = base44.entities.Asset.subscribe(load);
-    return unsub;
+    // No realtime subscription — DashboardSecuritySummary already subscribes
+    // to Asset changes; duplicating triggers cascading API reloads.
   }, []);
 
   return (

@@ -11,7 +11,7 @@ export default function DashboardBackupWidget() {
       try {
         const [history, jobs] = await Promise.all([
           base44.entities.BackupHistory.list("-started_at", 20),
-          base44.entities.BackupJob.list("-created_date", 200),
+          base44.entities.BackupJob.list("-created_date", 50),
         ]);
 
         const success = history.filter(h => h.status === "success").length;
