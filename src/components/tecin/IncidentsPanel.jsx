@@ -33,6 +33,8 @@ export default function IncidentsPanel() {
   const [loading, setLoading] = useState(true);
   const [expandedIncident, setExpandedIncident] = useState(null);
   const [statusFilter, setStatusFilter] = useState("new,in_progress");
+  const [severityFilter, setSeverityFilter] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
 
   const loadIncidents = useCallback(async () => {
     setLoading(true);
@@ -56,9 +58,29 @@ export default function IncidentsPanel() {
   useEffect(() => { loadIncidents(); }, [loadIncidents]);
 
   const filtered = incidents.filter(inc => {
-    if (!statusFilter) return true;
-    const statusCfg = STATUS_CONFIG[inc.status] || STATUS_CONFIG.open;
-    return statusFilter.split(",").includes(statusCfg.filterKey);
+    // Status filter
+    if (statusFilter) {
+      const statusCfg = STATUS_CONFIG[inc.status] || STATUS_CONFIG.open;
+      if (!statusFilter.split(",").includes(statusCfg.filterKey)) return false;
+    }
+    // Severity filter
+    if (severityFilter) {
+      const sevKey = getSeverity(inc.severityScore || 0);
+      if (sevKey !== severityFilter) return false;
+    }
+    // Search filter
+    if (searchTerm) {
+      const term = searchTerm.toLowerCase();
+      const det = inc.details || {};
+      const haystack = [
+        det.detectionName, det.computerName, det.computerFqdn, det.computerIp,
+        ...(inc.attackTypes || []),
+        inc.mainAction,
+        `incidente #${inc.incidentNumber}`
+      ].filter(Boolean).join(" ").toLowerCase();
+      if (!haystack.includes(term)) return false;
+    }
+    return true;
   });
 
   const counts = {
@@ -122,9 +144,10 @@ export default function IncidentsPanel() {
         </div>
       </div>
 
-      {/* Filter buttons */}
-      <div className="flex items-center gap-2 mb-4">
-        <Filter className="w-3.5 h-3.5 text-foreground/40" />
+      {/* Filter bar */}
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <Filter className="w-3.5 h-3.5 text-foreground/40 shrink-0" />
+        {/* Status filters */}
         {[
           { key: "new,in_progress", label: "Ativos" },
           { key: "new", label: "Novos" },
@@ -135,7 +158,7 @@ export default function IncidentsPanel() {
           <button
             key={btn.key}
             onClick={() => setStatusFilter(btn.key)}
-            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors shrink-0 ${
               statusFilter === btn.key
                 ? "bg-primary text-white"
                 : "bg-secondary/50 text-foreground/60 hover:bg-secondary"
@@ -144,7 +167,53 @@ export default function IncidentsPanel() {
             {btn.label}
           </button>
         ))}
+        {/* Divider */}
+        <div className="w-px h-5 bg-border mx-1 shrink-0" />
+        {/* Severity filters */}
+        {[
+          { key: "critical", label: "Crítico" },
+          { key: "high", label: "Alto" },
+          { key: "medium", label: "Médio" },
+          { key: "", label: "Severidade" },
+        ].map(btn => (
+          <button
+            key={btn.key || "all"}
+            onClick={() => setSeverityFilter(btn.key)}
+            className={`px-3 py-1 rounded-md text-xs font-medium transition-colors shrink-0 ${
+              severityFilter === btn.key
+                ? "bg-foreground text-white"
+                : "bg-secondary/50 text-foreground/60 hover:bg-secondary"
+            }`}
+          >
+            {btn.label}
+          </button>
+        ))}
+        {/* Search */}
+        <div className="relative ml-auto shrink-0 min-w-[200px]">
+          <input
+            type="text"
+            placeholder="Buscar endpoint, ataque..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-3 pr-8 py-1.5 text-xs rounded-md border border-border bg-background focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+          {searchTerm && (
+            <button
+              onClick={() => setSearchTerm("")}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-foreground/40 hover:text-foreground"
+            >
+              ✕
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Result count */}
+      {!loading && filtered.length > 0 && (
+        <div className="text-xs text-foreground/40 mb-2">
+          {filtered.length} de {incidents.length} incidentes
+        </div>
+      )}
 
       {/* Incidents list */}
       {loading ? (
@@ -152,7 +221,15 @@ export default function IncidentsPanel() {
       ) : filtered.length === 0 ? (
         <div className="text-center py-8">
           <ShieldAlert className="w-10 h-10 text-green-500 mx-auto mb-2" />
-          <p className="text-sm text-foreground/50">Nenhum incidente ativo.</p>
+          <p className="text-sm text-foreground/50">Nenhum incidente encontrado com os filtros selecionados.</p>
+          {(statusFilter || severityFilter || searchTerm) && (
+            <button
+              onClick={() => { setStatusFilter(""); setSeverityFilter(""); setSearchTerm(""); }}
+              className="text-xs text-primary hover:underline mt-2"
+            >
+              Limpar filtros
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-2">
@@ -221,6 +298,31 @@ export default function IncidentsPanel() {
                     {det.computerFqdn && (
                       <div className="text-xs text-foreground/60 mb-1">
                         <span className="font-semibold">FQDN:</span> {det.computerFqdn}
+                      </div>
+                    )}
+                    {det.userName && (
+                      <div className="text-xs text-foreground/60 mb-1">
+                        <span className="font-semibold">Usuário:</span> {det.userName}
+                      </div>
+                    )}
+                    {det.processName && (
+                      <div className="text-xs text-foreground/60 mb-1">
+                        <span className="font-semibold">Processo:</span> {det.processName}
+                      </div>
+                    )}
+                    {det.processHash && (
+                      <div className="text-xs text-foreground/60 mb-1 break-all">
+                        <span className="font-semibold">Hash:</span> {det.processHash}
+                      </div>
+                    )}
+                    {det.commandLine && (
+                      <div className="text-xs text-foreground/60 mb-1 break-all">
+                        <span className="font-semibold">Linha de comando:</span> {det.commandLine}
+                      </div>
+                    )}
+                    {det.filePath && (
+                      <div className="text-xs text-foreground/60 mb-1 break-all">
+                        <span className="font-semibold">Arquivo:</span> {det.filePath}
                       </div>
                     )}
                     {/* Counters */}

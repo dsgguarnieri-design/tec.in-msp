@@ -225,15 +225,19 @@ Deno.serve(async (req) => {
 
           if (details) {
             const infected = details.malwareStatus?.infected === true;
+            const malwareState = details.malwareStatus?.status || ""; // "clean", "infected", "suspicious"
             const detectionOn = details.malwareStatus?.detection === true;
             const sigOutdated = details.agent?.signatureOutdated === true;
             const prodOutdated = details.agent?.productOutdated === true;
+            const riskScore = details.riskScore || 0;
 
-            if (infected) threatsCount = 1;
+            if (infected || malwareState === "infected") threatsCount = 1;
 
             if (!isManaged) {
               protectionStatus = "unprotected";
-            } else if (infected || sigOutdated || prodOutdated || !detectionOn) {
+            } else if (infected || malwareState === "infected" || riskScore >= 50) {
+              protectionStatus = "at_risk";
+            } else if (sigOutdated || prodOutdated || !detectionOn || malwareState === "suspicious" || riskScore > 0) {
               protectionStatus = "at_risk";
             } else {
               protectionStatus = "protected";
