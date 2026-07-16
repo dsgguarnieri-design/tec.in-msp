@@ -23,8 +23,9 @@ Deno.serve(async (req) => {
 
     const isGestor = role === 'gestor';
     const guidePath = isGestor ? '/guia-gestor' : '/guia-usuario';
-    const guideUrl = `${appUrl}${guidePath}`;
-    const loginUrl = `${appUrl}/login`;
+    const productionDomain = 'https://tecinmsp.com.br';
+    const guideUrl = `${productionDomain}${guidePath}`;
+    const loginUrl = `${productionDomain}/login`;
     const guideLabel = isGestor ? 'Guia do Gestor' : 'Guia do Usuário';
 
     const subject = isGestor

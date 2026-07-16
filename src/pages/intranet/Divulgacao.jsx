@@ -17,7 +17,7 @@ export default function Divulgacao() {
   const [companyName, setCompanyName] = useState("");
   const [sending, setSending] = useState(false);
 
-  const appUrl = typeof window !== "undefined" ? window.location.origin : "";
+  const appUrl = 'https://tecinmsp.com.br';
 
   useEffect(() => {
     if (!isAdmin) { setLoading(false); return; }
@@ -154,7 +154,7 @@ export default function Divulgacao() {
               <ol className="text-foreground/70 text-sm space-y-1 ml-4 list-decimal">
                 <li>Abra o e-mail de convite e clique no link de cadastro</li>
                 <li>Defina sua senha de acesso</li>
-                <li>Acesse o painel pelo endereço: <span className="text-primary font-medium">{appUrl}/login</span></li>
+                <li>Acesse o painel pelo endereço: <span className="text-primary font-medium">https://tecinmsp.com.br/login</span></li>
               </ol>
               <div className="bg-foreground rounded-lg p-4 text-center">
                 <p className="text-white/80 text-xs mb-2">📖 Consulte o guia completo de uso:</p>
