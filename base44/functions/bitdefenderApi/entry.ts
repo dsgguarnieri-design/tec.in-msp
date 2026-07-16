@@ -140,7 +140,7 @@ Deno.serve(async (req) => {
 
       case "syncEndpoints": {
         // Sync Bitdefender endpoints with Sentix assets
-        // getEndpointsList max perPage is 100 — paginate through all pages
+        // 1. Get all endpoints (paginated, max 100 per page)
         const allEndpoints = [];
         let page = 1;
         const perPage = 100;
@@ -153,34 +153,116 @@ Deno.serve(async (req) => {
           page++;
         }
 
-        let updated = 0;
+        // 2. Check if any full scan (type 2) has been completed (status 3)
+        //    getScanTasksList doesn't return type/targetIds — use getTaskStatus per task
+        let hasCompletedFullScan = false;
+        let lastFullScanDate: string | null = null;
+        try {
+          let scanPage = 1;
+          while (true) {
+            const scanData = await rpcCall("network", "getScanTasksList", {
+              perPage: 100,
+              page: scanPage,
+              status: 3 // Finished tasks only
+            });
+            const scanItems = scanData?.items || [];
+            for (const task of scanItems) {
+              try {
+                const taskDetails = await rpcCall("network", "getTaskStatus", { taskId: task.id });
+                if (taskDetails.type === 2) { // Full scan completed
+                  hasCompletedFullScan = true;
+                  const taskDate = task.startDate || taskDetails.startDate;
+                  if (taskDate && (!lastFullScanDate || new Date(taskDate) > new Date(lastFullScanDate))) {
+                    lastFullScanDate = taskDate;
+                  }
+                }
+              } catch (e) { /* skip task on error */ }
+            }
+            const scanPagesCount = scanData?.pagesCount || 1;
+            if (scanPage >= scanPagesCount || scanItems.length === 0) break;
+            scanPage++;
+          }
+        } catch (e) { /* continue without scan history if fetch fails */ }
 
+        // 3. Sync each endpoint with detailed protection status
+        let updated = 0;
         for (const ep of allEndpoints) {
           if (!ep.name) continue;
 
-          // Find matching asset by hostname
-          const assets = await base44.asServiceRole.entities.Asset.filter({
-            hostname: ep.name
-          });
-
+          const assets = await base44.asServiceRole.entities.Asset.filter({ hostname: ep.name });
           if (assets.length === 0) continue;
-
           const asset = assets[0];
-          // getEndpointsList returns limited data — use managedWithBest as license indicator
+
+          // Fetch detailed endpoint info for real risk indicators
+          let details: any = null;
+          try {
+            details = await rpcCall("network", "getManagedEndpointDetails", { endpointId: ep.id });
+          } catch (e) { /* fall back to basic info */ }
+
           const isManaged = ep.managedWithBest === true;
           let protectionStatus = "unprotected";
-          if (isManaged) protectionStatus = "protected";
+          let threatsCount = 0;
+          let licenseStatus = isManaged ? "active" : "inactive";
+
+          if (details) {
+            const infected = details.malwareStatus?.infected === true;
+            const detectionOn = details.malwareStatus?.detection === true;
+            const sigOutdated = details.agent?.signatureOutdated === true;
+            const prodOutdated = details.agent?.productOutdated === true;
+
+            if (infected) threatsCount = 1;
+
+            if (!isManaged) {
+              protectionStatus = "unprotected";
+            } else if (infected || sigOutdated || prodOutdated || !detectionOn || !hasCompletedFullScan) {
+              protectionStatus = "at_risk";
+            } else {
+              protectionStatus = "protected";
+            }
+
+            if (details.agent?.licensed !== undefined) {
+              licenseStatus = details.agent.licensed === 1 ? "active" : "inactive";
+            }
+          } else {
+            // No details — use basic info + scan history
+            if (isManaged) {
+              protectionStatus = hasCompletedFullScan ? "protected" : "at_risk";
+            }
+          }
 
           await base44.asServiceRole.entities.Asset.update(asset.id, {
             av_endpoint_id: ep.id,
             av_protection_status: protectionStatus,
-            av_license_status: isManaged ? "active" : "inactive",
+            av_threats_count: threatsCount,
+            av_license_status: licenseStatus,
+            av_last_scan: lastFullScanDate,
             av_last_sync: new Date().toISOString()
           });
           updated++;
         }
 
-        result = { total: allEndpoints.length, updated, message: `Synced ${updated} of ${allEndpoints.length} endpoints` };
+        result = { total: allEndpoints.length, updated, hasCompletedFullScan, message: `Synced ${updated} of ${allEndpoints.length} endpoints` };
+        break;
+      }
+
+      case "listScanTasks": {
+        // Network API: getScanTasksList — params: name, status (1=Pending,2=In progress,3=Finished), page, perPage
+        const scanParams: any = {
+          perPage: params?.perPage || 100,
+          page: params?.page || 1
+        };
+        if (params?.status !== undefined) scanParams.status = params.status;
+        if (params?.name) scanParams.name = params.name;
+        result = await rpcCall("network", "getScanTasksList", scanParams);
+        break;
+      }
+
+      case "getTaskStatus": {
+        // Network API: getTaskStatus — get status/details of a specific task
+        if (!params?.taskId) throw new Error("taskId required");
+        result = await rpcCall("network", "getTaskStatus", {
+          taskId: params.taskId
+        });
         break;
       }
 
