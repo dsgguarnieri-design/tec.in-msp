@@ -52,7 +52,7 @@ export default function DashboardClientsManager() {
   };
 
   return (
-    <div className="bg-white rounded-xl border border-border p-6">
+    <div className="bg-card rounded-xl border border-border p-6">
       <div className="flex items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-3">
           <h2 className="text-lg font-heading font-bold text-foreground">Empresas</h2>
@@ -104,7 +104,7 @@ export default function DashboardClientsManager() {
           {pagedClients.map(client => (
             <div
               key={client.id}
-              className="bg-white rounded-lg border border-border p-5 hover:border-primary/30 hover:shadow-sm transition-all flex items-center justify-between gap-4"
+              className="bg-card rounded-lg border border-border p-5 hover:border-primary/30 hover:shadow-sm transition-all flex items-center justify-between gap-4"
             >
               <Link to={`/intranet/clientes/${client.id}`} className="flex-1 min-w-0">
                 <div className="flex items-center gap-3">

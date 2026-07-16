@@ -4,12 +4,13 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
 import { isMobileDevice } from "@/utils/isMobile";
-import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound, Settings, ChevronDown, User as UserIcon, Activity, ShieldCheck, Shield } from "lucide-react";
+import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound, Settings, ChevronDown, User as UserIcon, Activity, ShieldCheck, Shield, Moon, Sun } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
 import ChangePasswordModal from "@/components/tecin/ChangePasswordModal";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
 import { useSessionTimeoutChecker } from "@/hooks/useSessionTimeoutChecker";
+import { useTheme } from "@/hooks/useTheme";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/f2f12c298_generated_image.png";
 
@@ -21,6 +22,7 @@ export default function IntranetLayout() {
   const [showWarning, setShowWarning] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const navigate = useNavigate();
+  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     if (isMobileDevice()) {
@@ -49,7 +51,7 @@ export default function IntranetLayout() {
 
   return (
     <div className="min-h-screen bg-secondary/20">
-      <header className="sticky top-0 z-40 bg-white border-b border-border shadow-sm">
+      <header className="sticky top-0 z-40 bg-background border-b border-border shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link to="/" className="flex items-center gap-3">
@@ -113,6 +115,13 @@ export default function IntranetLayout() {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
+            <button
+              onClick={toggleTheme}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-md text-foreground/70 hover:text-primary hover:bg-secondary transition-colors"
+              title={theme === "dark" ? "Modo claro" : "Modo escuro"}
+            >
+              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
             <FeedbackButton variant="header" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -154,7 +163,7 @@ export default function IntranetLayout() {
       <ChangePasswordModal open={showChangePassword} onOpenChange={setShowChangePassword} />
 
       {showWarning && (
-        <div className="fixed bottom-6 right-6 z-50 max-w-sm bg-white rounded-lg border border-primary/30 shadow-lg p-4 flex items-start gap-3">
+        <div className="fixed bottom-6 right-6 z-50 max-w-sm bg-background rounded-lg border border-primary/30 shadow-lg p-4 flex items-start gap-3">
           <Clock className="w-5 h-5 text-primary shrink-0 mt-0.5" />
           <div className="flex-1">
             <p className="text-sm font-semibold text-foreground">Sessão expirando</p>

@@ -55,7 +55,7 @@ export default function DashboardSlaWidget() {
   }, []);
 
   return (
-    <div className="bg-white rounded-xl border border-border p-5">
+    <div className="bg-card rounded-xl border border-border p-5">
       <div className="flex items-center gap-2 mb-4">
         <Clock className="w-4 h-4 text-primary" />
         <h3 className="text-sm font-heading font-bold text-foreground">SLA de Chamados</h3>

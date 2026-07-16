@@ -25,7 +25,7 @@ export default function DashboardAssetsWidget() {
   }, []);
 
   return (
-    <div className="bg-white rounded-xl border border-border p-5">
+    <div className="bg-card rounded-xl border border-border p-5">
       <div className="flex items-center gap-2 mb-4">
         <Monitor className="w-4 h-4 text-primary" />
         <h3 className="text-sm font-heading font-bold text-foreground">Ativos de TI</h3>

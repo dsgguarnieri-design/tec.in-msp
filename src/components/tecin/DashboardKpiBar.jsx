@@ -49,7 +49,7 @@ export default function DashboardKpiBar() {
       {cards.map(card => {
         const Icon = card.icon;
         return (
-          <div key={card.label} className="bg-white rounded-lg border border-border p-4">
+          <div key={card.label} className="bg-card rounded-lg border border-border p-4">
             <div className="flex items-center justify-between mb-1">
               <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${card.bg}`}>
                 <Icon className={`w-4.5 h-4.5 ${card.iconColor}`} />
