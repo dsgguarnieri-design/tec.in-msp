@@ -171,13 +171,42 @@ Deno.serve(async (req) => {
 
         // 2. Sync each endpoint with detailed protection status
         //    (lastSuccessfulScan comes from getManagedEndpointDetails — no need for scan task loop)
+        //    Auto-create Asset for endpoints with no matching hostname
+        const allClients = await base44.asServiceRole.entities.Client.list("-created_date", 500);
+        const clientByName = {};
+        allClients.forEach(c => {
+          if (c.name) clientByName[c.name.toLowerCase()] = c;
+          if (c.company) clientByName[c.company.toLowerCase()] = c;
+        });
+
         let updated = 0;
+        let created = 0;
         for (const ep of allEndpoints) {
           if (!ep.name) continue;
 
           const assets = await base44.asServiceRole.entities.Asset.filter({ hostname: ep.name });
-          if (assets.length === 0) continue;
-          const asset = assets[0];
+          let asset = assets[0];
+
+          // Auto-create Asset if this Bitdefender endpoint has no matching Sentix asset
+          if (!asset) {
+            const companyName = ep.company?.name || "";
+            const matchedClient = clientByName[companyName.toLowerCase()] || allClients[0];
+            if (!matchedClient) {
+              // No clients at all — skip
+              continue;
+            }
+            asset = await base44.asServiceRole.entities.Asset.create({
+              hostname: ep.name,
+              client_id: matchedClient.id,
+              status: "offline",
+              operating_system: ep.operatingSystemVersion || "",
+              ip_local: ep.ip || "",
+              registered_by_agent: false,
+              av_endpoint_id: ep.id,
+              notes: "Criado automaticamente pela sincronização do Bitdefender."
+            });
+            created++;
+          }
 
           // Fetch detailed endpoint info for real risk indicators (includeScanLogs for lastSuccessfulScan)
           let details: any = null;
@@ -236,7 +265,7 @@ Deno.serve(async (req) => {
           updated++;
         }
 
-        result = { total: allEndpoints.length, updated, message: `Synced ${updated} of ${allEndpoints.length} endpoints` };
+        result = { total: allEndpoints.length, updated, created, message: `Sincronizados ${updated} de ${allEndpoints.length} endpoints${created > 0 ? ` (${created} novos criados)` : ""}` };
         break;
       }
 
