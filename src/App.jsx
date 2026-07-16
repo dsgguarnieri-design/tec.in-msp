@@ -25,6 +25,7 @@ const IntranetDashboard = lazy(() => import('./pages/intranet/IntranetDashboard'
 const Ativos = lazy(() => import('./pages/intranet/Ativos'));
 const MonitoringDashboard = lazy(() => import('./pages/intranet/MonitoringDashboard'));
 const BackupService = lazy(() => import('./pages/intranet/BackupService'));
+const Seguranca = lazy(() => import('./pages/intranet/Seguranca'));
 const ClientDetail = lazy(() => import('./pages/intranet/ClientDetail'));
 const ShareManager = lazy(() => import('./pages/intranet/ShareManager'));
 const UserManagement = lazy(() => import('./pages/intranet/UserManagement'));
@@ -107,6 +108,7 @@ const AuthenticatedApp = () => {
           <Route path="/intranet/ativos" element={<Ativos />} />
           <Route path="/intranet/monitoramento" element={<MonitoringDashboard />} />
           <Route path="/intranet/backup" element={<BackupService />} />
+          <Route path="/intranet/seguranca" element={<Seguranca />} />
           <Route path="/intranet/clientes/:id" element={<ClientDetail />} />
           <Route path="/intranet/compartilhar" element={<ShareManager />} />
           <Route path="/intranet/usuarios" element={<UserManagement />} />

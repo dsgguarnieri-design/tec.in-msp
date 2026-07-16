@@ -320,6 +320,43 @@
         "type": "string"
       },
       "description": "Software de virtualizacao instalado no ativo (VMware Workstation, VirtualBox, Hyper-V, etc.)"
+    },
+    "av_endpoint_id": {
+      "type": "string",
+      "description": "ID do endpoint no Bitdefender GravityZone"
+    },
+    "av_protection_status": {
+      "type": "string",
+      "enum": [
+        "protected",
+        "at_risk",
+        "unprotected"
+      ],
+      "description": "Status de protecao do Bitdefender: protected (protegido), at_risk (em risco), unprotected (desprotegido)"
+    },
+    "av_last_scan": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Data do ultimo scan do Bitdefender"
+    },
+    "av_threats_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Numero de ameacas ativas detectadas pelo Bitdefender"
+    },
+    "av_license_status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "expired",
+        "inactive"
+      ],
+      "description": "Status da licenca do Bitdefender no endpoint"
+    },
+    "av_last_sync": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Ultima sincronizacao de status AV com o GravityZone"
     }
   },
   "required": [

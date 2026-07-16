@@ -6,6 +6,7 @@ import { Plus, Search, Pencil, Trash2, ArrowRight, Users, ChevronLeft, ChevronRi
 import ClientForm from "@/components/tecin/ClientForm";
 import ServiceQueuePanel from "@/components/tecin/ServiceQueuePanel";
 import PoweredByBadge from "@/components/tecin/PoweredByBadge";
+import BitdefenderPanel from "@/components/tecin/BitdefenderPanel";
 
 export default function IntranetDashboard() {
   const { user } = useAuth();
@@ -66,6 +67,12 @@ export default function IntranetDashboard() {
       </div>
 
       {isAdmin && <ServiceQueuePanel />}
+
+      {isAdmin && (
+        <div className="mb-8">
+          <BitdefenderPanel compact />
+        </div>
+      )}
 
       <div className="flex items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-3">

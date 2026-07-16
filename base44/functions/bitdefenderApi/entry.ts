@@ -1,0 +1,178 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
+
+const ACCESS_URL = Deno.env.get("BITDEFENDER_ACCESS_URL") || "https://cloud.gravityzone.bitdefender.com/api";
+const API_KEY = Deno.env.get("BITDEFENDER_API_KEY");
+
+function makeAuthHeader() {
+  // Bitdefender uses HTTP Basic Auth: API key as username, empty password
+  const credentials = btoa(API_KEY + ":");
+  return { "Authorization": `Basic ${credentials}` };
+}
+
+async function rpcCall(apiName: string, method: string, params: object = {}, version = "v1.0") {
+  const url = `${ACCESS_URL}/${version}/jsonrpc/${apiName}`;
+  const body = JSON.stringify({
+    id: crypto.randomUUID(),
+    jsonrpc: "2.0",
+    method,
+    params
+  });
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...makeAuthHeader()
+    },
+    body
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Bitdefender API ${response.status}: ${text}`);
+  }
+
+  const data = await response.json();
+  if (data.error) {
+    throw new Error(`Bitdefender RPC error: ${data.error.message || JSON.stringify(data.error)}`);
+  }
+  return data.result;
+}
+
+Deno.serve(async (req) => {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me();
+    if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    if (user.role !== "admin") return Response.json({ error: "Admin only" }, { status: 403 });
+
+    if (!API_KEY) return Response.json({ error: "BITDEFENDER_API_KEY not configured" }, { status: 500 });
+
+    const body = await req.json();
+    const { action, params } = body;
+
+    let result;
+
+    switch (action) {
+      case "listEndpoints": {
+        // Network API: getEndpointsList — returns all managed endpoints
+        const endpoints = await rpcCall("network", "getEndpointsList", {
+          perPage: params?.perPage || 100,
+          page: params?.page || 1,
+          ...params
+        });
+        result = endpoints;
+        break;
+      }
+
+      case "getEndpointDetails": {
+        // Network API: getManagedEndpointDetails — full info for a single endpoint
+        if (!params?.endpointId) throw new Error("endpointId required");
+        result = await rpcCall("network", "getManagedEndpointDetails", {
+          endpointId: params.endpointId
+        });
+        break;
+      }
+
+      case "listIncidents": {
+        // Incidents API v1.2: getIncidentsList — threats/EDR incidents detected
+        const incidents = await rpcCall("incidents", "getIncidentsList", {
+          perPage: params?.perPage || 100,
+          page: params?.page || 1,
+          ...params
+        }, "v1.2");
+        result = incidents;
+        break;
+      }
+
+      case "listQuarantine": {
+        // Quarantine API: getQuarantineItemsList
+        const items = await rpcCall("quarantine", "getQuarantineItemsList", {
+          perPage: params?.perPage || 100,
+          page: params?.page || 1,
+          ...params
+        });
+        result = items;
+        break;
+      }
+
+      case "triggerScan": {
+        // Network API: createScanTask — start a scan on endpoints
+        if (!params?.endpointIds || !Array.isArray(params.endpointIds)) {
+          throw new Error("endpointIds array required");
+        }
+        result = await rpcCall("network", "createScanTask", {
+          targetIds: params.endpointIds,
+          type: params?.scanType || 1, // 1 = quick scan, 0 = full scan
+          name: params?.name || "Sentix IA Scan"
+        });
+        break;
+      }
+
+      case "syncEndpoints": {
+        // Sync Bitdefender endpoints with Sentix assets
+        const endpoints = await rpcCall("network", "getEndpointsList", {
+          perPage: 500,
+          page: 1
+        });
+
+        const endpointList = endpoints?.items || endpoints || [];
+        let updated = 0;
+
+        for (const ep of endpointList) {
+          if (!ep.name) continue;
+
+          // Find matching asset by hostname
+          const assets = await base44.asServiceRole.entities.Asset.filter({
+            hostname: ep.name
+          });
+
+          if (assets.length === 0) continue;
+
+          const asset = assets[0];
+          const threatCount = ep.threatsCount || 0;
+          const isLicensed = ep.license?.status === "active";
+          let protectionStatus = "unprotected";
+
+          if (isLicensed && threatCount === 0) protectionStatus = "protected";
+          else if (isLicensed && threatCount > 0) protectionStatus = "at_risk";
+
+          await base44.asServiceRole.entities.Asset.update(asset.id, {
+            av_endpoint_id: ep.id,
+            av_protection_status: protectionStatus,
+            av_last_scan: ep.lastScan ? new Date(ep.lastScan * 1000).toISOString() : null,
+            av_threats_count: threatCount,
+            av_license_status: isLicensed ? "active" : "expired",
+            av_last_sync: new Date().toISOString()
+          });
+          updated++;
+        }
+
+        result = { total: endpointList.length, updated, message: `Synced ${updated} of ${endpointList.length} endpoints` };
+        break;
+      }
+
+      case "getCompanies": {
+        // Companies API: getCompaniesList — list all managed companies (MSP multi-tenant)
+        result = await rpcCall("companies", "getCompaniesList", {
+          perPage: params?.perPage || 100,
+          page: params?.page || 1
+        });
+        break;
+      }
+
+      case "getLicenseInfo": {
+        // Licensing API: getLicenseInfo
+        result = await rpcCall("licensing", "getLicenseInfo", {});
+        break;
+      }
+
+      default:
+        return Response.json({ error: `Unknown action: ${action}` }, { status: 400 });
+    }
+
+    return Response.json({ success: true, data: result });
+  } catch (error) {
+    return Response.json({ success: false, error: error.message }, { status: 500 });
+  }
+});
