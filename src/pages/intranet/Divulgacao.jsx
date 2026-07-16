@@ -164,13 +164,19 @@ export default function Divulgacao() {
                 <li>Acesse o painel pelo endereço: <span className="text-primary font-medium">https://tecinmsp.com.br/login</span></li>
               </ol>
               <div className="bg-foreground rounded-lg p-4 text-center">
-                <p className="text-white/80 text-xs mb-3">📖 Consulte os guias de uso da plataforma:</p>
+                <p className="text-white/80 text-xs mb-3">📖 Consulte o guia de uso da plataforma:</p>
                 <div className="flex flex-col gap-2 items-center">
-                  <div className="inline-block bg-primary text-white px-6 py-2 rounded-md text-xs font-semibold">
-                    Guia do Gestor
-                  </div>
-                  {isGestor && (
-                    <div className="inline-block bg-white text-foreground px-6 py-2 rounded-md text-xs font-semibold border border-border">
+                  {isGestor ? (
+                    <>
+                      <div className="inline-block bg-primary text-white px-6 py-2 rounded-md text-xs font-semibold">
+                        Guia do Gestor
+                      </div>
+                      <div className="inline-block bg-white text-foreground px-6 py-2 rounded-md text-xs font-semibold border border-border">
+                        Guia do Usuário
+                      </div>
+                    </>
+                  ) : (
+                    <div className="inline-block bg-primary text-white px-6 py-2 rounded-md text-xs font-semibold">
                       Guia do Usuário
                     </div>
                   )}
@@ -183,7 +189,9 @@ export default function Divulgacao() {
                 )}
               </div>
               <p className="text-foreground/70 text-xs">
-                Links dos guias: <span className="text-primary">{appUrl}/guia-gestor</span>{isGestor && <> · <span className="text-primary">{appUrl}/guia-usuario</span></>}
+                Links dos guias: {isGestor
+                  ? <><span className="text-primary">{appUrl}/guia-gestor</span> · <span className="text-primary">{appUrl}/guia-usuario</span></>
+                  : <span className="text-primary">{appUrl}/guia-usuario</span>}
               </p>
             </div>
           </div>
