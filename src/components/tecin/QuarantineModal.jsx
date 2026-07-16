@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { X, Loader2, Shield, FileWarning, AlertCircle, RotateCcw, Trash2 } from "lucide-react";
+import { X, Loader2, Shield, FileWarning, AlertCircle, RotateCcw, Trash2, Eraser, Ban } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 
 export default function QuarantineModal({ asset, onClose }) {
@@ -72,6 +72,62 @@ export default function QuarantineModal({ asset, onClose }) {
     }
   };
 
+  const handleBlockHash = async (item) => {
+    const hash = item.details?.fileSha256;
+    if (!hash) {
+      toast({ title: "Hash indisponível", description: "Este item não possui hash SHA-256.", variant: "destructive" });
+      return;
+    }
+    const confirmed = window.confirm(
+      `Bloquear o hash SHA-256 deste arquivo em TODOS os endpoints?\n\n` +
+      `Arquivo: ${item.details?.filePath || item.threatName}\n` +
+      `Hash: ${hash.substring(0, 16)}...\n\n` +
+      `O arquivo será bloqueado preventivamente em toda a rede.`
+    );
+    if (!confirmed) return;
+    setActionLoading(`block-${item.id}`);
+    try {
+      const res = await base44.functions.invoke("bitdefenderApi", {
+        action: "addToBlocklist",
+        params: { hashes: [hash] }
+      });
+      if (res.data?.success) {
+        toast({ title: "Hash bloqueado", description: "O arquivo foi adicionado ao blocklist global." });
+      } else {
+        toast({ title: "Erro ao bloquear", description: res.data?.error, variant: "destructive" });
+      }
+    } catch (err) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleEmptyAll = async () => {
+    const confirmed = window.confirm(
+      `ATENÇÃO: Remover PERMANENTEMENTE todos os ${items.length} itens em quarentena de "${asset.hostname}"?\n\n` +
+      `Esta ação não pode ser desfeita. Os arquivos serão excluídos definitivamente.`
+    );
+    if (!confirmed) return;
+    setActionLoading("empty-all");
+    try {
+      const res = await base44.functions.invoke("bitdefenderApi", {
+        action: "emptyQuarantine",
+        params: { endpointId: asset.av_endpoint_id }
+      });
+      if (res.data?.success) {
+        toast({ title: "Quarentena esvaziada", description: `Todos os itens de ${asset.hostname} foram removidos.` });
+        loadQuarantine();
+      } else {
+        toast({ title: "Erro ao esvaziar", description: res.data?.error, variant: "destructive" });
+      }
+    } catch (err) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   if (!asset) return null;
 
   return (
@@ -90,6 +146,20 @@ export default function QuarantineModal({ asset, onClose }) {
             <X className="w-5 h-5 text-foreground/50" />
           </button>
         </div>
+
+        {/* Empty all button */}
+        {!loading && items.length > 0 && (
+          <div className="px-5 py-2 border-b border-border bg-secondary/30">
+            <button
+              onClick={handleEmptyAll}
+              disabled={actionLoading === "empty-all"}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-red-300 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+            >
+              {actionLoading === "empty-all" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Eraser className="w-3.5 h-3.5" />}
+              Esvaziar Tudo ({items.length})
+            </button>
+          </div>
+        )}
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-5">
@@ -131,8 +201,14 @@ export default function QuarantineModal({ asset, onClose }) {
                           </span>
                         )}
                       </div>
+                      {/* File hash */}
+                      {item.details?.fileSha256 && (
+                        <div className="mt-1.5 text-[10px] font-mono text-foreground/40 break-all">
+                          SHA-256: {item.details.fileSha256}
+                        </div>
+                      )}
                       {/* Action buttons */}
-                      <div className="flex items-center gap-1.5 mt-2">
+                      <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                         <button
                           onClick={() => handleRestore(item)}
                           disabled={!item.canBeRestored || actionLoading === `restore-${item.id}`}
@@ -149,6 +225,17 @@ export default function QuarantineModal({ asset, onClose }) {
                           {actionLoading === `remove-${item.id}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
                           Remover
                         </button>
+                        {item.details?.fileSha256 && (
+                          <button
+                            onClick={() => handleBlockHash(item)}
+                            disabled={actionLoading === `block-${item.id}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-border text-xs font-medium text-foreground/70 hover:border-purple-500 hover:text-purple-600 transition-colors disabled:opacity-40"
+                            title="Bloquear hash em todos os endpoints"
+                          >
+                            {actionLoading === `block-${item.id}` ? <Loader2 className="w-3 h-3 animate-spin" /> : <Ban className="w-3 h-3" />}
+                            Bloquear Hash
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>

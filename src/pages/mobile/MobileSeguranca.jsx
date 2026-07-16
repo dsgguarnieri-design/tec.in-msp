@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { Shield } from "lucide-react";
 import BitdefenderPanel from "@/components/tecin/BitdefenderPanel";
 import IncidentsPanel from "@/components/tecin/IncidentsPanel";
+import BlocklistPanel from "@/components/tecin/BlocklistPanel";
 
 export default function MobileSeguranca() {
   const { user } = useAuth();
@@ -26,6 +27,7 @@ export default function MobileSeguranca() {
       </div>
       <IncidentsPanel />
       <BitdefenderPanel />
+      <BlocklistPanel />
     </div>
   );
 }

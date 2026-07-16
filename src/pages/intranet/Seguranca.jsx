@@ -2,6 +2,7 @@ import React from "react";
 import { useAuth } from "@/lib/AuthContext";
 import BitdefenderPanel from "@/components/tecin/BitdefenderPanel";
 import IncidentsPanel from "@/components/tecin/IncidentsPanel";
+import BlocklistPanel from "@/components/tecin/BlocklistPanel";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 
 export default function Seguranca() {
@@ -21,6 +22,7 @@ export default function Seguranca() {
       </div>
       <IncidentsPanel />
       <BitdefenderPanel />
+      <BlocklistPanel />
     </div>
   );
 }

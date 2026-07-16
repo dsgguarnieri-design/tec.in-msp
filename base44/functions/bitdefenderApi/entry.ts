@@ -445,6 +445,47 @@ Deno.serve(async (req) => {
         break;
       }
 
+      case "emptyQuarantine": {
+        // Quarantine API: createEmptyQuarantineTask — permanently remove ALL quarantined items for an endpoint
+        if (!params?.endpointId) throw new Error("endpointId required");
+        result = await rpcCall("quarantine", "createEmptyQuarantineTask", {
+          endpointId: params.endpointId
+        }, "v1.0", "/computers");
+        break;
+      }
+
+      case "listBlocklist": {
+        // Incidents API: getBlocklistItems — list all blocked hashes/files
+        const blocklistParams: any = {
+          perPage: params?.perPage || 100,
+          page: params?.page || 1
+        };
+        result = await rpcCall("incidents", "getBlocklistItems", blocklistParams, "v1.0");
+        break;
+      }
+
+      case "addToBlocklist": {
+        // Incidents API: addToBlocklist — block specific file hashes
+        if (!params?.hashes || !Array.isArray(params.hashes) || params.hashes.length === 0) {
+          throw new Error("hashes array required (SHA-256)");
+        }
+        result = await rpcCall("incidents", "addToBlocklist", {
+          hashes: params.hashes
+        }, "v1.0");
+        break;
+      }
+
+      case "removeFromBlocklist": {
+        // Incidents API: removeFromBlocklist — remove items from blocklist by hash
+        if (!params?.hashes || !Array.isArray(params.hashes) || params.hashes.length === 0) {
+          throw new Error("hashes array required (SHA-256)");
+        }
+        result = await rpcCall("incidents", "removeFromBlocklist", {
+          hashes: params.hashes
+        }, "v1.0");
+        break;
+      }
+
       case "getEndpointIsolationStatus": {
         // Network API: getManagedEndpointDetails — check isolation status
         if (!params?.endpointId) throw new Error("endpointId required");
