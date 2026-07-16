@@ -75,11 +75,13 @@ Deno.serve(async (req) => {
       }
 
       case "listIncidents": {
-        // Incidents API v1.2: getIncidentsList — threats/EDR incidents detected
+        // Incidents API v1.2: getIncidentsList — flat params (page, perPage, filters)
+        // perPage must be 10-10000
+        const perPage = Math.max(10, params?.perPage || 30);
         const incidents = await rpcCall("incidents", "getIncidentsList", {
-          perPage: params?.perPage || 100,
           page: params?.page || 1,
-          ...params
+          perPage,
+          filters: params?.filters || {}
         }, "v1.2");
         result = incidents;
         break;
@@ -153,11 +155,10 @@ Deno.serve(async (req) => {
       }
 
       case "getCompanies": {
-        // Companies API: getCompaniesList — list all managed companies (MSP multi-tenant)
-        result = await rpcCall("companies", "getCompaniesList", {
-          perPage: params?.perPage || 100,
-          page: params?.page || 1
-        });
+        // Network API v1.0: getCompaniesList — list managed companies (parentId + filters, no pagination)
+        const companiesParams = { filters: params?.filters || {} };
+        if (params?.parentId) companiesParams.parentId = params.parentId;
+        result = await rpcCall("network", "getCompaniesList", companiesParams);
         break;
       }
 
