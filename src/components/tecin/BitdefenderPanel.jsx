@@ -104,7 +104,7 @@ export default function BitdefenderPanel({ compact = false }) {
         params: { endpointIds: [asset.av_endpoint_id], scanType }
       });
       if (res.data?.success) {
-        const scanLabel = scanType === 0 ? "Scan completo" : "Scan rápido";
+        const scanLabel = scanType === 2 ? "Scan completo" : "Scan rápido";
         toast({ title: `${scanLabel} iniciado`, description: `Solicitado para ${asset.hostname}.` });
       } else {
         toast({ title: "Erro ao iniciar scan", description: res.data?.error, variant: "destructive" });
@@ -346,7 +346,7 @@ export default function BitdefenderPanel({ compact = false }) {
                                           </div>
                                         </button>
                                         <button
-                                          onClick={() => handleScan(asset, 0)}
+                                          onClick={() => handleScan(asset, 2)}
                                           className="w-full flex items-center gap-2 px-3 py-2 hover:bg-secondary/50 transition-colors text-left border-t border-border"
                                         >
                                           <ScanLine className="w-3.5 h-3.5 text-primary shrink-0" />

@@ -129,10 +129,11 @@ Deno.serve(async (req) => {
         if (!params?.endpointIds || !Array.isArray(params.endpointIds)) {
           throw new Error("endpointIds array required");
         }
+        // Scan types: 1 = quick, 2 = full, 3 = memory, 4 = custom
         result = await rpcCall("network", "createScanTask", {
-        targetIds: params.endpointIds,
-        type: params?.scanType ?? 1, // 1 = quick scan, 0 = full scan (?? needed since 0 is falsy)
-        name: params?.name || "Sentix IA Scan"
+          targetIds: params.endpointIds,
+          type: params?.scanType ?? 1,
+          name: params?.name || "Sentix IA Scan"
         });
         break;
       }
