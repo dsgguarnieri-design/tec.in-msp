@@ -113,15 +113,22 @@ Deno.serve(async (req) => {
 
       case "syncEndpoints": {
         // Sync Bitdefender endpoints with Sentix assets
-        const endpoints = await rpcCall("network", "getEndpointsList", {
-          perPage: 500,
-          page: 1
-        });
+        // getEndpointsList max perPage is 100 — paginate through all pages
+        const allEndpoints = [];
+        let page = 1;
+        const perPage = 100;
+        while (true) {
+          const pageData = await rpcCall("network", "getEndpointsList", { perPage, page });
+          const items = pageData?.items || [];
+          allEndpoints.push(...items);
+          const pagesCount = pageData?.pagesCount || 1;
+          if (page >= pagesCount || items.length === 0) break;
+          page++;
+        }
 
-        const endpointList = endpoints?.items || endpoints || [];
         let updated = 0;
 
-        for (const ep of endpointList) {
+        for (const ep of allEndpoints) {
           if (!ep.name) continue;
 
           // Find matching asset by hostname
@@ -132,25 +139,21 @@ Deno.serve(async (req) => {
           if (assets.length === 0) continue;
 
           const asset = assets[0];
-          const threatCount = ep.threatsCount || 0;
-          const isLicensed = ep.license?.status === "active";
+          // getEndpointsList returns limited data — use managedWithBest as license indicator
+          const isManaged = ep.managedWithBest === true;
           let protectionStatus = "unprotected";
-
-          if (isLicensed && threatCount === 0) protectionStatus = "protected";
-          else if (isLicensed && threatCount > 0) protectionStatus = "at_risk";
+          if (isManaged) protectionStatus = "protected";
 
           await base44.asServiceRole.entities.Asset.update(asset.id, {
             av_endpoint_id: ep.id,
             av_protection_status: protectionStatus,
-            av_last_scan: ep.lastScan ? new Date(ep.lastScan * 1000).toISOString() : null,
-            av_threats_count: threatCount,
-            av_license_status: isLicensed ? "active" : "expired",
+            av_license_status: isManaged ? "active" : "inactive",
             av_last_sync: new Date().toISOString()
           });
           updated++;
         }
 
-        result = { total: endpointList.length, updated, message: `Synced ${updated} of ${endpointList.length} endpoints` };
+        result = { total: allEndpoints.length, updated, message: `Synced ${updated} of ${allEndpoints.length} endpoints` };
         break;
       }
 
