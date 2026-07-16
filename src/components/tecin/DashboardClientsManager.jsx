@@ -108,7 +108,7 @@ export default function DashboardClientsManager() {
             >
               <Link to={`/intranet/clientes/${client.id}`} className="flex-1 min-w-0">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center overflow-hidden shrink-0">
+                  <div className="w-10 h-10 rounded-lg bg-white border border-border flex items-center justify-center overflow-hidden shrink-0">
                     {client.logo_url ? (
                       <img src={client.logo_url} alt="" className="w-full h-full object-contain" />
                     ) : (
