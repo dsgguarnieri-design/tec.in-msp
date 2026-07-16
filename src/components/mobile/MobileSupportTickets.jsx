@@ -2,10 +2,10 @@ import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
-import { LifeBuoy, Clock, Plus, Filter, X, Download, Loader2, FileText, ChevronDown, CheckSquare, Square, MessageCircle as WhatsAppIcon, Search } from "lucide-react";
+import { LifeBuoy, Clock, Plus, Filter, X, Download, Loader2, FileText, ChevronDown, CheckSquare, Square, MessageCircle as WhatsAppIcon, Search, MapPin, Monitor } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import { exportTicketsPDF } from "@/utils/exportTicketPDF";
-import { formatDate, formatDateTime } from "@/utils/formatDate";
+import { formatDate, formatDateTime, toUTCTime } from "@/utils/formatDate";
 
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -21,6 +21,11 @@ const PRIORITY_CONFIG = {
   "Média": "bg-blue-100 text-blue-700",
   "Alta": "bg-orange-100 text-orange-700",
   "Crítica": "bg-red-100 text-red-700",
+};
+
+const SERVICE_TYPE_CONFIG = {
+  local: { label: "Local", className: "bg-orange-100 text-orange-700", icon: MapPin },
+  remoto: { label: "Remoto", className: "bg-purple-100 text-purple-700", icon: Monitor },
 };
 
 export default function MobileSupportTickets({ client, refreshTrigger, onOpenNewTicket }) {
@@ -60,6 +65,12 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
     return unsubscribe;
   }, [client.id]);
 
+  // Polling fallback — refresh every 15s to catch counter updates
+  useEffect(() => {
+    const interval = setInterval(() => { loadTickets(); }, 15000);
+    return () => clearInterval(interval);
+  }, [client.id]);
+
   const openTickets = tickets.filter(t => t.status === "open" || t.status === "in_progress" || t.status === "service_completed" || t.status === "reopened");
   const resolvedTickets = tickets.filter(t => t.status === "resolved" || t.status === "closed");
 
@@ -83,7 +94,7 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
     return list.filter(t => {
       if (filterStatus !== "all" && t.status !== filterStatus) return false;
       if (filterUser !== "all" && (t.opened_by_email || t.created_by_id) !== filterUser) return false;
-      const ticketDate = new Date(t.created_date.endsWith("Z") || /[+-]\d{2}:\d{2}$/.test(t.created_date) ? t.created_date : t.created_date + "Z");
+      const ticketDate = new Date(toUTCTime(t.created_date));
       if (filterStartDate && ticketDate < new Date(filterStartDate + "T00:00:00-03:00")) return false;
       if (filterEndDate && ticketDate > new Date(filterEndDate + "T23:59:59-03:00")) return false;
       if (q) {
@@ -106,9 +117,10 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
       const headers = ["Número", "Assunto", "Categoria", "Prioridade", "Status", "Tipo de Atendimento", "Técnico", "Avaliação", "Data de Abertura", "Última Atualização"];
       const escapeCSV = (val) => { const s = String(val ?? ""); return (s.includes(",") || s.includes('"') || s.includes("\n")) ? `"${s.replace(/"/g, '""')}"` : s; };
       const statusLabels = { open: "Aberto", in_progress: "Em Andamento", service_completed: "Serviço Concluído", reopened: "Reaberto", resolved: "Resolvido", closed: "Fechado" };
+      const serviceTypeLabels = { local: "Local", remoto: "Remoto" };
       const rows = allTickets.map(t => [
         t.ticket_number || "", t.subject || "", t.category || "", t.priority || "",
-        statusLabels[t.status] || t.status || "", t.service_type || "Não definido",
+        statusLabels[t.status] || t.status || "", serviceTypeLabels[t.service_type] || "Não definido",
         t.assigned_technician || "", t.satisfaction_rating ? `${t.satisfaction_rating} estrela(s)` : "Não avaliado",
         t.created_date ? formatDateTime(t.created_date) : "",
         t.updated_date ? formatDateTime(t.updated_date) : "",
@@ -383,6 +395,12 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
                     </span>
                   </div>
                   <div className="flex items-center gap-1 mt-1.5 flex-wrap">
+                    {ticket.service_type && SERVICE_TYPE_CONFIG[ticket.service_type] && (
+                      <span className={`inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full font-medium ${SERVICE_TYPE_CONFIG[ticket.service_type].className}`}>
+                        {(() => { const Icon = SERVICE_TYPE_CONFIG[ticket.service_type].icon; return <Icon className="w-2.5 h-2.5" />; })()}
+                        {SERVICE_TYPE_CONFIG[ticket.service_type].label}
+                      </span>
+                    )}
                     <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${PRIORITY_CONFIG[ticket.priority] || ""}`}>{ticket.priority}</span>
                     <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${STATUS_CONFIG[ticket.status]?.className || ""}`}>{STATUS_CONFIG[ticket.status]?.label || ticket.status}</span>
                   </div>
