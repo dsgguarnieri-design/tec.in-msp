@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { Shield, ShieldAlert, ShieldOff, RefreshCw, ScanLine, Loader2, Bug, CheckCircle, AlertTriangle, XCircle } from "lucide-react";
+import { Shield, ShieldAlert, ShieldOff, RefreshCw, ScanLine, Loader2, Bug, CheckCircle, AlertTriangle, XCircle, Download, Monitor, ChevronDown, FileArchive } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 
 const PROTECTION_CONFIG = {
@@ -20,6 +20,9 @@ export default function BitdefenderPanel({ compact = false }) {
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [scanning, setScanning] = useState(null);
+  const [downloading, setDownloading] = useState(false);
+  const [installLinks, setInstallLinks] = useState(null);
+  const [showDownloadMenu, setShowDownloadMenu] = useState(false);
 
   const loadAssets = useCallback(async () => {
     try {
@@ -82,6 +85,34 @@ export default function BitdefenderPanel({ compact = false }) {
     }
   };
 
+  const handleDownloadInstaller = async () => {
+    if (installLinks) { setShowDownloadMenu(v => !v); return; }
+    setDownloading(true);
+    try {
+      const res = await base44.functions.invoke("bitdefenderApi", { action: "getInstallationLinks" });
+      if (res.data?.success) {
+        setInstallLinks(res.data.data);
+        setShowDownloadMenu(true);
+      } else {
+        toast({ title: "Erro ao buscar instalador", description: res.data?.error || "Tente novamente.", variant: "destructive" });
+      }
+    } catch (err) {
+      toast({ title: "Erro ao buscar instalador", description: err.message, variant: "destructive" });
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleDownloadFile = (url, label) => {
+    if (!url) {
+      toast({ title: "Link indisponível", description: "Não há link de download para esta opção.", variant: "destructive" });
+      return;
+    }
+    window.open(url, "_blank");
+    setShowDownloadMenu(false);
+    toast({ title: "Download iniciado", description: `${label} — verifique seu navegador.` });
+  };
+
   const summaryCards = [
     { label: "Protegidos", value: protectedCount, icon: Shield, className: "bg-green-50 text-green-700 border-green-200" },
     { label: "Em Risco", value: atRiskCount, icon: ShieldAlert, className: "bg-amber-50 text-amber-700 border-amber-200" },
@@ -96,14 +127,68 @@ export default function BitdefenderPanel({ compact = false }) {
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// SEGURANÇA BITDEFENDER</div>
           <h2 className="text-xl font-heading font-bold text-foreground">Proteção de Endpoints</h2>
         </div>
-        <button
-          onClick={handleSync}
-          disabled={syncing}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
-        >
-          {syncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-          {syncing ? "Sincronizando..." : "Sincronizar"}
-        </button>
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <button
+              onClick={handleDownloadInstaller}
+              disabled={downloading}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm font-semibold text-foreground/80 hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+            >
+              {downloading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              {downloading ? "Buscando..." : "Baixar Instalador"}
+              {!downloading && <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+            {showDownloadMenu && installLinks && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setShowDownloadMenu(false)} />
+                <div className="absolute right-0 top-full mt-1 z-50 w-72 bg-white rounded-lg border border-border shadow-lg overflow-hidden">
+                  <div className="px-3 py-2 bg-secondary/50 border-b border-border">
+                    <span className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">Instalador Bitdefender</span>
+                  </div>
+                  {installLinks.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-xs text-foreground/50">Nenhum pacote disponível.</div>
+                  ) : (
+                    installLinks.map((pkg, idx) => (
+                      <div key={idx} className="border-b border-border last:border-b-0">
+                        {pkg.packageName && (
+                          <div className="px-3 pt-2 pb-1 text-xs font-bold text-foreground truncate">{pkg.packageName}</div>
+                        )}
+                        <button
+                          onClick={() => handleDownloadFile(pkg.installLinkWindows, "Windows (Install Link)")}
+                          className="w-full flex items-center gap-2 px-3 py-2 hover:bg-secondary/50 transition-colors text-left"
+                        >
+                          <Monitor className="w-4 h-4 text-primary shrink-0" />
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-foreground">Windows — Instalador Rápido</div>
+                            <div className="text-[10px] text-foreground/50">Download pequeno, baixa e instala</div>
+                          </div>
+                        </button>
+                        <button
+                          onClick={() => handleDownloadFile(pkg.fullKitWindowsX64, "Windows (Full Kit x64)")}
+                          className="w-full flex items-center gap-2 px-3 py-2 hover:bg-secondary/50 transition-colors text-left"
+                        >
+                          <FileArchive className="w-4 h-4 text-primary shrink-0" />
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-foreground">Windows — Kit Completo (64-bit)</div>
+                            <div className="text-[10px] text-foreground/50">Instalação offline</div>
+                          </div>
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+          <button
+            onClick={handleSync}
+            disabled={syncing}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
+          >
+            {syncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+            {syncing ? "Sincronizando..." : "Sincronizar"}
+          </button>
+        </div>
       </div>
 
       {/* Summary cards */}

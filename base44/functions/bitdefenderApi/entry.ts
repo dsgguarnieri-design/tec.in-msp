@@ -162,6 +162,16 @@ Deno.serve(async (req) => {
         break;
       }
 
+      case "getInstallationLinks": {
+        // Packages API v1.0: getInstallationLinks — returns install links + full kits
+        const linksParams = {};
+        if (params?.companyId) linksParams.companyId = params.companyId;
+        if (params?.packageName) linksParams.packageName = params.packageName;
+        if (params?.ringId !== undefined) linksParams.ringId = params.ringId;
+        result = await rpcCall("packages", "getInstallationLinks", linksParams);
+        break;
+      }
+
       case "getLicenseInfo": {
         // Licensing API: getLicenseInfo
         result = await rpcCall("licensing", "getLicenseInfo", {});
