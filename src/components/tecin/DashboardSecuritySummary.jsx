@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Shield, ShieldAlert, ShieldOff, ChevronRight, Loader2 } from "lucide-react";
 
 export default function DashboardSecuritySummary() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const { pathname } = useLocation();
+  const securityPath = pathname.startsWith("/m/") ? "/m/seguranca" : "/intranet/seguranca";
 
   useEffect(() => {
     const load = async () => {
@@ -39,7 +41,7 @@ export default function DashboardSecuritySummary() {
           <Shield className="w-4 h-4 text-primary" />
           <h3 className="text-sm font-heading font-bold text-foreground">Segurança de Endpoints</h3>
         </div>
-        <Link to="/intranet/seguranca" className="text-xs text-primary hover:underline flex items-center gap-0.5">
+        <Link to={securityPath} className="text-xs text-primary hover:underline flex items-center gap-0.5">
           Ver tudo <ChevronRight className="w-3 h-3" />
         </Link>
       </div>

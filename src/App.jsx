@@ -37,6 +37,7 @@ const MobileClientDetail = lazy(() => import('./pages/mobile/MobileClientDetail'
 const MobileServiceQueue = lazy(() => import('./pages/mobile/MobileServiceQueue'));
 const MobileMonitoring = lazy(() => import('./pages/mobile/MobileMonitoring'));
 const MobileAgentChat = lazy(() => import('./pages/mobile/MobileAgentChat'));
+const MobileSeguranca = lazy(() => import('./pages/mobile/MobileSeguranca'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
@@ -99,6 +100,7 @@ const AuthenticatedApp = () => {
           <Route path="/m/clientes/:id" element={<MobileClientDetail />} />
           <Route path="/m/fila" element={<MobileServiceQueue />} />
           <Route path="/m/monitoramento" element={<MobileMonitoring />} />
+          <Route path="/m/seguranca" element={<MobileSeguranca />} />
           <Route path="/m/backup" element={<BackupService />} />
           <Route path="/m/assistente" element={<MobileAgentChat />} />
           <Route path="/m/compartilhar" element={<ShareManager />} />

@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Building2, ChevronRight, Loader2 } from "lucide-react";
 
 export default function DashboardClientsSummary({ onShowAll }) {
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const { pathname } = useLocation();
+  const basePath = pathname.startsWith("/m/") ? "/m/clientes" : "/intranet/clientes";
 
   useEffect(() => {
     const load = async () => {
@@ -40,7 +42,7 @@ export default function DashboardClientsSummary({ onShowAll }) {
           {clients.map(client => (
             <Link
               key={client.id}
-              to={`/intranet/clientes/${client.id}`}
+              to={`${basePath}/${client.id}`}
               className="flex items-center gap-3 py-2 px-2 -mx-2 rounded-lg hover:bg-secondary/50 transition-colors"
             >
               <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center overflow-hidden shrink-0">
