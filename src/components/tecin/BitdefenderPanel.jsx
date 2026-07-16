@@ -312,6 +312,16 @@ export default function BitdefenderPanel({ compact = false }) {
 
                               {/* Action buttons */}
                               <div className="flex items-center gap-1.5 shrink-0">
+                                {/* Modules button */}
+                                <button
+                                  onClick={() => setModulesAsset(asset)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-border text-xs font-medium text-foreground/70 hover:border-primary hover:text-primary transition-colors"
+                                  title="Controlar módulos"
+                                >
+                                  <Settings2 className="w-3.5 h-3.5" />
+                                  <span className="hidden sm:inline">Módulos</span>
+                                </button>
+
                                 {/* Quarantine button */}
                                 <button
                                   onClick={() => setQuarantineAsset(asset)}
@@ -378,6 +388,11 @@ export default function BitdefenderPanel({ compact = false }) {
       {/* Quarantine modal */}
       {quarantineAsset && (
         <QuarantineModal asset={quarantineAsset} onClose={() => setQuarantineAsset(null)} />
+      )}
+
+      {/* Modules modal */}
+      {modulesAsset && (
+        <ModulesModal asset={modulesAsset} onClose={() => setModulesAsset(null)} />
       )}
     </div>
   );
