@@ -91,14 +91,13 @@ export default function ModulesModal({ asset, onClose }) {
     const policyId = data?.policy?.id;
     if (!policyId) return;
 
-    const isDefaultPolicy = (data?.policy?.name || "").toLowerCase().includes("default");
     if (isDefaultPolicy) {
-      const confirmed = window.confirm(
-        `ATENÇÃO: Este endpoint usa a política "${data.policy.name}", que pode estar compartilhada com outros endpoints.\n\n` +
-        `Desativar/ativar este módulo afetará TODOS os endpoints que usam esta política.\n\n` +
-        `Deseja continuar?`
-      );
-      if (!confirmed) return;
+      toast({
+        title: "Política não editável",
+        description: "A política padrão do GravityZone não pode ser modificada via API. Atribua uma política da TEC.IN MSP ao endpoint primeiro.",
+        variant: "destructive"
+      });
+      return;
     }
 
     setToggling(moduleKey);
@@ -157,7 +156,7 @@ export default function ModulesModal({ asset, onClose }) {
 
   if (!asset) return null;
 
-  const isDefaultPolicy = (data?.policy?.name || "").toLowerCase().includes("default");
+  const isDefaultPolicy = (data?.policy?.name || "").toLowerCase().includes("default") || data?.policy?.id === "5121da426803fa2d0e000017";
   const lastScan = data?.lastSuccessfulScan;
 
   return (
@@ -197,9 +196,9 @@ export default function ModulesModal({ asset, onClose }) {
                     <div className="text-xs font-semibold text-foreground/60 uppercase tracking-wide mb-1">Política Atual</div>
                     <div className="text-sm font-bold text-foreground truncate">{data.policy?.name || "—"}</div>
                     {isDefaultPolicy && (
-                      <div className="flex items-center gap-1.5 mt-1.5 text-xs text-amber-600">
-                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                        <span>Política padrão — alterações afetam todos os endpoints com esta política</span>
+                      <div className="flex items-start gap-1.5 mt-1.5 text-xs text-amber-600">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <span>Política padrão do GravityZone — não pode ser modificada via API. Use "Trocar Política" para atribuir uma política da TEC.IN MSP.</span>
                       </div>
                     )}
                     {lastScan && (
@@ -264,12 +263,13 @@ export default function ModulesModal({ asset, onClose }) {
                         </div>
                         <button
                           onClick={() => handleToggle(key, value)}
-                          disabled={isLoading}
+                          disabled={isLoading || isDefaultPolicy}
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-bold transition-colors disabled:opacity-50 ${
                             value
                               ? "bg-green-100 text-green-700 hover:bg-green-200"
                               : "bg-slate-100 text-slate-500 hover:bg-slate-200"
                           }`}
+                          title={isDefaultPolicy ? "Troque a política para habilitar edição" : undefined}
                         >
                           {isLoading ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
