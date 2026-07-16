@@ -45,6 +45,8 @@ export default function DashboardBackupWidget() {
       </div>
       {loading ? (
         <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-foreground/30" /></div>
+      ) : !data ? (
+        <div className="text-center py-6 text-sm text-foreground/50">Erro ao carregar backups.</div>
       ) : (
         <>
           <div className="flex items-baseline gap-2 mb-3">
