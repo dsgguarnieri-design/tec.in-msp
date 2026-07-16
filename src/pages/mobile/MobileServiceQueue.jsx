@@ -190,7 +190,7 @@ export default function MobileServiceQueue() {
             const overSLA = isOverSLA(ticket);
             const globalIndex = clampedPage * pageSize + index;
             return (
-              <div key={ticket.id} className={`rounded-lg border p-3 ${overSLA ? "border-destructive/30 bg-destructive/5" : "border-border bg-white"}`}>
+              <div key={ticket.id} className={`rounded-lg border p-3 ${overSLA ? "border-destructive/30 bg-destructive/5" : "border-border bg-card"}`}>
                 <div className="flex items-center gap-2 mb-2">
                   {/* Move buttons */}
                   <div className="flex flex-col gap-0.5 shrink-0">
