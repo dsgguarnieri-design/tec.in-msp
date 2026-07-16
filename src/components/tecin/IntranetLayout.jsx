@@ -79,7 +79,7 @@ export default function IntranetLayout() {
                 <span className="hidden md:inline">Backup</span>
               </Link>
             )}
-            {isAdmin && (
+            {(isAdmin || isGestor) && (
               <Link to="/intranet/seguranca" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Shield className="w-4 h-4" />
                 <span className="hidden md:inline">Segurança</span>

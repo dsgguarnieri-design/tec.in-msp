@@ -1,8 +1,17 @@
 import React from "react";
+import { useAuth } from "@/lib/AuthContext";
 import BitdefenderPanel from "@/components/tecin/BitdefenderPanel";
 import IncidentsPanel from "@/components/tecin/IncidentsPanel";
+import UnderConstruction from "@/components/tecin/UnderConstruction";
 
 export default function Seguranca() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
+
+  if (!isAdmin) {
+    return <UnderConstruction title="Centro de Segurança" />;
+  }
+
   return (
     <div className="space-y-6">
       <div>
