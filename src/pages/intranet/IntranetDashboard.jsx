@@ -6,7 +6,9 @@ import { Plus, Search, Pencil, Trash2, ArrowRight, Users, ChevronLeft, ChevronRi
 import ClientForm from "@/components/tecin/ClientForm";
 import ServiceQueuePanel from "@/components/tecin/ServiceQueuePanel";
 import PoweredByBadge from "@/components/tecin/PoweredByBadge";
-import BitdefenderPanel from "@/components/tecin/BitdefenderPanel";
+import DashboardKpiBar from "@/components/tecin/DashboardKpiBar";
+import DashboardSecuritySummary from "@/components/tecin/DashboardSecuritySummary";
+import DashboardClientsSummary from "@/components/tecin/DashboardClientsSummary";
 
 export default function IntranetDashboard() {
   const { user } = useAuth();
@@ -54,9 +56,13 @@ export default function IntranetDashboard() {
     loadClients();
   };
 
+  const scrollToClients = () => {
+    document.getElementById("empresas-section")?.scrollIntoView({ behavior: "smooth" });
+  };
+
   return (
     <div>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">GESTÃO DA EMPRESA</div>
           <h1 className="text-2xl font-heading font-bold text-foreground">Painel Sentix IA</h1>
@@ -66,15 +72,21 @@ export default function IntranetDashboard() {
         </div>
       </div>
 
-      {isAdmin && <ServiceQueuePanel />}
+      {isAdmin && <DashboardKpiBar />}
 
       {isAdmin && (
-        <div className="mb-8">
-          <BitdefenderPanel compact />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+          <div className="lg:col-span-2">
+            <ServiceQueuePanel />
+          </div>
+          <div className="space-y-4">
+            <DashboardSecuritySummary />
+            <DashboardClientsSummary onShowAll={scrollToClients} />
+          </div>
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-4 mb-6">
+      <div id="empresas-section" className="flex items-center justify-between gap-4 mb-6">
         <div className="flex items-center gap-3">
           <h2 className="text-lg font-heading font-bold text-foreground">Empresas</h2>
           <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
