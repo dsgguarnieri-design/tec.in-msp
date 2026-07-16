@@ -456,8 +456,9 @@ Deno.serve(async (req) => {
 
       case "listBlocklist": {
         // Incidents API: getBlocklistItems — list all blocked hashes/files
+        // perPage upper limit is 100; exceeding it returns "Invalid params"
         const blocklistParams: any = {
-          perPage: params?.perPage || 100,
+          perPage: Math.min(params?.perPage || 100, 100),
           page: params?.page || 1
         };
         result = await rpcCall("incidents", "getBlocklistItems", blocklistParams, "v1.0");

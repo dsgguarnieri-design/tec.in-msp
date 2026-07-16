@@ -18,7 +18,7 @@ export default function BlocklistPanel() {
     try {
       const res = await base44.functions.invoke("bitdefenderApi", {
         action: "listBlocklist",
-        params: { perPage: 200 }
+        params: { perPage: 100 }
       });
       if (res.data?.success) {
         setItems(res.data.data?.items || []);
