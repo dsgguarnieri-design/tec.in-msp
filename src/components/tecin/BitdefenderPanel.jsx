@@ -4,7 +4,7 @@ import {
   Shield, ShieldAlert, ShieldOff, RefreshCw, ScanLine, Loader2, Bug,
   CheckCircle, AlertTriangle, XCircle, Download, Monitor, ChevronDown,
   FileArchive, ChevronRight, Building2, FileWarning, Zap, Settings2,
-  ShieldBan, ShieldCheck
+  ShieldBan, ShieldCheck, Activity
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import QuarantineModal from "./QuarantineModal";
@@ -39,6 +39,7 @@ export default function BitdefenderPanel({ compact = false }) {
   const [isolating, setIsolating] = useState(null);
   const [companyMenuAsset, setCompanyMenuAsset] = useState(null);
   const [movingCompany, setMovingCompany] = useState(null);
+  const [activeSessions, setActiveSessions] = useState({});
 
   const loadAssets = useCallback(async () => {
     try {
@@ -55,12 +56,38 @@ export default function BitdefenderPanel({ compact = false }) {
     }
   }, []);
 
+  const loadActiveSessions = useCallback(async () => {
+    try {
+      // AssetSession with logout_time null = active session (user logged in)
+      const sessions = await base44.entities.AssetSession.filter({ logout_time: null }, "-login_time", 200);
+      const map = {};
+      sessions.forEach(s => {
+        if (s.asset_id) {
+          map[s.asset_id] = {
+            username: s.username,
+            login_time: s.login_time
+          };
+        }
+      });
+      setActiveSessions(map);
+    } catch (err) {
+      console.error("Erro ao buscar sessões ativas:", err);
+    }
+  }, []);
+
   useEffect(() => { loadAssets(); }, [loadAssets]);
 
   useEffect(() => {
     const unsubscribe = base44.entities.Asset.subscribe(() => { loadAssets(); });
     return unsubscribe;
   }, [loadAssets]);
+
+  useEffect(() => {
+    loadActiveSessions();
+    const interval = setInterval(loadActiveSessions, 30000);
+    const unsubscribe = base44.entities.AssetSession.subscribe(() => { loadActiveSessions(); });
+    return () => { clearInterval(interval); unsubscribe(); };
+  }, [loadActiveSessions]);
 
   const clientMap = {};
   clients.forEach(c => { clientMap[c.id] = c.name || c.company || "Sem Nome"; });
@@ -373,6 +400,16 @@ export default function BitdefenderPanel({ compact = false }) {
                                 <div className="min-w-0 flex-1">
                                   <div className="text-sm font-semibold text-foreground truncate">{asset.hostname}</div>
                                   <div className="flex items-center gap-1.5 text-xs text-foreground/50 mt-0.5 flex-wrap">
+                                    {activeSessions[asset.id] ? (
+                                      <span className="px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium flex items-center gap-0.5" title={`Em uso por ${activeSessions[asset.id].username}`}>
+                                        <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                                        {activeSessions[asset.id].username || "Em uso"}
+                                      </span>
+                                    ) : (
+                                      <span className="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-400 font-medium flex items-center gap-0.5">
+                                        <Activity className="w-2.5 h-2.5" /> Inativo
+                                      </span>
+                                    )}
                                     <span className={`px-1.5 py-0.5 rounded-full font-medium ${protConfig.className}`}>{protConfig.label}</span>
                                     {asset.av_is_isolated && (
                                       <span className="px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-700 font-medium flex items-center gap-0.5">
