@@ -9,6 +9,7 @@ import DashboardSlaWidget from "@/components/tecin/DashboardSlaWidget";
 import DashboardBackupWidget from "@/components/tecin/DashboardBackupWidget";
 import DashboardAssetsWidget from "@/components/tecin/DashboardAssetsWidget";
 import DashboardClientsManager from "@/components/tecin/DashboardClientsManager";
+import DraggableWidgetGrid from "@/components/tecin/DraggableWidgetGrid";
 
 export default function IntranetDashboard() {
   const { user } = useAuth();
@@ -41,19 +42,28 @@ export default function IntranetDashboard() {
           <div className="lg:col-span-2">
             <ServiceQueuePanel />
           </div>
-          <div className="space-y-4">
-            <DashboardSecuritySummary />
-            <DashboardClientsSummary onShowAll={handleExpandClients} />
-          </div>
+          <DraggableWidgetGrid
+          id="sidebar"
+          direction="vertical"
+          widgets={[
+            { id: "security", element: <DashboardSecuritySummary /> },
+            { id: "clients", element: <DashboardClientsSummary onShowAll={handleExpandClients} /> },
+          ]}
+        />
         </div>
       )}
 
       {isAdmin && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-          <DashboardSlaWidget />
-          <DashboardBackupWidget />
-          <DashboardAssetsWidget />
-        </div>
+        <DraggableWidgetGrid
+          id="widgets-row"
+          direction="horizontal"
+          className="mb-8"
+          widgets={[
+            { id: "sla", element: <DashboardSlaWidget /> },
+            { id: "backup", element: <DashboardBackupWidget /> },
+            { id: "assets", element: <DashboardAssetsWidget /> },
+          ]}
+        />
       )}
 
       {isAdmin && clientsExpanded && (
