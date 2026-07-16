@@ -44,7 +44,7 @@ export default function BitdefenderPanel({ compact = false }) {
   const loadAssets = useCallback(async () => {
     try {
       const [assetData, clientData] = await Promise.all([
-        base44.entities.Asset.list("-av_last_sync", 500),
+        base44.entities.Asset.list("-av_last_sync", 200),
         base44.entities.Client.list("-created_date", 500)
       ]);
       setAssets(assetData);

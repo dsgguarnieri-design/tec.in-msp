@@ -75,6 +75,8 @@ export default function ModulesModal({ asset, onClose }) {
       }
       if (policiesRes.data?.success) {
         setPolicies(policiesRes.data.data?.items || []);
+      } else {
+        toast({ title: "Erro ao buscar políticas", description: policiesRes.data?.error, variant: "destructive" });
       }
     } catch (err) {
       toast({ title: "Erro", description: err.message, variant: "destructive" });
@@ -86,6 +88,9 @@ export default function ModulesModal({ asset, onClose }) {
   useEffect(() => {
     if (asset) loadModules();
   }, [asset, loadModules]);
+
+  const isDefaultPolicy = (data?.policy?.name || "").toLowerCase().includes("default") || data?.policy?.id === "5121da426803fa2d0e000017";
+  const lastScan = data?.lastSuccessfulScan;
 
   const handleToggle = async (moduleKey, currentValue) => {
     const policyId = data?.policy?.id;
@@ -156,9 +161,6 @@ export default function ModulesModal({ asset, onClose }) {
 
   if (!asset) return null;
 
-  const isDefaultPolicy = (data?.policy?.name || "").toLowerCase().includes("default") || data?.policy?.id === "5121da426803fa2d0e000017";
-  const lastScan = data?.lastSuccessfulScan;
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
       <div className="bg-card rounded-xl border border-border shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col" onClick={e => e.stopPropagation()}>
@@ -224,7 +226,11 @@ export default function ModulesModal({ asset, onClose }) {
                           <div className="px-3 py-2 bg-secondary/50 border-b border-border">
                             <span className="text-xs font-semibold text-foreground/70 uppercase tracking-wide">Políticas Disponíveis</span>
                           </div>
-                          {policies.map(pol => (
+                          {policies.length === 0 ? (
+                            <div className="px-3 py-4 text-xs text-foreground/50 text-center">
+                              Nenhuma política disponível.
+                            </div>
+                          ) : policies.map(pol => (
                             <button
                               key={pol.id}
                               onClick={() => handleAssignPolicy(pol.id, pol.name)}
