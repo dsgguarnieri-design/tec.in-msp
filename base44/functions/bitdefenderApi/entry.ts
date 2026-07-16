@@ -151,6 +151,16 @@ Deno.serve(async (req) => {
           type: params?.scanType ?? 1,
           name: params?.name || "Sentix IA Scan"
         });
+        // Mark target assets as scanning
+        const scanStartedAt = new Date().toISOString();
+        await Promise.all(
+          params.endpointIds.map((epId: string) =>
+            base44.asServiceRole.entities.Asset.updateMany(
+              { av_endpoint_id: epId },
+              { $set: { av_scan_in_progress: true, av_scan_started_at: scanStartedAt } }
+            )
+          )
+        );
         break;
       }
 
@@ -257,6 +267,11 @@ Deno.serve(async (req) => {
             }
           }
 
+          // Clear scan-in-progress flag if a new scan result arrived after the scan started
+          const scanStartedAt = asset.av_scan_started_at ? new Date(asset.av_scan_started_at) : null;
+          const lastScanDate = endpointLastScan ? new Date(endpointLastScan) : null;
+          const scanCompleted = scanStartedAt && lastScanDate && lastScanDate > scanStartedAt;
+
           await base44.asServiceRole.entities.Asset.update(asset.id, {
             av_endpoint_id: ep.id,
             av_protection_status: protectionStatus,
@@ -264,7 +279,8 @@ Deno.serve(async (req) => {
             av_license_status: licenseStatus,
             av_last_scan: endpointLastScan,
             av_last_sync: new Date().toISOString(),
-            av_is_isolated: details?.isIsolated === true
+            av_is_isolated: details?.isIsolated === true,
+            ...(scanCompleted ? { av_scan_in_progress: false, av_scan_started_at: null } : {})
           });
           updated++;
         }
@@ -375,8 +391,18 @@ Deno.serve(async (req) => {
       }
 
       case "getLicenseInfo": {
-        // Licensing API: getLicenseInfo
-        result = await rpcCall("licensing", "getLicenseInfo", {});
+        // Licensing API: getLicenseInfo — usedSlots may not reflect actual managed endpoints
+        const licenseInfo = await rpcCall("licensing", "getLicenseInfo", {});
+        // Count actual managed endpoints to get real used licenses
+        let managedCount = 0;
+        try {
+          const epList = await rpcCall("network", "getEndpointsList", { perPage: 100, page: 1 });
+          managedCount = (epList?.items || []).filter((ep: any) => ep.managedWithBest === true).length;
+        } catch { /* fall back to licensing API count */ }
+        result = {
+          ...licenseInfo,
+          usedSlots: managedCount || licenseInfo.usedSlots || 0
+        };
         break;
       }
 
@@ -401,31 +427,21 @@ Deno.serve(async (req) => {
       case "getActiveTasks": {
         // Network API: getScanTasksList — fetch tasks in progress (status=2) and pending (status=1)
         // status: 1=Pending, 2=In progress, 3=Finished, 4=Failed/Canceled
+        // NOTE: getScanTasksList does NOT return targetIds; scan status per endpoint is tracked
+        //       via the av_scan_in_progress field on the Asset entity (set in triggerScan, cleared in syncEndpoints)
         const [inProgress, pending] = await Promise.all([
           rpcCall("network", "getScanTasksList", { perPage: 100, page: 1, status: 2 }),
           rpcCall("network", "getScanTasksList", { perPage: 100, page: 1, status: 1 })
         ]);
-
-        // Build a map of endpointId -> { name, running } from active tasks
-        const activeMap: Record<string, { name: string; running: boolean }> = {};
         const allTasks = [...(inProgress?.items || []), ...(pending?.items || [])];
-        for (const task of allTasks) {
-          // targetIds can be array of endpoint IDs or array of objects with id
-          const rawTargets = task.targetIds || task.targets || [];
-          const endpointIds: string[] = rawTargets.map((t: any) =>
-            typeof t === "string" ? t : (t?.id || t?.endpointId || "")
-          ).filter(Boolean);
-          const taskName = task.name || task.type || "Scan Bitdefender";
-          const isRunning = task.status === 2;
-          for (const epId of endpointIds) {
-            if (!activeMap[epId]) {
-              activeMap[epId] = { name: taskName, running: isRunning };
-            } else if (isRunning) {
-              activeMap[epId].running = true;
-            }
-          }
+        // If no active tasks remain, clear all scanning flags on assets
+        if (allTasks.length === 0) {
+          await base44.asServiceRole.entities.Asset.updateMany(
+            { av_scan_in_progress: true },
+            { $set: { av_scan_in_progress: false, av_scan_started_at: null } }
+          );
         }
-        result = { activeMap, totalActive: allTasks.length };
+        result = { totalActive: allTasks.length };
         break;
       }
 

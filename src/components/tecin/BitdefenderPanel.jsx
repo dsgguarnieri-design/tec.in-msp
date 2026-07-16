@@ -40,7 +40,6 @@ export default function BitdefenderPanel({ compact = false }) {
   const [companyMenuAsset, setCompanyMenuAsset] = useState(null);
   const [movingCompany, setMovingCompany] = useState(null);
   const [activeSessions, setActiveSessions] = useState({});
-  const [bdActivities, setBdActivities] = useState({});
 
   const loadAssets = useCallback(async () => {
     try {
@@ -89,23 +88,6 @@ export default function BitdefenderPanel({ compact = false }) {
     const unsubscribe = base44.entities.AssetSession.subscribe(() => { loadActiveSessions(); });
     return () => { clearInterval(interval); unsubscribe(); };
   }, [loadActiveSessions]);
-
-  const loadBdActivities = useCallback(async () => {
-    try {
-      const res = await base44.functions.invoke("bitdefenderApi", { action: "getActiveTasks" });
-      if (res.data?.success) {
-        setBdActivities(res.data.data?.activeMap || {});
-      }
-    } catch (err) {
-      console.error("Erro ao buscar atividades Bitdefender:", err);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadBdActivities();
-    const interval = setInterval(loadBdActivities, 30000);
-    return () => clearInterval(interval);
-  }, [loadBdActivities]);
 
   const clientMap = {};
   clients.forEach(c => { clientMap[c.id] = c.name || c.company || "Sem Nome"; });
@@ -158,6 +140,7 @@ export default function BitdefenderPanel({ compact = false }) {
       if (res.data?.success) {
         const scanLabel = scanType === 2 ? "Scan completo" : "Scan rápido";
         toast({ title: `${scanLabel} iniciado`, description: `Solicitado para ${asset.hostname}.` });
+        loadAssets();
       } else {
         toast({ title: "Erro ao iniciar scan", description: res.data?.error, variant: "destructive" });
       }
@@ -440,13 +423,13 @@ export default function BitdefenderPanel({ compact = false }) {
                                         <Bug className="w-2.5 h-2.5" /> {asset.av_threats_count}
                                       </span>
                                     )}
-                                    {bdActivities[asset.av_endpoint_id] && (
+                                    {asset.av_scan_in_progress && (
                                       <span
                                         className="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-medium flex items-center gap-0.5"
-                                        title={bdActivities[asset.av_endpoint_id].name}
+                                        title="Scan em andamento"
                                       >
-                                        <RefreshCw className={`w-2.5 h-2.5 ${bdActivities[asset.av_endpoint_id].running ? "animate-spin" : ""}`} />
-                                        {bdActivities[asset.av_endpoint_id].running ? bdActivities[asset.av_endpoint_id].name : "Na fila"}
+                                        <RefreshCw className="w-2.5 h-2.5 animate-spin" />
+                                        Scaneando
                                       </span>
                                     )}
                                   </div>

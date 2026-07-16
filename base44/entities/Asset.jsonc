@@ -362,6 +362,16 @@
       "type": "boolean",
       "default": false,
       "description": "Se o endpoint esta isolado da rede pelo Bitdefender (EDR isolation)"
+    },
+    "av_scan_in_progress": {
+      "type": "boolean",
+      "default": false,
+      "description": "Se ha um scan do Bitdefender em andamento neste endpoint"
+    },
+    "av_scan_started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Quando o scan em andamento foi iniciado"
     }
   },
   "required": [
