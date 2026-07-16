@@ -169,38 +169,8 @@ Deno.serve(async (req) => {
           page++;
         }
 
-        // 2. Check if any full scan (type 2) has been completed (status 3)
-        //    getScanTasksList doesn't return type/targetIds — use getTaskStatus per task
-        let hasCompletedFullScan = false;
-        let lastFullScanDate: string | null = null;
-        try {
-          let scanPage = 1;
-          while (true) {
-            const scanData = await rpcCall("network", "getScanTasksList", {
-              perPage: 100,
-              page: scanPage,
-              status: 3 // Finished tasks only
-            });
-            const scanItems = scanData?.items || [];
-            for (const task of scanItems) {
-              try {
-                const taskDetails = await rpcCall("network", "getTaskStatus", { taskId: task.id });
-                if (taskDetails.type === 2) { // Full scan completed
-                  hasCompletedFullScan = true;
-                  const taskDate = task.startDate || taskDetails.startDate;
-                  if (taskDate && (!lastFullScanDate || new Date(taskDate) > new Date(lastFullScanDate))) {
-                    lastFullScanDate = taskDate;
-                  }
-                }
-              } catch (e) { /* skip task on error */ }
-            }
-            const scanPagesCount = scanData?.pagesCount || 1;
-            if (scanPage >= scanPagesCount || scanItems.length === 0) break;
-            scanPage++;
-          }
-        } catch (e) { /* continue without scan history if fetch fails */ }
-
-        // 3. Sync each endpoint with detailed protection status
+        // 2. Sync each endpoint with detailed protection status
+        //    (lastSuccessfulScan comes from getManagedEndpointDetails — no need for scan task loop)
         let updated = 0;
         for (const ep of allEndpoints) {
           if (!ep.name) continue;
@@ -222,7 +192,7 @@ Deno.serve(async (req) => {
           let protectionStatus = "unprotected";
           let threatsCount = 0;
           let licenseStatus = isManaged ? "active" : "inactive";
-          let endpointLastScan: string | null = lastFullScanDate;
+          let endpointLastScan: string | null = null;
 
           if (details) {
             const infected = details.malwareStatus?.infected === true;
@@ -234,7 +204,7 @@ Deno.serve(async (req) => {
 
             if (!isManaged) {
               protectionStatus = "unprotected";
-            } else if (infected || sigOutdated || prodOutdated || !detectionOn || !hasCompletedFullScan) {
+            } else if (infected || sigOutdated || prodOutdated || !detectionOn) {
               protectionStatus = "at_risk";
             } else {
               protectionStatus = "protected";
@@ -244,15 +214,13 @@ Deno.serve(async (req) => {
               licenseStatus = details.agent.licensed === 1 ? "active" : "inactive";
             }
 
-            // Use per-endpoint lastSuccessfulScan if available (more precise than global scan task date)
             const epScanDate = details.lastSuccessfulScan?.date;
             if (epScanDate) {
               endpointLastScan = epScanDate;
             }
           } else {
-            // No details — use basic info + scan history
             if (isManaged) {
-              protectionStatus = hasCompletedFullScan ? "protected" : "at_risk";
+              protectionStatus = "at_risk";
             }
           }
 
@@ -267,7 +235,7 @@ Deno.serve(async (req) => {
           updated++;
         }
 
-        result = { total: allEndpoints.length, updated, hasCompletedFullScan, message: `Synced ${updated} of ${allEndpoints.length} endpoints` };
+        result = { total: allEndpoints.length, updated, message: `Synced ${updated} of ${allEndpoints.length} endpoints` };
         break;
       }
 
@@ -384,6 +352,7 @@ Deno.serve(async (req) => {
 
     return Response.json({ success: true, data: result });
   } catch (error) {
-    return Response.json({ success: false, error: error.message }, { status: 500 });
+    // Consistent HTTP 200 success/fail payload — frontend reads error from body
+    return Response.json({ success: false, error: error.message });
   }
 });
