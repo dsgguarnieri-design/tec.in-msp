@@ -394,6 +394,37 @@ Deno.serve(async (req) => {
         break;
       }
 
+      case "getActiveTasks": {
+        // Network API: getScanTasksList — fetch tasks in progress (status=2) and pending (status=1)
+        // status: 1=Pending, 2=In progress, 3=Finished, 4=Failed/Canceled
+        const [inProgress, pending] = await Promise.all([
+          rpcCall("network", "getScanTasksList", { perPage: 100, page: 1, status: 2 }),
+          rpcCall("network", "getScanTasksList", { perPage: 100, page: 1, status: 1 })
+        ]);
+
+        // Build a map of endpointId -> { name, running } from active tasks
+        const activeMap: Record<string, { name: string; running: boolean }> = {};
+        const allTasks = [...(inProgress?.items || []), ...(pending?.items || [])];
+        for (const task of allTasks) {
+          // targetIds can be array of endpoint IDs or array of objects with id
+          const rawTargets = task.targetIds || task.targets || [];
+          const endpointIds: string[] = rawTargets.map((t: any) =>
+            typeof t === "string" ? t : (t?.id || t?.endpointId || "")
+          ).filter(Boolean);
+          const taskName = task.name || task.type || "Scan Bitdefender";
+          const isRunning = task.status === 2;
+          for (const epId of endpointIds) {
+            if (!activeMap[epId]) {
+              activeMap[epId] = { name: taskName, running: isRunning };
+            } else if (isRunning) {
+              activeMap[epId].running = true;
+            }
+          }
+        }
+        result = { activeMap, totalActive: allTasks.length };
+        break;
+      }
+
       case "getEndpointIsolationStatus": {
         // Network API: getManagedEndpointDetails — check isolation status
         if (!params?.endpointId) throw new Error("endpointId required");

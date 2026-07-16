@@ -40,6 +40,7 @@ export default function BitdefenderPanel({ compact = false }) {
   const [companyMenuAsset, setCompanyMenuAsset] = useState(null);
   const [movingCompany, setMovingCompany] = useState(null);
   const [activeSessions, setActiveSessions] = useState({});
+  const [bdActivities, setBdActivities] = useState({});
 
   const loadAssets = useCallback(async () => {
     try {
@@ -88,6 +89,23 @@ export default function BitdefenderPanel({ compact = false }) {
     const unsubscribe = base44.entities.AssetSession.subscribe(() => { loadActiveSessions(); });
     return () => { clearInterval(interval); unsubscribe(); };
   }, [loadActiveSessions]);
+
+  const loadBdActivities = useCallback(async () => {
+    try {
+      const res = await base44.functions.invoke("bitdefenderApi", { action: "getActiveTasks" });
+      if (res.data?.success) {
+        setBdActivities(res.data.data?.activeMap || {});
+      }
+    } catch (err) {
+      console.error("Erro ao buscar atividades Bitdefender:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadBdActivities();
+    const interval = setInterval(loadBdActivities, 30000);
+    return () => clearInterval(interval);
+  }, [loadBdActivities]);
 
   const clientMap = {};
   clients.forEach(c => { clientMap[c.id] = c.name || c.company || "Sem Nome"; });
@@ -420,6 +438,15 @@ export default function BitdefenderPanel({ compact = false }) {
                                     {asset.av_threats_count > 0 && (
                                       <span className="px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 font-medium flex items-center gap-0.5">
                                         <Bug className="w-2.5 h-2.5" /> {asset.av_threats_count}
+                                      </span>
+                                    )}
+                                    {bdActivities[asset.av_endpoint_id] && (
+                                      <span
+                                        className="px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-medium flex items-center gap-0.5"
+                                        title={bdActivities[asset.av_endpoint_id].name}
+                                      >
+                                        <RefreshCw className={`w-2.5 h-2.5 ${bdActivities[asset.av_endpoint_id].running ? "animate-spin" : ""}`} />
+                                        {bdActivities[asset.av_endpoint_id].running ? bdActivities[asset.av_endpoint_id].name : "Na fila"}
                                       </span>
                                     )}
                                   </div>
