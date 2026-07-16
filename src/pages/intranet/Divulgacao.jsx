@@ -1,0 +1,251 @@
+import React, { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
+import { Mail, Send, Loader2, Eye, Building2, Users, User } from "lucide-react";
+import { toast } from "@/components/ui/use-toast";
+import UnderConstruction from "@/components/tecin/UnderConstruction";
+
+export default function Divulgacao() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
+
+  const [clients, setClients] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState("gestor");
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientEmail, setRecipientEmail] = useState("");
+  const [companyName, setCompanyName] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const appUrl = typeof window !== "undefined" ? window.location.origin : "";
+
+  useEffect(() => {
+    if (!isAdmin) { setLoading(false); return; }
+    const load = async () => {
+      try {
+        const data = await base44.entities.Client.list("-created_date", 500);
+        setClients(data);
+      } catch (err) { console.error(err); }
+      finally { setLoading(false); }
+    };
+    load();
+  }, [isAdmin]);
+
+  const handleClientSelect = (e) => {
+    const clientId = e.target.value;
+    if (!clientId) { setCompanyName(""); return; }
+    const client = clients.find(c => c.id === clientId);
+    if (client) {
+      setCompanyName(client.company || client.name || "");
+      if (client.email) setRecipientEmail(client.email);
+      if (client.name) setRecipientName(client.name);
+    }
+  };
+
+  const handleSend = async () => {
+    if (!recipientName || !recipientEmail) {
+      toast({ title: "Campos obrigatórios", description: "Informe nome e e-mail do destinatário.", variant: "destructive" });
+      return;
+    }
+    setSending(true);
+    try {
+      const res = await base44.functions.invoke("sendAnnouncementEmail", {
+        to: recipientEmail,
+        toName: recipientName,
+        role: activeTab,
+        companyName: companyName || undefined,
+        appUrl: appUrl,
+      });
+      if (res.data?.success) {
+        toast({ title: "E-mail enviado!", description: `Divulgação enviada para ${recipientEmail}.` });
+        setRecipientName("");
+        setRecipientEmail("");
+        setCompanyName("");
+      } else {
+        toast({ title: "Erro ao enviar", description: res.data?.error || "Tente novamente.", variant: "destructive" });
+      }
+    } catch (err) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  if (!isAdmin) return <UnderConstruction />;
+  if (loading) return <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
+
+  const isGestor = activeTab === "gestor";
+  const guideLink = isGestor ? `${appUrl}/guia-gestor` : `${appUrl}/guia-usuario`;
+
+  return (
+    <div>
+      {/* Header */}
+      <div className="mb-6">
+        <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// DIVULGAÇÃO</div>
+        <h1 className="text-2xl font-heading font-bold text-foreground">Divulgação do Painel de Chamados</h1>
+        <p className="text-sm text-foreground/60 mt-1">Envie e-mails de divulgação da Sentix IA para gestores e usuários.</p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Left: Email preview */}
+        <div className="bg-card rounded-xl border border-border overflow-hidden">
+          <div className="flex items-center gap-1 p-3 border-b border-border bg-secondary/30">
+            <button
+              onClick={() => setActiveTab("gestor")}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold transition-colors ${activeTab === "gestor" ? "bg-primary text-white" : "text-foreground/60 hover:text-foreground"}`}
+            >
+              <Building2 className="w-4 h-4" /> Gestor
+            </button>
+            <button
+              onClick={() => setActiveTab("usuario")}
+              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold transition-colors ${activeTab === "usuario" ? "bg-primary text-white" : "text-foreground/60 hover:text-foreground"}`}
+            >
+              <User className="w-4 h-4" /> Usuário
+            </button>
+          </div>
+
+          <div className="p-6">
+            <div className="mb-4 pb-4 border-b border-border">
+              <div className="flex items-center gap-2 mb-2">
+                <Mail className="w-4 h-4 text-primary" />
+                <span className="text-xs font-semibold text-foreground/50 uppercase tracking-wide">Prévia do E-mail</span>
+              </div>
+              <h3 className="text-sm font-heading font-bold text-foreground">
+                {isGestor ? "Novo Painel de Chamados TEC.IN — Acesso para Gestores" : "Novo Painel de Chamados TEC.IN — Acesso para Usuários"}
+              </h3>
+            </div>
+
+            {/* Email body preview */}
+            <div className="space-y-4 text-sm">
+              <p className="text-foreground/80">
+                Olá, <strong className="text-foreground">{recipientName || "[Nome do destinatário]"}</strong>!
+              </p>
+              <p className="text-foreground/70 leading-relaxed">
+                Estamos felizes em anunciar o lançamento da nossa nova plataforma de chamados, a
+                <strong className="text-foreground"> Sentix IA</strong>{companyName ? ` para a empresa ${companyName}` : ''}.
+                A partir de agora, todo o suporte técnico da TEC.IN será centralizado nesta plataforma.
+              </p>
+              <p className="text-foreground font-semibold">O que você terá acesso:</p>
+              <ul className="text-foreground/70 text-sm space-y-1 ml-4">
+                {isGestor ? (
+                  <>
+                    <li>• Visualizar e gerenciar todos os chamados da empresa</li>
+                    <li>• Filtrar e gerar relatórios em PDF e CSV</li>
+                    <li>• Agente de IA pelo WhatsApp</li>
+                    <li>• Notas internas entre a equipe técnica</li>
+                    <li>• Histórico completo de alterações</li>
+                  </>
+                ) : (
+                  <>
+                    <li>• Abrir chamados com anexos (fotos, vídeos, prints)</li>
+                    <li>• Acompanhar o status em tempo real</li>
+                    <li>• Conversar diretamente com o técnico</li>
+                    <li>• Avaliar o atendimento e reabrir chamados</li>
+                  </>
+                )}
+              </ul>
+              <div className="bg-primary/5 border-l-4 border-primary rounded-r-lg p-3">
+                <p className="text-xs text-foreground/80 leading-relaxed">
+                  <strong className="text-primary">Atenção:</strong> Em breve você receberá um e-mail de convite
+                  com o link para criar sua conta. Ao receber, clique no link e defina sua senha.
+                </p>
+              </div>
+              <p className="text-foreground font-semibold">Como acessar após o convite:</p>
+              <ol className="text-foreground/70 text-sm space-y-1 ml-4 list-decimal">
+                <li>Abra o e-mail de convite e clique no link de cadastro</li>
+                <li>Defina sua senha de acesso</li>
+                <li>Acesse o painel pelo endereço: <span className="text-primary font-medium">{appUrl}/login</span></li>
+              </ol>
+              <div className="bg-foreground rounded-lg p-4 text-center">
+                <p className="text-white/80 text-xs mb-2">📖 Consulte o guia completo de uso:</p>
+                <div className="inline-block bg-primary text-white px-6 py-2 rounded-md text-xs font-semibold">
+                  Acessar {isGestor ? "Guia do Gestor" : "Guia do Usuário"}
+                </div>
+              </div>
+              <p className="text-foreground/70 text-xs">
+                Link do guia: <span className="text-primary">{guideLink}</span>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Send form */}
+        <div className="bg-card rounded-xl border border-border p-6">
+          <div className="flex items-center gap-2 mb-4">
+            <Send className="w-4 h-4 text-primary" />
+            <h3 className="text-sm font-heading font-bold text-foreground">Enviar E-mail</h3>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Empresa (preenche automático)</label>
+              <select
+                onChange={handleClientSelect}
+                defaultValue=""
+                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="">Selecione um cliente (opcional)</option>
+                {clients.map(c => (
+                  <option key={c.id} value={c.id}>{c.company || c.name || "Sem nome"}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Nome do destinatário *</label>
+              <input
+                type="text"
+                value={recipientName}
+                onChange={(e) => setRecipientName(e.target.value)}
+                placeholder="Ex: João Silva"
+                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-foreground/70 mb-1.5">E-mail do destinatário *</label>
+              <input
+                type="email"
+                value={recipientEmail}
+                onChange={(e) => setRecipientEmail(e.target.value)}
+                placeholder="exemplo@empresa.com.br"
+                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Nome da empresa (opcional)</label>
+              <input
+                type="text"
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
+                placeholder="Ex: Empresa XYZ Ltda"
+                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+
+            <div className="bg-secondary/50 rounded-lg p-3">
+              <p className="text-xs text-foreground/60 leading-relaxed">
+                <strong className="text-foreground/80">Tipo de e-mail:</strong>{" "}
+                {isGestor ? "Modelo Gestor" : "Modelo Usuário"}
+              </p>
+              <p className="text-xs text-foreground/60 leading-relaxed mt-1">
+                O e-mail inclui link para o {isGestor ? "guia do gestor" : "guia do usuário"} e instruções de acesso.
+                Lembre-se de enviar o convite de acesso após este e-mail.
+              </p>
+            </div>
+
+            <button
+              onClick={handleSend}
+              disabled={sending || !recipientName || !recipientEmail}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              {sending ? "Enviando..." : "Enviar E-mail"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
