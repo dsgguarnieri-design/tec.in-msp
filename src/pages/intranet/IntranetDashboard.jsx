@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import PoweredByBadge from "@/components/tecin/PoweredByBadge";
 import ServiceQueuePanel from "@/components/tecin/ServiceQueuePanel";
@@ -13,15 +14,8 @@ import DraggableWidgetGrid from "@/components/tecin/DraggableWidgetGrid";
 
 export default function IntranetDashboard() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const isAdmin = user?.role === "admin";
-  const [clientsExpanded, setClientsExpanded] = useState(false);
-
-  const handleExpandClients = () => {
-    setClientsExpanded(true);
-    setTimeout(() => {
-      document.getElementById("empresas-manager")?.scrollIntoView({ behavior: "smooth" });
-    }, 50);
-  };
 
   return (
     <div>
@@ -47,7 +41,7 @@ export default function IntranetDashboard() {
           direction="vertical"
           widgets={[
             { id: "security", element: <DashboardSecuritySummary /> },
-            { id: "clients", element: <DashboardClientsSummary onShowAll={handleExpandClients} /> },
+            { id: "clients", element: <DashboardClientsSummary onShowAll={() => navigate("/intranet/empresas")} /> },
           ]}
         />
         </div>
@@ -64,21 +58,6 @@ export default function IntranetDashboard() {
             { id: "assets", element: <DashboardAssetsWidget /> },
           ]}
         />
-      )}
-
-      {isAdmin && clientsExpanded && (
-        <div id="empresas-manager">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-heading font-bold text-foreground">Gestão de Empresas</h2>
-            <button
-              onClick={() => setClientsExpanded(false)}
-              className="text-xs text-foreground/50 hover:text-foreground transition-colors"
-            >
-              Ocultar ✕
-            </button>
-          </div>
-          <DashboardClientsManager />
-        </div>
       )}
 
       {!isAdmin && <DashboardClientsManager />}
