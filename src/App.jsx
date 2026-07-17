@@ -32,6 +32,7 @@ const ClientDetail = lazy(() => import('./pages/intranet/ClientDetail'));
 const ShareManager = lazy(() => import('./pages/intranet/ShareManager'));
 const UserManagement = lazy(() => import('./pages/intranet/UserManagement'));
 const AgentChat = lazy(() => import('./pages/intranet/AgentChat'));
+const MeuCofre = lazy(() => import('./pages/intranet/MeuCofre'));
 const MobileLayout = lazy(() => import('./components/mobile/MobileLayout'));
 const MobileDashboard = lazy(() => import('./pages/mobile/MobileDashboard'));
 const MobileClientDetail = lazy(() => import('./pages/mobile/MobileClientDetail'));
@@ -119,6 +120,7 @@ const AuthenticatedApp = () => {
           <Route path="/intranet/compartilhar" element={<ShareManager />} />
           <Route path="/intranet/usuarios" element={<UserManagement />} />
           <Route path="/intranet/assistente" element={<AgentChat />} />
+          <Route path="/intranet/cofre" element={<MeuCofre />} />
         </Route>
         {/* Mobile routes */}
       </Route>
