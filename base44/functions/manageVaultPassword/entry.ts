@@ -8,7 +8,8 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
     const action = body.action; // "check" | "setup" | "verify"
-    const password = body.password;
+    const password = body.password; // senha do cofre
+    const loginPassword = body.login_password; // senha de login do painel (para validar na criação)
 
     if (!action) {
       return Response.json({ success: false, error: 'action é obrigatório' }, { status: 200 });
@@ -32,8 +33,24 @@ Deno.serve(async (req) => {
 
     if (action === 'setup') {
       if (!password || password.length < 4) {
-        return Response.json({ success: false, error: 'A senha deve ter pelo menos 4 caracteres' }, { status: 200 });
+        return Response.json({ success: false, error: 'A senha do cofre deve ter pelo menos 4 caracteres' }, { status: 200 });
       }
+      if (!loginPassword) {
+        return Response.json({ success: false, error: 'É necessário informar sua senha de login para validar' }, { status: 200 });
+      }
+
+      // Verifica que a senha do cofre é diferente da senha de login
+      if (password === loginPassword) {
+        return Response.json({ success: false, error: 'A senha do cofre NÃO pode ser igual à senha de login do painel' }, { status: 200 });
+      }
+
+      // Verifica a senha de login tentando autenticar
+      try {
+        await base44.auth.loginViaEmailPassword(user.email, loginPassword);
+      } catch (e) {
+        return Response.json({ success: false, error: 'Senha de login incorreta. Digite sua senha de login atual do painel.' }, { status: 200 });
+      }
+
       const hash = await hashPassword(password);
       if (existing.length > 0) {
         await base44.asServiceRole.entities.VaultAccess.update(existing[0].id, { password_hash: hash });

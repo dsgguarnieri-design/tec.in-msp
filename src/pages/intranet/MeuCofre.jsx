@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import VaultGate from "@/components/tecin/VaultGate";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -36,6 +38,8 @@ export default function MeuCofre() {
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [historyTarget, setHistoryTarget] = useState(null);
+  const [unlocked, setUnlocked] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     loadClients();
@@ -140,6 +144,12 @@ export default function MeuCofre() {
         <KeyRound className="w-12 h-12 text-foreground/20 mx-auto mb-3" />
         <p className="text-sm text-foreground/50">Acesso restrito a administradores.</p>
       </div>
+    );
+  }
+
+  if (!unlocked) {
+    return (
+      <VaultGate open={true} onUnlocked={() => setUnlocked(true)} onClose={() => navigate("/intranet")} />
     );
   }
 
