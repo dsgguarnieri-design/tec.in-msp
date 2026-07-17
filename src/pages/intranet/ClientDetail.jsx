@@ -7,7 +7,6 @@ import ClientForm from "@/components/tecin/ClientForm";
 import DocumentViewer from "@/components/tecin/DocumentViewer";
 import SupportTicketForm from "@/components/tecin/SupportTicketForm";
 import SupportTicketsPanel from "@/components/tecin/SupportTicketsPanel";
-import VaultPanel from "@/components/tecin/VaultPanel";
 
 export default function ClientDetail() {
   const { user } = useAuth();
@@ -231,9 +230,6 @@ export default function ClientDetail() {
           </div>
         )}
       </div>
-
-      {/* Password Vault — admin only */}
-      {isAdmin && <VaultPanel client={client} />}
 
       {/* Support Tickets */}
       <SupportTicketsPanel

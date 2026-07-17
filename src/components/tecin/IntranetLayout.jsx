@@ -8,6 +8,7 @@ import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell,
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
 import ChangePasswordModal from "@/components/tecin/ChangePasswordModal";
+import UserVaultModal from "@/components/tecin/UserVaultModal";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
 import { useSessionTimeoutChecker } from "@/hooks/useSessionTimeoutChecker";
 import { useTheme } from "@/hooks/useTheme";
@@ -21,6 +22,7 @@ export default function IntranetLayout() {
   const canViewMonitoring = isAdmin || isGestor;
   const [showWarning, setShowWarning] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const [vaultOpen, setVaultOpen] = useState(false);
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
 
@@ -81,10 +83,17 @@ export default function IntranetLayout() {
                 <span className="hidden md:inline">Backup</span>
               </Link>
             )}
-            <Link to="/intranet/cofre" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
-              <KeyRound className="w-4 h-4" />
-              <span className="hidden md:inline">Cofre</span>
-            </Link>
+            {isAdmin ? (
+              <Link to="/intranet/cofre" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+                <KeyRound className="w-4 h-4" />
+                <span className="hidden md:inline">Cofre</span>
+              </Link>
+            ) : (
+              <button onClick={() => setVaultOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+                <KeyRound className="w-4 h-4" />
+                <span className="hidden md:inline">Meu Cofre</span>
+              </button>
+            )}
             {(isAdmin || isGestor) && (
               <Link to="/intranet/seguranca" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Shield className="w-4 h-4" />
@@ -175,6 +184,10 @@ export default function IntranetLayout() {
         <Outlet />
       </main>
       <ChangePasswordModal open={showChangePassword} onOpenChange={setShowChangePassword} />
+
+      {!isAdmin && (
+        <UserVaultModal open={vaultOpen} onClose={() => setVaultOpen(false)} />
+      )}
 
       {showWarning && (
         <div className="fixed bottom-6 right-6 z-50 max-w-sm bg-background rounded-lg border border-primary/30 shadow-lg p-4 flex items-start gap-3">
