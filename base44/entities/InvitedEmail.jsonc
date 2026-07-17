@@ -10,6 +10,10 @@
       "type": "string",
       "description": "Perfil atribu\u00eddo no convite"
     },
+    "client_id": {
+      "type": "string",
+      "description": "ID da empresa (Client) para compartilhar automaticamente com o usu\u00e1rio convidado"
+    },
     "used": {
       "type": "boolean",
       "default": false,

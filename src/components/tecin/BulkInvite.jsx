@@ -1,14 +1,22 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Mail, Send, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { Mail, Send, Loader2, CheckCircle2, AlertCircle, Building2 } from "lucide-react";
 
 export default function BulkInvite({ onDone }) {
   const [emails, setEmails] = useState("");
   const [role, setRole] = useState("user");
+  const [clientId, setClientId] = useState("");
+  const [clients, setClients] = useState([]);
   const [sending, setSending] = useState(false);
   const [results, setResults] = useState(null);
+
+  useEffect(() => {
+    base44.entities.Client.list("-name", 500)
+      .then(setClients)
+      .catch(() => {});
+  }, []);
 
   const parseEmails = (text) =>
     text
@@ -32,7 +40,12 @@ export default function BulkInvite({ onDone }) {
       try {
         await base44.users.inviteUser(email, inviteRole);
         try {
-          await base44.entities.InvitedEmail.create({ email: email.toLowerCase(), role, used: false });
+          await base44.entities.InvitedEmail.create({
+            email: email.toLowerCase(),
+            role,
+            client_id: clientId || undefined,
+            used: false
+          });
         } catch (_) { /* não bloqueia o fluxo se já existir */ }
         succeeded.push(email);
       } catch (err) {
@@ -49,6 +62,7 @@ export default function BulkInvite({ onDone }) {
   };
 
   const validCount = parseEmails(emails).length;
+  const selectedClient = clients.find((c) => c.id === clientId);
 
   return (
     <div className="bg-card rounded-xl border border-border p-6 mb-6">
@@ -58,6 +72,7 @@ export default function BulkInvite({ onDone }) {
       </div>
       <p className="text-xs text-foreground/50 mb-4">
         Cole abaixo os e-mails separados por vírgula, ponto e vírgula ou um por linha. Todos receberão o convite com o perfil selecionado.
+        {selectedClient && <> A empresa <strong className="text-foreground/70">{selectedClient.name}</strong> será compartilhada automaticamente.</>}
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -87,11 +102,30 @@ export default function BulkInvite({ onDone }) {
               <option value="admin">Administrador</option>
             </select>
           </div>
+          <div className="flex-1">
+            <Label className="block text-xs font-semibold text-foreground/70 mb-1.5">Empresa (opcional)</Label>
+            <select
+              value={clientId}
+              onChange={(e) => setClientId(e.target.value)}
+              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+            >
+              <option value="">Sem empresa específica</option>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>{c.name || c.company || "Sem Nome"}</option>
+              ))}
+            </select>
+          </div>
           <Button type="submit" disabled={sending || validCount === 0} className="h-10 sm:w-auto">
             {sending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
             {sending ? "Enviando convites..." : `Enviar ${validCount > 0 ? validCount : ""} convite${validCount > 1 ? "s" : ""}`}
           </Button>
         </div>
+        {selectedClient && (
+          <div className="flex items-center gap-1.5 text-xs text-primary bg-primary/5 rounded-lg px-3 py-2">
+            <Building2 className="w-3.5 h-3.5 shrink-0" />
+            <span>A empresa <strong>{selectedClient.name}</strong> e seus ativos/documentos serão compartilhados automaticamente quando os usuários concluírem o cadastro.</span>
+          </div>
+        )}
       </form>
 
       {results && (

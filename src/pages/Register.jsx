@@ -79,7 +79,7 @@ export default function Register() {
       }
       // Aplica o role definido no convite (ex: gestor) agora que o usuário existe
       try {
-        await base44.functions.invoke('applyInvitedRole', {});
+        await base44.functions.invoke('applyInvitedRole', { email: email.trim().toLowerCase() });
       } catch (_) { /* não bloqueia o login se falhar */ }
       window.location.href = "/intranet";
     } catch (err) {

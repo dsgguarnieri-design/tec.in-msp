@@ -3,15 +3,17 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { UserPlus, Users, Loader2, Trash2, Shield, User as UserIcon, Briefcase, Pencil } from "lucide-react";
+import { UserPlus, Users, Loader2, Trash2, Shield, User as UserIcon, Briefcase, Pencil, Building2 } from "lucide-react";
 import BulkInvite from "@/components/tecin/BulkInvite";
 import EditUserDialog from "@/components/tecin/EditUserDialog";
 
 export default function UserManagement() {
   const [users, setUsers] = useState([]);
+  const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("user");
+  const [clientId, setClientId] = useState("");
   const [inviting, setInviting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -31,7 +33,10 @@ export default function UserManagement() {
     }
   };
 
-  useEffect(() => { loadUsers(); }, []);
+  useEffect(() => {
+    loadUsers();
+    base44.entities.Client.list("-name", 500).then(setClients).catch(() => {});
+  }, []);
 
   const handleInvite = async (e) => {
     e.preventDefault();
@@ -42,9 +47,11 @@ export default function UserManagement() {
     try {
       const inviteRole = role === "gestor" ? "user" : role;
       await base44.users.inviteUser(email.trim(), inviteRole);
-      await base44.entities.InvitedEmail.create({ email: email.trim().toLowerCase(), role, used: false });
-      setSuccess(`Convite enviado para ${email.trim()}.`);
+      await base44.entities.InvitedEmail.create({ email: email.trim().toLowerCase(), role, client_id: clientId || undefined, used: false });
+      const clientName = clients.find(c => c.id === clientId)?.name;
+      setSuccess(`Convite enviado para ${email.trim()}.${clientName ? ` Empresa "${clientName}" será compartilhada automaticamente após o cadastro.` : ""}`);
       setEmail("");
+      setClientId("");
       loadUsers();
     } catch (err) {
       setError(err.message || "Erro ao convidar usuário.");
@@ -83,7 +90,7 @@ export default function UserManagement() {
         <p className="text-xs text-foreground/50 mb-4">
           O usuário receberá um e-mail de convite para definir a própria senha. O perfil selecionado já será aplicado automaticamente.
         </p>
-        <form onSubmit={handleInvite} className="grid sm:grid-cols-[1fr_auto_auto] gap-3">
+        <form onSubmit={handleInvite} className="grid sm:grid-cols-[1fr_auto_auto_auto] gap-3">
           <div>
             <Label className="block text-xs font-semibold text-foreground/70 mb-1.5">E-mail</Label>
             <Input
@@ -106,6 +113,19 @@ export default function UserManagement() {
               <option value="admin">Administrador</option>
             </select>
           </div>
+          <div>
+            <Label className="block text-xs font-semibold text-foreground/70 mb-1.5">Empresa (opcional)</Label>
+            <select
+              value={clientId}
+              onChange={(e) => setClientId(e.target.value)}
+              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+            >
+              <option value="">Sem empresa específica</option>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>{c.name || c.company || "Sem Nome"}</option>
+              ))}
+            </select>
+          </div>
           <div className="flex items-end">
             <Button type="submit" disabled={inviting} className="h-10">
               {inviting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <UserPlus className="w-4 h-4 mr-2" />}
@@ -113,6 +133,12 @@ export default function UserManagement() {
             </Button>
           </div>
         </form>
+        {clientId && (
+          <div className="mt-3 flex items-center gap-1.5 text-xs text-primary bg-primary/5 rounded-lg px-3 py-2">
+            <Building2 className="w-3.5 h-3.5 shrink-0" />
+            <span>A empresa <strong>{clients.find(c => c.id === clientId)?.name}</strong> e seus ativos/documentos serão compartilhados automaticamente quando o usuário concluir o cadastro.</span>
+          </div>
+        )}
       </div>
 
       {/* Bulk invite */}

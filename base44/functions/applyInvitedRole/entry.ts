@@ -3,11 +3,30 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ error: 'Não autorizado' }, { status: 401 });
 
-    const email = (user.email || '').trim().toLowerCase();
-    if (!email) return Response.json({ error: 'E-mail não encontrado' }, { status: 400 });
+    let email = '';
+    let userId = '';
+
+    // Tentar obter o usuário via token (pode falhar por timing logo após setToken)
+    try {
+      const user = await base44.auth.me();
+      if (user) {
+        email = (user.email || '').trim().toLowerCase();
+        userId = user.id;
+      }
+    } catch (_) { /* fallback para body */ }
+
+    // Fallback: obter e-mail do corpo da requisição
+    if (!email) {
+      try {
+        const body = await req.json();
+        email = (body?.email || '').trim().toLowerCase();
+      } catch (_) { /* sem body */ }
+    }
+
+    if (!email) {
+      return Response.json({ error: 'E-mail não encontrado' }, { status: 400 });
+    }
 
     // Busca o convite ativo para este e-mail
     const invited = await base44.asServiceRole.entities.InvitedEmail.filter(
@@ -27,12 +46,58 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, applied: false, reason: 'already_used' });
     }
 
-    // Se o role do convite for diferente do role atual do usuário, aplica o upgrade
     const targetRole = invite.role;
-    const currentRole = user.role || 'user';
 
-    if (targetRole && targetRole !== currentRole && ['admin', 'gestor', 'user'].includes(targetRole)) {
-      await base44.asServiceRole.entities.User.update(user.id, { role: targetRole });
+    // Encontrar o usuário por e-mail se ainda não temos o ID
+    if (!userId) {
+      const users = await base44.asServiceRole.entities.User.filter({ email });
+      if (users.length > 0) {
+        userId = users[0].id;
+      }
+    }
+
+    if (!userId) {
+      return Response.json({ success: true, applied: false, reason: 'user_not_found' });
+    }
+
+    // Aplica o role definido no convite
+    if (targetRole && ['admin', 'gestor', 'user'].includes(targetRole)) {
+      await base44.asServiceRole.entities.User.update(userId, { role: targetRole });
+    }
+
+    // Compartilha a empresa (e ativos/documentos/notas vinculados) com o usuário
+    if (invite.client_id) {
+      const clients = await base44.asServiceRole.entities.Client.filter({ id: invite.client_id });
+      if (clients.length > 0) {
+        const client = clients[0];
+        const sharedWith = client.shared_with || [];
+        if (!sharedWith.includes(email)) {
+          sharedWith.push(email);
+          await base44.asServiceRole.entities.Client.update(client.id, { shared_with: sharedWith });
+
+          // Espelhar shared_with em documentos, notas e ativos da empresa
+          const docs = await base44.asServiceRole.entities.ClientDocument.filter({ client_id: client.id }, "-created_date", 200);
+          if (docs.length > 0) {
+            await base44.asServiceRole.entities.ClientDocument.bulkUpdate(
+              docs.map((d) => ({ id: d.id, shared_with: sharedWith }))
+            );
+          }
+
+          const notes = await base44.asServiceRole.entities.ClientNote.filter({ client_id: client.id }, "-created_date", 200);
+          if (notes.length > 0) {
+            await base44.asServiceRole.entities.ClientNote.bulkUpdate(
+              notes.map((n) => ({ id: n.id, shared_with: sharedWith }))
+            );
+          }
+
+          const assets = await base44.asServiceRole.entities.Asset.filter({ client_id: client.id }, "-created_date", 500);
+          if (assets.length > 0) {
+            await base44.asServiceRole.entities.Asset.bulkUpdate(
+              assets.map((a) => ({ id: a.id, shared_with: sharedWith }))
+            );
+          }
+        }
+      }
     }
 
     // Marca o convite como usado
@@ -41,7 +106,7 @@ Deno.serve(async (req) => {
     return Response.json({
       success: true,
       applied: true,
-      role: targetRole || currentRole
+      role: targetRole || 'user'
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
