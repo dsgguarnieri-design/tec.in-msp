@@ -107,6 +107,7 @@ const AuthenticatedApp = () => {
           <Route path="/m/assistente" element={<MobileAgentChat />} />
           <Route path="/m/compartilhar" element={<ShareManager />} />
           <Route path="/m/usuarios" element={<UserManagement />} />
+          <Route path="/m/cofre" element={<MeuCofre />} />
         </Route>
         <Route element={<IntranetLayout />}>
           <Route path="/intranet" element={<IntranetDashboard />} />

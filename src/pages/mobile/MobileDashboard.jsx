@@ -65,7 +65,7 @@ export default function MobileDashboard() {
         <div className="bg-card rounded-xl border border-border p-4">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-heading font-bold text-foreground">Empresas</h2>
-            <Link to="/m/seguranca" className="text-xs text-primary font-semibold">Segurança →</Link>
+            <Link to="/intranet/empresas" className="text-xs text-primary font-semibold">Ver todas →</Link>
           </div>
           <div className="relative mb-3">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/40" />
@@ -93,7 +93,7 @@ export default function MobileDashboard() {
                   className="block bg-card rounded-lg border border-border p-3 active:border-primary/40 transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center overflow-hidden shrink-0">
+                    <div className="w-9 h-9 rounded-lg bg-white border border-border flex items-center justify-center overflow-hidden shrink-0">
                       {client.logo_url ? (
                         <img src={client.logo_url} alt="" className="w-full h-full object-contain" />
                       ) : (
@@ -172,7 +172,7 @@ export default function MobileDashboard() {
               className="block bg-card rounded-lg border border-border p-3 active:border-primary/40 transition-colors"
             >
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center overflow-hidden shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-white border border-border flex items-center justify-center overflow-hidden shrink-0">
                   {client.logo_url ? (
                     <img src={client.logo_url} alt="" className="w-full h-full object-contain" />
                   ) : (

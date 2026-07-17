@@ -135,7 +135,7 @@ export default function MobileLayout() {
                 </Link>
               )}
               {isAdmin ? (
-                <Link to="/intranet/cofre" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
+                <Link to="/m/cofre" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <KeyRound className="w-4 h-4 text-foreground/60" />
                   <span className="text-sm text-foreground">Cofre</span>
                 </Link>
