@@ -6,6 +6,7 @@ import ScreenshotGallery from "@/components/tecin/monitoring/ScreenshotGallery";
 import TopUsersPanel from "@/components/tecin/monitoring/TopUsersPanel";
 import WebsiteUsagePanel from "@/components/tecin/monitoring/WebsiteUsagePanel";
 import { Loader2, Activity, Clock, Users, Cpu, Camera, Globe, ChevronDown, ChevronUp, Shield, Monitor } from "lucide-react";
+import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { toast } from "@/components/ui/use-toast";
 
 const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000;
@@ -129,6 +130,15 @@ export default function MobileMonitoring() {
       setRequestingScreenshot(false);
     }
   };
+
+  if (isGestor) {
+    return (
+      <UnderConstruction
+        title="Em Construção"
+        message="O monitoramento está em desenvolvimento e em breve estará disponível para gestores."
+      />
+    );
+  }
 
   if (loading) {
     return (
