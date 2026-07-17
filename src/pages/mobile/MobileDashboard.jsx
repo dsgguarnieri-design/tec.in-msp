@@ -65,7 +65,7 @@ export default function MobileDashboard() {
         <div className="bg-card rounded-xl border border-border p-4">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-heading font-bold text-foreground">Empresas</h2>
-            <Link to="/intranet/empresas" className="text-xs text-primary font-semibold">Ver todas →</Link>
+            <Link to="/m/empresas" className="text-xs text-primary font-semibold">Ver todas →</Link>
           </div>
           <div className="relative mb-3">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/40" />

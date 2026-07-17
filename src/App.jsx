@@ -108,6 +108,7 @@ const AuthenticatedApp = () => {
           <Route path="/m/compartilhar" element={<ShareManager />} />
           <Route path="/m/usuarios" element={<UserManagement />} />
           <Route path="/m/cofre" element={<MeuCofre />} />
+          <Route path="/m/empresas" element={<Empresas />} />
         </Route>
         <Route element={<IntranetLayout />}>
           <Route path="/intranet" element={<IntranetDashboard />} />
