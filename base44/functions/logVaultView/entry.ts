@@ -13,22 +13,20 @@ Deno.serve(async (req) => {
       return Response.json({ success: false, error: 'credential_id é obrigatório' }, { status: 200 });
     }
 
-    // Busca a credencial via service role para ler shared_with
     const credential = await base44.asServiceRole.entities.CredentialVault.get(credentialId);
-
     if (!credential) {
       return Response.json({ success: false, error: 'Credencial não encontrada' }, { status: 200 });
     }
 
-    // Verifica autorização: admin OU e-mail no shared_with
+    // Verifica autorização: admin OU dono da credencial
     const isAdmin = user.role === 'admin';
-    const isShared = Array.isArray(credential.shared_with) && credential.shared_with.includes(user.email);
+    const isOwner = credential.owner_email === user.email;
 
-    if (!isAdmin && !isShared) {
+    if (!isAdmin && !isOwner) {
       return Response.json({ success: false, error: 'Sem permissão para visualizar esta credencial' }, { status: 200 });
     }
 
-    // Adiciona o log de visualização
+    // Adiciona log de visualização
     const existingLogs = Array.isArray(credential.view_logs) ? credential.view_logs : [];
     const newLog = {
       user_email: user.email,

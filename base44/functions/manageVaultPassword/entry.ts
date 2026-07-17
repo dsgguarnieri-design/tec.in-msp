@@ -1,0 +1,62 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
+
+Deno.serve(async (req) => {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me();
+    if (!user) return Response.json({ success: false, error: 'Unauthorized' }, { status: 200 });
+
+    const body = await req.json();
+    const action = body.action; // "check" | "setup" | "verify"
+    const password = body.password;
+
+    if (!action) {
+      return Response.json({ success: false, error: 'action é obrigatório' }, { status: 200 });
+    }
+
+    // Helper: hash password with SHA-256 + salt
+    const hashPassword = async (pwd) => {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(pwd + ':sentix_vault_salt_2026');
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    };
+
+    // Busca registro de acesso do cofre do usuário
+    const existing = await base44.asServiceRole.entities.VaultAccess.filter({ user_email: user.email });
+
+    if (action === 'check') {
+      return Response.json({ success: true, has_password: existing.length > 0 });
+    }
+
+    if (action === 'setup') {
+      if (!password || password.length < 4) {
+        return Response.json({ success: false, error: 'A senha deve ter pelo menos 4 caracteres' }, { status: 200 });
+      }
+      const hash = await hashPassword(password);
+      if (existing.length > 0) {
+        await base44.asServiceRole.entities.VaultAccess.update(existing[0].id, { password_hash: hash });
+      } else {
+        await base44.asServiceRole.entities.VaultAccess.create({ user_email: user.email, password_hash: hash });
+      }
+      return Response.json({ success: true, message: 'Senha de cofre definida com sucesso' });
+    }
+
+    if (action === 'verify') {
+      if (!password) {
+        return Response.json({ success: false, error: 'Senha é obrigatória' }, { status: 200 });
+      }
+      if (existing.length === 0) {
+        return Response.json({ success: false, error: 'not_setup', not_setup: true }, { status: 200 });
+      }
+      const hash = await hashPassword(password);
+      const valid = hash === existing[0].password_hash;
+      return Response.json({ success: true, valid });
+    }
+
+    return Response.json({ success: false, error: 'Ação inválida' }, { status: 200 });
+  } catch (error) {
+    return Response.json({ success: false, error: error.message }, { status: 200 });
+  }
+});

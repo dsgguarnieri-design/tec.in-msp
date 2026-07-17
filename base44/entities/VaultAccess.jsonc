@@ -1,0 +1,41 @@
+{
+  "name": "VaultAccess",
+  "type": "object",
+  "properties": {
+    "user_email": {
+      "type": "string",
+      "description": "E-mail do usu\u00e1rio dono do cofre"
+    },
+    "password_hash": {
+      "type": "string",
+      "description": "Hash SHA-256 da senha de descriptografia do cofre"
+    }
+  },
+  "required": [
+    "user_email",
+    "password_hash"
+  ],
+  "rls": {
+    "create": true,
+    "read": {
+      "$or": [
+        {
+          "data.user_email": "{{user.email}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "data.user_email": "{{user.email}}"
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

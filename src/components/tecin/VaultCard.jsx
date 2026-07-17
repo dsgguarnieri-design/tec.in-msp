@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Eye, EyeOff, Copy, Check, ExternalLink, KeyRound } from "lucide-react";
+import { Eye, EyeOff, Copy, Check, ExternalLink, KeyRound, Pencil, Trash2, Shield } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -21,19 +21,15 @@ const CATEGORY_COLORS = {
   outro: "bg-secondary text-foreground/60"
 };
 
-export default function VaultCard({ credential, showClient = false }) {
+export default function VaultCard({ credential, onEdit, onDelete, showClient = false }) {
   const { user } = useAuth();
   const [revealed, setRevealed] = useState(false);
   const [copiedField, setCopiedField] = useState(null);
   const [logging, setLogging] = useState(false);
 
   const handleReveal = async () => {
-    if (revealed) {
-      setRevealed(false);
-      return;
-    }
+    if (revealed) { setRevealed(false); return; }
     setRevealed(true);
-    // Registra a visualização no log de auditoria
     if (user?.role !== "admin") {
       setLogging(true);
       try {
@@ -59,7 +55,12 @@ export default function VaultCard({ credential, showClient = false }) {
   const category = credential.category || "outro";
 
   return (
-    <div className="rounded-lg border border-border bg-card p-4 hover:border-primary/30 transition-colors">
+    <div className="rounded-lg border border-border bg-card p-4 hover:border-primary/30 transition-colors relative">
+      {credential.is_admin_created && (
+        <div className="absolute top-2 right-2 flex items-center gap-1 text-xs text-primary bg-primary/10 px-1.5 py-0.5 rounded">
+          <Shield className="w-3 h-3" /> Admin
+        </div>
+      )}
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="flex items-center gap-2 min-w-0">
           <div className="p-1.5 rounded-md bg-primary/10 shrink-0">
@@ -72,13 +73,14 @@ export default function VaultCard({ credential, showClient = false }) {
             )}
           </div>
         </div>
-        <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${CATEGORY_COLORS[category] || CATEGORY_COLORS.outro}`}>
-          {CATEGORY_LABELS[category] || "Outro"}
-        </span>
+        {!credential.is_admin_created && (
+          <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${CATEGORY_COLORS[category] || CATEGORY_COLORS.outro}`}>
+            {CATEGORY_LABELS[category] || "Outro"}
+          </span>
+        )}
       </div>
 
       <div className="space-y-2">
-        {/* Usuário */}
         {credential.username && (
           <div className="flex items-center justify-between gap-2 text-sm">
             <div className="flex items-center gap-2 min-w-0">
@@ -95,7 +97,6 @@ export default function VaultCard({ credential, showClient = false }) {
           </div>
         )}
 
-        {/* Senha */}
         <div className="flex items-center justify-between gap-2 text-sm">
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-xs text-foreground/50 w-16 shrink-0">Senha</span>
@@ -124,7 +125,6 @@ export default function VaultCard({ credential, showClient = false }) {
           </div>
         </div>
 
-        {/* URL */}
         {credential.url && (
           <div className="flex items-center justify-between gap-2 text-sm">
             <div className="flex items-center gap-2 min-w-0">
@@ -145,7 +145,6 @@ export default function VaultCard({ credential, showClient = false }) {
           </div>
         )}
 
-        {/* Observações */}
         {credential.notes && (
           <div className="pt-2 border-t border-border mt-2">
             <span className="text-xs text-foreground/50">Obs: </span>
@@ -153,6 +152,27 @@ export default function VaultCard({ credential, showClient = false }) {
           </div>
         )}
       </div>
+
+      {(onEdit || onDelete) && (
+        <div className="flex items-center gap-2 pt-2 mt-2 border-t border-border">
+          {onEdit && (
+            <button
+              onClick={() => onEdit(credential)}
+              className="inline-flex items-center gap-1 text-xs text-foreground/60 hover:text-primary transition-colors"
+            >
+              <Pencil className="w-3.5 h-3.5" /> Editar
+            </button>
+          )}
+          {onDelete && (
+            <button
+              onClick={() => onDelete(credential.id)}
+              className="inline-flex items-center gap-1 text-xs text-foreground/60 hover:text-destructive transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" /> Excluir
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
