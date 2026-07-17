@@ -134,15 +134,13 @@ export default function MobileLayout() {
                   <span className="text-sm text-foreground">Assistente</span>
                 </Link>
               )}
-              {!isAdmin && (
-                <button
-                  onClick={() => { setShowMenu(false); setVaultOpen(true); }}
-                  className="w-full flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors text-left"
-                >
-                  <KeyRound className="w-4 h-4 text-foreground/60" />
-                  <span className="text-sm text-foreground">Meu Cofre</span>
-                </button>
-              )}
+              <button
+                onClick={() => { setShowMenu(false); setVaultOpen(true); }}
+                className="w-full flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors text-left"
+              >
+                <KeyRound className="w-4 h-4 text-foreground/60" />
+                <span className="text-sm text-foreground">Meu Cofre</span>
+              </button>
               {canViewMonitoring && (
                 <Link to="/m/ativos" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <Cpu className="w-4 h-4 text-foreground/60" />
@@ -219,9 +217,7 @@ export default function MobileLayout() {
         </div>
       )}
 
-      {!isAdmin && (
-        <UserVaultModal open={vaultOpen} onClose={() => setVaultOpen(false)} />
-      )}
+      <UserVaultModal open={vaultOpen} onClose={() => setVaultOpen(false)} />
 
       {showWarning && (
         <div className="fixed bottom-24 left-4 right-4 z-[60] max-w-sm bg-background rounded-lg border border-primary/30 shadow-lg p-4 flex items-start gap-3 mx-auto">

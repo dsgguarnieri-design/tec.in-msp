@@ -74,7 +74,7 @@ export default function ClientForm({ client, open, onOpenChange, onSaved }) {
           <div>
             <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Logo da Empresa</label>
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-lg border border-input bg-secondary/30 flex items-center justify-center overflow-hidden shrink-0">
+              <div className="w-16 h-16 rounded-lg border border-input bg-white flex items-center justify-center overflow-hidden shrink-0">
                 {form.logo_url ? (
                   <img src={form.logo_url} alt="Logo" className="w-full h-full object-contain" />
                 ) : (
