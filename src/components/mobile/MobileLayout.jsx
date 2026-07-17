@@ -3,8 +3,9 @@ import { Outlet, Link, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
-import { LogOut, ExternalLink, Home, ListOrdered, Bot, Menu, X, Share2, Users, Clock, User, Bell, Cpu, Activity, ShieldCheck, Shield, Moon, Sun } from "lucide-react";
+import { LogOut, ExternalLink, Home, ListOrdered, Bot, Menu, X, Share2, Users, Clock, User, Bell, Cpu, Activity, ShieldCheck, Shield, Moon, Sun, KeyRound } from "lucide-react";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
+import UserVaultModal from "@/components/tecin/UserVaultModal";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
 import { useTheme } from "@/hooks/useTheme";
 
@@ -18,6 +19,7 @@ export default function MobileLayout() {
   const canViewMonitoring = isAdmin || isGestor;
   const [showMenu, setShowMenu] = useState(false);
   const [showWarning, setShowWarning] = useState(false);
+  const [vaultOpen, setVaultOpen] = useState(false);
   const location = useLocation();
   const { theme, toggleTheme } = useTheme();
 
@@ -132,6 +134,15 @@ export default function MobileLayout() {
                   <span className="text-sm text-foreground">Assistente</span>
                 </Link>
               )}
+              {!isAdmin && (
+                <button
+                  onClick={() => { setShowMenu(false); setVaultOpen(true); }}
+                  className="w-full flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors text-left"
+                >
+                  <KeyRound className="w-4 h-4 text-foreground/60" />
+                  <span className="text-sm text-foreground">Meu Cofre</span>
+                </button>
+              )}
               {canViewMonitoring && (
                 <Link to="/m/ativos" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <Cpu className="w-4 h-4 text-foreground/60" />
@@ -206,6 +217,10 @@ export default function MobileLayout() {
             </div>
           </div>
         </div>
+      )}
+
+      {!isAdmin && (
+        <UserVaultModal open={vaultOpen} onClose={() => setVaultOpen(false)} />
       )}
 
       {showWarning && (
