@@ -69,11 +69,6 @@
           }
         },
         {
-          "user_condition": {
-            "role": "gestor"
-          }
-        },
-        {
           "$and": [
             {
               "data.is_internal": {
