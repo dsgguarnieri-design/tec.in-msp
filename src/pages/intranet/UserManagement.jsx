@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
+import { toast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -83,14 +84,25 @@ export default function UserManagement() {
     setSuccess("");
     setChangingStatusId(managedUser.id);
     try {
-      await base44.functions.invoke('updateUser', {
+      const response = await base44.functions.invoke('updateUser', {
         userId: managedUser.id,
         disabled: willBlock
       });
+      if (Boolean(response.data?.user?.disabled) !== willBlock) {
+        throw new Error("A função updateUser ainda não foi publicada com a opção de bloqueio.");
+      }
+      setUsers((current) => current.map((item) => (
+        item.id === managedUser.id ? { ...item, disabled: willBlock } : item
+      )));
       setSuccess(`Conta de ${managedUser.email} ${willBlock ? "bloqueada" : "desbloqueada"} com sucesso.`);
-      await loadUsers();
+      toast({
+        title: willBlock ? "Conta bloqueada" : "Conta desbloqueada",
+        description: managedUser.email
+      });
     } catch (err) {
-      setError(err.response?.data?.error || err.message || `Erro ao ${action} usuÃ¡rio.`);
+      const message = err.response?.data?.error || err.message || `Erro ao ${action} usuÃ¡rio.`;
+      setError(message);
+      toast({ title: `Não foi possível ${action} a conta`, description: message, variant: "destructive" });
     } finally {
       setChangingStatusId(null);
     }
