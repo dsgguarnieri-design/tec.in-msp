@@ -11,8 +11,12 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Não autorizado' }, { status: 401 });
     if (user.role !== 'admin') return Response.json({ error: 'Acesso restrito a administradores' }, { status: 403 });
 
-    const { userId, display_name, role } = await req.json();
+    const { userId, display_name, role, disabled } = await req.json();
     if (!userId) return Response.json({ error: 'ID do usuário é obrigatório' }, { status: 400 });
+
+    if (disabled === true && userId === user.id) {
+      return Response.json({ error: 'Voce nao pode bloquear a propria conta' }, { status: 400 });
+    }
 
     const updateData = {};
     if (typeof display_name === 'string' && display_name.trim().length > 0) {
@@ -21,13 +25,16 @@ Deno.serve(async (req) => {
     if (role && ['admin', 'gestor', 'user'].includes(role)) {
       updateData.role = role;
     }
+    if (typeof disabled === 'boolean') {
+      updateData.disabled = disabled;
+    }
 
     if (Object.keys(updateData).length === 0) {
       return Response.json({ error: 'Nenhum campo válido para atualizar' }, { status: 400 });
     }
 
     const updated = await base44.asServiceRole.entities.User.update(userId, updateData);
-    return Response.json({ success: true, user: { id: updated.id, email: updated.email, role: updated.role, full_name: updated.full_name, display_name: updated.display_name } });
+    return Response.json({ success: true, user: { id: updated.id, email: updated.email, role: updated.role, full_name: updated.full_name, display_name: updated.display_name, disabled: Boolean(updated.disabled) } });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
