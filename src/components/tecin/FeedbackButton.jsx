@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { createPortal } from "react-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
@@ -29,18 +30,20 @@ export default function FeedbackButton({ variant = "menu" }) {
 
   const triggerClass = variant === "header"
     ? "flex items-center gap-1.5 text-sm text-foreground/70 hover:text-primary transition-colors"
-    : "w-full flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors text-left";
+    : variant === "dropdown"
+      ? "w-full flex items-center rounded-sm px-2 py-1.5 text-sm text-foreground outline-none hover:bg-accent hover:text-accent-foreground transition-colors text-left cursor-pointer"
+      : "w-full flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors text-left";
 
   return (
     <>
       <button onClick={() => setOpen(true)} className={triggerClass}>
-        <MessageSquare className={variant === "header" ? "w-4 h-4" : "w-4 h-4 text-foreground/60"} />
+        <MessageSquare className={variant === "header" ? "w-4 h-4" : variant === "dropdown" ? "w-4 h-4 mr-2" : "w-4 h-4 text-foreground/60"} />
         <span className={variant === "header" ? "hidden sm:inline" : "text-sm text-foreground"}>
           Feedback
         </span>
       </button>
 
-      {open && (
+      {open && createPortal((
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4" onClick={() => !sending && setOpen(false)}>
           <div className="w-full max-w-md bg-card rounded-2xl border border-border shadow-xl flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 border-b border-border shrink-0">
@@ -92,7 +95,7 @@ export default function FeedbackButton({ variant = "menu" }) {
             </form>
           </div>
         </div>
-      )}
+      ), document.body)}
     </>
   );
 }
