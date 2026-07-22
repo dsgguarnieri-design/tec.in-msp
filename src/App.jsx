@@ -7,6 +7,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
+import BlockedAccountError from '@/components/BlockedAccountError';
 import ScrollToTop from './components/ScrollToTop';
 // Landing page loads eagerly — it's the most visited route
 import LandingV2 from './pages/LandingV2';
@@ -33,6 +34,7 @@ const ShareManager = lazy(() => import('./pages/intranet/ShareManager'));
 const UserManagement = lazy(() => import('./pages/intranet/UserManagement'));
 const AgentChat = lazy(() => import('./pages/intranet/AgentChat'));
 const MeuCofre = lazy(() => import('./pages/intranet/MeuCofre'));
+const Agenda = lazy(() => import('./pages/intranet/Agenda'));
 const MobileLayout = lazy(() => import('./components/mobile/MobileLayout'));
 const MobileDashboard = lazy(() => import('./pages/mobile/MobileDashboard'));
 const MobileClientDetail = lazy(() => import('./pages/mobile/MobileClientDetail'));
@@ -68,6 +70,8 @@ const AuthenticatedApp = () => {
   if (authError) {
     if (authError.type === 'user_not_registered') {
       return <UserNotRegisteredError />;
+    } else if (authError.type === 'account_blocked') {
+      return <BlockedAccountError />;
     } else if (authError.type === 'auth_required') {
       // Redirect to login automatically
       navigateToLogin();
@@ -109,6 +113,7 @@ const AuthenticatedApp = () => {
           <Route path="/m/usuarios" element={<UserManagement />} />
           <Route path="/m/cofre" element={<MeuCofre />} />
           <Route path="/m/empresas" element={<Empresas />} />
+          <Route path="/m/agenda" element={<Agenda />} />
         </Route>
         <Route element={<IntranetLayout />}>
           <Route path="/intranet" element={<IntranetDashboard />} />
@@ -123,6 +128,7 @@ const AuthenticatedApp = () => {
           <Route path="/intranet/usuarios" element={<UserManagement />} />
           <Route path="/intranet/assistente" element={<AgentChat />} />
           <Route path="/intranet/cofre" element={<MeuCofre />} />
+          <Route path="/intranet/agenda" element={<Agenda />} />
         </Route>
         {/* Mobile routes */}
       </Route>
