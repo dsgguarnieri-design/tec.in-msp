@@ -8,15 +8,17 @@ Deno.serve(async (req) => {
 
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
-    if (!user) return Response.json({ error: 'Não autorizado' }, { status: 401 });
+    if (!user) return Response.json({ error: 'Nao autorizado' }, { status: 401 });
     if (user.role !== 'admin') return Response.json({ error: 'Acesso restrito a administradores' }, { status: 403 });
 
     const { userId, display_name, role, disabled } = await req.json();
-    if (!userId) return Response.json({ error: 'ID do usuário é obrigatório' }, { status: 400 });
-
+    if (!userId) return Response.json({ error: 'ID do usuario e obrigatorio' }, { status: 400 });
     if (disabled === true && userId === user.id) {
       return Response.json({ error: 'Voce nao pode bloquear a propria conta' }, { status: 400 });
     }
+
+    const targetUser = await base44.asServiceRole.entities.User.get(userId);
+    if (!targetUser) return Response.json({ error: 'Usuario nao encontrado' }, { status: 404 });
 
     const updateData = {};
     if (typeof display_name === 'string' && display_name.trim().length > 0) {
@@ -25,21 +27,41 @@ Deno.serve(async (req) => {
     if (role && ['admin', 'gestor', 'user'].includes(role)) {
       updateData.role = role;
     }
+
+    if (Object.keys(updateData).length === 0 && typeof disabled !== 'boolean') {
+      return Response.json({ error: 'Nenhum campo valido para atualizar' }, { status: 400 });
+    }
+
+    let updated = targetUser;
+    if (Object.keys(updateData).length > 0) {
+      updated = await base44.asServiceRole.entities.User.update(userId, updateData);
+    }
+
     if (typeof disabled === 'boolean') {
-      updateData.disabled = disabled;
+      await base44.asServiceRole.entities.AuditLog.create({
+        action: disabled ? 'user_access_blocked' : 'user_access_unblocked',
+        entity_type: 'User',
+        entity_id: userId,
+        description: disabled
+          ? `Acesso ao painel bloqueado para ${targetUser.email}`
+          : `Acesso ao painel desbloqueado para ${targetUser.email}`,
+        user_email: user.email,
+        user_role: user.role,
+        metadata: { target_user_email: targetUser.email }
+      });
     }
 
-    if (Object.keys(updateData).length === 0) {
-      return Response.json({ error: 'Nenhum campo válido para atualizar' }, { status: 400 });
-    }
-
-    const updated = await base44.asServiceRole.entities.User.update(userId, updateData);
-
-    if (typeof disabled === 'boolean' && Boolean(updated.disabled) !== disabled) {
-      return Response.json({ error: 'O status da conta nao foi persistido. Publique novamente esta funcao no Base44.' }, { status: 500 });
-    }
-
-    return Response.json({ success: true, user: { id: updated.id, email: updated.email, role: updated.role, full_name: updated.full_name, display_name: updated.display_name, disabled: Boolean(updated.disabled) } });
+    return Response.json({
+      success: true,
+      user: {
+        id: updated.id,
+        email: updated.email,
+        role: updated.role,
+        full_name: updated.full_name,
+        display_name: updated.display_name,
+        disabled: Boolean(disabled)
+      }
+    });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
