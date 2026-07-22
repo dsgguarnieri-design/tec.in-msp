@@ -34,6 +34,11 @@ Deno.serve(async (req) => {
     }
 
     const updated = await base44.asServiceRole.entities.User.update(userId, updateData);
+
+    if (typeof disabled === 'boolean' && Boolean(updated.disabled) !== disabled) {
+      return Response.json({ error: 'O status da conta nao foi persistido. Publique novamente esta funcao no Base44.' }, { status: 500 });
+    }
+
     return Response.json({ success: true, user: { id: updated.id, email: updated.email, role: updated.role, full_name: updated.full_name, display_name: updated.display_name, disabled: Boolean(updated.disabled) } });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
