@@ -18,6 +18,29 @@ export const AuthProvider = ({ children }) => {
     checkAppState();
   }, []);
 
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+
+    const intervalId = window.setInterval(async () => {
+      try {
+        const accessResponse = await base44.functions.invoke('checkUserAccess', {});
+        if (accessResponse.data?.blocked) {
+          const currentUser = await base44.auth.me();
+          setUser(currentUser);
+          setIsAuthenticated(false);
+          setAuthError({
+            type: 'account_blocked',
+            message: 'Sua conta foi bloqueada pelo administrador.'
+          });
+        }
+      } catch (error) {
+        console.error('Account access check failed:', error);
+      }
+    }, 30000);
+
+    return () => window.clearInterval(intervalId);
+  }, [isAuthenticated]);
+
   const checkAppState = async () => {
     try {
       setIsLoadingPublicSettings(true);
@@ -94,6 +117,24 @@ export const AuthProvider = ({ children }) => {
       // Now check if the user is authenticated
       setIsLoadingAuth(true);
       const currentUser = await base44.auth.me();
+      let accountBlocked = false;
+      try {
+        const accessResponse = await base44.functions.invoke('checkUserAccess', {});
+        accountBlocked = Boolean(accessResponse.data?.blocked);
+      } catch (accessError) {
+        console.error('Account access check failed:', accessError);
+      }
+      if (accountBlocked) {
+        setUser(currentUser);
+        setIsAuthenticated(false);
+        setAuthError({
+          type: 'account_blocked',
+          message: 'Sua conta foi bloqueada pelo administrador.'
+        });
+        setIsLoadingAuth(false);
+        setAuthChecked(true);
+        return;
+      }
       setUser(currentUser);
       setIsAuthenticated(true);
       setIsLoadingAuth(false);
