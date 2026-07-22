@@ -25,6 +25,7 @@ export default function IntranetLayout() {
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [vaultOpen, setVaultOpen] = useState(false);
+  const [calendarReminders, setCalendarReminders] = useState([]);
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
 
@@ -53,6 +54,54 @@ export default function IntranetLayout() {
   const { pushEnabled, enablePush } = useTicketNotifications();
   useSessionTimeoutChecker(isAdmin);
 
+  const loadCalendarReminders = useCallback(async () => {
+    if (!isAdmin) {
+      setCalendarReminders([]);
+      return;
+    }
+
+    try {
+      const statusResponse = await base44.functions.invoke("outlookCalendar", { action: "status" });
+      if (!statusResponse.data?.connected) {
+        setCalendarReminders([]);
+        return;
+      }
+
+      const start = new Date();
+      const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+      const eventsResponse = await base44.functions.invoke("outlookCalendar", {
+        action: "listEvents",
+        start: start.toISOString(),
+        end: end.toISOString(),
+      });
+      const upcomingEvents = (eventsResponse.data?.events || [])
+        .filter(event => {
+          const eventStart = new Date(event.start).getTime();
+          return Number.isFinite(eventStart) && eventStart >= start.getTime() && eventStart <= end.getTime();
+        })
+        .sort((a, b) => new Date(a.start) - new Date(b.start));
+      setCalendarReminders(upcomingEvents);
+    } catch {
+      setCalendarReminders([]);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    loadCalendarReminders();
+    const refreshInterval = window.setInterval(loadCalendarReminders, 5 * 60 * 1000);
+    window.addEventListener("focus", loadCalendarReminders);
+    return () => {
+      window.clearInterval(refreshInterval);
+      window.removeEventListener("focus", loadCalendarReminders);
+    };
+  }, [loadCalendarReminders]);
+
+  const reminderCount = calendarReminders.length;
+  const nextReminder = calendarReminders[0];
+  const agendaLabel = reminderCount > 0
+    ? `${reminderCount} compromisso${reminderCount > 1 ? "s" : ""} nas prÃ³ximas 24 horas. PrÃ³ximo: ${nextReminder.subject || "Compromisso"}, ${new Date(nextReminder.start).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
+    : "Agenda sem compromissos nas prÃ³ximas 24 horas";
+
   return (
     <div className="min-h-screen bg-secondary/20">
       <header className="sticky top-0 z-40 bg-background border-b border-border shadow-sm">
@@ -67,12 +116,6 @@ export default function IntranetLayout() {
               <LayoutDashboard className="w-4 h-4" />
               <span className="hidden md:inline">Painel</span>
             </Link>
-            {isAdmin && (
-              <Link to="/intranet/agenda" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
-                <CalendarDays className="w-4 h-4" />
-                <span className="hidden md:inline">Agenda</span>
-              </Link>
-            )}
             {canViewMonitoring && (
               <Link to="/intranet/ativos" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Cpu className="w-4 h-4" />
@@ -145,6 +188,21 @@ export default function IntranetLayout() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+            )}
+            {isAdmin && (
+              <Link
+                to="/intranet/agenda"
+                aria-label={agendaLabel}
+                title={agendaLabel}
+                className={`relative inline-flex items-center justify-center p-2 rounded-md hover:text-primary hover:bg-secondary transition-colors ${reminderCount > 0 ? "text-primary" : "text-foreground/70"}`}
+              >
+                <CalendarDays className="w-4 h-4" />
+                {reminderCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold leading-none text-white ring-2 ring-background">
+                    {reminderCount > 9 ? "9+" : reminderCount}
+                  </span>
+                )}
+              </Link>
             )}
             <NotificationCenter />
             <DropdownMenu>
