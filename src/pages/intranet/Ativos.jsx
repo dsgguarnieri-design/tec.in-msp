@@ -393,7 +393,7 @@ export default function Ativos() {
             <button
               onClick={() => handleGenerateAgent(filters.client_id, selectedClient?.name)}
               disabled={generatingAgent}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-foreground text-white text-sm font-semibold hover:bg-foreground/90 transition-colors disabled:opacity-50 shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-foreground text-background text-sm font-semibold hover:bg-foreground/90 transition-colors disabled:opacity-50 shrink-0"
               title={selectedClient ? `Gerar agente para ${selectedClient.name}` : "Selecione uma empresa primeiro"}
             >
               {generatingAgent ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
