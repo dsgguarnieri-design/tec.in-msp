@@ -32,13 +32,45 @@ Deno.serve(async (req) => {
       return Response.json(emptyResp, { status: 200 });
     }
 
-    // Marcar como "em andamento" para evitar re-pegar a mesma tarefa
-    // Retornar os dados para o agente executar
-    const tasks = pending.map(t => ({
-      id: t.id,
-      task_type: t.task_type,
-      parameters: t.parameters || {},
-    }));
+    // Retornar os dados para o agente executar, injetando credenciais em tempo de resposta
+    // (credenciais NAO sao persistidas na entidade AssetTask por seguranca)
+    const tasks = [];
+    for (const t of pending) {
+      const p = t.parameters || {};
+      const enrichedParams = { ...p };
+
+      // Inject storage credentials from StorageConnection (not stored in task entity)
+      if (p.storage_connection_id) {
+        const storage = await base44.asServiceRole.entities.StorageConnection
+          .get(p.storage_connection_id).catch(() => null);
+        if (storage) {
+          enrichedParams.endpoint = storage.endpoint || '';
+          enrichedParams.region = storage.region || '';
+          enrichedParams.bucket = storage.bucket || '';
+          enrichedParams.access_key_id = storage.access_key_id || '';
+          enrichedParams.secret_access_key = storage.secret_access_key || '';
+          enrichedParams.smb_password = storage.smb_password || '';
+          enrichedParams.cloud_access_token = storage.cloud_access_token || '';
+        }
+      }
+
+      // Inject encryption password and database connection from BackupJob
+      if (p.backup_job_id) {
+        const job = await base44.asServiceRole.entities.BackupJob
+          .get(p.backup_job_id).catch(() => null);
+        if (job) {
+          enrichedParams.encryption_password = job.encryption_password || '';
+          enrichedParams.database_type = job.database_type || '';
+          enrichedParams.database_connection_string = job.database_connection_string || '';
+        }
+      }
+
+      tasks.push({
+        id: t.id,
+        task_type: t.task_type,
+        parameters: enrichedParams,
+      });
+    }
 
     return Response.json({ tasks }, { status: 200 });
   } catch (error) {

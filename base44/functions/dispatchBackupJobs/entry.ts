@@ -110,6 +110,11 @@ Deno.serve(async (req) => {
         try {
           const conn = await base44.asServiceRole.connectors.getConnection('one_drive');
           cloudAccessToken = conn?.access_token || '';
+          if (cloudAccessToken) {
+            await base44.asServiceRole.entities.StorageConnection.update(storage.id, {
+              cloud_access_token: cloudAccessToken,
+            });
+          }
         } catch (e) { /* OneDrive connector indisponivel */ }
       }
 
@@ -147,27 +152,18 @@ Deno.serve(async (req) => {
         parameters: {
           backup_job_id: job.id,
           backup_history_id: history.id,
+          storage_connection_id: storage.id,
           storage_type: storage.storage_type,
-          endpoint: storage.endpoint || '',
-          region: storage.region || '',
-          bucket: storage.bucket || '',
-          access_key_id: storage.access_key_id || '',
-          secret_access_key: storage.secret_access_key || '',
           subfolder: storage.subfolder || '',
           source_paths: job.source_paths || [],
           encryption_enabled: job.encryption_enabled !== false,
-          encryption_password: job.encryption_password || '',
           backup_type: backupType,
           last_backup_at: job.last_run_at || '',
           retention_days: job.retention_days || 30,
           database_backup_enabled: job.database_backup_enabled || false,
-          database_type: job.database_type || '',
-          database_connection_string: job.database_connection_string || '',
           local_path: storage.local_path || '',
           smb_path: storage.smb_path || '',
           smb_username: storage.smb_username || '',
-          smb_password: storage.smb_password || '',
-          cloud_access_token: cloudAccessToken || '',
         },
         requested_by: isManual ? (body?.requested_by || 'manual') : 'system',
       });

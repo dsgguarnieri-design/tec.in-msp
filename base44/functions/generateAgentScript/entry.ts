@@ -1612,7 +1612,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    $confirm = [System.Windows.Forms.MessageBox]::Show("Remover o agente TEC.IN MSP?", "Confirmar", [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)');
   L.push('    if ($confirm -ne [System.Windows.Forms.DialogResult]::Yes) { return }');
   L.push('    $removeBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
-  L.push(`    try { Invoke-RestMethod -Uri $URL_CONFIRM_REMOVAL -Method POST -ContentType "application/json" -Body $removeBody -TimeoutSec 15 } catch { }`);
+  L.push(`    try { Invoke-RestMethod -Uri $URL_CONFIRM_REMOVAL -Method POST -ContentType "application/json" -Body $removeBody -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 15 } catch { }`);
   L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Agente_Inventario" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');

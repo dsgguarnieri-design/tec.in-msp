@@ -7,6 +7,16 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
+
+    // Security: validate agent shared secret when configured
+    const configuredSecret = Deno.env.get('AGENT_SHARED_SECRET');
+    if (configuredSecret) {
+      const agentSecret = req.headers.get('x-agent-secret');
+      if (!agentSecret || agentSecret !== configuredSecret) {
+        return Response.json({ success: false, error: 'Nao autorizado' }, { status: 200 });
+      }
+    }
+
     const { message_ids } = await req.json();
 
     if (!message_ids || !Array.isArray(message_ids) || message_ids.length === 0) {
