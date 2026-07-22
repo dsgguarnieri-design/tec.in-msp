@@ -3,10 +3,10 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { KeyRound, Loader2, Lock, Shield } from "lucide-react";
 
-export default function VaultGate({ open, onUnlocked, onClose, embedded = false }) {
+export default function VaultGate({ open, onUnlocked, onClose, onChangePassword, embedded = false }) {
   const [mode, setMode] = useState(null);
   const [loginPassword, setLoginPassword] = useState("");
   const [password, setPassword] = useState("");
@@ -107,6 +107,15 @@ export default function VaultGate({ open, onUnlocked, onClose, embedded = false 
           placeholder="••••••••"
           autoFocus={mode === "verify"}
         />
+        {mode === "verify" && onChangePassword && (
+          <button
+            type="button"
+            onClick={onChangePassword}
+            className="mt-2 text-xs font-semibold text-primary hover:text-primary/80 transition-colors"
+          >
+            Alterar senha de descriptografia
+          </button>
+        )}
       </div>
       {mode === "setup" && (
         <div>
