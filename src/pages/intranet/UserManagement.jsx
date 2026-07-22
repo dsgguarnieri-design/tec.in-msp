@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { UserPlus, Users, Loader2, Trash2, Shield, User as UserIcon, Briefcase, Pencil, Building2, LockKeyhole, LockKeyholeOpen } from "lucide-react";
+import { UserPlus, Users, Loader2, Trash2, Shield, User as UserIcon, Briefcase, Pencil, Building2, LockKeyhole, LockKeyholeOpen, Search, FilterX } from "lucide-react";
 import BulkInvite from "@/components/tecin/BulkInvite";
 import EditUserDialog from "@/components/tecin/EditUserDialog";
 
@@ -23,6 +23,53 @@ export default function UserManagement() {
   const [editingUser, setEditingUser] = useState(null);
   const [editOpen, setEditOpen] = useState(false);
   const [changingStatusId, setChangingStatusId] = useState(null);
+  const [userSearch, setUserSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [companyFilter, setCompanyFilter] = useState("");
+
+  const companiesByEmail = useMemo(() => {
+    const result = new Map();
+    for (const client of clients) {
+      const companyName = client.name || client.company || "Sem nome";
+      for (const sharedEmail of (client.shared_with || [])) {
+        const normalizedEmail = sharedEmail.toLowerCase();
+        const currentCompanies = result.get(normalizedEmail) || [];
+        currentCompanies.push({ id: client.id, name: companyName });
+        result.set(normalizedEmail, currentCompanies);
+      }
+    }
+    return result;
+  }, [clients]);
+
+  const filteredUsers = useMemo(() => {
+    const normalizedSearch = userSearch.trim().toLowerCase();
+    return users.filter((managedUser) => {
+      const userCompanies = companiesByEmail.get(managedUser.email?.toLowerCase()) || [];
+      const roleLabel = managedUser.role === "admin" ? "administrador" : managedUser.role === "gestor" ? "gestor" : "usuário";
+      const searchableText = [
+        managedUser.display_name,
+        managedUser.full_name,
+        managedUser.email,
+        managedUser.role,
+        roleLabel,
+        ...userCompanies.map((company) => company.name)
+      ].filter(Boolean).join(" ").toLowerCase();
+
+      return (
+        (!normalizedSearch || searchableText.includes(normalizedSearch)) &&
+        (!roleFilter || managedUser.role === roleFilter) &&
+        (!companyFilter || userCompanies.some((company) => company.id === companyFilter))
+      );
+    });
+  }, [users, companiesByEmail, userSearch, roleFilter, companyFilter]);
+
+  const hasActiveFilters = Boolean(userSearch || roleFilter || companyFilter);
+
+  const clearFilters = () => {
+    setUserSearch("");
+    setRoleFilter("");
+    setCompanyFilter("");
+  };
 
   const loadUsers = async () => {
     setLoading(true);
@@ -187,13 +234,61 @@ export default function UserManagement() {
           <Users className="w-5 h-5 text-primary" />
           <h2 className="text-lg font-heading font-bold text-foreground">Usuários Cadastrados</h2>
         </div>
+
+        <div className="mb-4 grid gap-3 md:grid-cols-[minmax(220px,1fr)_180px_minmax(200px,260px)_auto]">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/40" />
+            <Input
+              value={userSearch}
+              onChange={(event) => setUserSearch(event.target.value)}
+              placeholder="Buscar por nome, e-mail, perfil ou empresa..."
+              className="pl-9"
+            />
+          </div>
+          <select
+            value={roleFilter}
+            onChange={(event) => setRoleFilter(event.target.value)}
+            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            aria-label="Filtrar por perfil"
+          >
+            <option value="">Todos os perfis</option>
+            <option value="admin">Administrador</option>
+            <option value="gestor">Gestor</option>
+            <option value="user">Usuário</option>
+          </select>
+          <select
+            value={companyFilter}
+            onChange={(event) => setCompanyFilter(event.target.value)}
+            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            aria-label="Filtrar por empresa"
+          >
+            <option value="">Todas as empresas</option>
+            {clients.map((client) => (
+              <option key={client.id} value={client.id}>{client.name || client.company || "Sem nome"}</option>
+            ))}
+          </select>
+          {hasActiveFilters && (
+            <Button type="button" variant="outline" onClick={clearFilters} className="h-9 px-3">
+              <FilterX className="h-4 w-4" />
+              Limpar
+            </Button>
+          )}
+        </div>
+
+        {!loading && users.length > 0 && (
+          <div className="mb-3 text-xs text-foreground/50">
+            {filteredUsers.length} de {users.length} usuário(s) encontrado(s)
+          </div>
+        )}
         {loading ? (
           <div className="text-center py-8 text-foreground/50">Carregando...</div>
         ) : users.length === 0 ? (
           <div className="text-center py-8 text-foreground/50">Nenhum usuário encontrado.</div>
+        ) : filteredUsers.length === 0 ? (
+          <div className="text-center py-8 text-foreground/50">Nenhum usuário corresponde aos filtros selecionados.</div>
         ) : (
           <div className="space-y-2">
-            {users.map((u) => (
+            {filteredUsers.map((u) => (
               <div key={u.id} className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${u.disabled ? "border-destructive/30 bg-destructive/5" : "border-border"}`}>
                 <div className="flex items-center gap-3 min-w-0">
                   <div className={`p-2 rounded-md ${u.role === "admin" ? "bg-primary/10" : u.role === "gestor" ? "bg-blue-50" : "bg-secondary"}`}>
@@ -214,6 +309,11 @@ export default function UserManagement() {
                     </div>
                     <div className="text-xs text-foreground/50 truncate">{u.email}</div>
                     <div className="text-xs text-foreground/50 capitalize">{u.role === "admin" ? "Administrador" : u.role === "gestor" ? "Gestor" : "Usuário"}</div>
+                    {(companiesByEmail.get(u.email?.toLowerCase()) || []).length > 0 && (
+                      <div className="text-xs text-foreground/40 truncate">
+                        {(companiesByEmail.get(u.email.toLowerCase()) || []).map((company) => company.name).join(", ")}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
