@@ -8,13 +8,27 @@ Deno.serve(async (req) => {
     if (user.role !== 'admin') return Response.json({ error: 'Acesso restrito a administradores' }, { status: 403 });
 
     const users = await base44.asServiceRole.entities.User.list();
+    const accessLogs = await base44.asServiceRole.entities.AuditLog.filter(
+      { entity_type: 'User' },
+      '-created_date',
+      1000
+    );
+    const accessByUserId = new Map();
+    for (const log of accessLogs) {
+      if (
+        !accessByUserId.has(log.entity_id) &&
+        (log.action === 'user_access_blocked' || log.action === 'user_access_unblocked')
+      ) {
+        accessByUserId.set(log.entity_id, log.action);
+      }
+    }
     return Response.json({ users: users.map(u => ({
       id: u.id,
       email: u.email,
       role: u.role,
       full_name: u.full_name,
       display_name: u.display_name,
-      disabled: Boolean(u.disabled),
+      disabled: accessByUserId.get(u.id) === 'user_access_blocked',
       created_date: u.created_date
     })) });
   } catch (error) {
