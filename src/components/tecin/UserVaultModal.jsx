@@ -5,9 +5,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { X, Plus, Loader2, KeyRound, KeyRound as Lock } from "lucide-react";
+import { Plus, Loader2, KeyRound, KeyRound as Lock } from "lucide-react";
 import VaultGate from "@/components/tecin/VaultGate";
 import VaultCard from "@/components/tecin/VaultCard";
+import ChangeVaultPasswordDialog from "@/components/tecin/ChangeVaultPasswordDialog";
 
 const CATEGORY_OPTIONS = [
   { value: "email", label: "E-mail" },
@@ -29,6 +30,7 @@ export default function UserVaultModal({ open, onClose }) {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
   const loadCredentials = async () => {
     setLoading(true);
@@ -49,6 +51,7 @@ export default function UserVaultModal({ open, onClose }) {
   const handleClose = () => {
     setUnlocked(false);
     setFormOpen(false);
+    setChangePasswordOpen(false);
     setCredentials([]);
     onClose();
   };
@@ -121,9 +124,14 @@ export default function UserVaultModal({ open, onClose }) {
               <p className="text-xs text-foreground/50">
                 {credentials.length} credencial(is) no seu cofre
               </p>
-              <Button onClick={openCreate} size="sm">
-                <Plus className="w-4 h-4 mr-1" /> Nova Senha
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button onClick={() => setChangePasswordOpen(true)} size="sm" variant="outline">
+                  <KeyRound className="w-4 h-4 mr-1" /> Alterar senha do cofre
+                </Button>
+                <Button onClick={openCreate} size="sm">
+                  <Plus className="w-4 h-4 mr-1" /> Nova Senha
+                </Button>
+              </div>
             </div>
 
             {/* List */}
@@ -244,6 +252,8 @@ export default function UserVaultModal({ open, onClose }) {
             </form>
           </DialogContent>
         </Dialog>
+
+        <ChangeVaultPasswordDialog open={changePasswordOpen} onOpenChange={setChangePasswordOpen} />
       </DialogContent>
     </Dialog>
   );
