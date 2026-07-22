@@ -380,7 +380,7 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
                       <span className="font-mono-tech text-[10px] text-primary font-semibold">{ticket.ticket_number}</span>
                     )}
                     {(ticket[unreadField] || 0) > 0 && (
-                      <span className="inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-primary text-white text-[9px] font-bold shrink-0">
+                      <span className="inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-blue-600 text-white text-[9px] font-bold shrink-0">
                         {ticket[unreadField]}
                       </span>
                     )}
