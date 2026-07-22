@@ -4,10 +4,11 @@ import { useAuth } from "@/lib/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import VaultGate from "@/components/tecin/VaultGate";
+import ChangeVaultPasswordDialog from "@/components/tecin/ChangeVaultPasswordDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { KeyRound, Plus, Pencil, Trash2, Loader2, Building2, Users, History, ChevronRight } from "lucide-react";
+import { KeyRound, Plus, Loader2, Building2, Users, History, ChevronRight } from "lucide-react";
 import VaultCard from "@/components/tecin/VaultCard";
 
 const CATEGORY_OPTIONS = [
@@ -39,6 +40,7 @@ export default function MeuCofre() {
   const [saving, setSaving] = useState(false);
   const [historyTarget, setHistoryTarget] = useState(null);
   const [unlocked, setUnlocked] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -149,12 +151,29 @@ export default function MeuCofre() {
 
   if (!unlocked) {
     return (
-      <VaultGate open={true} onUnlocked={() => setUnlocked(true)} onClose={() => navigate("/intranet")} />
+      <>
+        <VaultGate
+          open={true}
+          onUnlocked={() => setUnlocked(true)}
+          onClose={() => navigate("/intranet")}
+          onChangePassword={() => setChangePasswordOpen(true)}
+        />
+        <ChangeVaultPasswordDialog
+          open={changePasswordOpen}
+          onOpenChange={setChangePasswordOpen}
+        />
+      </>
     );
   }
 
   return (
     <div>
+      <div className="mb-4 flex justify-end">
+        <Button variant="outline" onClick={() => setChangePasswordOpen(true)}>
+          <KeyRound className="w-4 h-4 mr-2" />
+          Alterar senha do cofre
+        </Button>
+      </div>
       <div className="mb-6">
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// COFRE ADMIN</div>
         <h1 className="text-2xl font-heading font-bold text-foreground flex items-center gap-2">
@@ -404,6 +423,11 @@ export default function MeuCofre() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ChangeVaultPasswordDialog
+        open={changePasswordOpen}
+        onOpenChange={setChangePasswordOpen}
+      />
     </div>
   );
 }
