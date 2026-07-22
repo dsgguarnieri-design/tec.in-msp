@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import VaultGate from "@/components/tecin/VaultGate";
 import ChangeVaultPasswordDialog from "@/components/tecin/ChangeVaultPasswordDialog";
@@ -42,6 +42,8 @@ export default function MeuCofre() {
   const [unlocked, setUnlocked] = useState(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const homePath = location.pathname.startsWith("/m") ? "/m" : "/intranet";
 
   useEffect(() => {
     loadClients();
@@ -155,7 +157,7 @@ export default function MeuCofre() {
         <VaultGate
           open={true}
           onUnlocked={() => setUnlocked(true)}
-          onClose={() => navigate("/intranet")}
+          onClose={() => navigate(homePath)}
           onChangePassword={() => setChangePasswordOpen(true)}
         />
         <ChangeVaultPasswordDialog
