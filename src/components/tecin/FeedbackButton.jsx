@@ -5,9 +5,11 @@ import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { MessageSquare, X, Loader2, Send } from "lucide-react";
 
-export default function FeedbackButton({ variant = "menu" }) {
+export default function FeedbackButton({ variant = "menu", open: controlledOpen, onOpenChange, hideTrigger = false }) {
   const { user } = useAuth();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onOpenChange ?? setInternalOpen;
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
 
@@ -36,12 +38,14 @@ export default function FeedbackButton({ variant = "menu" }) {
 
   return (
     <>
-      <button onClick={() => setOpen(true)} className={triggerClass}>
-        <MessageSquare className={variant === "header" ? "w-4 h-4" : variant === "dropdown" ? "w-4 h-4 mr-2" : "w-4 h-4 text-foreground/60"} />
-        <span className={variant === "header" ? "hidden sm:inline" : "text-sm text-foreground"}>
-          Feedback
-        </span>
-      </button>
+      {!hideTrigger && (
+        <button onClick={() => setOpen(true)} className={triggerClass}>
+          <MessageSquare className={variant === "header" ? "w-4 h-4" : variant === "dropdown" ? "w-4 h-4 mr-2" : "w-4 h-4 text-foreground/60"} />
+          <span className={variant === "header" ? "hidden sm:inline" : "text-sm text-foreground"}>
+            Feedback
+          </span>
+        </button>
+      )}
 
       {open && createPortal((
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4" onClick={() => !sending && setOpen(false)}>
