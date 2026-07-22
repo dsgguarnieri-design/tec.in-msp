@@ -58,7 +58,21 @@ export default function AssetForm({ asset, clients, onSave, onClose }) {
   }, [asset]);
 
   useEffect(() => {
-    base44.entities.User.list("-created_date", 200).then(setUsers).catch(() => {});
+    const loadUsers = async () => {
+      try {
+        const response = await base44.functions.invoke("listUsers", {});
+        setUsers(response.data?.users || []);
+      } catch (err) {
+        console.error("Erro ao carregar usuários para vinculação do ativo:", err);
+        toast({
+          title: "Não foi possível carregar os usuários",
+          description: "Verifique se a função listUsers está publicada no Base44.",
+          variant: "destructive",
+        });
+      }
+    };
+
+    loadUsers();
   }, []);
 
   const handleChange = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
