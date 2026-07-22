@@ -1,0 +1,209 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
+import { Bell, BellRing, CheckCheck, AlertTriangle, MessageSquare, RefreshCw, Activity } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { formatDateTime } from "@/utils/formatDate";
+
+const STATUS_LABELS = {
+  open: "Aberto",
+  in_progress: "Em atendimento",
+  service_completed: "Atendimento concluído",
+  reopened: "Reaberto",
+  resolved: "Resolvido",
+  closed: "Fechado",
+};
+
+export default function NotificationCenter() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [notifications, setNotifications] = useState([]);
+  const [readIds, setReadIds] = useState(new Set());
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(false);
+  const storageKey = `sentix_notifications_read_${user?.email || "anonymous"}`;
+
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(window.localStorage.getItem(storageKey) || "[]");
+      setReadIds(new Set(Array.isArray(stored) ? stored : []));
+    } catch {
+      setReadIds(new Set());
+    }
+  }, [storageKey]);
+
+  const loadNotifications = useCallback(async () => {
+    if (!user?.email) return;
+    try {
+      const [tickets, history, messages] = await Promise.all([
+        base44.entities.SupportTicket.list("-updated_date", 100).catch(() => []),
+        base44.entities.TicketHistory.list("-created_date", 100).catch(() => []),
+        base44.entities.TicketMessage.list("-created_date", 100).catch(() => []),
+      ]);
+      const ticketById = new Map(tickets.map((ticket) => [ticket.id, ticket]));
+      const currentEmail = user.email.toLowerCase();
+      const items = [];
+
+      for (const entry of history) {
+        if ((entry.user_email || "").toLowerCase() === currentEmail) continue;
+        const ticket = ticketById.get(entry.ticket_id);
+        const isCreated = entry.action === "created";
+        items.push({
+          id: `history:${entry.id}`,
+          type: isCreated ? "ticket" : "change",
+          title: isCreated ? "Novo chamado recebido" : `Alteração no chamado ${entry.ticket_number || ticket?.ticket_number || ""}`,
+          description: entry.description,
+          date: entry.created_date,
+          clientId: ticket?.client_id,
+        });
+      }
+
+      for (const message of messages) {
+        if ((message.author_email || "").toLowerCase() === currentEmail || message.is_internal) continue;
+        const ticket = ticketById.get(message.ticket_id);
+        items.push({
+          id: `message:${message.id}`,
+          type: "message",
+          title: `Nova mensagem ${ticket?.ticket_number ? `no ${ticket.ticket_number}` : "em chamado"}`,
+          description: message.content || "Você recebeu uma nova mensagem.",
+          date: message.created_date,
+          clientId: ticket?.client_id,
+        });
+      }
+
+      for (const ticket of tickets) {
+        if (ticket.priority !== "Crítica" || ["resolved", "closed"].includes(ticket.status)) continue;
+        items.push({
+          id: `alert:${ticket.id}:${ticket.status}`,
+          type: "alert",
+          title: `Alerta crítico ${ticket.ticket_number || ""}`,
+          description: `${ticket.subject || "Chamado crítico"} · ${STATUS_LABELS[ticket.status] || ticket.status}`,
+          date: ticket.updated_date || ticket.created_date,
+          clientId: ticket.client_id,
+        });
+      }
+
+      items.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+      setNotifications(items.slice(0, 40));
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.email]);
+
+  useEffect(() => {
+    loadNotifications();
+    const intervalId = window.setInterval(loadNotifications, 30000);
+    const unsubscribers = [
+      base44.entities.SupportTicket.subscribe(loadNotifications),
+      base44.entities.TicketHistory.subscribe(loadNotifications),
+      base44.entities.TicketMessage.subscribe(loadNotifications),
+    ];
+    return () => {
+      window.clearInterval(intervalId);
+      unsubscribers.forEach((unsubscribe) => unsubscribe());
+    };
+  }, [loadNotifications]);
+
+  const saveReadIds = (next) => {
+    setReadIds(next);
+    window.localStorage.setItem(storageKey, JSON.stringify([...next].slice(-300)));
+  };
+
+  const markAsRead = (notification) => {
+    const next = new Set(readIds);
+    next.add(notification.id);
+    saveReadIds(next);
+    setOpen(false);
+    if (notification.clientId) {
+      const basePath = location.pathname.startsWith("/m") ? "/m/clientes" : "/intranet/clientes";
+      navigate(`${basePath}/${notification.clientId}`);
+    }
+  };
+
+  const markAllAsRead = () => {
+    const next = new Set(readIds);
+    notifications.forEach((notification) => next.add(notification.id));
+    saveReadIds(next);
+  };
+
+  const unreadCount = useMemo(
+    () => notifications.filter((notification) => !readIds.has(notification.id)).length,
+    [notifications, readIds]
+  );
+
+  const iconFor = (type) => {
+    if (type === "alert") return <AlertTriangle className="h-4 w-4 text-destructive" />;
+    if (type === "message") return <MessageSquare className="h-4 w-4 text-blue-600" />;
+    if (type === "change") return <Activity className="h-4 w-4 text-amber-600" />;
+    return <BellRing className="h-4 w-4 text-primary" />;
+  };
+
+  return (
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-foreground/70 transition-colors hover:bg-secondary hover:text-primary"
+          aria-label={`Notificações${unreadCount ? `: ${unreadCount} não lidas` : ""}`}
+          title="Notificações"
+        >
+          <Bell className="h-4 w-4" />
+          {unreadCount > 0 && (
+            <span className="absolute -right-1 -top-1 flex min-h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold text-white">
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-[380px] max-w-[calc(100vw-1.5rem)] p-0">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <div>
+            <div className="text-sm font-bold text-foreground">Notificações</div>
+            <div className="text-xs text-foreground/50">{unreadCount} não lida(s)</div>
+          </div>
+          {unreadCount > 0 && (
+            <button type="button" onClick={markAllAsRead} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+              <CheckCheck className="h-3.5 w-3.5" />
+              Marcar todas como lidas
+            </button>
+          )}
+        </div>
+        <div className="max-h-[420px] overflow-y-auto">
+          {loading ? (
+            <div className="flex items-center justify-center gap-2 py-10 text-sm text-foreground/50">
+              <RefreshCw className="h-4 w-4 animate-spin" /> Carregando...
+            </div>
+          ) : notifications.length === 0 ? (
+            <div className="py-10 text-center text-sm text-foreground/50">Nenhuma notificação.</div>
+          ) : notifications.map((notification) => {
+            const unread = !readIds.has(notification.id);
+            return (
+              <button
+                type="button"
+                key={notification.id}
+                onClick={() => markAsRead(notification)}
+                className={`flex w-full gap-3 border-b border-border/60 px-4 py-3 text-left transition-colors hover:bg-secondary/50 ${unread ? "bg-primary/5" : ""}`}
+              >
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary">
+                  {iconFor(notification.type)}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start gap-2">
+                    <span className={`flex-1 truncate text-sm ${unread ? "font-bold text-foreground" : "font-medium text-foreground/70"}`}>
+                      {notification.title}
+                    </span>
+                    {unread && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />}
+                  </div>
+                  <p className="mt-0.5 line-clamp-2 text-xs text-foreground/55">{notification.description}</p>
+                  <div className="mt-1 text-[10px] text-foreground/40">{formatDateTime(notification.date)}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
