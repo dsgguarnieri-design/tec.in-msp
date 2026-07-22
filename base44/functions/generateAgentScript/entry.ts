@@ -89,6 +89,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push(`$URL_TASK_SUBMIT = "${urls.taskSubmit}"`);
   L.push(`$URL_UPDATE = "${urls.update}"`);
   L.push(`$URL_ACTIVITY = "${urls.activity}"`);
+  L.push(`$AGENT_SECRET = "${Deno.env.get('AGENT_SHARED_SECRET') || ''}"`);
   L.push('');
   L.push('$ErrorActionPreference = "SilentlyContinue"');
   L.push('[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12');
@@ -340,7 +341,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    param($AssetData)');
   L.push('    $json = $AssetData | ConvertTo-Json -Depth 5');
   L.push('    try {');
-  L.push(`        $response = Invoke-RestMethod -Uri $URL_REGISTER -Method POST -ContentType "application/json" -Body $json -TimeoutSec 60`);
+  L.push(`        $response = Invoke-RestMethod -Uri $URL_REGISTER -Method POST -ContentType "application/json" -Body $json -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 60`);
   L.push('        return $response');
   L.push('    } catch {');
   L.push('        return $null');
@@ -1361,7 +1362,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        # Remocao');
   L.push('        if ($response.removal -eq $true) {');
   L.push('            $removeBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
-  L.push(`            try { Invoke-RestMethod -Uri $URL_CONFIRM_REMOVAL -Method POST -ContentType "application/json" -Body $removeBody -TimeoutSec 15 } catch { }`);
+  L.push(`            try { Invoke-RestMethod -Uri $URL_CONFIRM_REMOVAL -Method POST -ContentType "application/json" -Body $removeBody -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 15 } catch { }`);
   L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Agente_Inventario" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');

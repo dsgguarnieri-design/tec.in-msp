@@ -10,6 +10,14 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const manualJobId = body?.job_id; // disparo manual de um job especifico
 
+    // Security: manual dispatch requires admin authentication (scheduled runs have no job_id)
+    if (manualJobId) {
+      const user = await base44.auth.me().catch(() => null);
+      if (!user || user.role !== 'admin') {
+        return Response.json({ success: false, error: 'Nao autorizado' }, { status: 200 });
+      }
+    }
+
     const now = new Date();
     const intervals = {
       hourly: 60 * 60 * 1000,

@@ -21,6 +21,11 @@ Deno.serve(async (req) => {
 
     const asset = existing[0];
 
+    // Security: only allow removal if an admin has explicitly authorized it via removal_requested flag
+    if (!asset.removal_requested) {
+      return Response.json({ success: false, error: 'Remocao nao autorizada' }, { status: 200 });
+    }
+
     await base44.asServiceRole.entities.AssetMaintenance.deleteMany({ asset_id: asset.id }).catch(() => {});
     await base44.asServiceRole.entities.Asset.delete(asset.id);
 
