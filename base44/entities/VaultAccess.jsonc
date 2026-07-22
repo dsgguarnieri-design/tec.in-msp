@@ -8,7 +8,11 @@
     },
     "password_hash": {
       "type": "string",
-      "description": "Hash SHA-256 da senha de descriptografia do cofre"
+      "description": "Hash PBKDF2 da senha de descriptografia do cofre"
+    },
+    "salt": {
+      "type": "string",
+      "description": "Salt aleat\u00f3rio por usu\u00e1rio usado no hash PBKDF2"
     }
   },
   "required": [
@@ -16,46 +20,26 @@
     "password_hash"
   ],
   "rls": {
-    "create": {
-      "user_condition": {
-        "role": "admin"
-      }
-    },
+    "create": true,
     "read": {
       "$or": [
+        {
+          "data.user_email": "{{user.email}}"
+        },
         {
           "user_condition": {
             "role": "admin"
           }
-        },
-        {
-          "data.user_email": "{{user.email}}"
         }
       ]
     },
     "update": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "data.user_email": "{{user.email}}"
-        }
-      ]
+      "data.user_email": "{{user.email}}"
     },
     "delete": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "data.user_email": "{{user.email}}"
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     }
   }
 }

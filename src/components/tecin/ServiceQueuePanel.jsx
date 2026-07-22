@@ -132,8 +132,9 @@ export default function ServiceQueuePanel() {
     try {
       const newOrder = [...sorted];
       [newOrder[index], newOrder[targetIndex]] = [newOrder[targetIndex], newOrder[index]];
-      const updates = newOrder.map((t, i) => ({ id: t.id, queue_order: i }));
-      await base44.entities.SupportTicket.bulkUpdate(updates);
+      await Promise.all(
+        newOrder.map((t, i) => base44.entities.SupportTicket.update(t.id, { queue_order: i }))
+      );
     } catch (err) {
       console.error(err);
     } finally {

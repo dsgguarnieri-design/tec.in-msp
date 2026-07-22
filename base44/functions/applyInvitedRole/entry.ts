@@ -7,25 +7,17 @@ Deno.serve(async (req) => {
     let email = '';
     let userId = '';
 
-    // Tentar obter o usuário via token (pode falhar por timing logo após setToken)
+    // Security: only trust the authenticated user's identity — never accept email from request body
     try {
       const user = await base44.auth.me();
       if (user) {
         email = (user.email || '').trim().toLowerCase();
         userId = user.id;
       }
-    } catch (_) { /* fallback para body */ }
-
-    // Fallback: obter e-mail do corpo da requisição
-    if (!email) {
-      try {
-        const body = await req.json();
-        email = (body?.email || '').trim().toLowerCase();
-      } catch (_) { /* sem body */ }
-    }
+    } catch (_) { /* token not yet valid */ }
 
     if (!email) {
-      return Response.json({ error: 'E-mail não encontrado' }, { status: 400 });
+      return Response.json({ error: 'Autenticacao necessaria. Faca login para aplicar o convite.' }, { status: 401 });
     }
 
     // Busca o convite ativo para este e-mail

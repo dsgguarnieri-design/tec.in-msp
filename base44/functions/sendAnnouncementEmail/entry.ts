@@ -28,6 +28,19 @@ Deno.serve(async (req) => {
     const loginUrl = `${productionDomain}/login`;
     const guideLabel = isGestor ? 'Guia do Gestor' : 'Guia do Usuário';
 
+    // Security: escape HTML to prevent injection in email template
+    const escapeHtml = (str) => {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    };
+    const safeName = escapeHtml(toName);
+    const safeCompany = escapeHtml(companyName);
+
     const subject = isGestor
       ? 'Novo Painel de Chamados TEC.IN — Acesso para Gestores'
       : 'Novo Painel de Chamados TEC.IN — Acesso para Usuários';
@@ -71,11 +84,11 @@ Deno.serve(async (req) => {
         <!-- Body -->
         <tr>
           <td style="padding:32px 40px;">
-            <p style="margin:0 0 16px 0;color:#1e3a50;font-size:18px;font-weight:600;">Olá, ${toName}!</p>
+            <p style="margin:0 0 16px 0;color:#1e3a50;font-size:18px;font-weight:600;">Olá, ${safeName}!</p>
 
             <p style="margin:0 0 16px 0;color:#475569;font-size:15px;line-height:1.7;">
               Você está recebendo este e-mail como <strong style="color:#e64729;">${isGestor ? 'Gestor' : 'Colaborador'}</strong>
-              ${companyName ? ` da empresa <strong style="color:#1e3a50;">${companyName}</strong>` : ''}.
+              ${companyName ? ` da empresa <strong style="color:#1e3a50;">${safeCompany}</strong>` : ''}.
               ${isGestor
                 ? 'Como gestor, você terá acesso administrativo para visualizar e gerenciar todos os chamados da empresa.'
                 : 'Como colaborador, você poderá abrir chamados de suporte e acompanhar o atendimento da sua empresa.'}
@@ -83,7 +96,7 @@ Deno.serve(async (req) => {
 
             <p style="margin:0 0 16px 0;color:#475569;font-size:15px;line-height:1.7;">
               Estamos felizes em anunciar o lançamento da nossa nova plataforma de chamados, a
-              <strong style="color:#1e3a50;">Sentix IA</strong>${companyName ? ` para a empresa <strong style="color:#1e3a50;">${companyName}</strong>` : ''}.
+              <strong style="color:#1e3a50;">Sentix IA</strong>${companyName ? ` para a empresa <strong style="color:#1e3a50;">${safeCompany}</strong>` : ''}.
               A partir de agora, todo o suporte técnico da TEC.IN será centralizado nesta plataforma,
               trazendo mais agilidade, organização e transparência para o atendimento.
             </p>

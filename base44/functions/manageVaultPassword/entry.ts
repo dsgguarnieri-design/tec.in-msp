@@ -16,13 +16,24 @@ Deno.serve(async (req) => {
       return Response.json({ success: false, error: 'action é obrigatório' }, { status: 200 });
     }
 
-    // Helper: hash password with SHA-256 + salt
-    const hashPassword = async (pwd) => {
+    // Helper: generate random per-user salt
+    const generateSalt = () => {
+      const saltBytes = new Uint8Array(16);
+      crypto.getRandomValues(saltBytes);
+      return Array.from(saltBytes).map(b => b.toString(16).padStart(2, '0')).join('');
+    };
+
+    // Helper: hash password with PBKDF2 + per-user salt (100k iterations)
+    const hashPassword = async (pwd, salt) => {
       const encoder = new TextEncoder();
-      const data = encoder.encode(pwd + ':sentix_vault_salt_2026');
-      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-      const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+      const keyMaterial = await crypto.subtle.importKey(
+        'raw', encoder.encode(pwd), 'PBKDF2', false, ['deriveBits']
+      );
+      const hashBuffer = await crypto.subtle.deriveBits(
+        { name: 'PBKDF2', salt: encoder.encode(salt), iterations: 100000, hash: 'SHA-256' },
+        keyMaterial, 256
+      );
+      return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
     };
 
     // Busca registro de acesso do cofre do usuário
@@ -52,11 +63,12 @@ Deno.serve(async (req) => {
         return Response.json({ success: false, error: 'Senha de login incorreta. Digite sua senha de login atual do painel.' }, { status: 200 });
       }
 
-      const hash = await hashPassword(password);
+      const salt = generateSalt();
+      const hash = await hashPassword(password, salt);
       if (existing.length > 0) {
-        await base44.asServiceRole.entities.VaultAccess.update(existing[0].id, { password_hash: hash });
+        await base44.asServiceRole.entities.VaultAccess.update(existing[0].id, { password_hash: hash, salt });
       } else {
-        await base44.asServiceRole.entities.VaultAccess.create({ user_email: user.email, password_hash: hash });
+        await base44.asServiceRole.entities.VaultAccess.create({ user_email: user.email, password_hash: hash, salt });
       }
       return Response.json({ success: true, message: 'Senha de cofre definida com sucesso' });
     }
@@ -68,7 +80,8 @@ Deno.serve(async (req) => {
       if (existing.length === 0) {
         return Response.json({ success: false, error: 'not_setup', not_setup: true }, { status: 200 });
       }
-      const hash = await hashPassword(password);
+      const storedSalt = existing[0].salt || '';
+      const hash = await hashPassword(password, storedSalt);
       const valid = hash === existing[0].password_hash;
       return Response.json({ success: true, valid });
     }
@@ -87,7 +100,8 @@ Deno.serve(async (req) => {
         return Response.json({ success: false, error: 'Informe sua senha de login atual' }, { status: 200 });
       }
 
-      const currentHash = await hashPassword(currentPassword);
+      const storedSalt = existing[0].salt || '';
+      const currentHash = await hashPassword(currentPassword, storedSalt);
       if (currentHash !== existing[0].password_hash) {
         return Response.json({ success: false, error: 'Senha atual do cofre incorreta' }, { status: 200 });
       }
@@ -104,8 +118,9 @@ Deno.serve(async (req) => {
         return Response.json({ success: false, error: 'Senha de login incorreta. Digite sua senha atual do painel.' }, { status: 200 });
       }
 
-      const newHash = await hashPassword(password);
-      await base44.asServiceRole.entities.VaultAccess.update(existing[0].id, { password_hash: newHash });
+      const newSalt = generateSalt();
+      const newHash = await hashPassword(password, newSalt);
+      await base44.asServiceRole.entities.VaultAccess.update(existing[0].id, { password_hash: newHash, salt: newSalt });
       return Response.json({ success: true, message: 'Senha do cofre alterada com sucesso' });
     }
 
