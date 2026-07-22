@@ -10,6 +10,77 @@ const STATUS_LABELS = {
 };
 
 const SERVICE_TYPE_LABELS = { local: 'Atendimento Local', remoto: 'Atendimento Remoto' };
+const RATING_LABELS = {
+  1: 'Pessimo',
+  2: 'Ruim',
+  3: 'Bom',
+  4: 'Otimo',
+  5: 'Excelente',
+};
+
+async function sendRatingNotification(base44, ticket, clientRecord, user, status, rating, feedback) {
+  const recipients = new Set([
+    Deno.env.get('TICKET_RATING_NOTIFICATION_EMAIL') || 'douglas.guarnieri@tecinmsp.com.br',
+  ]);
+  const companyEmails = new Set(
+    (clientRecord?.shared_with || [])
+      .map(email => (email || '').toLowerCase().trim())
+      .filter(Boolean)
+  );
+
+  try {
+    const users = await base44.asServiceRole.entities.User.list('-created_date', 500);
+    for (const listedUser of users) {
+      const email = (listedUser.email || '').toLowerCase().trim();
+      if (listedUser.role === 'gestor' && companyEmails.has(email)) {
+        recipients.add(email);
+      }
+    }
+  } catch (e) {
+    console.error('Falha ao localizar gestores da empresa para o aviso de avaliacao:', e.message);
+  }
+
+  const ticketNumber = ticket.ticket_number || ticket.id || 'Sem numero';
+  const companyName = clientRecord?.name || clientRecord?.company || 'Empresa nao identificada';
+  const customerName = user.full_name || ticket.opened_by_name || user.email || 'Cliente';
+  const customerEmail = user.email || ticket.opened_by_email || 'Nao informado';
+  const numericRating = Number(rating);
+  const ratingLabel = RATING_LABELS[numericRating] || '';
+  const statusLabel = STATUS_LABELS[status] || status;
+
+  const body = `Um cliente concluiu e avaliou um chamado na TEC.IN MSP.
+
+CHAMADO: ${ticketNumber}
+ASSUNTO: ${ticket.subject || 'Nao informado'}
+EMPRESA: ${companyName}
+CLIENTE: ${customerName}
+E-MAIL: ${customerEmail}
+STATUS FINAL: ${statusLabel}
+AVALIACAO: ${numericRating} estrela(s)${ratingLabel ? ` - ${ratingLabel}` : ''}
+COMENTARIO: ${feedback || 'Nenhum comentario informado'}
+
+---
+Acesse o Painel de Chamados para consultar o historico completo.
+`;
+
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${Deno.env.get('RESEND_API_KEY')}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: 'TEC.IN MSP <noreply@tecinmsp.com.br>',
+      to: Array.from(recipients),
+      subject: `[${ticketNumber}] Avaliacao recebida: ${numericRating} estrela(s) - ${companyName}`,
+      text: body,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Falha ao enviar aviso de avaliacao: ${response.status} ${await response.text()}`);
+  }
+}
 
 function buildClientMessage(ticket, newStatus, newServiceType, changesSummary) {
   const ticketNumber = ticket.ticket_number || '';
@@ -228,6 +299,29 @@ Deno.serve(async (req) => {
         } catch (e) {
           // Email notification failure should not block the main operation
         }
+      }
+    }
+
+    const isCustomer = user.role !== 'admin';
+    const isCustomerClosureWithRating =
+      isCustomer &&
+      (status === 'resolved' || status === 'closed') &&
+      satisfaction_rating !== undefined &&
+      satisfaction_rating !== null;
+
+    if (isCustomerClosureWithRating) {
+      try {
+        await sendRatingNotification(
+          base44,
+          ticket,
+          clientRecord,
+          user,
+          status,
+          satisfaction_rating,
+          resolution_feedback
+        );
+      } catch (e) {
+        console.error('Falha no envio do e-mail de avaliacao do chamado:', e.message);
       }
     }
 
