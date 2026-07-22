@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { UserPlus, Users, Loader2, Trash2, Shield, User as UserIcon, Briefcase, Pencil, Building2 } from "lucide-react";
+import { UserPlus, Users, Loader2, Trash2, Shield, User as UserIcon, Briefcase, Pencil, Building2, LockKeyhole, LockKeyholeOpen } from "lucide-react";
 import BulkInvite from "@/components/tecin/BulkInvite";
 import EditUserDialog from "@/components/tecin/EditUserDialog";
 
 export default function UserManagement() {
+  const { user: currentUser } = useAuth();
   const [users, setUsers] = useState([]);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -19,6 +21,7 @@ export default function UserManagement() {
   const [success, setSuccess] = useState("");
   const [editingUser, setEditingUser] = useState(null);
   const [editOpen, setEditOpen] = useState(false);
+  const [changingStatusId, setChangingStatusId] = useState(null);
 
   const loadUsers = async () => {
     setLoading(true);
@@ -68,6 +71,28 @@ export default function UserManagement() {
       loadUsers();
     } catch (err) {
       setError(err.response?.data?.error || err.message || "Erro ao excluir usuário.");
+    }
+  };
+
+  const handleToggleBlocked = async (managedUser) => {
+    const willBlock = !managedUser.disabled;
+    const action = willBlock ? "bloquear" : "desbloquear";
+    if (!confirm(`Deseja ${action} a conta ${managedUser.email}?`)) return;
+
+    setError("");
+    setSuccess("");
+    setChangingStatusId(managedUser.id);
+    try {
+      await base44.functions.invoke('updateUser', {
+        userId: managedUser.id,
+        disabled: willBlock
+      });
+      setSuccess(`Conta de ${managedUser.email} ${willBlock ? "bloqueada" : "desbloqueada"} com sucesso.`);
+      await loadUsers();
+    } catch (err) {
+      setError(err.response?.data?.error || err.message || `Erro ao ${action} usuÃ¡rio.`);
+    } finally {
+      setChangingStatusId(null);
     }
   };
 
@@ -157,7 +182,7 @@ export default function UserManagement() {
         ) : (
           <div className="space-y-2">
             {users.map((u) => (
-              <div key={u.id} className="flex items-center justify-between gap-3 rounded-lg border border-border p-3">
+              <div key={u.id} className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${u.disabled ? "border-destructive/30 bg-destructive/5" : "border-border"}`}>
                 <div className="flex items-center gap-3 min-w-0">
                   <div className={`p-2 rounded-md ${u.role === "admin" ? "bg-primary/10" : u.role === "gestor" ? "bg-blue-50" : "bg-secondary"}`}>
                     {u.role === "admin"
@@ -167,12 +192,31 @@ export default function UserManagement() {
                         : <UserIcon className="w-4 h-4 text-foreground/50" />}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm font-medium text-foreground truncate">{u.display_name || u.full_name || u.email}</div>
+                    <div className="flex items-center gap-2">
+                      <div className="text-sm font-medium text-foreground truncate">{u.display_name || u.full_name || u.email}</div>
+                      {u.disabled && (
+                        <span className="shrink-0 rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-destructive">
+                          Bloqueado
+                        </span>
+                      )}
+                    </div>
                     <div className="text-xs text-foreground/50 truncate">{u.email}</div>
                     <div className="text-xs text-foreground/50 capitalize">{u.role === "admin" ? "Administrador" : u.role === "gestor" ? "Gestor" : "Usuário"}</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => handleToggleBlocked(u)}
+                    disabled={changingStatusId === u.id || u.id === currentUser?.id}
+                    className={`p-2 rounded-md transition-colors disabled:opacity-50 ${u.disabled ? "hover:bg-green-500/10" : "hover:bg-amber-500/10"}`}
+                    title={u.id === currentUser?.id ? "Você não pode bloquear sua própria conta" : u.disabled ? "Desbloquear conta" : "Bloquear conta"}
+                  >
+                    {changingStatusId === u.id
+                      ? <Loader2 className="w-4 h-4 animate-spin text-foreground/50" />
+                      : u.disabled
+                        ? <LockKeyholeOpen className="w-4 h-4 text-green-600" />
+                        : <LockKeyhole className="w-4 h-4 text-amber-600" />}
+                  </button>
                   <button
                     onClick={() => { setEditingUser(u); setEditOpen(true); }}
                     className="p-2 rounded-md hover:bg-secondary transition-colors"
