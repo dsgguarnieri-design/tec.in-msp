@@ -116,7 +116,13 @@ export default function UserVaultModal({ open, onClose }) {
         </DialogHeader>
 
         {!unlocked ? (
-          <VaultGate open={true} embedded onUnlocked={() => setUnlocked(true)} onClose={handleClose} />
+          <VaultGate
+            open={true}
+            embedded
+            onUnlocked={() => setUnlocked(true)}
+            onClose={handleClose}
+            onChangePassword={() => setChangePasswordOpen(true)}
+          />
         ) : (
           <div className="flex flex-col flex-1 overflow-hidden">
             {/* Toolbar */}
