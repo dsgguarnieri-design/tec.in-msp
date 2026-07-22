@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
 import { LogOut, ExternalLink, Home, ListOrdered, Bot, Menu, X, Share2, Users, Clock, User, Bell, Cpu, Activity, ShieldCheck, Shield, Moon, Sun, KeyRound, MessageSquare } from "lucide-react";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
+import NotificationCenter from "@/components/tecin/NotificationCenter";
 import UserVaultModal from "@/components/tecin/UserVaultModal";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
 import { useTheme } from "@/hooks/useTheme";
@@ -58,12 +59,15 @@ export default function MobileLayout() {
           <Link to="/m" className="flex items-center">
             <img src={LOGO_URL} alt="TEC.IN MSP" className="h-10 w-auto" />
           </Link>
-          <button
-            onClick={() => setShowMenu(true)}
-            className="p-2 rounded-md hover:bg-secondary transition-colors"
-          >
-            <Menu className="w-6 h-6 text-foreground" />
-          </button>
+          <div className="flex items-center gap-1">
+            <NotificationCenter />
+            <button
+              onClick={() => setShowMenu(true)}
+              className="p-2 rounded-md hover:bg-secondary transition-colors"
+            >
+              <Menu className="w-6 h-6 text-foreground" />
+            </button>
+          </div>
         </div>
       </header>
 
