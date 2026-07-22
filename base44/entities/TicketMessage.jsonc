@@ -60,7 +60,18 @@
     "content"
   ],
   "rls": {
-    "create": true,
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.shared_with": "{{user.email}}"
+        }
+      ]
+    },
     "read": {
       "$or": [
         {

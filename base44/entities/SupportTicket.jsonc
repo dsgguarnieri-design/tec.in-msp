@@ -160,7 +160,18 @@
     "description"
   ],
   "rls": {
-    "create": true,
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.opened_by_email": "{{user.email}}"
+        }
+      ]
+    },
     "read": {
       "$or": [
         {
