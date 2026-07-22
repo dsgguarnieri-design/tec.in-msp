@@ -138,14 +138,6 @@ export default function IntranetLayout() {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            <button
-              onClick={toggleTheme}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-md text-foreground/70 hover:text-primary hover:bg-secondary transition-colors"
-              title={theme === "dark" ? "Modo claro" : "Modo escuro"}
-            >
-              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-            <FeedbackButton variant="header" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
@@ -163,6 +155,12 @@ export default function IntranetLayout() {
                     <DropdownMenuSeparator />
                   </>
                 )}
+                <DropdownMenuItem onClick={toggleTheme} className="cursor-pointer">
+                  {theme === "dark" ? <Sun className="w-4 h-4 mr-2" /> : <Moon className="w-4 h-4 mr-2" />}
+                  {theme === "dark" ? "Modo claro" : "Modo escuro"}
+                </DropdownMenuItem>
+                <FeedbackButton />
+                <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setShowChangePassword(true)} className="cursor-pointer">
                   <KeyRound className="w-4 h-4 mr-2" /> Alterar Senha
                 </DropdownMenuItem>
