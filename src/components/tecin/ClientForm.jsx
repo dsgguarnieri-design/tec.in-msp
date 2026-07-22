@@ -134,6 +134,7 @@ export default function ClientForm({ client, open, onOpenChange, onSaved }) {
               <select name="contract_type" value={form.contract_type} onChange={handleChange} className={inputCls}>
                 <option value="contrato">Contrato (Recorrente)</option>
                 <option value="avulsa">Avulsa (Por demanda)</option>
+                <option value="ambos">Contrato e Avulsa</option>
               </select>
             </div>
             <div>
