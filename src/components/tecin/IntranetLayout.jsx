@@ -7,6 +7,7 @@ import { isMobileDevice } from "@/utils/isMobile";
 import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound, Settings, ChevronDown, User as UserIcon, Activity, ShieldCheck, Shield, Moon, Sun, Mail, Building2, MessageSquare } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
+import NotificationCenter from "@/components/tecin/NotificationCenter";
 import ChangePasswordModal from "@/components/tecin/ChangePasswordModal";
 import UserVaultModal from "@/components/tecin/UserVaultModal";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
@@ -139,6 +140,7 @@ export default function IntranetLayout() {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
+            <NotificationCenter />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
