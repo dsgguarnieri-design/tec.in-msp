@@ -518,7 +518,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
                       </span>
                     )}
                     {(ticket[unreadField] || 0) > 0 && (
-                      <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-primary text-white text-[10px] font-bold shrink-0">
+                      <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-blue-600 text-white text-[10px] font-bold shrink-0">
                         {ticket[unreadField]}
                       </span>
                     )}
