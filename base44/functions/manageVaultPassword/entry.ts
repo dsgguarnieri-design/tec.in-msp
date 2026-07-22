@@ -7,8 +7,9 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ success: false, error: 'Unauthorized' }, { status: 200 });
 
     const body = await req.json();
-    const action = body.action; // "check" | "setup" | "verify"
+    const action = body.action; // "check" | "setup" | "verify" | "change"
     const password = body.password; // senha do cofre
+    const currentPassword = body.current_password; // senha atual do cofre
     const loginPassword = body.login_password; // senha de login do painel (para validar na criação)
 
     if (!action) {
@@ -70,6 +71,42 @@ Deno.serve(async (req) => {
       const hash = await hashPassword(password);
       const valid = hash === existing[0].password_hash;
       return Response.json({ success: true, valid });
+    }
+
+    if (action === 'change') {
+      if (existing.length === 0) {
+        return Response.json({ success: false, error: 'Senha do cofre ainda não configurada', not_setup: true }, { status: 200 });
+      }
+      if (!currentPassword) {
+        return Response.json({ success: false, error: 'Informe a senha atual do cofre' }, { status: 200 });
+      }
+      if (!password || password.length < 4) {
+        return Response.json({ success: false, error: 'A nova senha do cofre deve ter pelo menos 4 caracteres' }, { status: 200 });
+      }
+      if (!loginPassword) {
+        return Response.json({ success: false, error: 'Informe sua senha de login atual' }, { status: 200 });
+      }
+
+      const currentHash = await hashPassword(currentPassword);
+      if (currentHash !== existing[0].password_hash) {
+        return Response.json({ success: false, error: 'Senha atual do cofre incorreta' }, { status: 200 });
+      }
+      if (currentPassword === password) {
+        return Response.json({ success: false, error: 'A nova senha deve ser diferente da senha atual do cofre' }, { status: 200 });
+      }
+      if (password === loginPassword) {
+        return Response.json({ success: false, error: 'A senha do cofre não pode ser igual à senha de login do painel' }, { status: 200 });
+      }
+
+      try {
+        await base44.auth.loginViaEmailPassword(user.email, loginPassword);
+      } catch (e) {
+        return Response.json({ success: false, error: 'Senha de login incorreta. Digite sua senha atual do painel.' }, { status: 200 });
+      }
+
+      const newHash = await hashPassword(password);
+      await base44.asServiceRole.entities.VaultAccess.update(existing[0].id, { password_hash: newHash });
+      return Response.json({ success: true, message: 'Senha do cofre alterada com sucesso' });
     }
 
     return Response.json({ success: false, error: 'Ação inválida' }, { status: 200 });
