@@ -17,6 +17,7 @@ const STATUS_LABELS = {
 
 export default function NotificationCenter() {
   const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const navigate = useNavigate();
   const location = useLocation();
   const [notifications, setNotifications] = useState([]);
@@ -37,18 +38,24 @@ export default function NotificationCenter() {
   const loadNotifications = useCallback(async () => {
     if (!user?.email) return;
     try {
-      const [tickets, history, messages] = await Promise.all([
+      const [tickets, history, messages, clients] = await Promise.all([
         base44.entities.SupportTicket.list("-updated_date", 100).catch(() => []),
         base44.entities.TicketHistory.list("-created_date", 100).catch(() => []),
         base44.entities.TicketMessage.list("-created_date", 100).catch(() => []),
+        base44.entities.Client.list("-updated_date", 500).catch(() => []),
       ]);
-      const ticketById = new Map(tickets.map((ticket) => [ticket.id, ticket]));
+      const allowedClientIds = new Set(clients.map((client) => client.id));
+      const visibleTickets = isAdmin
+        ? tickets
+        : tickets.filter((ticket) => ticket.client_id && allowedClientIds.has(ticket.client_id));
+      const ticketById = new Map(visibleTickets.map((ticket) => [ticket.id, ticket]));
       const currentEmail = user.email.toLowerCase();
       const items = [];
 
       for (const entry of history) {
         if ((entry.user_email || "").toLowerCase() === currentEmail) continue;
         const ticket = ticketById.get(entry.ticket_id);
+        if (!ticket) continue;
         const isCreated = entry.action === "created";
         items.push({
           id: `history:${entry.id}`,
@@ -63,6 +70,7 @@ export default function NotificationCenter() {
       for (const message of messages) {
         if ((message.author_email || "").toLowerCase() === currentEmail || message.is_internal) continue;
         const ticket = ticketById.get(message.ticket_id);
+        if (!ticket) continue;
         items.push({
           id: `message:${message.id}`,
           type: "message",
@@ -73,7 +81,7 @@ export default function NotificationCenter() {
         });
       }
 
-      for (const ticket of tickets) {
+      for (const ticket of visibleTickets) {
         if (ticket.priority !== "Crítica" || ["resolved", "closed"].includes(ticket.status)) continue;
         items.push({
           id: `alert:${ticket.id}:${ticket.status}`,
@@ -90,7 +98,7 @@ export default function NotificationCenter() {
     } finally {
       setLoading(false);
     }
-  }, [user?.email]);
+  }, [user?.email, isAdmin]);
 
   useEffect(() => {
     loadNotifications();
