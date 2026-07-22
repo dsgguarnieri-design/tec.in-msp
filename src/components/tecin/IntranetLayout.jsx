@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
 import { isMobileDevice } from "@/utils/isMobile";
-import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound, Settings, ChevronDown, User as UserIcon, Activity, ShieldCheck, Shield, Moon, Sun, Mail, Building2 } from "lucide-react";
+import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound, Settings, ChevronDown, User as UserIcon, Activity, ShieldCheck, Shield, Moon, Sun, Mail, Building2, MessageSquare } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
 import ChangePasswordModal from "@/components/tecin/ChangePasswordModal";
@@ -22,6 +22,7 @@ export default function IntranetLayout() {
   const canViewMonitoring = isAdmin || isGestor;
   const [showWarning, setShowWarning] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [vaultOpen, setVaultOpen] = useState(false);
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
@@ -159,7 +160,9 @@ export default function IntranetLayout() {
                   {theme === "dark" ? <Sun className="w-4 h-4 mr-2" /> : <Moon className="w-4 h-4 mr-2" />}
                   {theme === "dark" ? "Modo claro" : "Modo escuro"}
                 </DropdownMenuItem>
-                <FeedbackButton variant="dropdown" />
+                <DropdownMenuItem onClick={() => setFeedbackOpen(true)} className="cursor-pointer">
+                  <MessageSquare className="w-4 h-4 mr-2" /> Feedback
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setShowChangePassword(true)} className="cursor-pointer">
                   <KeyRound className="w-4 h-4 mr-2" /> Alterar Senha
@@ -182,6 +185,7 @@ export default function IntranetLayout() {
         <Outlet />
       </main>
       <ChangePasswordModal open={showChangePassword} onOpenChange={setShowChangePassword} />
+      <FeedbackButton open={feedbackOpen} onOpenChange={setFeedbackOpen} hideTrigger />
 
       {!isAdmin && (
         <UserVaultModal open={vaultOpen} onClose={() => setVaultOpen(false)} />
