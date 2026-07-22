@@ -4,28 +4,94 @@
   "properties": {
     "provider": {
       "type": "string",
-      "enum": ["outlook"]
+      "enum": [
+        "outlook"
+      ]
     },
-    "account_email": { "type": "string" },
-    "account_name": { "type": "string" },
-    "access_token": { "type": "string" },
-    "refresh_token": { "type": "string" },
-    "expires_at": { "type": "string", "format": "date-time" },
-    "oauth_state": { "type": "string" },
-    "connected_by": { "type": "string" },
+    "account_email": {
+      "type": "string"
+    },
+    "account_name": {
+      "type": "string"
+    },
+    "access_token": {
+      "type": "string"
+    },
+    "refresh_token": {
+      "type": "string"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "oauth_state": {
+      "type": "string"
+    },
+    "connected_by": {
+      "type": "string"
+    },
     "status": {
       "type": "string",
-      "enum": ["connecting", "connected", "error"],
+      "enum": [
+        "connecting",
+        "connected",
+        "error"
+      ],
       "default": "connecting"
     },
-    "last_sync_at": { "type": "string", "format": "date-time" },
-    "last_error": { "type": "string" }
+    "last_sync_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_error": {
+      "type": "string"
+    }
   },
-  "required": ["provider", "connected_by"],
+  "required": [
+    "provider",
+    "connected_by"
+  ],
   "rls": {
-    "create": { "user_condition": { "role": "admin" } },
-    "read": { "user_condition": { "role": "admin" } },
-    "update": { "user_condition": { "role": "admin" } },
-    "delete": { "user_condition": { "role": "admin" } }
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.connected_by": "{{user.email}}"
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.connected_by": "{{user.email}}"
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.connected_by": "{{user.email}}"
+        }
+      ]
+    }
   }
 }
