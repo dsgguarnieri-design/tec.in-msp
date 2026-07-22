@@ -2,7 +2,14 @@ import React, { useState, useEffect } from "react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { GripVertical } from "lucide-react";
 
-export default function DraggableWidgetGrid({ id, widgets, direction = "horizontal", className = "" }) {
+export default function DraggableWidgetGrid({
+  id,
+  widgets,
+  direction = "horizontal",
+  className = "",
+  containerClassName = "",
+  itemClassName = "",
+}) {
   const storageKey = `sentix-dashboard-${id}-order`;
 
   const [order, setOrder] = useState(() => {
@@ -10,17 +17,30 @@ export default function DraggableWidgetGrid({ id, widgets, direction = "horizont
       const saved = localStorage.getItem(storageKey);
       if (saved) {
         const savedIds = JSON.parse(saved);
-        const ordered = savedIds.map(sid => widgets.find(w => w.id === sid)).filter(Boolean);
-        const newWidgets = widgets.filter(w => !savedIds.includes(w.id));
-        return [...ordered, ...newWidgets];
+        const validIds = savedIds.filter(sid => widgets.some(w => w.id === sid));
+        const newIds = widgets.map(w => w.id).filter(widgetId => !savedIds.includes(widgetId));
+        return [...validIds, ...newIds];
       }
     } catch { /* ignore */ }
-    return widgets;
+    return widgets.map(w => w.id);
   });
 
   useEffect(() => {
-    localStorage.setItem(storageKey, JSON.stringify(order.map(w => w.id)));
+    localStorage.setItem(storageKey, JSON.stringify(order));
   }, [order]);
+
+  useEffect(() => {
+    setOrder(currentOrder => {
+      const widgetIds = widgets.map(widget => widget.id);
+      const validIds = currentOrder.filter(widgetId => widgetIds.includes(widgetId));
+      const newIds = widgetIds.filter(widgetId => !currentOrder.includes(widgetId));
+      const nextOrder = [...validIds, ...newIds];
+      const orderIsUnchanged =
+        nextOrder.length === currentOrder.length &&
+        nextOrder.every((widgetId, index) => widgetId === currentOrder[index]);
+      return orderIsUnchanged ? currentOrder : nextOrder;
+    });
+  }, [widgets]);
 
   const handleDragEnd = (result) => {
     if (!result.destination || result.destination.index === result.source.index) return;
@@ -30,20 +50,24 @@ export default function DraggableWidgetGrid({ id, widgets, direction = "horizont
     setOrder(newOrder);
   };
 
-  const containerClass = direction === "horizontal"
+  const containerClass = containerClassName || (direction === "horizontal"
     ? `flex flex-col lg:flex-row gap-6 ${className}`
-    : `flex flex-col gap-4 ${className}`;
+    : `flex flex-col gap-4 ${className}`);
 
-  const itemClass = direction === "horizontal"
+  const itemClass = itemClassName || (direction === "horizontal"
     ? "flex-1 min-w-0"
-    : "w-full";
+    : "w-full");
+
+  const orderedWidgets = order
+    .map(widgetId => widgets.find(widget => widget.id === widgetId))
+    .filter(Boolean);
 
   return (
     <DragDropContext onDragEnd={handleDragEnd}>
       <Droppable droppableId={id} direction={direction === "horizontal" ? "horizontal" : "vertical"}>
         {(provided) => (
           <div ref={provided.innerRef} {...provided.droppableProps} className={containerClass}>
-            {order.map((widget, index) => (
+            {orderedWidgets.map((widget, index) => (
               <Draggable key={widget.id} draggableId={widget.id} index={index}>
                 {(provided, snapshot) => (
                   <div
