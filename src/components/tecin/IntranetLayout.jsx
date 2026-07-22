@@ -159,7 +159,7 @@ export default function IntranetLayout() {
                   {theme === "dark" ? <Sun className="w-4 h-4 mr-2" /> : <Moon className="w-4 h-4 mr-2" />}
                   {theme === "dark" ? "Modo claro" : "Modo escuro"}
                 </DropdownMenuItem>
-                <FeedbackButton />
+                <FeedbackButton variant="dropdown" />
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setShowChangePassword(true)} className="cursor-pointer">
                   <KeyRound className="w-4 h-4 mr-2" /> Alterar Senha
