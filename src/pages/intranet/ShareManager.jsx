@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { Users, Save, CheckCircle2, Loader2 } from "lucide-react";
@@ -34,6 +34,17 @@ export default function ShareManager() {
 
   const selectedUser = users.find((x) => x.id === selectedUserId);
 
+  const usersWithCompanies = useMemo(() => users.map((listedUser) => {
+    const normalizedEmail = listedUser.email?.toLowerCase();
+    const assignedCompanies = clients
+      .filter((client) => (client.shared_with || []).some(
+        (sharedEmail) => sharedEmail.toLowerCase() === normalizedEmail
+      ))
+      .map((client) => client.name || client.company || "Sem nome");
+
+    return { ...listedUser, assigned_companies: assignedCompanies };
+  }), [users, clients]);
+
   useEffect(() => {
     if (!selectedUser) {
       setAssigned(new Set());
@@ -41,7 +52,9 @@ export default function ShareManager() {
     }
     const shared = new Set(
       clients
-        .filter((c) => (c.shared_with || []).includes(selectedUser.email))
+        .filter((c) => (c.shared_with || []).some(
+          (sharedEmail) => sharedEmail.toLowerCase() === selectedUser.email.toLowerCase()
+        ))
         .map((c) => c.id)
     );
     setAssigned(shared);
@@ -65,11 +78,13 @@ export default function ShareManager() {
     try {
       const updates = clients.map((c) => {
         const shouldShare = assigned.has(c.id);
-        const currentlyShared = (c.shared_with || []).includes(selectedUser.email);
+        const currentlyShared = (c.shared_with || []).some(
+          (sharedEmail) => sharedEmail.toLowerCase() === selectedUser.email.toLowerCase()
+        );
         if (shouldShare === currentlyShared) return null;
         const newShared = shouldShare
           ? [...(c.shared_with || []), selectedUser.email]
-          : (c.shared_with || []).filter((e) => e !== selectedUser.email);
+          : (c.shared_with || []).filter((e) => e.toLowerCase() !== selectedUser.email.toLowerCase());
         return { id: c.id, shared_with: newShared };
       }).filter(Boolean);
 
@@ -129,7 +144,7 @@ export default function ShareManager() {
         </p>
       </div>
 
-      <UserPicker users={users} selectedUserId={selectedUserId} onSelect={setSelectedUserId} />
+      <UserPicker users={usersWithCompanies} selectedUserId={selectedUserId} onSelect={setSelectedUserId} />
 
       {selectedUser && (
         <div className="bg-card rounded-xl border border-border p-6">
