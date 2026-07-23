@@ -132,6 +132,11 @@ async function s3ListObjects(endpoint, region, bucket, accessKey, secretKey, pre
   const regionVal = region || 'us-east-1';
   const epHost = (endpoint || '').replace(/^https?:\/\//, '').replace(/\/.*$/, '');
   if (!epHost || !bucket) throw new Error('Endpoint e bucket sao obrigatorios');
+  // SSRF protection: block private/internal IP addresses
+  const ssrfBlocked = /^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2[0-9]|3[01])\.)/;
+  if (ssrfBlocked.test(epHost) || epHost === 'localhost' || epHost === '0.0.0.0') {
+    throw new Error('Endpoint de storage interno bloqueado');
+  }
 
   const now = new Date();
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
@@ -192,6 +197,11 @@ async function s3Download(endpoint, region, bucket, accessKey, secretKey, object
   const regionVal = region || 'us-east-1';
   const epHost = (endpoint || '').replace(/^https?:\/\//, '').replace(/\/.*$/, '');
   if (!epHost || !bucket) throw new Error('Endpoint e bucket sao obrigatorios');
+  // SSRF protection: block private/internal IP addresses
+  const ssrfBlocked = /^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2[0-9]|3[01])\.)/;
+  if (ssrfBlocked.test(epHost) || epHost === 'localhost' || epHost === '0.0.0.0') {
+    throw new Error('Endpoint de storage interno bloqueado');
+  }
 
   const now = new Date();
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');

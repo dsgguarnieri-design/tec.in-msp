@@ -52,6 +52,17 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, applied: false, reason: 'user_not_found' });
     }
 
+    // Security: verify the invitation was genuinely created by an admin
+    // This prevents privilege escalation via forged invitations
+    if (!invite.created_by_id) {
+      return Response.json({ success: true, applied: false, reason: 'invalid_invite' });
+    }
+    const inviter = await base44.asServiceRole.entities.User
+      .get(invite.created_by_id).catch(() => null);
+    if (!inviter || inviter.role !== 'admin') {
+      return Response.json({ success: true, applied: false, reason: 'invalid_invite' });
+    }
+
     // Aplica o role definido no convite
     if (targetRole && ['admin', 'gestor', 'user'].includes(targetRole)) {
       await base44.asServiceRole.entities.User.update(userId, { role: targetRole });
