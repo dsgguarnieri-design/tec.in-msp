@@ -11,14 +11,20 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
-    const { asset_id, user_email } = await req.json();
+    const { asset_id, hostname, client_id, user_email } = await req.json();
 
-    if (!asset_id || !user_email) {
-      return Response.json({ success: false, error: 'asset_id e user_email são obrigatórios' }, { status: 400 });
+    if ((!asset_id && !hostname) || !user_email) {
+      return Response.json({ success: false, error: 'asset_id/hostname e user_email são obrigatórios' }, { status: 400 });
     }
 
     // Buscar o ativo
-    const asset = await base44.asServiceRole.entities.Asset.get(asset_id);
+    let asset;
+    if (asset_id) {
+      asset = await base44.asServiceRole.entities.Asset.get(asset_id);
+    } else if (hostname && client_id) {
+      const assets = await base44.asServiceRole.entities.Asset.filter({ hostname, client_id }, '-created_date', 1);
+      asset = assets[0];
+    }
     if (!asset) {
       return Response.json({ success: false, error: 'Ativo não encontrado' }, { status: 404 });
     }
