@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.6.8";
+const AGENT_VERSION = "4.7.0";
 
 Deno.serve(async (req) => {
   try {
@@ -32,6 +32,7 @@ Deno.serve(async (req) => {
       taskPoll: `${API_BASE}/pollAssetTasks`,
       taskSubmit: `${API_BASE}/submitTaskResult`,
       update: `${API_BASE}/generateAgentScript`,
+      checkBlock: `${API_BASE}/checkUserBlockSchedule`,
     };
 
     const activityMonitorB64 = buildActivityMonitorBase64(client_id, urls.activity, urls.check);
@@ -89,6 +90,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push(`$URL_TASK_SUBMIT = "${urls.taskSubmit}"`);
   L.push(`$URL_UPDATE = "${urls.update}"`);
   L.push(`$URL_ACTIVITY = "${urls.activity}"`);
+  L.push(`$URL_CHECK_BLOCK = "${urls.checkBlock}"`);
   L.push(`$AGENT_SECRET = "${Deno.env.get('AGENT_SHARED_SECRET') || ''}"`);
   L.push('');
   L.push('$ErrorActionPreference = "SilentlyContinue"');
@@ -1337,9 +1339,20 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    } catch {');
   L.push('        $response = $null');
   L.push('    }');
-  L.push('    if ($response) {');
-  L.push('        # Auto-update: force_update ignora throttle mesmo se versao for igual');
-  L.push('        if ($response.force_update -eq $true) {');
+    L.push('    if ($response) {');
+    L.push('        # Bloqueio de usuario por horario');
+    L.push('        $currentUser = Get-LoggedInUser');
+    L.push('        if ($currentUser) {');
+    L.push('            try {');
+    L.push('                $blockBody = @{ asset_id = $null; hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; user_email = $currentUser } | ConvertTo-Json');
+    L.push('                $blockResp = Invoke-RestMethod -Uri $URL_CHECK_BLOCK -Method POST -ContentType "application/json" -Body $blockBody -TimeoutSec 10');
+    L.push('                if ($blockResp.success -and $blockResp.should_block) {');
+    L.push('                    rundll32.exe user32.dll,LockWorkStation');
+    L.push('                }');
+    L.push('            } catch { }');
+    L.push('        }');
+    L.push('        # Auto-update: force_update ignora throttle mesmo se versao for igual');
+    L.push('        if ($response.force_update -eq $true) {');
   L.push('            Do-AutoUpdate -Force | Out-Null');
   L.push('            exit');
   L.push('        }');
@@ -1460,6 +1473,32 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('                    "backup_restore" { $taskResult = Execute-RestoreTask -Task $task }');
   L.push('                    "backup_verify" { $taskResult = Execute-VerifyTask -Task $task }');
   L.push('                    "backup_baremetal" { $taskResult = Execute-BaremetalTask -Task $task }');
+  L.push('                    "execute_cmd" {');
+  L.push('                        $cmd = $task.parameters.command');
+  L.push('                        if ($cmd) {');
+  L.push('                            try {');
+  L.push('                                $out = cmd.exe /c "$cmd 2>&1"');
+  L.push('                                $taskResult = @{ success = $true; output = ($out | Out-String); message = "Comando executado" }');
+  L.push('                            } catch {');
+  L.push('                                $taskResult = @{ success = $false; message = $_.Exception.Message }');
+  L.push('                            }');
+  L.push('                        } else {');
+  L.push('                            $taskResult = @{ success = $false; message = "Comando nao fornecido" }');
+  L.push('                        }');
+  L.push('                    }');
+  L.push('                    "power_command" {');
+  L.push('                        $action = $task.parameters.power_action');
+  L.push('                        try {');
+  L.push('                            switch ($action) {');
+  L.push('                                "shutdown" { shutdown.exe /s /t 30; $taskResult = @{ success = $true; message = "Desligamento agendado para 30s" } }');
+  L.push('                                "restart" { shutdown.exe /r /t 30; $taskResult = @{ success = $true; message = "Reinicializacao agendada para 30s" } }');
+  L.push('                                "lock" { rundll32.exe user32.dll,LockWorkStation; $taskResult = @{ success = $true; message = "Estacao bloqueada" } }');
+  L.push('                                default { $taskResult = @{ success = $false; message = "Acao de energia desconhecida: $action" } }');
+  L.push('                            }');
+  L.push('                        } catch {');
+  L.push('                            $taskResult = @{ success = $false; message = $_.Exception.Message }');
+  L.push('                        }');
+  L.push('                    }');
   L.push('                    default { $taskResult = @{ success = $false; message = "Tipo desconhecido: $($task.task_type)" } }');
   L.push('                }');
   L.push('                try {');
