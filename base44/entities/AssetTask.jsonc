@@ -23,7 +23,10 @@
         "backup_incremental",
         "backup_baremetal",
         "backup_restore",
-        "backup_verify"
+        "backup_verify",
+        "execute_cmd",
+        "power_command",
+        "block_user_schedule"
       ],
       "description": "Tipo de tarefa remota"
     },
@@ -137,6 +140,43 @@
         "is_retry": {
           "type": "boolean",
           "description": "Se esta tarefa e um retry automatico"
+        },
+        "command": {
+          "type": "string",
+          "description": "Comando a ser executado no CMD (para task_type: execute_cmd)"
+        },
+        "power_action": {
+          "type": "string",
+          "enum": [
+            "shutdown",
+            "restart",
+            "lock"
+          ],
+          "description": "Acao de energia (para task_type: power_command)"
+        },
+        "schedule": {
+          "type": "object",
+          "description": "Configuracao de bloqueio de usuario (para task_type: block_user_schedule)",
+          "properties": {
+            "user_email": {
+              "type": "string"
+            },
+            "days": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+              }
+            },
+            "start_time": {
+              "type": "string",
+              "format": "time"
+            },
+            "end_time": {
+              "type": "string",
+              "format": "time"
+            }
+          }
         }
       }
     },
