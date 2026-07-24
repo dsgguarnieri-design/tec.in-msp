@@ -3,6 +3,8 @@ import { base44 } from "@/api/base44Client";
 import RemoteAccessButton from "@/components/tecin/RemoteAccessButton";
 import AssetActivityPanel from "@/components/tecin/AssetActivityPanel";
 import AssetTaskManager from "@/components/tecin/AssetTaskManager";
+import RemoteCommandPanel from "@/components/tecin/RemoteCommandPanel";
+import UserBlockSchedulePanel from "@/components/tecin/UserBlockSchedulePanel";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
@@ -256,6 +258,16 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
           {/* Remote Task Manager - apenas admin */}
           {asset.registered_by_agent && isAdmin && (
             <AssetTaskManager asset={asset} isAdmin={isAdmin} />
+          )}
+
+          {/* Remote Command Panel - apenas admin */}
+          {asset.registered_by_agent && isAdmin && (
+            <RemoteCommandPanel asset={asset} isAdmin={isAdmin} />
+          )}
+
+          {/* User Block Schedule Panel - apenas admin */}
+          {asset.registered_by_agent && isAdmin && (
+            <UserBlockSchedulePanel asset={asset} isAdmin={isAdmin} />
           )}
 
           {/* RAM Modules */}
