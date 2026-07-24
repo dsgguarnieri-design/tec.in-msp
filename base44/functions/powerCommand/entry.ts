@@ -23,8 +23,15 @@ Deno.serve(async (req) => {
       return Response.json({ success: false, error: 'power_action inválida' }, { status: 400 });
     }
 
+    // Buscar o ativo para obter o hostname
+    const asset = await base44.asServiceRole.entities.Asset.get(asset_id);
+    if (!asset) {
+      return Response.json({ success: false, error: 'Ativo não encontrado' }, { status: 404 });
+    }
+
     const assetTask = await base44.entities.AssetTask.create({
       asset_id,
+      hostname: asset.hostname,
       task_type: 'power_command',
       parameters: {
         power_action,
