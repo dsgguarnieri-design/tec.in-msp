@@ -27,14 +27,14 @@ Deno.serve(async (req) => {
 
     // Se for tarefa de backup, atualizar BackupHistory e BackupJob
     if (task && task.task_type && task.task_type.startsWith('backup_')) {
+      const params = task.parameters || {};
+      const jobId = params.backup_job_id;
+      const backupStatus = status === 'completed' ? 'success' : 'failed';
       try {
-        const params = task.parameters || {};
-        const jobId = params.backup_job_id;
         const sizeMb = result?.size_mb || 0;
         const completedAt = now;
         const startedAt = task.created_date || now;
         const durationMs = Math.max(0, new Date(completedAt).getTime() - new Date(startedAt).getTime());
-        const backupStatus = status === 'completed' ? 'success' : 'failed';
 
         if (task.task_type === 'backup_restore') {
           // Restore: criar novo registro de historico (run_type: restore)
