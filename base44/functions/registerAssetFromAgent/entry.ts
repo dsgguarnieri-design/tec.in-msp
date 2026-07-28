@@ -98,6 +98,16 @@ Deno.serve(async (req) => {
       if (!anydesk_password && existingAsset.anydesk_password) {
         updateData.anydesk_password = existingAsset.anydesk_password;
       }
+      if (Array.isArray(existingAsset.pending_uninstalls)) {
+        const installedNames = new Set(
+          assetData.installed_programs
+            .map((program: any) => String(program?.name || '').trim().toLowerCase())
+            .filter(Boolean)
+        );
+        updateData.pending_uninstalls = existingAsset.pending_uninstalls.filter((request: any) =>
+          installedNames.has(String(request?.name || request || '').trim().toLowerCase())
+        );
+      }
       updateData.refresh_requested = false;
       asset = await base44.asServiceRole.entities.Asset.update(existingAsset.id, updateData);
     } else {
