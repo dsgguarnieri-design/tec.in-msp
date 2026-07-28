@@ -10,6 +10,19 @@
       "type": "string",
       "description": "Hostname da maquina"
     },
+    "patch_policy_id": {
+      "type": "string",
+      "description": "Politica de patches que originou a tarefa"
+    },
+    "patch_run_id": {
+      "type": "string",
+      "description": "Identificador idempotente da execucao da politica"
+    },
+    "deployment_ring": {
+      "type": "string",
+      "enum": ["pilot", "full"],
+      "description": "Anel de implantacao da tarefa"
+    },
     "task_type": {
       "type": "string",
       "enum": [
