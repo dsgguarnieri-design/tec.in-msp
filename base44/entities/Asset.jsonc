@@ -368,44 +368,44 @@
       "default": false,
       "description": "Se ha um scan do Bitdefender em andamento neste endpoint"
     },
-            "av_scan_started_at": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Quando o scan em andamento foi iniciado"
-        }
-      },
-      "block_schedule": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "properties": {
-            "user_email": {
-              "type": "string",
-              "description": "E-mail do usuario a ser bloqueado"
-            },
-            "days": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "enum": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
-              },
-              "description": "Dias da semana para bloquear"
-            },
-            "start_time": {
-              "type": "string",
-              "format": "time",
-              "description": "Hora de inicio do bloqueio (HH:mm)"
-            },
-            "end_time": {
-              "type": "string",
-              "format": "time",
-              "description": "Hora de fim do bloqueio (HH:mm)"
-            }
+    "av_scan_started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Quando o scan em andamento foi iniciado"
+    },
+    "block_schedule": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "user_email": {
+            "type": "string",
+            "description": "E-mail do usuario a ser bloqueado"
           },
-          "required": ["user_email", "days", "start_time", "end_time"]
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+            },
+            "description": "Dias da semana para bloquear"
+          },
+          "start_time": {
+            "type": "string",
+            "format": "time",
+            "description": "Hora de inicio do bloqueio (HH:mm)"
+          },
+          "end_time": {
+            "type": "string",
+            "format": "time",
+            "description": "Hora de fim do bloqueio (HH:mm)"
+          }
         },
-        "description": "Agendamento de bloqueio de usuario por dia e horario"
+        "required": ["user_email", "days", "start_time", "end_time"]
       },
+      "description": "Agendamento de bloqueio de usuario por dia e horario"
+    }
+  },
   "required": [
     "hostname",
     "client_id"
@@ -424,10 +424,28 @@
           }
         },
         {
-          "data.shared_with": "{{user.email}}"
+          "$and": [
+            {
+              "user_condition": {
+                "role": "gestor"
+              }
+            },
+            {
+              "data.shared_with": "{{user.email}}"
+            }
+          ]
         },
         {
-          "data.linked_user_email": "{{user.email}}"
+          "$and": [
+            {
+              "user_condition": {
+                "role": "user"
+              }
+            },
+            {
+              "data.linked_user_email": "{{user.email}}"
+            }
+          ]
         }
       ]
     },
