@@ -37,7 +37,7 @@ export default function MobileLayout() {
     setShowWarning(true);
   }, []);
 
-  useIdleTimeout(handleIdleTimeout, handleIdleWarning, true);
+  useIdleTimeout(handleIdleTimeout, handleIdleWarning, !isAdmin);
 
   const userName = user?.display_name || user?.full_name || user?.email;
 
