@@ -1,9 +1,15 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-/**
- * Verifica se um usuário deve ser bloqueado no horário atual baseado no agendamento configurado.
- * Esta função é chamada pelo agente para determinar se deve bloquear o acesso do usuário.
- */
+const VALID_DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+function normalizeAccount(value: unknown) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^.*\\/, '')
+    .split('@')[0];
+}
+
 Deno.serve(async (req) => {
   try {
     if (req.method !== 'POST') {
@@ -11,13 +17,12 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
-    const { asset_id, hostname, client_id, user_email } = await req.json();
+    const { asset_id, hostname, client_id, user_email, local_day, local_time } = await req.json();
 
     if ((!asset_id && !hostname) || !user_email) {
-      return Response.json({ success: false, error: 'asset_id/hostname e user_email são obrigatórios' }, { status: 400 });
+      return Response.json({ success: false, error: 'asset_id/hostname e user_email sao obrigatorios' }, { status: 400 });
     }
 
-    // Buscar o ativo
     let asset;
     if (asset_id) {
       asset = await base44.asServiceRole.entities.Asset.get(asset_id);
@@ -26,36 +31,49 @@ Deno.serve(async (req) => {
       asset = assets[0];
     }
     if (!asset) {
-      return Response.json({ success: false, error: 'Ativo não encontrado' }, { status: 404 });
+      return Response.json({ success: false, error: 'Ativo nao encontrado' }, { status: 404 });
     }
 
-    const blockSchedule = asset.block_schedule || [];
+    const schedules = Array.isArray(asset.block_schedule) ? asset.block_schedule : [];
+    const windowsAccount = normalizeAccount(user_email);
+    const linkedAccount = normalizeAccount(asset.linked_user_email);
+    const userSchedules = schedules.filter((schedule: any) => {
+      const scheduledAccount = normalizeAccount(schedule?.user_email);
+      return scheduledAccount && (
+        scheduledAccount === windowsAccount ||
+        (linkedAccount && scheduledAccount === linkedAccount)
+      );
+    });
 
-    // Encontrar agendamento para este usuário
-    const userSchedule = blockSchedule.find((s: any) => s.user_email === user_email);
-    if (!userSchedule) {
-      // Usuário não tem bloqueio configurado
+    if (userSchedules.length === 0) {
       return Response.json({ success: true, should_block: false });
     }
 
-    // Obter hora e dia atual (em horário local da máquina)
     const now = new Date();
-    const dayOfWeek = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][now.getDay()];
-    const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const requestedDay = String(local_day || '').toLowerCase();
+    const dayOfWeek = VALID_DAYS.includes(requestedDay) ? requestedDay : VALID_DAYS[now.getDay()];
+    const requestedTime = String(local_time || '');
+    const currentTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(requestedTime)
+      ? requestedTime
+      : `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-    // Verificar se o dia atual está na lista de dias bloqueados
-    const isDayBlocked = userSchedule.days.includes(dayOfWeek);
-    if (!isDayBlocked) {
-      return Response.json({ success: true, should_block: false });
-    }
-
-    // Verificar se a hora atual está dentro do intervalo de bloqueio
-    const isTimeBlocked = currentTime >= userSchedule.start_time && currentTime < userSchedule.end_time;
+    const activeSchedule = userSchedules.find((schedule: any) => {
+      const days = Array.isArray(schedule?.days) ? schedule.days : [];
+      if (!days.includes(dayOfWeek)) return false;
+      const start = String(schedule.start_time || '');
+      const end = String(schedule.end_time || '');
+      if (!start || !end) return false;
+      return start < end
+        ? currentTime >= start && currentTime < end
+        : currentTime >= start || currentTime < end;
+    });
 
     return Response.json({
       success: true,
-      should_block: isTimeBlocked,
-      reason: isTimeBlocked ? `Usuário bloqueado de ${userSchedule.start_time} a ${userSchedule.end_time}` : null,
+      should_block: Boolean(activeSchedule),
+      reason: activeSchedule
+        ? `Usuario bloqueado de ${activeSchedule.start_time} a ${activeSchedule.end_time}`
+        : null,
     });
   } catch (error) {
     console.error('Error checking user block schedule:', error);
