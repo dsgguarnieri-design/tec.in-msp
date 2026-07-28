@@ -94,7 +94,7 @@ export default function AssetTaskManager({ asset, isAdmin }) {
       const staleTasks = list.filter((task) =>
         task.status === "pending" &&
         task.created_date &&
-        new Date(task.created_date).getTime() < Date.now() - (PATCH_TASK_TYPES.has(task.task_type) ? 2 * 60 * 60 * 1000 : 15 * 60 * 1000)
+        new Date(task.created_date).getTime() < Date.now() - (task.patch_policy_id ? 24 * 60 * 60 * 1000 : PATCH_TASK_TYPES.has(task.task_type) ? 2 * 60 * 60 * 1000 : 15 * 60 * 1000)
       );
       const visibleTasks = list.map((task) =>
         staleTasks.some((stale) => stale.id === task.id)
