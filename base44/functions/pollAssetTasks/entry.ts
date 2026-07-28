@@ -15,12 +15,6 @@ Deno.serve(async (req) => {
     }
 
     // Expirar tarefas pendentes há mais de 15 minutos (agente offline ou sem suporte)
-    const timeoutThreshold = new Date(Date.now() - 15 * 60 * 1000).toISOString();
-    await base44.asServiceRole.entities.AssetTask.updateMany(
-      { status: 'pending', created_date: { $lt: timeoutThreshold } },
-      { $set: { status: 'failed', result: { success: false, message: 'Tempo limite excedido - agente nao respondeu' }, executed_at: new Date().toISOString() } }
-    );
-
     const assets = await base44.asServiceRole.entities.Asset.filter(
       { hostname, client_id },
       '-created_date',
@@ -35,7 +29,7 @@ Deno.serve(async (req) => {
     const pending = await base44.asServiceRole.entities.AssetTask.filter(
       { asset_id: asset.id, status: 'pending' },
       '-created_date',
-      10
+      50
     );
 
     if (!pending || pending.length === 0) {
@@ -45,7 +39,18 @@ Deno.serve(async (req) => {
     // Retornar os dados para o agente executar, injetando credenciais em tempo de resposta
     // (credenciais NAO sao persistidas na entidade AssetTask por seguranca)
     const tasks = [];
+    const timeoutThreshold = Date.now() - 15 * 60 * 1000;
     for (const t of pending) {
+      const createdAt = t.created_date ? new Date(t.created_date).getTime() : Date.now();
+      if (Number.isFinite(createdAt) && createdAt < timeoutThreshold) {
+        await base44.asServiceRole.entities.AssetTask.update(t.id, {
+          status: 'failed',
+          result: { success: false, message: 'Tempo limite excedido - agente nao respondeu' },
+          executed_at: new Date().toISOString(),
+        }).catch(() => null);
+        continue;
+      }
+
       const p = t.parameters || {};
       const enrichedParams = { ...p };
 
@@ -80,6 +85,7 @@ Deno.serve(async (req) => {
         task_type: t.task_type,
         parameters: enrichedParams,
       });
+      if (tasks.length >= 10) break;
     }
 
     return Response.json({ tasks }, { status: 200 });
