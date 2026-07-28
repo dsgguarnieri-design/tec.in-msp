@@ -5,14 +5,15 @@ import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
 import {
   Plus, Loader2, Server, Monitor, Laptop, Network, Wifi, Shield,
-  HardDrive, Printer, Box, Search, Download, Ban, Cpu, AlertTriangle,
+  HardDrive, Printer, Box, Search, Download, Cpu, AlertTriangle,
   CheckCircle2, Bot, Filter, ChevronLeft, ChevronRight, FileText, Layers, Tag,
-  ArrowUp, ArrowDown, ArrowUpDown, RefreshCw
+  ArrowUp, ArrowDown, ArrowUpDown, CalendarClock
 } from "lucide-react";
 import AssetForm from "@/components/tecin/AssetForm";
 import AssetMaintenanceForm from "@/components/tecin/AssetMaintenanceForm";
 import AssetDetailPanel from "@/components/tecin/AssetDetailPanel";
 import AssetReportModal from "@/components/tecin/AssetReportModal";
+import PatchPolicyManager from "@/components/tecin/PatchPolicyManager";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { exportToCSV } from "@/utils/exportCSV";
 
@@ -96,6 +97,7 @@ export default function Ativos() {
   const [editingAsset, setEditingAsset] = useState(null);
   const [showMaintenance, setShowMaintenance] = useState(false);
   const [showReport, setShowReport] = useState(false);
+  const [showPatchPolicies, setShowPatchPolicies] = useState(false);
   const [generatingAgent, setGeneratingAgent] = useState(false);
   const [generatingKaspersky, setGeneratingKaspersky] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -298,6 +300,14 @@ export default function Ativos() {
           <h1 className="text-2xl font-heading font-bold text-foreground">Gestão de Ativos</h1>
         </div>
         <div className="flex items-center gap-2">
+          {isAdmin && (
+            <button
+              onClick={() => setShowPatchPolicies(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors"
+            >
+              <CalendarClock className="w-4 h-4" /> Políticas de patches
+            </button>
+          )}
           {canAccess && (
             <button
               onClick={() => setShowReport(true)}
@@ -580,6 +590,14 @@ export default function Ativos() {
           assets={filtered}
           clients={clients}
           onClose={() => setShowReport(false)}
+        />
+      )}
+
+      {showPatchPolicies && isAdmin && (
+        <PatchPolicyManager
+          assets={assets}
+          clients={clients}
+          onClose={() => setShowPatchPolicies(false)}
         />
       )}
 
