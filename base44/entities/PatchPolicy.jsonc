@@ -1,0 +1,62 @@
+{
+  "name": "PatchPolicy",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string", "description": "Nome da politica de patches" },
+    "client_id": { "type": "string", "description": "Empresa atendida pela politica" },
+    "enabled": { "type": "boolean", "default": true },
+    "target_mode": {
+      "type": "string",
+      "enum": ["client", "selected_assets"],
+      "default": "client"
+    },
+    "asset_ids": { "type": "array", "items": { "type": "string" } },
+    "days_of_week": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+      }
+    },
+    "maintenance_start": { "type": "string", "default": "22:00" },
+    "maintenance_end": { "type": "string", "default": "04:00" },
+    "timezone": { "type": "string", "default": "America/Sao_Paulo" },
+    "update_windows": { "type": "boolean", "default": true },
+    "update_software": { "type": "boolean", "default": true },
+    "execution_mode": {
+      "type": "string",
+      "enum": ["scan_only", "install"],
+      "default": "scan_only"
+    },
+    "rollout_mode": {
+      "type": "string",
+      "enum": ["all", "pilot_then_all"],
+      "default": "pilot_then_all"
+    },
+    "pilot_asset_ids": { "type": "array", "items": { "type": "string" } },
+    "pilot_delay_hours": { "type": "number", "default": 24 },
+    "last_run_key": { "type": "string" },
+    "last_run_at": { "type": "string", "format": "date-time" },
+    "last_run_status": {
+      "type": "string",
+      "enum": ["never", "running", "success", "failed", "blocked"],
+      "default": "never"
+    },
+    "rollout_stage": {
+      "type": "string",
+      "enum": ["idle", "pilot_running", "full_running", "completed", "blocked"],
+      "default": "idle"
+    },
+    "next_full_run_at": { "type": "string", "format": "date-time" },
+    "last_error": { "type": "string" },
+    "last_dispatched_count": { "type": "number", "default": 0 },
+    "created_by": { "type": "string" }
+  },
+  "required": ["name", "client_id"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}
