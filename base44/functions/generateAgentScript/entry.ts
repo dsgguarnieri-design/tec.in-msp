@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.8.1";
+const AGENT_VERSION = "4.9.0";
 
 Deno.serve(async (req) => {
   try {
@@ -1431,34 +1431,81 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('                        if ($svcName) { Restart-Service -Name $svcName -Force -ErrorAction SilentlyContinue; $taskResult = @{ success = $true; message = "Servico $svcName reiniciado" } }');
   L.push('                        else { $taskResult = @{ success = $false; message = "Nome do servico nao fornecido" } }');
   L.push('                    }');
+  L.push('                    "windows_update_scan" {');
+  L.push('                        try {');
+  L.push('                            $session = New-Object -ComObject Microsoft.Update.Session');
+  L.push('                            $searcher = $session.CreateUpdateSearcher()');
+  L.push('                            $searchResult = $searcher.Search("IsInstalled=0 and IsHidden=0 and Type=\'Software\'")');
+  L.push('                            $updateDetails = @($searchResult.Updates | ForEach-Object {');
+  L.push('                                @{ title = $_.Title; kb_articles = (@($_.KBArticleIDs) -join ", "); severity = $_.MsrcSeverity; status = $(if ($_.IsDownloaded) { "Baixada" } else { "Pendente" }) }');
+  L.push('                            })');
+  L.push('                            $systemInfo = New-Object -ComObject Microsoft.Update.SystemInfo');
+  L.push('                            $rebootRequired = [bool]$systemInfo.RebootRequired');
+  L.push('                            $scanOutput = ($updateDetails | ForEach-Object { "$($_.title)$(if ($_.kb_articles) { \' [KB:\' + $_.kb_articles + \']\' })" }) -join [Environment]::NewLine');
+  L.push('                            $scanMessage = $(if ($updateDetails.Count -eq 0) { "Windows atualizado" } else { "$($updateDetails.Count) atualizacao(oes) pendente(s)" })');
+  L.push('                            $taskResult = @{ success = $true; pending_count = $updateDetails.Count; updates = $updateDetails; reboot_required = $rebootRequired; output = $scanOutput; message = $scanMessage }');
+  L.push('                        } catch { $taskResult = @{ success = $false; message = "Falha ao verificar o Windows Update: $($_.Exception.Message)" } }');
+  L.push('                    }');
   L.push('                    "windows_update" {');
   L.push('                        try {');
-  L.push('                            $wuMod = Get-Module -ListAvailable -Name PSWindowsUpdate -ErrorAction SilentlyContinue');
-  L.push('                            if ($wuMod) {');
-  L.push('                                Import-Module PSWindowsUpdate -ErrorAction SilentlyContinue');
-  L.push('                                $wuResults = Get-WindowsUpdate -AcceptAll -Install -IgnoreReboot -ErrorAction SilentlyContinue');
-  L.push('                                $taskResult = @{ success = $true; output = ($wuResults | Format-Table -AutoSize | Out-String); message = "$($wuResults.Count) atualizacoes" }');
+  L.push('                            $session = New-Object -ComObject Microsoft.Update.Session');
+  L.push('                            $searcher = $session.CreateUpdateSearcher()');
+  L.push('                            $searchResult = $searcher.Search("IsInstalled=0 and IsHidden=0 and Type=\'Software\'")');
+  L.push('                            if ($searchResult.Updates.Count -eq 0) {');
+  L.push('                                $systemInfo = New-Object -ComObject Microsoft.Update.SystemInfo');
+  L.push('                                $taskResult = @{ success = $true; pending_count = 0; installed_count = 0; failed_count = 0; reboot_required = [bool]$systemInfo.RebootRequired; message = "Windows ja esta atualizado" }');
   L.push('                            } else {');
-  L.push('                                $usoPath = "${env:windir}\\System32\\UsoClient.exe"');
-  L.push('                                if (Test-Path $usoPath) {');
-  L.push('                                    Start-Process -FilePath $usoPath -ArgumentList "StartInteractiveScan" -Wait -WindowStyle Hidden -ErrorAction SilentlyContinue');
-  L.push('                                    $taskResult = @{ success = $true; message = "Scan iniciado" }');
+  L.push('                                $downloadCollection = New-Object -ComObject Microsoft.Update.UpdateColl');
+  L.push('                                foreach ($update in $searchResult.Updates) {');
+  L.push('                                    if (-not $update.EulaAccepted) { try { $update.AcceptEula() } catch { } }');
+  L.push('                                    $downloadCollection.Add($update) | Out-Null');
+  L.push('                                }');
+  L.push('                                $downloader = $session.CreateUpdateDownloader(); $downloader.Updates = $downloadCollection');
+  L.push('                                $downloadResult = $downloader.Download()');
+  L.push('                                $installCollection = New-Object -ComObject Microsoft.Update.UpdateColl');
+  L.push('                                foreach ($update in $downloadCollection) { if ($update.IsDownloaded) { $installCollection.Add($update) | Out-Null } }');
+  L.push('                                if ($installCollection.Count -eq 0) {');
+  L.push('                                    $taskResult = @{ success = $false; pending_count = $downloadCollection.Count; installed_count = 0; failed_count = $downloadCollection.Count; message = "Nenhuma atualizacao foi baixada; instalacao cancelada" }');
   L.push('                                } else {');
-  L.push('                                    $session = New-Object -ComObject Microsoft.Update.Session');
-  L.push('                                    $searcher = $session.CreateUpdateSearcher()');
-  L.push('                                    $searchResult = $searcher.Search("IsInstalled=0 and Type=\'Software\'")');
-  L.push('                                    $updates = $searchResult.Updates');
-  L.push('                                    if ($updates.Count -eq 0) { $taskResult = @{ success = $true; message = "Sistema atualizado" } }');
-  L.push('                                    else {');
-  L.push('                                        $downloads = New-Object -ComObject Microsoft.Update.UpdateColl');
-  L.push('                                        foreach ($update in $updates) { $downloads.Add($update) | Out-Null }');
-  L.push('                                        $downloader = $session.CreateUpdateDownloader(); $downloader.Updates = $downloads; $downloader.Download()');
-  L.push('                                        $installer = $session.CreateUpdateInstaller(); $installer.Updates = $downloads; $installResult = $installer.Install()');
-  L.push('                                        $taskResult = @{ success = $true; message = "$($updates.Count) atualizacoes instaladas" }');
+  L.push('                                    $installer = $session.CreateUpdateInstaller(); $installer.Updates = $installCollection');
+  L.push('                                    $installResult = $installer.Install()');
+  L.push('                                    $installedCount = 0; $failedCount = 0; $installedDetails = @(); $resultLines = @()');
+  L.push('                                    for ($i = 0; $i -lt $installCollection.Count; $i++) {');
+  L.push('                                        $item = $installCollection.Item($i); $itemResult = $installResult.GetUpdateResult($i); $code = [int]$itemResult.ResultCode');
+  L.push('                                        $statusText = switch ($code) { 2 { "Instalada" } 3 { "Instalada com avisos" } 4 { "Falhou" } 5 { "Cancelada" } default { "Nao concluida" } }');
+  L.push('                                        if ($code -eq 2 -or $code -eq 3) { $installedCount++ } else { $failedCount++ }');
+  L.push('                                        $installedDetails += @{ title = $item.Title; kb_articles = (@($item.KBArticleIDs) -join ", "); status = $statusText }');
+  L.push('                                        $resultLines += "$statusText - $($item.Title)"');
   L.push('                                    }');
+  L.push('                                    $systemInfo = New-Object -ComObject Microsoft.Update.SystemInfo');
+  L.push('                                    $rebootRequired = [bool]($installResult.RebootRequired -or $systemInfo.RebootRequired)');
+  L.push('                                    $installSuccess = ($failedCount -eq 0)');
+  L.push('                                    $installMessage = "$installedCount instalada(s); $failedCount falha(s). Reinicializacao automatica nao executada."');
+  L.push('                                    $taskResult = @{ success = $installSuccess; pending_count = [math]::Max(0, $searchResult.Updates.Count - $installedCount); installed_count = $installedCount; failed_count = $failedCount; reboot_required = $rebootRequired; updates = $installedDetails; output = ($resultLines -join [Environment]::NewLine); message = $installMessage }');
   L.push('                                }');
   L.push('                            }');
-  L.push('                        } catch { $taskResult = @{ success = $false; message = $_.Exception.Message } }');
+  L.push('                        } catch { $taskResult = @{ success = $false; message = "Falha ao instalar atualizacoes do Windows: $($_.Exception.Message)" } }');
+  L.push('                    }');
+  L.push('                    "software_update_scan" {');
+  L.push('                        try {');
+  L.push('                            $wingetPath = (Get-Command winget.exe -ErrorAction SilentlyContinue).Source');
+  L.push('                            if (-not $wingetPath) { $wingetPath = Get-ChildItem "$env:ProgramFiles\\WindowsApps\\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe\\winget.exe" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName }');
+  L.push('                            if (-not $wingetPath -or -not (Test-Path $wingetPath)) { throw "WinGet nao esta disponivel para a conta SYSTEM. Instale ou atualize o App Installer neste equipamento." }');
+  L.push('                            $wingetOutput = & $wingetPath upgrade --accept-source-agreements --disable-interactivity 2>&1 | Out-String');
+  L.push('                            $wingetExitCode = $LASTEXITCODE');
+  L.push('                            $taskResult = @{ success = ($wingetExitCode -eq 0); output = $wingetOutput; message = $(if ($wingetExitCode -eq 0) { "Verificacao de softwares concluida; confira a lista retornada" } else { "WinGet retornou codigo $wingetExitCode" }) }');
+  L.push('                        } catch { $taskResult = @{ success = $false; message = "Falha ao verificar softwares: $($_.Exception.Message)" } }');
+  L.push('                    }');
+  L.push('                    "software_update_install" {');
+  L.push('                        try {');
+  L.push('                            $wingetPath = (Get-Command winget.exe -ErrorAction SilentlyContinue).Source');
+  L.push('                            if (-not $wingetPath) { $wingetPath = Get-ChildItem "$env:ProgramFiles\\WindowsApps\\Microsoft.DesktopAppInstaller_*_x64__8wekyb3d8bbwe\\winget.exe" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName }');
+  L.push('                            if (-not $wingetPath -or -not (Test-Path $wingetPath)) { throw "WinGet nao esta disponivel para a conta SYSTEM. Instale ou atualize o App Installer neste equipamento." }');
+  L.push('                            $wingetOutput = & $wingetPath upgrade --all --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Out-String');
+  L.push('                            $wingetExitCode = $LASTEXITCODE');
+  L.push('                            $systemInfo = New-Object -ComObject Microsoft.Update.SystemInfo');
+  L.push('                            $taskResult = @{ success = ($wingetExitCode -eq 0); reboot_required = [bool]$systemInfo.RebootRequired; output = $wingetOutput; message = $(if ($wingetExitCode -eq 0) { "Atualizacao de softwares concluida. Reinicializacao automatica nao executada." } else { "WinGet retornou codigo $wingetExitCode" }) }');
+  L.push('                        } catch { $taskResult = @{ success = $false; message = "Falha ao atualizar softwares: $($_.Exception.Message)" } }');
   L.push('                    }');
   L.push('                    "browse_folders" {');
   L.push('                        $targetPath = $task.parameters.path');
@@ -1772,7 +1819,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.8.1',
+    '# TEC.IN MSP - Monitor de Atividade v4.9.0',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
