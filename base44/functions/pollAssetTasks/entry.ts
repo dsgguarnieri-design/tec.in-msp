@@ -14,7 +14,7 @@ Deno.serve(async (req) => {
       return Response.json(emptyResp, { status: 200 });
     }
 
-    // Expirar tarefas pendentes há mais de 15 minutos (agente offline ou sem suporte)
+    // Tarefas de patch podem levar mais tempo; as demais expiram em 15 minutos.
     const assets = await base44.asServiceRole.entities.Asset.filter(
       { hostname, client_id },
       '-created_date',
@@ -39,10 +39,16 @@ Deno.serve(async (req) => {
     // Retornar os dados para o agente executar, injetando credenciais em tempo de resposta
     // (credenciais NAO sao persistidas na entidade AssetTask por seguranca)
     const tasks = [];
-    const timeoutThreshold = Date.now() - 15 * 60 * 1000;
+    const patchTaskTypes = new Set([
+      'windows_update_scan',
+      'windows_update',
+      'software_update_scan',
+      'software_update_install',
+    ]);
     for (const t of pending) {
       const createdAt = t.created_date ? new Date(t.created_date).getTime() : Date.now();
-      if (Number.isFinite(createdAt) && createdAt < timeoutThreshold) {
+      const timeoutMs = patchTaskTypes.has(t.task_type) ? 2 * 60 * 60 * 1000 : 15 * 60 * 1000;
+      if (Number.isFinite(createdAt) && createdAt < Date.now() - timeoutMs) {
         await base44.asServiceRole.entities.AssetTask.update(t.id, {
           status: 'failed',
           result: { success: false, message: 'Tempo limite excedido - agente nao respondeu' },
