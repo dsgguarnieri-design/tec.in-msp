@@ -37,7 +37,7 @@ const STATUS_CONFIG = {
 const ASSET_TYPES = ["Servidor", "Workstation", "Notebook", "Switch", "Roteador", "Firewall", "NAS", "Impressora", "Outro"];
 
 const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutos
-const LATEST_AGENT_VERSION = "4.8.1";
+const LATEST_AGENT_VERSION = "4.9.0";
 
 function isAgentOutdated(version) {
   const parseVersion = (value) => String(value || "")
