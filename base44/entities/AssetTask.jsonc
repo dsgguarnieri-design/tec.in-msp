@@ -17,7 +17,10 @@
         "kill_process",
         "list_services",
         "restart_service",
+        "windows_update_scan",
         "windows_update",
+        "software_update_scan",
+        "software_update_install",
         "browse_folders",
         "backup_full",
         "backup_incremental",
@@ -46,6 +49,21 @@
         },
         "service_name": {
           "type": "string"
+        },
+        "update_all": {
+          "type": "boolean",
+          "description": "Atualizar todos os softwares compativeis com o WinGet"
+        },
+        "allow_reboot": {
+          "type": "boolean",
+          "description": "Permitir reinicializacao automatica apos patches (desabilitado no painel)"
+        },
+        "package_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "IDs de pacotes selecionados para atualizacao futura"
         },
         "path": {
           "type": "string",
@@ -257,6 +275,35 @@
         },
         "message": {
           "type": "string"
+        },
+        "pending_count": {
+          "type": "number"
+        },
+        "installed_count": {
+          "type": "number"
+        },
+        "failed_count": {
+          "type": "number"
+        },
+        "reboot_required": {
+          "type": "boolean"
+        },
+        "updates": {
+          "type": "array",
+          "description": "Atualizacoes encontradas ou processadas",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "name": { "type": "string" },
+              "version": { "type": "string" },
+              "available_version": { "type": "string" },
+              "kb_articles": { "type": "string" },
+              "severity": { "type": "string" },
+              "status": { "type": "string" }
+            }
+          }
         },
         "files_backed_up": {
           "type": "number"
