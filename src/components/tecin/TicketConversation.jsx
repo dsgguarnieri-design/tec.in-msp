@@ -144,8 +144,8 @@ export default function TicketConversation({ ticket, client, onClose }) {
         currentTicket.opened_by_email || ticket.opened_by_email,
       ].filter((v, i, arr) => v && arr.indexOf(v) === i);
 
-      const msg = await base44.entities.TicketMessage.create({
-        ticket_id: ticket.id,
+      const response = await base44.functions.invoke("sendTicketMessage", {
+        ticketId: ticket.id,
         content: content.trim(),
         author_name: user?.full_name || user?.email || "Usuário",
         author_email: user?.email,
@@ -154,8 +154,17 @@ export default function TicketConversation({ ticket, client, onClose }) {
         attachments: messageAttachments,
         shared_with: isInternalMode ? [] : sharedWith,
       });
+      if (!response.data?.success) {
+        throw new Error(response.data?.error || "Não foi possível enviar a mensagem.");
+      }
+      const msg = response.data?.message;
+      if (!msg) {
+        throw new Error("A mensagem não foi confirmada pelo servidor.");
+      }
+      const serverTicketUpdates = response.data?.ticket_updates || {};
+      setCurrentTicket((prev) => ({ ...prev, ...serverTicketUpdates }));
       // Skip email notification for internal notes
-      if (!isInternalMode) {
+      if (!isInternalMode && Object.keys(serverTicketUpdates).length === 0) {
         // Determine which counters to increment
         const updates = {};
         if (isStaff) {
@@ -205,6 +214,11 @@ export default function TicketConversation({ ticket, client, onClose }) {
       loadMessages();
     } catch (err) {
       console.error(err);
+      toast({
+        title: "Não foi possível enviar a mensagem",
+        description: err.message || "Verifique sua conexão e tente novamente.",
+        variant: "destructive",
+      });
     } finally {
       setSending(false);
     }
