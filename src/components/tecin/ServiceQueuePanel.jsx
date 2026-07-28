@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, ChevronLeft, ChevronRight, RefreshCw, Plus } from "lucide-react";
+import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, ChevronLeft, ChevronRight, RefreshCw, Plus, MapPin, Monitor } from "lucide-react";
 import TicketTimer from "@/components/tecin/TicketTimer";
 import { toUTCTime } from "@/utils/formatDate";
 
@@ -22,6 +22,11 @@ const PRIORITY_CONFIG = {
   "Média": "bg-blue-100 text-blue-700",
   "Alta": "bg-orange-100 text-orange-700",
   "Crítica": "bg-red-100 text-red-700",
+};
+
+const SERVICE_TYPE_CONFIG = {
+  local: { label: "Local", className: "bg-orange-100 text-orange-700", icon: MapPin },
+  remoto: { label: "Remoto", className: "bg-purple-100 text-purple-700", icon: Monitor },
 };
 
 const SLA_THRESHOLDS = {
@@ -235,6 +240,8 @@ export default function ServiceQueuePanel() {
             const client = clientMap[ticket.client_id];
             const overSLA = isOverSLA(ticket);
             const globalIndex = clampedPage * pageSize + index;
+            const serviceType = SERVICE_TYPE_CONFIG[String(ticket.service_type || "").toLowerCase()];
+            const ServiceTypeIcon = serviceType?.icon;
             return (
               <div
                 key={ticket.id}
@@ -269,6 +276,17 @@ export default function ServiceQueuePanel() {
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${PRIORITY_CONFIG[ticket.priority] || ""}`}>
                   {ticket.priority}
                 </span>
+
+                {/* Service type badge */}
+                {serviceType && ServiceTypeIcon && (
+                  <span
+                    className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${serviceType.className}`}
+                    title={`Atendimento ${serviceType.label.toLowerCase()}`}
+                  >
+                    <ServiceTypeIcon className="w-3 h-3" />
+                    {serviceType.label}
+                  </span>
+                )}
 
                 {/* Reincidente badge */}
                 {ticket.status === "reopened" && (
