@@ -4,6 +4,58 @@ import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { Loader2, RefreshCw, XCircle, RotateCcw, Terminal, ListTree, Cog, DownloadCloud, Search, X } from "lucide-react";
 
+const PATCH_TASK_TYPES = new Set([
+  "windows_update_scan",
+  "windows_update",
+  "software_update_scan",
+  "software_update_install",
+]);
+
+function UpdateResultCard({ title, task }) {
+  if (!task) return null;
+  const result = task.result || {};
+  const completed = task.status === "completed";
+  const updates = Array.isArray(result.updates) ? result.updates : [];
+
+  return (
+    <div className="rounded-lg border border-border p-3 bg-background">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-foreground">{title}</span>
+          <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${completed ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+            {completed ? "Concluído" : "Falhou"}
+          </span>
+          {result.reboot_required && <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">Reinicialização necessária</span>}
+        </div>
+        <span className="text-[10px] text-foreground/40">
+          {task.executed_at ? new Date(task.executed_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : ""}
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-2 mb-2 text-[10px] text-foreground/60">
+        {Number.isFinite(result.pending_count) && <span>Pendentes: <strong>{result.pending_count}</strong></span>}
+        {Number.isFinite(result.installed_count) && <span>Instaladas: <strong>{result.installed_count}</strong></span>}
+        {Number.isFinite(result.failed_count) && <span>Falhas: <strong>{result.failed_count}</strong></span>}
+      </div>
+      {result.message && <p className="text-xs text-foreground/70 mb-2">{result.message}</p>}
+      {updates.length > 0 && (
+        <div className="max-h-36 overflow-y-auto rounded-md border border-border mb-2 divide-y divide-border">
+          {updates.map((update, index) => (
+            <div key={`${update.id || update.title || "update"}-${index}`} className="px-2 py-1.5 text-[11px]">
+              <p className="font-medium text-foreground break-words">{update.title || update.name || update.id}</p>
+              {(update.version || update.available_version || update.status || update.kb_articles) && (
+                <p className="text-foreground/50 break-words">
+                  {[update.version && `Atual: ${update.version}`, update.available_version && `Nova: ${update.available_version}`, update.status, update.kb_articles].filter(Boolean).join(" · ")}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {result.output && <pre className="text-[11px] text-foreground/60 whitespace-pre-wrap max-h-40 overflow-auto font-mono-tech rounded-md bg-secondary/30 p-2">{result.output}</pre>}
+    </div>
+  );
+}
+
 export default function AssetTaskManager({ asset, isAdmin }) {
   const { user } = useAuth();
   const [tasks, setTasks] = useState([]);
@@ -39,11 +91,10 @@ export default function AssetTaskManager({ asset, isAdmin }) {
         "-created_date",
         30
       );
-      const timeoutThreshold = Date.now() - 15 * 60 * 1000;
       const staleTasks = list.filter((task) =>
         task.status === "pending" &&
         task.created_date &&
-        new Date(task.created_date).getTime() < timeoutThreshold
+        new Date(task.created_date).getTime() < Date.now() - (PATCH_TASK_TYPES.has(task.task_type) ? 2 * 60 * 60 * 1000 : 15 * 60 * 1000)
       );
       const visibleTasks = list.map((task) =>
         staleTasks.some((stale) => stale.id === task.id)
@@ -135,10 +186,23 @@ export default function AssetTaskManager({ asset, isAdmin }) {
     }
   };
 
+  const handleInstallWindowsUpdates = () => {
+    if (!window.confirm("Instalar agora todas as atualizações pendentes do Windows? O agente não reiniciará a máquina automaticamente.")) return;
+    createTask("windows_update", { allow_reboot: false });
+  };
+
+  const handleInstallSoftwareUpdates = () => {
+    if (!window.confirm("Atualizar agora todos os softwares compatíveis com o WinGet? Aplicativos em uso podem ser fechados pelo instalador.")) return;
+    createTask("software_update_install", { update_all: true, allow_reboot: false });
+  };
+
   // Get latest results
   const latestProcessList = tasks.find(t => t.task_type === "list_processes" && t.status === "completed");
   const latestServiceList = tasks.find(t => t.task_type === "list_services" && t.status === "completed");
-  const latestWuTask = tasks.find(t => t.task_type === "windows_update" && (t.status === "completed" || t.status === "failed"));
+  const latestWuScanTask = tasks.find(t => t.task_type === "windows_update_scan" && (t.status === "completed" || t.status === "failed"));
+  const latestWuInstallTask = tasks.find(t => t.task_type === "windows_update" && (t.status === "completed" || t.status === "failed"));
+  const latestSoftwareScanTask = tasks.find(t => t.task_type === "software_update_scan" && (t.status === "completed" || t.status === "failed"));
+  const latestSoftwareInstallTask = tasks.find(t => t.task_type === "software_update_install" && (t.status === "completed" || t.status === "failed"));
 
   const processes = (latestProcessList?.result?.processes || []).filter(p =>
     !searchProc || p.name?.toLowerCase().includes(searchProc.toLowerCase()) || String(p.pid).includes(searchProc)
@@ -338,42 +402,56 @@ export default function AssetTaskManager({ asset, isAdmin }) {
         </div>
       )}
 
-      {/* Windows Updates Tab */}
+      {/* Patch automation tab */}
       {activeTab === "updates" && (
-        <div>
-          <button
-            onClick={() => createTask("windows_update")}
-            disabled={actionLoading === "windows_update"}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 mb-3"
-          >
-            {actionLoading === "windows_update" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <DownloadCloud className="w-3.5 h-3.5" />}
-            Buscar e Instalar Atualizações
-          </button>
-          {latestWuTask && (
-            <div className="rounded-lg border border-border p-3">
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                  latestWuTask.status === "completed" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
-                }`}>
-                  {latestWuTask.status === "completed" ? "Concluído" : "Falhou"}
-                </span>
-                <span className="text-xs text-foreground/40">
-                  {latestWuTask.executed_at ? new Date(latestWuTask.executed_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : ""}
-                </span>
+        <div className="space-y-3">
+          <section className="rounded-lg border border-border p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
+              <div>
+                <h5 className="text-sm font-semibold text-foreground">Windows Update</h5>
+                <p className="text-[11px] text-foreground/50">Verifique primeiro e instale somente após confirmação. A reinicialização nunca é automática.</p>
               </div>
-              {latestWuTask.result?.output && (
-                <pre className="text-xs text-foreground/60 whitespace-pre-wrap max-h-48 overflow-y-auto font-mono-tech">{latestWuTask.result.output}</pre>
-              )}
-              {latestWuTask.result?.message && (
-                <p className="text-sm text-foreground/70">{latestWuTask.result.message}</p>
-              )}
+              <div className="flex flex-wrap gap-2">
+                <button onClick={() => createTask("windows_update_scan")} disabled={actionLoading === "windows_update_scan"} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border text-xs font-semibold hover:bg-secondary/50 transition-colors disabled:opacity-50">
+                  {actionLoading === "windows_update_scan" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />} Verificar
+                </button>
+                {isAdmin && (
+                  <button onClick={handleInstallWindowsUpdates} disabled={actionLoading === "windows_update"} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50">
+                    {actionLoading === "windows_update" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <DownloadCloud className="w-3.5 h-3.5" />} Instalar pendentes
+                  </button>
+                )}
+              </div>
             </div>
-          )}
-          {!latestWuTask && (
-            <p className="text-sm text-foreground/40 text-center py-4">
-              Clique em \"Buscar e Instalar Atualizações\" para verificar e instalar atualizações do Windows.
-            </p>
-          )}
+            <div className="space-y-2">
+              <UpdateResultCard title="Última verificação" task={latestWuScanTask} />
+              <UpdateResultCard title="Última instalação" task={latestWuInstallTask} />
+              {!latestWuScanTask && !latestWuInstallTask && <p className="text-xs text-foreground/40 text-center py-2">Nenhuma verificação executada.</p>}
+            </div>
+          </section>
+
+          <section className="rounded-lg border border-border p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
+              <div>
+                <h5 className="text-sm font-semibold text-foreground">Softwares instalados (WinGet)</h5>
+                <p className="text-[11px] text-foreground/50">Atualiza aplicativos reconhecidos pelo WinGet em modo silencioso, respeitando pacotes fixados.</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button onClick={() => createTask("software_update_scan")} disabled={actionLoading === "software_update_scan"} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border text-xs font-semibold hover:bg-secondary/50 transition-colors disabled:opacity-50">
+                  {actionLoading === "software_update_scan" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />} Verificar softwares
+                </button>
+                {isAdmin && (
+                  <button onClick={handleInstallSoftwareUpdates} disabled={actionLoading === "software_update_install"} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50">
+                    {actionLoading === "software_update_install" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <DownloadCloud className="w-3.5 h-3.5" />} Atualizar compatíveis
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <UpdateResultCard title="Última verificação" task={latestSoftwareScanTask} />
+              <UpdateResultCard title="Última instalação" task={latestSoftwareInstallTask} />
+              {!latestSoftwareScanTask && !latestSoftwareInstallTask && <p className="text-xs text-foreground/40 text-center py-2">Nenhuma verificação executada.</p>}
+            </div>
+          </section>
         </div>
       )}
     </div>
