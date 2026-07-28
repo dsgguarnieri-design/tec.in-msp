@@ -38,15 +38,14 @@ const STATUS_CONFIG = {
 const ASSET_TYPES = ["Servidor", "Workstation", "Notebook", "Switch", "Roteador", "Firewall", "NAS", "Impressora", "Outro"];
 
 const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutos
-const LATEST_AGENT_VERSION = "4.9.0";
+const LATEST_AGENT_VERSION = "4.9.1";
 
 function isAgentOutdated(version) {
   const parseVersion = (value) => String(value || "")
     .trim()
     .replace(/^v/i, "")
     .split(".")
-    .map(part => Number.parseInt(part, 10) || 0);
-
+    .map((part) => Number.parseInt(part, 10) || 0);
   const current = parseVersion(version);
   const latest = parseVersion(LATEST_AGENT_VERSION);
   const length = Math.max(current.length, latest.length);
@@ -54,11 +53,9 @@ function isAgentOutdated(version) {
   for (let index = 0; index < length; index += 1) {
     const currentPart = current[index] || 0;
     const latestPart = latest[index] || 0;
-
     if (currentPart < latestPart) return true;
     if (currentPart > latestPart) return false;
   }
-
   return false;
 }
 

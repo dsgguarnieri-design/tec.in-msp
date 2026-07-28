@@ -238,6 +238,15 @@
       "default": false,
       "description": "Sinaliza que o admin solicitou atualizacao forcada do agente (ignora throttle de 5 min)"
     },
+    "agent_update_target_version": {
+      "type": "string",
+      "description": "Versao entregue ao agente na tentativa mais recente de auto-update"
+    },
+    "agent_update_lease_until": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Impede disparos concorrentes do instalador ate o fim desta janela"
+    },
     "pending_uninstalls": {
       "type": "array",
       "description": "Programas com desinstalacao solicitada pelo admin",

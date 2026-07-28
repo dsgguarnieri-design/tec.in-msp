@@ -5,11 +5,24 @@ import SessionTable from "@/components/tecin/monitoring/SessionTable";
 import ScreenshotGallery from "@/components/tecin/monitoring/ScreenshotGallery";
 import TopUsersPanel from "@/components/tecin/monitoring/TopUsersPanel";
 import WebsiteUsagePanel from "@/components/tecin/monitoring/WebsiteUsagePanel";
-import { Loader2, Activity, Clock, Users, Cpu, Camera, Globe, ChevronDown, ChevronUp, Shield, Monitor } from "lucide-react";
+import { Loader2, Activity, Clock, Users, Cpu, Camera, Globe, ChevronDown, ChevronUp, Shield, Bot, ListChecks } from "lucide-react";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { toast } from "@/components/ui/use-toast";
 
 const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000;
+const LATEST_AGENT_VERSION = "4.9.1";
+
+function isAgentOutdated(version) {
+  const parse = (value) => String(value || "").replace(/^v/i, "").split(".").map((part) => Number.parseInt(part, 10) || 0);
+  const current = parse(version);
+  const latest = parse(LATEST_AGENT_VERSION);
+  const length = Math.max(current.length, latest.length);
+  for (let index = 0; index < length; index += 1) {
+    if ((current[index] || 0) < (latest[index] || 0)) return true;
+    if ((current[index] || 0) > (latest[index] || 0)) return false;
+  }
+  return false;
+}
 
 function getEffectiveStatus(asset) {
   if (asset.last_seen_at) {
@@ -42,6 +55,7 @@ export default function MobileMonitoring() {
   const [activities, setActivities] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [screenshots, setScreenshots] = useState([]);
+  const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [expandedSection, setExpandedSection] = useState(null);
   const [selectedAssetId, setSelectedAssetId] = useState("");
@@ -50,22 +64,24 @@ export default function MobileMonitoring() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [assetList, actList, sessList, ssList] = await Promise.all([
+      const [assetList, actList, sessList, ssList, taskList] = await Promise.all([
         base44.entities.Asset.list("-updated_date", 500),
         base44.entities.AssetActivity.list("-started_at", 200),
         base44.entities.AssetSession.list("-login_time", 100),
         base44.entities.AssetScreenshot.list("-captured_at", 50),
+        isAdmin ? base44.entities.AssetTask.list("-created_date", 300).catch(() => []) : Promise.resolve([]),
       ]);
       setAssets(assetList);
       setActivities(actList);
       setSessions(sessList);
       setScreenshots(ssList);
+      setTasks(taskList);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     loadAll();
@@ -79,6 +95,7 @@ export default function MobileMonitoring() {
       base44.entities.AssetSession.subscribe(debouncedReload),
       base44.entities.AssetScreenshot.subscribe(debouncedReload),
     ];
+    if (isAdmin) unsubs.push(base44.entities.AssetTask.subscribe(debouncedReload));
     return () => { unsubs.forEach(u => u && u()); clearTimeout(reloadRef.current); };
   }, [loadAll]);
 
@@ -92,14 +109,19 @@ export default function MobileMonitoring() {
       onlineAssets: assets.filter(a => getEffectiveStatus(a) === "online").length,
       totalTime: formatTotalTime(totalSeconds),
       uniqueUsers,
+      outdatedAgents: assets.filter((asset) => asset.registered_by_agent && isAgentOutdated(asset.agent_version)).length,
+      pendingTasks: tasks.filter((task) => ["pending", "processing", "running"].includes(task.status)).length,
+      failedTasks: tasks.filter((task) => task.status === "failed").length,
     };
-  }, [assets, activities, sessions, screenshots]);
+  }, [assets, activities, sessions, screenshots, tasks]);
 
   const cards = [
     { label: "Ativos Online", value: stats.onlineAssets, icon: Cpu, color: "text-green-600 bg-green-50" },
     { label: "Sessões Ativas", value: stats.activeSessions, icon: Activity, color: "text-blue-600 bg-blue-50" },
     { label: "Atividades Hoje", value: stats.activitiesToday, icon: Clock, color: "text-amber-600 bg-amber-50" },
     { label: "Usuários Ativos", value: stats.uniqueUsers, icon: Users, color: "text-purple-600 bg-purple-50" },
+    { label: "Agentes desatualizados", value: stats.outdatedAgents, icon: Bot, color: stats.outdatedAgents ? "text-red-600 bg-red-50" : "text-green-600 bg-green-50" },
+    { label: "Tarefas / falhas", value: `${stats.pendingTasks}/${stats.failedTasks}`, icon: ListChecks, color: stats.failedTasks ? "text-red-600 bg-red-50" : "text-amber-600 bg-amber-50" },
   ];
 
   const toggleSection = (section) => {
@@ -294,7 +316,11 @@ export default function MobileMonitoring() {
                 )}
               </div>
             )}
-            <ScreenshotGallery screenshots={screenshots} />
+            <ScreenshotGallery
+              screenshots={screenshots}
+              canDelete={isAdmin}
+              onDeleted={(id) => setScreenshots((current) => current.filter((item) => item.id !== id))}
+            />
           </div>
         )}
       </div>

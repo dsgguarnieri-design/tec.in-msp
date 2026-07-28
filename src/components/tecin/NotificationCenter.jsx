@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { Bell, BellRing, CheckCheck, AlertTriangle, MessageSquare, RefreshCw, Activity, ShieldAlert } from "lucide-react";
+import { Bell, BellRing, CheckCheck, AlertTriangle, MessageSquare, RefreshCw, Activity, ShieldAlert, UserPlus } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDateTime } from "@/utils/formatDate";
 
@@ -38,13 +38,14 @@ export default function NotificationCenter() {
   const loadNotifications = useCallback(async () => {
     if (!user?.email) return;
     try {
-      const [tickets, history, messages, clients, patchPolicies, patchTasks] = await Promise.all([
+      const [tickets, history, messages, clients, patchPolicies, patchTasks, registeredUsers] = await Promise.all([
         base44.entities.SupportTicket.list("-updated_date", 100).catch(() => []),
         base44.entities.TicketHistory.list("-created_date", 100).catch(() => []),
         base44.entities.TicketMessage.list("-created_date", 100).catch(() => []),
         base44.entities.Client.list("-updated_date", 500).catch(() => []),
         isAdmin ? base44.entities.PatchPolicy.list("-updated_date", 100).catch(() => []) : Promise.resolve([]),
         isAdmin ? base44.entities.AssetTask.list("-created_date", 200).catch(() => []) : Promise.resolve([]),
+        isAdmin ? base44.entities.User.list("-created_date", 50).catch(() => []) : Promise.resolve([]),
       ]);
       const allowedClientIds = new Set(clients.map((client) => client.id));
       const visibleTickets = isAdmin
@@ -96,6 +97,26 @@ export default function NotificationCenter() {
       }
 
       if (isAdmin) {
+        const registrationCutoff = Date.now() - (7 * 24 * 60 * 60 * 1000);
+        for (const registeredUser of registeredUsers) {
+          const registeredAt = registeredUser.created_date || registeredUser.created_at;
+          const registeredTimestamp = new Date(registeredAt || 0).getTime();
+          if (!registeredTimestamp || registeredTimestamp < registrationCutoff) continue;
+          if ((registeredUser.email || "").toLowerCase() === currentEmail) continue;
+          const roleLabel = registeredUser.role === "admin"
+            ? "Administrador"
+            : registeredUser.role === "gestor" ? "Gestor" : "Usuário";
+          const displayName = registeredUser.display_name || registeredUser.full_name || registeredUser.email || "Novo usuário";
+          items.push({
+            id: `user-registration:${registeredUser.id}`,
+            type: "user",
+            title: "Novo usuário cadastrado",
+            description: `${displayName} · ${registeredUser.email || "E-mail não informado"} · ${roleLabel}`,
+            date: registeredAt,
+            route: "users",
+          });
+        }
+
         const policyById = new Map(patchPolicies.map((policy) => [policy.id, policy]));
         for (const policy of patchPolicies) {
           if (!["failed", "blocked"].includes(policy.last_run_status)) continue;
@@ -145,6 +166,12 @@ export default function NotificationCenter() {
     if (isAdmin) {
       unsubscribers.push(base44.entities.PatchPolicy.subscribe(loadNotifications));
       unsubscribers.push(base44.entities.AssetTask.subscribe(loadNotifications));
+      try {
+        const unsubscribeUsers = base44.entities.User.subscribe(loadNotifications);
+        if (unsubscribeUsers) unsubscribers.push(unsubscribeUsers);
+      } catch {
+        // A lista continua sendo verificada pelo polling de 30 segundos.
+      }
     }
     return () => {
       window.clearInterval(intervalId);
@@ -164,6 +191,10 @@ export default function NotificationCenter() {
     setOpen(false);
     if (notification.route === "assets") {
       navigate(location.pathname.startsWith("/m") ? "/m/ativos" : "/intranet/ativos");
+      return;
+    }
+    if (notification.route === "users") {
+      navigate(location.pathname.startsWith("/m") ? "/m/usuarios" : "/intranet/usuarios");
       return;
     }
     if (notification.clientId) {
@@ -188,6 +219,7 @@ export default function NotificationCenter() {
     if (type === "message") return <MessageSquare className="h-4 w-4 text-blue-600" />;
     if (type === "change") return <Activity className="h-4 w-4 text-amber-600" />;
     if (type === "patch") return <ShieldAlert className="h-4 w-4 text-blue-600" />;
+    if (type === "user") return <UserPlus className="h-4 w-4 text-blue-600" />;
     return <BellRing className="h-4 w-4 text-primary" />;
   };
 

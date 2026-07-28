@@ -1,7 +1,20 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "4.9.0";
+const LATEST_AGENT_VERSION = "4.9.1";
 const PUSH_AUTO_UPDATE = true;
+const UPDATE_LEASE_MS = 10 * 60 * 1000;
+
+function isVersionOlder(currentValue: unknown, latestValue: string) {
+  const parse = (value: unknown) => String(value || '').replace(/^v/i, '').split('.').map((part) => Number.parseInt(part, 10) || 0);
+  const current = parse(currentValue);
+  const latest = parse(latestValue);
+  const length = Math.max(current.length, latest.length);
+  for (let index = 0; index < length; index += 1) {
+    if ((current[index] || 0) < (latest[index] || 0)) return true;
+    if ((current[index] || 0) > (latest[index] || 0)) return false;
+  }
+  return false;
+}
 
 Deno.serve(async (req) => {
   const emptyResp = { refresh: false, removal: false, pending_uninstalls: [], screenshot_requested: false, activity_monitoring_enabled: false, latest_agent_version: null, force_update: false };
@@ -26,8 +39,11 @@ Deno.serve(async (req) => {
     const asset = existing[0];
     const now = new Date().toISOString();
     const forceUpdate = asset.force_agent_update === true;
-    // Sempre retorna a versao mais recente: qualquer agente em versao anterior atualizara automaticamente
-    const versionFlag = PUSH_AUTO_UPDATE ? LATEST_AGENT_VERSION : null;
+    const autoUpdateNeeded = PUSH_AUTO_UPDATE && isVersionOlder(asset.agent_version, LATEST_AGENT_VERSION);
+    const leaseUntil = new Date(asset.agent_update_lease_until || 0).getTime();
+    const leaseActive = asset.agent_update_target_version === LATEST_AGENT_VERSION && leaseUntil > Date.now();
+    // Entrega a atualizacao uma vez e abre nova tentativa apos o lease, evitando dois instaladores concorrentes.
+    const versionFlag = forceUpdate || (autoUpdateNeeded && !leaseActive) ? LATEST_AGENT_VERSION : null;
 
     console.log(`[CHECK_REFRESH] host=${hostname} asset_id=${asset.id} agent_version=${asset.agent_version} push_version=${versionFlag} refresh=${asset.refresh_requested} pending=${JSON.stringify(asset.pending_uninstalls)} removal=${asset.removal_requested}`);
 
@@ -59,6 +75,11 @@ Deno.serve(async (req) => {
     // Limpar flag de update forcado (ja foi comunicada ao agente nesta resposta)
     if (forceUpdate) {
       bulkRecord.force_agent_update = false;
+    }
+
+    if (versionFlag) {
+      bulkRecord.agent_update_target_version = LATEST_AGENT_VERSION;
+      bulkRecord.agent_update_lease_until = new Date(Date.now() + UPDATE_LEASE_MS).toISOString();
     }
 
     await base44.asServiceRole.entities.Asset.bulkUpdate([bulkRecord]);

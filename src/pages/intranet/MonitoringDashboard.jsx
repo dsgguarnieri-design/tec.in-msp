@@ -12,6 +12,19 @@ import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { useAuth } from "@/lib/AuthContext";
 
 const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000;
+const LATEST_AGENT_VERSION = "4.9.1";
+
+function isAgentOutdated(version) {
+  const parse = (value) => String(value || "").replace(/^v/i, "").split(".").map((part) => Number.parseInt(part, 10) || 0);
+  const current = parse(version);
+  const latest = parse(LATEST_AGENT_VERSION);
+  const length = Math.max(current.length, latest.length);
+  for (let index = 0; index < length; index += 1) {
+    if ((current[index] || 0) < (latest[index] || 0)) return true;
+    if ((current[index] || 0) > (latest[index] || 0)) return false;
+  }
+  return false;
+}
 
 function getEffectiveStatus(asset) {
   if (asset.last_seen_at) {
@@ -38,11 +51,13 @@ function formatTotalTime(seconds) {
 
 export default function MonitoringDashboard() {
   const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const isGestor = user?.role === "gestor";
   const [assets, setAssets] = useState([]);
   const [activities, setActivities] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [screenshots, setScreenshots] = useState([]);
+  const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [assetFilter, setAssetFilter] = useState("");
@@ -51,22 +66,24 @@ export default function MonitoringDashboard() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [assetList, actList, sessList, ssList] = await Promise.all([
+      const [assetList, actList, sessList, ssList, taskList] = await Promise.all([
         base44.entities.Asset.list("-updated_date", 500),
         base44.entities.AssetActivity.list("-started_at", 200),
         base44.entities.AssetSession.list("-login_time", 100),
         base44.entities.AssetScreenshot.list("-captured_at", 50),
+        isAdmin ? base44.entities.AssetTask.list("-created_date", 300).catch(() => []) : Promise.resolve([]),
       ]);
       setAssets(assetList);
       setActivities(actList);
       setSessions(sessList);
       setScreenshots(ssList);
+      setTasks(taskList);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     loadAll();
@@ -80,6 +97,7 @@ export default function MonitoringDashboard() {
       base44.entities.AssetSession.subscribe(debouncedReload),
       base44.entities.AssetScreenshot.subscribe(debouncedReload),
     ];
+    if (isAdmin) unsubs.push(base44.entities.AssetTask.subscribe(debouncedReload));
     return () => { unsubs.forEach(u => u && u()); clearTimeout(reloadRef.current); };
   }, [loadAll]);
 
@@ -107,6 +125,8 @@ export default function MonitoringDashboard() {
   const stats = useMemo(() => {
     const totalSeconds = filteredActivities.reduce((sum, a) => sum + (a.duration_seconds || 0), 0);
     const uniqueUsers = new Set(filteredActivities.map(a => a.username).filter(Boolean)).size;
+    const visibleAssets = assetFilter ? assets.filter((asset) => asset.id === assetFilter) : assets;
+    const visibleTasks = assetFilter ? tasks.filter((task) => task.asset_id === assetFilter) : tasks;
     return {
       activeSessions: filteredSessions.filter(s => !s.logout_time).length,
       activitiesToday: filteredActivities.filter(a => isToday(a.started_at)).length,
@@ -114,8 +134,11 @@ export default function MonitoringDashboard() {
       onlineAssets: assets.filter(a => getEffectiveStatus(a) === "online").length,
       totalTime: formatTotalTime(totalSeconds),
       uniqueUsers,
+      outdatedAgents: visibleAssets.filter((asset) => asset.registered_by_agent && isAgentOutdated(asset.agent_version)).length,
+      pendingTasks: visibleTasks.filter((task) => ["pending", "processing", "running"].includes(task.status)).length,
+      failedTasks: visibleTasks.filter((task) => task.status === "failed").length,
     };
-  }, [assets, filteredActivities, filteredSessions, filteredScreenshots]);
+  }, [assets, assetFilter, tasks, filteredActivities, filteredSessions, filteredScreenshots]);
 
   if (isGestor) {
     return (
@@ -190,7 +213,11 @@ export default function MonitoringDashboard() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
         <SessionTable sessions={filteredSessions.slice(0, 50)} />
-        <ScreenshotGallery screenshots={filteredScreenshots} />
+        <ScreenshotGallery
+          screenshots={filteredScreenshots}
+          canDelete={isAdmin}
+          onDeleted={(id) => setScreenshots((current) => current.filter((item) => item.id !== id))}
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
