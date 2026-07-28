@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/use-toast";
 import { Clock, Plus, Trash2, Loader2 } from "lucide-react";
@@ -19,12 +19,15 @@ export default function UserBlockSchedulePanel({ asset, isAdmin }) {
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("17:00");
   const [saving, setSaving] = useState(false);
+  const [blockSchedule, setBlockSchedule] = useState(asset.block_schedule || []);
+
+  useEffect(() => {
+    setBlockSchedule(Array.isArray(asset.block_schedule) ? asset.block_schedule : []);
+  }, [asset.id, asset.block_schedule]);
 
   if (!isAdmin || !asset.registered_by_agent) {
     return null;
   }
-
-  const blockSchedule = asset.block_schedule || [];
 
   const handleToggleDay = (day) => {
     setSelectedDays((prev) =>
@@ -59,6 +62,7 @@ export default function UserBlockSchedulePanel({ asset, isAdmin }) {
 
       const updated = [...blockSchedule, newSchedule];
       await base44.entities.Asset.update(asset.id, { block_schedule: updated });
+      setBlockSchedule(updated);
 
       toast({ title: "Sucesso", description: "Bloqueio de usuário adicionado com sucesso." });
       setUserEmail("");
@@ -79,6 +83,7 @@ export default function UserBlockSchedulePanel({ asset, isAdmin }) {
     try {
       const updated = blockSchedule.filter((_, i) => i !== index);
       await base44.entities.Asset.update(asset.id, { block_schedule: updated });
+      setBlockSchedule(updated);
       toast({ title: "Sucesso", description: "Agendamento removido." });
     } catch (err) {
       toast({ title: "Erro", description: err.message || "Tente novamente.", variant: "destructive" });

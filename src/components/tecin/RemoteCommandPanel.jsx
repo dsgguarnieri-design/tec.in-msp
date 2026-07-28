@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/use-toast";
 import { Terminal, Power, Lock, Play, AlertTriangle, Loader2 } from "lucide-react";
@@ -7,6 +7,35 @@ export default function RemoteCommandPanel({ asset, isAdmin }) {
   const [cmdInput, setCmdInput] = useState("");
   const [executingCmd, setExecutingCmd] = useState(false);
   const [executingPower, setExecutingPower] = useState(null);
+  const [latestCmdTask, setLatestCmdTask] = useState(null);
+
+  const loadLatestCommand = useCallback(async () => {
+    try {
+      const tasks = await base44.entities.AssetTask.filter(
+        { asset_id: asset.id, task_type: "execute_cmd" },
+        "-created_date",
+        1
+      );
+      setLatestCmdTask(tasks?.[0] || null);
+    } catch (err) {
+      console.error("Falha ao consultar resultado do comando:", err);
+    }
+  }, [asset.id]);
+
+  useEffect(() => {
+    if (!isAdmin || !asset.registered_by_agent) return undefined;
+    loadLatestCommand();
+    const unsubscribe = base44.entities.AssetTask.subscribe((event) => {
+      if (event?.data?.asset_id === asset.id && event?.data?.task_type === "execute_cmd") {
+        loadLatestCommand();
+      }
+    });
+    const interval = latestCmdTask?.status === "pending" ? setInterval(loadLatestCommand, 3000) : null;
+    return () => {
+      unsubscribe?.();
+      if (interval) clearInterval(interval);
+    };
+  }, [asset.id, asset.registered_by_agent, isAdmin, latestCmdTask?.status, loadLatestCommand]);
 
   if (!isAdmin || !asset.registered_by_agent) {
     return null;
@@ -32,6 +61,7 @@ export default function RemoteCommandPanel({ asset, isAdmin }) {
       if (response.data?.success) {
         toast({ title: "Sucesso", description: "Comando enviado para execução. O resultado será exibido em breve." });
         setCmdInput("");
+        await loadLatestCommand();
       } else {
         toast({ title: "Erro", description: response.data?.error || "Falha ao enviar comando.", variant: "destructive" });
       }
@@ -114,6 +144,28 @@ export default function RemoteCommandPanel({ asset, isAdmin }) {
             ⚠️ Comandos são executados com privilégios do agente. Use com cuidado.
           </p>
         </div>
+
+        {latestCmdTask && (
+          <div className="rounded-lg border border-border p-4 bg-card">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h5 className="text-sm font-semibold text-foreground">Resultado mais recente</h5>
+              <span className={`text-[10px] font-medium ${
+                latestCmdTask.status === "completed"
+                  ? "text-green-600"
+                  : latestCmdTask.status === "failed"
+                    ? "text-destructive"
+                    : "text-amber-600"
+              }`}>
+                {latestCmdTask.status === "completed" ? "Concluido" : latestCmdTask.status === "failed" ? "Falhou" : "Aguardando agente"}
+              </span>
+            </div>
+            {(latestCmdTask.result?.output || latestCmdTask.result?.message) && (
+              <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words text-xs text-foreground/70 font-mono-tech">
+                {latestCmdTask.result?.output || latestCmdTask.result?.message}
+              </pre>
+            )}
+          </div>
+        )}
 
         {/* Power Commands */}
         <div className="rounded-lg border border-border p-4 bg-card">

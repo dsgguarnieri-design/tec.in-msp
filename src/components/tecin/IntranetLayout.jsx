@@ -47,7 +47,7 @@ export default function IntranetLayout() {
     setShowWarning(true);
   }, []);
 
-  useIdleTimeout(handleIdleTimeout, handleIdleWarning, true);
+  useIdleTimeout(handleIdleTimeout, handleIdleWarning, !isAdmin);
 
   const dismissWarning = () => setShowWarning(false);
 
