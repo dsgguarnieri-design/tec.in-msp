@@ -39,7 +39,33 @@ export default function AssetTaskManager({ asset, isAdmin }) {
         "-created_date",
         30
       );
-      setTasks(list);
+      const timeoutThreshold = Date.now() - 15 * 60 * 1000;
+      const staleTasks = list.filter((task) =>
+        task.status === "pending" &&
+        task.created_date &&
+        new Date(task.created_date).getTime() < timeoutThreshold
+      );
+      const visibleTasks = list.map((task) =>
+        staleTasks.some((stale) => stale.id === task.id)
+          ? {
+              ...task,
+              status: "failed",
+              result: { success: false, message: "Tempo limite excedido - agente nao respondeu" },
+            }
+          : task
+      );
+      setTasks(visibleTasks);
+
+      if (staleTasks.length > 0 && user?.role === "admin") {
+        const executedAt = new Date().toISOString();
+        await Promise.all(staleTasks.map((task) =>
+          base44.entities.AssetTask.update(task.id, {
+            status: "failed",
+            result: { success: false, message: "Tempo limite excedido - agente nao respondeu" },
+            executed_at: executedAt,
+          }).catch(() => null)
+        ));
+      }
     } catch (err) {
       console.error(err);
     } finally {
