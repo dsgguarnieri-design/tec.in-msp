@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.8.0";
+const AGENT_VERSION = "4.8.1";
 
 Deno.serve(async (req) => {
   try {
@@ -1302,12 +1302,12 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    try {');
   L.push(`        $checkResp = Invoke-RestMethod -Uri $URL_CHECK -Method POST -ContentType "application/json" -Body $checkBody -TimeoutSec 15`);
   L.push('        if ($checkResp.force_update -eq $true) {');
-  L.push('            Do-AutoUpdate -Force | Out-Null');
-  L.push('            exit');
+  L.push('            $updateStarted = Do-AutoUpdate -Force');
+  L.push('            if ($updateStarted) { exit }');
   L.push('        }');
   L.push('        if ($checkResp.latest_agent_version -and $checkResp.latest_agent_version -ne $AGENT_VERSION) {');
-  L.push('            Do-AutoUpdate | Out-Null');
-  L.push('            exit');
+  L.push('            $updateStarted = Do-AutoUpdate');
+  L.push('            if ($updateStarted) { exit }');
   L.push('        }');
   L.push('        # Auto-cura: se heartbeat parou, re-iniciar');
   L.push('        if ($checkResp.screenshot_requested) {');
@@ -1354,12 +1354,12 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
     L.push('        }');
     L.push('        # Auto-update: force_update ignora throttle mesmo se versao for igual');
     L.push('        if ($response.force_update -eq $true) {');
-  L.push('            Do-AutoUpdate -Force | Out-Null');
-  L.push('            exit');
+  L.push('            $updateStarted = Do-AutoUpdate -Force');
+  L.push('            if ($updateStarted) { exit }');
   L.push('        }');
   L.push(`        if ($response.latest_agent_version -and $response.latest_agent_version -ne $AGENT_VERSION) {`);
-  L.push('            Do-AutoUpdate | Out-Null');
-  L.push('            exit');
+  L.push('            $updateStarted = Do-AutoUpdate');
+  L.push('            if ($updateStarted) { exit }');
   L.push('        }');
   L.push('        # Se screenshot solicitado, garantir que o monitor de atividade (com script atualizado) esteja rodando');
   L.push('        if ($response.screenshot_requested -and ($hbCounter % 6 -eq 0)) {');
@@ -1772,7 +1772,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.8.0',
+    '# TEC.IN MSP - Monitor de Atividade v4.8.1',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
