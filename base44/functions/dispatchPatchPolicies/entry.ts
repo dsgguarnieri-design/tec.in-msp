@@ -132,12 +132,54 @@ function timedOut(policy: any, now: Date) {
   return Number.isFinite(startedAt) && startedAt > 0 && now.getTime() - startedAt > RUN_TIMEOUT_MS;
 }
 
+async function writeAudit(base44: any, policy: any, action: string, description: string, metadata: any = {}) {
+  await base44.asServiceRole.entities.AuditLog.create({
+    action,
+    entity_type: 'PatchPolicy',
+    entity_id: policy.id,
+    client_id: policy.client_id,
+    description,
+    user_email: 'system:patch-policy',
+    user_role: 'system',
+    metadata,
+  }).catch(() => null);
+}
+
+async function alertAdmins(base44: any, policy: any, runId: string, kind: string, message: string, tasks: any[] = []) {
+  const alertKey = `${runId}:${kind}`;
+  if (policy.last_alerted_run_id === alertKey) return;
+  try {
+    const [users, client] = await Promise.all([
+      base44.asServiceRole.entities.User.list('-created_date', 100),
+      policy.client_id ? base44.asServiceRole.entities.Client.get(policy.client_id).catch(() => null) : null,
+    ]);
+    const adminEmails = (users || []).filter((user: any) => user.role === 'admin' && user.email).map((user: any) => user.email);
+    const failedHosts = [...new Set(tasks.filter((task: any) => task.status === 'failed').map((task: any) => task.hostname).filter(Boolean))];
+    const rebootHosts = [...new Set(tasks.filter((task: any) => task.result?.reboot_required).map((task: any) => task.hostname).filter(Boolean))];
+    const subject = kind === 'reboot_required'
+      ? `[SENTIX IA] Reinicializacao pendente - ${policy.name}`
+      : `[SENTIX IA] Politica de patches requer atencao - ${policy.name}`;
+    const body = [
+      `Politica: ${policy.name}`,
+      `Empresa: ${client?.name || policy.client_id || 'N/A'}`,
+      `Execucao: ${runId}`,
+      '',
+      message,
+      failedHosts.length ? `Maquinas com falha: ${failedHosts.join(', ')}` : '',
+      rebootHosts.length ? `Maquinas aguardando reinicializacao: ${rebootHosts.join(', ')}` : '',
+      '',
+      'Acesse Ativos > Politicas de patches no SENTIX IA para consultar os detalhes.',
+    ].filter(Boolean).join('\n');
+    for (const email of adminEmails) {
+      await base44.asServiceRole.integrations.Core.SendEmail({ to: email, subject, body }).catch(() => null);
+    }
+    await base44.asServiceRole.entities.PatchPolicy.update(policy.id, { last_alerted_run_id: alertKey }).catch(() => null);
+  } catch { /* nao interromper o workflow por falha de notificacao */ }
+  await writeAudit(base44, policy, `patch_policy_${kind}`, message, { run_id: runId, task_count: tasks.length });
+}
+
 async function updateActiveRun(base44: any, policy: any, now: Date, requestedBy: string) {
   if (policy.rollout_stage === 'pilot_running') {
-    if (policy.enabled === false) return { handled: true, state: 'piloto pausado; expansao suspensa' };
-    const nextAt = policy.next_full_run_at ? new Date(policy.next_full_run_at).getTime() : 0;
-    if (nextAt && now.getTime() < nextAt) return { handled: true, state: 'aguardando intervalo piloto' };
-
     const pilotTasks = await runTasks(base44, policy, 'pilot');
     const pending = pilotTasks.filter((task: any) => task.status === 'pending');
     const failed = pilotTasks.filter((task: any) => task.status === 'failed');
@@ -151,6 +193,7 @@ async function updateActiveRun(base44: any, policy: any, now: Date, requestedBy:
         last_run_status: 'blocked',
         last_error: reason,
       });
+      await alertAdmins(base44, policy, policy.last_run_key, 'blocked', reason, pilotTasks);
       return { handled: true, state: 'bloqueado', error: reason };
     }
 
@@ -163,8 +206,14 @@ async function updateActiveRun(base44: any, policy: any, now: Date, requestedBy:
         last_run_status: 'success',
         last_error: '',
       });
+      const rebootCount = pilotTasks.filter((task: any) => task.result?.reboot_required).length;
+      if (rebootCount) await alertAdmins(base44, policy, policy.last_run_key, 'reboot_required', `${rebootCount} tarefa(s) concluida(s) exigem reinicializacao`, pilotTasks);
+      else await writeAudit(base44, policy, 'patch_policy_success', 'Politica concluida somente com o grupo piloto', { run_id: policy.last_run_key });
       return { handled: true, state: 'concluido somente com piloto' };
     }
+    if (policy.enabled === false) return { handled: true, state: 'piloto pausado; expansao suspensa' };
+    const nextAt = policy.next_full_run_at ? new Date(policy.next_full_run_at).getTime() : 0;
+    if (nextAt && now.getTime() < nextAt) return { handled: true, state: 'piloto aprovado; aguardando intervalo' };
     const created = await dispatchRing(base44, policy, fullTargets, policy.last_run_key, 'full', requestedBy);
     await base44.asServiceRole.entities.PatchPolicy.update(policy.id, {
       rollout_stage: 'full_running',
@@ -172,6 +221,7 @@ async function updateActiveRun(base44: any, policy: any, now: Date, requestedBy:
       last_dispatched_count: Number(policy.last_dispatched_count || 0) + created,
       last_error: '',
     });
+    await writeAudit(base44, policy, 'patch_policy_full_dispatched', `Grupo completo recebeu ${created} tarefa(s)`, { run_id: policy.last_run_key });
     return { handled: true, state: 'anel completo despachado', created };
   }
 
@@ -187,6 +237,10 @@ async function updateActiveRun(base44: any, policy: any, now: Date, requestedBy:
       last_run_status: success ? 'success' : 'failed',
       last_error: reason,
     });
+    const rebootCount = fullTasks.filter((task: any) => task.result?.reboot_required).length;
+    if (!success) await alertAdmins(base44, policy, policy.last_run_key, 'failed', reason, fullTasks);
+    else if (rebootCount) await alertAdmins(base44, policy, policy.last_run_key, 'reboot_required', `${rebootCount} tarefa(s) concluida(s) exigem reinicializacao`, fullTasks);
+    else await writeAudit(base44, policy, 'patch_policy_success', 'Politica de patches concluida sem falhas', { run_id: policy.last_run_key, task_count: fullTasks.length });
     return { handled: true, state: success ? 'concluido' : 'falhou', error: reason || undefined };
   }
 
@@ -243,6 +297,7 @@ Deno.serve(async (req) => {
           last_error: reason,
           last_dispatched_count: 0,
         });
+        await alertAdmins(base44, policy, runId, 'failed', reason);
         details.push({ policy_id: policy.id, state: 'falhou', error: reason });
         continue;
       }
@@ -263,6 +318,7 @@ Deno.serve(async (req) => {
             last_error: reason,
             last_dispatched_count: 0,
           });
+          await alertAdmins(base44, policy, runId, 'blocked', reason);
           details.push({ policy_id: policy.id, state: 'bloqueado', error: reason });
           continue;
         }
@@ -279,6 +335,7 @@ Deno.serve(async (req) => {
         last_error: '',
         last_dispatched_count: created,
       });
+      await writeAudit(base44, policy, 'patch_policy_dispatched', `${created} tarefa(s) despachada(s) para o grupo ${ring}`, { run_id: runId, ring });
       details.push({ policy_id: policy.id, state: ring === 'pilot' ? 'piloto despachado' : 'despachado', created });
     }
 
