@@ -8,7 +8,7 @@ import UserBlockSchedulePanel from "@/components/tecin/UserBlockSchedulePanel";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
-import { X, Loader2, Wrench, Pencil, Download, Cpu, HardDrive, MemoryStick, MapPin, Calendar, Tag, Network, Monitor, Server, Laptop, Shield, Printer, Wifi, Box, Clock, CheckCircle2, AlertCircle, Plus, User, Link2, ChevronDown, ChevronRight, Package, RefreshCw, Trash2, Layers } from "lucide-react";
+import { X, Loader2, Wrench, Pencil, Download, Cpu, HardDrive, MemoryStick, MapPin, Calendar, Tag, Network, Monitor, Server, Laptop, Shield, Printer, Wifi, Box, Clock, CheckCircle2, AlertCircle, Plus, User, Link2, ChevronDown, ChevronRight, Package, RefreshCw, Trash2, Layers, Maximize2, Minimize2 } from "lucide-react";
 
 const TYPE_ICONS = {
   "Servidor": Server,
@@ -66,6 +66,7 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
   const [refreshing, setRefreshing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [uninstalling, setUninstalling] = useState(null);
+  const [isExpanded, setIsExpanded] = useState(false);
 
   useEffect(() => {
     const loadMaintenances = async () => {
@@ -143,7 +144,7 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-foreground/40 backdrop-blur-sm" onClick={onClose}>
-      <div className="w-full max-w-lg bg-card h-full overflow-y-auto shadow-2xl flex flex-col" onClick={e => e.stopPropagation()}>
+      <div className={`w-full ${isExpanded ? "sm:max-w-5xl" : "sm:max-w-xl"} bg-card h-full overflow-y-auto shadow-2xl flex flex-col transition-all duration-300`} onClick={e => e.stopPropagation()}>
         {/* Header */}
         <div className="sticky top-0 z-10 bg-card border-b border-border p-5 shrink-0">
           <div className="flex items-start justify-between gap-3">
@@ -164,9 +165,21 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
                 </div>
               </div>
             </div>
-            <button onClick={onClose} className="p-2 rounded-md hover:bg-secondary transition-colors shrink-0">
-              <X className="w-5 h-5 text-foreground/50" />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsExpanded(current => !current)}
+                className="hidden sm:inline-flex p-2 rounded-md hover:bg-secondary transition-colors"
+                title={isExpanded ? "Recolher painel" : "Expandir painel"}
+                aria-label={isExpanded ? "Recolher painel de detalhes" : "Expandir painel de detalhes"}
+                aria-pressed={isExpanded}
+              >
+                {isExpanded ? <Minimize2 className="w-5 h-5 text-foreground/50" /> : <Maximize2 className="w-5 h-5 text-foreground/50" />}
+              </button>
+              <button type="button" onClick={onClose} className="p-2 rounded-md hover:bg-secondary transition-colors">
+                <X className="w-5 h-5 text-foreground/50" />
+              </button>
+            </div>
           </div>
         </div>
 
