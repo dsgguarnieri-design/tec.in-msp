@@ -462,17 +462,17 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
 
         {/* Footer actions (admin) */}
         {isAdmin && (
-          <div className="sticky bottom-0 bg-card border-t border-border p-4 flex gap-2 shrink-0">
+          <div className="sticky bottom-0 bg-card border-t border-border p-4 flex justify-end gap-2 shrink-0 flex-wrap">
             <button
               onClick={onEdit}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm text-foreground/70 hover:border-primary hover:text-primary font-medium transition-colors"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm text-foreground/70 hover:border-primary hover:text-primary font-medium transition-colors"
             >
               <Pencil className="w-4 h-4" /> Editar
             </button>
             <button
               onClick={onGenerateAgent}
               disabled={generatingAgent}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
             >
               {generatingAgent ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
               Gerar Agente
@@ -481,7 +481,7 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
               <button
                 onClick={handleRefreshNow}
                 disabled={refreshing}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md border border-primary text-primary text-sm font-semibold hover:bg-primary/10 transition-colors disabled:opacity-50"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md border border-primary text-primary text-sm font-semibold hover:bg-primary/10 transition-colors disabled:opacity-50"
                 title="Solicita atualização imediata dos dados pelo agente"
               >
                 {refreshing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
@@ -492,7 +492,7 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
               <button
                 onClick={handleRemoveAgent}
                 disabled={removing}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md border border-destructive text-destructive text-sm font-semibold hover:bg-destructive/10 transition-colors disabled:opacity-50"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md border border-destructive text-destructive text-sm font-semibold hover:bg-destructive/10 transition-colors disabled:opacity-50"
                 title="Remove o agente da máquina e exclui o registro"
               >
                 {removing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
