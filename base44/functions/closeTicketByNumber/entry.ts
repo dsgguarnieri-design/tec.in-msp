@@ -1,5 +1,28 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 
+function finalizeTimer(ticket) {
+  const accumulated = Number(ticket.timer_accumulated_ms || 0);
+  const startedAt = ticket.timer_started_at ? new Date(ticket.timer_started_at).getTime() : null;
+  const runningElapsed = ticket.timer_status === 'running' && startedAt && Number.isFinite(startedAt)
+    ? Math.max(0, Date.now() - startedAt)
+    : 0;
+  const total = Math.max(0, accumulated + runningElapsed);
+  const totalMinutes = total / 60000;
+  const billableMinutes = totalMinutes <= 0
+    ? 0
+    : totalMinutes <= 60
+      ? 60
+      : Math.ceil(totalMinutes / 30) * 30;
+
+  return {
+    timer_status: 'completed',
+    timer_started_at: null,
+    timer_accumulated_ms: total,
+    service_total_time_ms: total,
+    billable_time_ms: billableMinutes * 60000,
+  };
+}
+
 Deno.serve(async (req) => {
   try {
     if (req.method !== 'POST') {
@@ -74,6 +97,7 @@ Deno.serve(async (req) => {
       status: 'closed',
       satisfaction_rating: numericRating,
       resolution_feedback: resolutionFeedback.trim(),
+      ...(ticket.timer_status === 'completed' ? {} : finalizeTimer(ticket)),
     });
 
     // Log history entry
