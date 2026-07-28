@@ -42,6 +42,12 @@ const TASK_LABELS = {
   software_update_install: "Atualização de softwares",
 };
 
+const TASK_STATUS = {
+  pending: "Pendente",
+  completed: "Concluída",
+  failed: "Falhou",
+};
+
 export default function PatchPolicyManager({ assets, clients, onClose }) {
   const { user } = useAuth();
   const [policies, setPolicies] = useState([]);
@@ -82,6 +88,20 @@ export default function PatchPolicyManager({ assets, clients, onClose }) {
   const eligibleAssets = form.target_mode === "selected_assets"
     ? clientAssets.filter(asset => form.asset_ids.includes(asset.id))
     : clientAssets;
+
+  const patchStats = useMemo(() => {
+    const latestCompletedByAsset = new Map();
+    history.forEach(task => {
+      const assetKey = task.asset_id || task.hostname;
+      if (task.status === "completed" && assetKey && !latestCompletedByAsset.has(assetKey)) latestCompletedByAsset.set(assetKey, task);
+    });
+    return {
+      pending: history.filter(task => task.status === "pending").length,
+      completed: history.filter(task => task.status === "completed").length,
+      failed: history.filter(task => task.status === "failed").length,
+      reboot: [...latestCompletedByAsset.values()].filter(task => task.result?.reboot_required).length,
+    };
+  }, [history]);
 
   const openNew = () => {
     setEditingId(null);
@@ -197,7 +217,14 @@ export default function PatchPolicyManager({ assets, clients, onClose }) {
         <div className="overflow-y-auto p-3 md:p-5">
           {!showForm && (
             <>
-              <div className="flex justify-end mb-3">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-3">
+                <SummaryCard label="Pendentes" value={patchStats.pending} color="text-amber-600 bg-amber-50" />
+                <SummaryCard label="Concluídas" value={patchStats.completed} color="text-green-600 bg-green-50" />
+                <SummaryCard label="Falhas" value={patchStats.failed} color="text-red-600 bg-red-50" />
+                <SummaryCard label="Reinicializações" value={patchStats.reboot} color="text-blue-600 bg-blue-50" />
+              </div>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <p className="text-[11px] text-foreground/45">Resumo das últimas 300 tarefas de atualização.</p>
                 <button onClick={openNew} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-xs font-semibold text-white hover:bg-primary/90">
                   <Plus className="w-4 h-4" /> Nova política
                 </button>
@@ -207,8 +234,12 @@ export default function PatchPolicyManager({ assets, clients, onClose }) {
               ) : (
                 <div className="space-y-3">
                   {policies.map(policy => {
-                    const [statusLabel, statusClass] = STATUS[policy.last_run_status || "never"] || STATUS.never;
                     const policyHistory = history.filter(task => task.patch_policy_id === policy.id).slice(0, 12);
+                    const currentRunTasks = policyHistory.filter(task => task.patch_run_id === policy.last_run_key);
+                    const pilotApproved = policy.rollout_stage === "pilot_running" && currentRunTasks.length > 0 && currentRunTasks.every(task => task.status === "completed");
+                    const [statusLabel, statusClass] = pilotApproved
+                      ? ["Piloto aprovado · aguardando expansão", "bg-cyan-100 text-cyan-700"]
+                      : STATUS[policy.last_run_status || "never"] || STATUS.never;
                     const active = ["pilot_running", "full_running"].includes(policy.rollout_stage);
                     return (
                       <article key={policy.id} className="rounded-lg border border-border p-3">
@@ -236,11 +267,12 @@ export default function PatchPolicyManager({ assets, clients, onClose }) {
                           <summary className="cursor-pointer text-xs font-medium text-foreground/60">Histórico recente ({policyHistory.length})</summary>
                           <div className="mt-2 max-h-48 overflow-auto divide-y divide-border rounded-md border border-border">
                             {policyHistory.length === 0 ? <p className="p-3 text-xs text-foreground/40">Ainda não há tarefas.</p> : policyHistory.map(task => (
-                              <div key={task.id} className="grid grid-cols-2 md:grid-cols-5 gap-1 px-2 py-1.5 text-[11px]">
+                              <div key={task.id} className="grid grid-cols-2 md:grid-cols-6 gap-1 px-2 py-1.5 text-[11px]">
                                 <span className="font-medium truncate">{task.hostname}</span>
                                 <span>{TASK_LABELS[task.task_type] || task.task_type}</span>
                                 <span>{task.deployment_ring === "pilot" ? "Piloto" : "Completo"}</span>
-                                <span className={task.status === "failed" ? "text-red-600" : task.status === "completed" ? "text-green-600" : "text-amber-600"}>{task.status}</span>
+                                <span className={task.status === "failed" ? "text-red-600" : task.status === "completed" ? "text-green-600" : "text-amber-600"}>{TASK_STATUS[task.status] || task.status}</span>
+                                <span className={task.result?.reboot_required ? "text-blue-600 font-medium" : "text-foreground/40"}>{task.result?.reboot_required ? "Reiniciar" : task.result?.message || "—"}</span>
                                 <span className="text-foreground/40">{task.created_date ? new Date(task.created_date).toLocaleString("pt-BR") : ""}</span>
                               </div>
                             ))}
@@ -296,5 +328,14 @@ function AssetSelector({ title, assets, selected, onToggle }) {
         ))}
       </div>
     </fieldset>
+  );
+}
+
+function SummaryCard({ label, value, color }) {
+  return (
+    <div className="rounded-lg border border-border bg-background p-3 flex items-center justify-between gap-2">
+      <span className="text-xs text-foreground/55">{label}</span>
+      <span className={`min-w-8 rounded-md px-2 py-1 text-center text-sm font-bold ${color}`}>{value}</span>
+    </div>
   );
 }

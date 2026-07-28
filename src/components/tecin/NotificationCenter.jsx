@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { Bell, BellRing, CheckCheck, AlertTriangle, MessageSquare, RefreshCw, Activity } from "lucide-react";
+import { Bell, BellRing, CheckCheck, AlertTriangle, MessageSquare, RefreshCw, Activity, ShieldAlert } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDateTime } from "@/utils/formatDate";
 
@@ -38,11 +38,13 @@ export default function NotificationCenter() {
   const loadNotifications = useCallback(async () => {
     if (!user?.email) return;
     try {
-      const [tickets, history, messages, clients] = await Promise.all([
+      const [tickets, history, messages, clients, patchPolicies, patchTasks] = await Promise.all([
         base44.entities.SupportTicket.list("-updated_date", 100).catch(() => []),
         base44.entities.TicketHistory.list("-created_date", 100).catch(() => []),
         base44.entities.TicketMessage.list("-created_date", 100).catch(() => []),
         base44.entities.Client.list("-updated_date", 500).catch(() => []),
+        isAdmin ? base44.entities.PatchPolicy.list("-updated_date", 100).catch(() => []) : Promise.resolve([]),
+        isAdmin ? base44.entities.AssetTask.list("-created_date", 200).catch(() => []) : Promise.resolve([]),
       ]);
       const allowedClientIds = new Set(clients.map((client) => client.id));
       const visibleTickets = isAdmin
@@ -93,6 +95,38 @@ export default function NotificationCenter() {
         });
       }
 
+      if (isAdmin) {
+        const policyById = new Map(patchPolicies.map((policy) => [policy.id, policy]));
+        for (const policy of patchPolicies) {
+          if (!["failed", "blocked"].includes(policy.last_run_status)) continue;
+          items.push({
+            id: `patch-policy:${policy.id}:${policy.last_run_key}:${policy.last_run_status}`,
+            type: "patch",
+            title: `Política de patches requer atenção`,
+            description: `${policy.name} · ${policy.last_error || "Implantação interrompida"}`,
+            date: policy.updated_date || policy.last_run_at,
+            route: "assets",
+          });
+        }
+        const assetsWithCompletedPatch = new Set();
+        for (const task of patchTasks) {
+          if (!task.patch_policy_id || task.status !== "completed") continue;
+          const assetKey = task.asset_id || task.hostname;
+          if (!assetKey || assetsWithCompletedPatch.has(assetKey)) continue;
+          assetsWithCompletedPatch.add(assetKey);
+          if (!task.result?.reboot_required) continue;
+          const policy = policyById.get(task.patch_policy_id);
+          items.push({
+            id: `patch-reboot:${task.id}`,
+            type: "patch",
+            title: "Reinicialização pendente após patches",
+            description: `${task.hostname || "Ativo"} · ${policy?.name || "Política de atualização"}`,
+            date: task.executed_at || task.created_date,
+            route: "assets",
+          });
+        }
+      }
+
       items.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
       setNotifications(items.slice(0, 40));
     } finally {
@@ -108,6 +142,10 @@ export default function NotificationCenter() {
       base44.entities.TicketHistory.subscribe(loadNotifications),
       base44.entities.TicketMessage.subscribe(loadNotifications),
     ];
+    if (isAdmin) {
+      unsubscribers.push(base44.entities.PatchPolicy.subscribe(loadNotifications));
+      unsubscribers.push(base44.entities.AssetTask.subscribe(loadNotifications));
+    }
     return () => {
       window.clearInterval(intervalId);
       unsubscribers.forEach((unsubscribe) => unsubscribe());
@@ -124,6 +162,10 @@ export default function NotificationCenter() {
     next.add(notification.id);
     saveReadIds(next);
     setOpen(false);
+    if (notification.route === "assets") {
+      navigate(location.pathname.startsWith("/m") ? "/m/ativos" : "/intranet/ativos");
+      return;
+    }
     if (notification.clientId) {
       const basePath = location.pathname.startsWith("/m") ? "/m/clientes" : "/intranet/clientes";
       navigate(`${basePath}/${notification.clientId}`);
@@ -145,6 +187,7 @@ export default function NotificationCenter() {
     if (type === "alert") return <AlertTriangle className="h-4 w-4 text-destructive" />;
     if (type === "message") return <MessageSquare className="h-4 w-4 text-blue-600" />;
     if (type === "change") return <Activity className="h-4 w-4 text-amber-600" />;
+    if (type === "patch") return <ShieldAlert className="h-4 w-4 text-blue-600" />;
     return <BellRing className="h-4 w-4 text-primary" />;
   };
 
