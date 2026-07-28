@@ -47,7 +47,9 @@ Deno.serve(async (req) => {
     ]);
     for (const t of pending) {
       const createdAt = t.created_date ? new Date(t.created_date).getTime() : Date.now();
-      const timeoutMs = patchTaskTypes.has(t.task_type) ? 2 * 60 * 60 * 1000 : 15 * 60 * 1000;
+      const timeoutMs = t.patch_policy_id
+        ? 24 * 60 * 60 * 1000
+        : patchTaskTypes.has(t.task_type) ? 2 * 60 * 60 * 1000 : 15 * 60 * 1000;
       if (Number.isFinite(createdAt) && createdAt < Date.now() - timeoutMs) {
         await base44.asServiceRole.entities.AssetTask.update(t.id, {
           status: 'failed',
