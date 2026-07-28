@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.7.0";
+const AGENT_VERSION = "4.8.0";
 
 Deno.serve(async (req) => {
   try {
@@ -500,28 +500,29 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        "HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*",');
   L.push('        "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*"');
   L.push('    )');
-  L.push('    foreach ($key in $uninstallKeys) {');
-  L.push('        $apps = Get-ItemProperty $key -ErrorAction SilentlyContinue');
-  L.push('        foreach ($app in $apps) {');
-  L.push('            if ($app.DisplayName -eq $ProgramName) {');
-  L.push('                $uninstallCmd = $null');
-  L.push('                if ($app.QuietUninstallString) {');
-  L.push('                    $uninstallCmd = $app.QuietUninstallString');
-  L.push('                } elseif ($app.UninstallString) {');
-  L.push('                    if ($app.PSChildName -match "^\\{.*\\}$") {');
-  L.push('                        $uninstallCmd = "msiexec.exe /x $($app.PSChildName) /qn /norestart"');
-  L.push('                    } else {');
-  L.push('                        $uninstallCmd = $app.UninstallString + " /S /norestart /silent"');
-  L.push('                    }');
-  L.push('                }');
-  L.push('                if ($uninstallCmd) {');
-  L.push('                    $process = Start-Process cmd.exe -ArgumentList "/c `"$uninstallCmd`"" -Wait -PassThru -WindowStyle Hidden');
-  L.push('                    return @{ name = $ProgramName; success = ($process.ExitCode -eq 0) }');
-  L.push('                }');
-  L.push('            }');
-  L.push('        }');
+  L.push('    $allApps = @()');
+  L.push('    foreach ($key in $uninstallKeys) { $allApps += @(Get-ItemProperty $key -ErrorAction SilentlyContinue) }');
+  L.push('    $app = $allApps | Where-Object { $_.DisplayName -and $_.DisplayName.Trim() -ieq $ProgramName.Trim() } | Select-Object -First 1');
+  L.push('    if (-not $app) {');
+  L.push('        $matches = @($allApps | Where-Object { $_.DisplayName -and $_.DisplayName -like "*$ProgramName*" })');
+  L.push('        if ($matches.Count -eq 1) { $app = $matches[0] }');
   L.push('    }');
-  L.push('    return @{ name = $ProgramName; success = $false }');
+  L.push('    if (-not $app) { return @{ name = $ProgramName; success = $false; message = "Programa nao encontrado no registro" } }');
+  L.push('    $uninstallCmd = $app.QuietUninstallString');
+  L.push('    if (-not $uninstallCmd -and $app.PSChildName -match "^\\{.*\\}$") {');
+  L.push('        $uninstallCmd = "msiexec.exe /x $($app.PSChildName) /qn /norestart"');
+  L.push('    } elseif (-not $uninstallCmd -and $app.UninstallString -match "(?i)msiexec(\\.exe)?") {');
+  L.push('        $productCode = [regex]::Match($app.UninstallString, "\\{[0-9A-Fa-f-]+\\}").Value');
+  L.push('        if ($productCode) { $uninstallCmd = "msiexec.exe /x $productCode /qn /norestart" }');
+  L.push('    } elseif (-not $uninstallCmd -and $app.UninstallString) {');
+  L.push('        $uninstallCmd = $app.UninstallString + " /S /silent /quiet /norestart"');
+  L.push('    }');
+  L.push('    if (-not $uninstallCmd) { return @{ name = $ProgramName; success = $false; message = "Comando de desinstalacao indisponivel" } }');
+  L.push('    try {');
+  L.push('        $process = Start-Process cmd.exe -ArgumentList "/d /s /c `"$uninstallCmd`"" -Wait -PassThru -WindowStyle Hidden');
+  L.push('        $ok = $process.ExitCode -in @(0, 1605, 1614, 1641, 3010)');
+  L.push('        return @{ name = $ProgramName; success = $ok; exit_code = $process.ExitCode; message = $(if ($ok) { "Desinstalado" } else { "Falha, codigo $($process.ExitCode)" }) }');
+  L.push('    } catch { return @{ name = $ProgramName; success = $false; message = $_.Exception.Message } }');
   L.push('}');
   L.push('');
 
@@ -1344,7 +1345,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
     L.push('        $currentUser = Get-LoggedInUser');
     L.push('        if ($currentUser) {');
     L.push('            try {');
-    L.push('                $blockBody = @{ asset_id = $null; hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; user_email = $currentUser } | ConvertTo-Json');
+    L.push('                $blockBody = @{ asset_id = $null; hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; user_email = $currentUser; local_day = (Get-Date).DayOfWeek.ToString().ToLower(); local_time = (Get-Date).ToString("HH:mm") } | ConvertTo-Json');
     L.push('                $blockResp = Invoke-RestMethod -Uri $URL_CHECK_BLOCK -Method POST -ContentType "application/json" -Body $blockBody -TimeoutSec 10');
     L.push('                if ($blockResp.success -and $blockResp.should_block) {');
     L.push('                    rundll32.exe user32.dll,LockWorkStation');
@@ -1384,8 +1385,15 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        }');
   L.push('        # Desinstalar programas');
   L.push('        if ($response.pending_uninstalls -and $response.pending_uninstalls.Count -gt 0) {');
+  L.push('            $uninstallChanged = $false');
   L.push('            foreach ($progName in $response.pending_uninstalls) {');
-  L.push('                Uninstall-Program -ProgramName $progName | Out-Null');
+  L.push('                $uninstallResult = Uninstall-Program -ProgramName $progName');
+  L.push('                if ($uninstallResult.success) { $uninstallChanged = $true }');
+  L.push('            }');
+  L.push('            if ($uninstallChanged) {');
+  L.push('                Start-Sleep -Seconds 2');
+  L.push('                $asset = Collect-Inventory');
+  L.push('                Send-Inventory -AssetData $asset | Out-Null');
   L.push('            }');
   L.push('        }');
   L.push('        # Refresh do inventario');
@@ -1397,7 +1405,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    # Executar tarefas remotas');
   L.push('    try {');
   L.push('        $taskBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
-  L.push(`        $taskResp = Invoke-RestMethod -Uri $URL_TASK_POLL -Method POST -ContentType "application/json" -Body $taskBody -TimeoutSec 15`);
+  L.push(`        $taskResp = Invoke-RestMethod -Uri $URL_TASK_POLL -Method POST -ContentType "application/json" -Body $taskBody -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 15`);
   L.push('        if ($taskResp.tasks -and $taskResp.tasks.Count -gt 0) {');
   L.push('            foreach ($task in $taskResp.tasks) {');
   L.push('                $taskResult = @{ success = $false; output = ""; message = "" }');
@@ -1477,8 +1485,9 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('                        $cmd = $task.parameters.command');
   L.push('                        if ($cmd) {');
   L.push('                            try {');
-  L.push('                                $out = cmd.exe /c "$cmd 2>&1"');
-  L.push('                                $taskResult = @{ success = $true; output = ($out | Out-String); message = "Comando executado" }');
+  L.push('                                $out = cmd.exe /d /s /c "$cmd 2>&1"');
+  L.push('                                $exitCode = $LASTEXITCODE');
+  L.push('                                $taskResult = @{ success = ($exitCode -eq 0); output = ($out | Out-String); message = $(if ($exitCode -eq 0) { "Comando executado" } else { "Comando retornou codigo $exitCode" }) }');
   L.push('                            } catch {');
   L.push('                                $taskResult = @{ success = $false; message = $_.Exception.Message }');
   L.push('                            }');
@@ -1492,7 +1501,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('                            switch ($action) {');
   L.push('                                "shutdown" { shutdown.exe /s /t 30; $taskResult = @{ success = $true; message = "Desligamento agendado para 30s" } }');
   L.push('                                "restart" { shutdown.exe /r /t 30; $taskResult = @{ success = $true; message = "Reinicializacao agendada para 30s" } }');
-  L.push('                                "lock" { rundll32.exe user32.dll,LockWorkStation; $taskResult = @{ success = $true; message = "Estacao bloqueada" } }');
+  L.push('                                "lock" { $sessionId = [WTSLaunch]::WTSGetActiveConsoleSessionId(); if ($sessionId -ne 0xFFFFFFFF) { & "$env:SystemRoot\\System32\\tsdiscon.exe" $sessionId; $taskResult = @{ success = ($LASTEXITCODE -eq 0); message = "Estacao bloqueada" } } else { $taskResult = @{ success = $false; message = "Nenhuma sessao interativa ativa" } } }');
   L.push('                                default { $taskResult = @{ success = $false; message = "Acao de energia desconhecida: $action" } }');
   L.push('                            }');
   L.push('                        } catch {');
@@ -1503,7 +1512,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('                }');
   L.push('                try {');
   L.push('                    $submitBody = @{ task_id = $task.id; result = $taskResult } | ConvertTo-Json -Depth 6');
-  L.push(`                    Invoke-RestMethod -Uri $URL_TASK_SUBMIT -Method POST -ContentType "application/json" -Body $submitBody -TimeoutSec 30 | Out-Null`);
+  L.push(`                    Invoke-RestMethod -Uri $URL_TASK_SUBMIT -Method POST -ContentType "application/json" -Body $submitBody -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 30 | Out-Null`);
   L.push('                } catch { }');
   L.push('            }');
   L.push('        }');
@@ -1763,7 +1772,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.6.8',
+    '# TEC.IN MSP - Monitor de Atividade v4.8.0',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
@@ -1827,11 +1836,12 @@ function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
     '',
     'function Capture-Screenshot {',
     '    try {',
-    '        $screenW = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width',
-    '        $screenH = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height',
+    '        $bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen',
+    '        $screenW = $bounds.Width',
+    '        $screenH = $bounds.Height',
     '        $bmp = New-Object System.Drawing.Bitmap($screenW, $screenH)',
     '        $graphics = [System.Drawing.Graphics]::FromImage($bmp)',
-    '        $graphics.CopyFromScreen(0, 0, 0, 0, $bmp.Size)',
+    '        $graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bmp.Size)',
     '        $tempFile = Join-Path $env:TEMP ("tecin_ss_" + [Guid]::NewGuid().ToString("N").Substring(0,8) + ".jpg")',
     '        $jpgEncoder = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq "image/jpeg" } | Select-Object -First 1',
     '        $encParams = New-Object System.Drawing.Imaging.EncoderParameters(1)',
