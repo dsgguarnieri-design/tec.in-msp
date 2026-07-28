@@ -37,7 +37,29 @@ const STATUS_CONFIG = {
 const ASSET_TYPES = ["Servidor", "Workstation", "Notebook", "Switch", "Roteador", "Firewall", "NAS", "Impressora", "Outro"];
 
 const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutos
-const LATEST_AGENT_VERSION = "4.6.8";
+const LATEST_AGENT_VERSION = "4.8.1";
+
+function isAgentOutdated(version) {
+  const parseVersion = (value) => String(value || "")
+    .trim()
+    .replace(/^v/i, "")
+    .split(".")
+    .map(part => Number.parseInt(part, 10) || 0);
+
+  const current = parseVersion(version);
+  const latest = parseVersion(LATEST_AGENT_VERSION);
+  const length = Math.max(current.length, latest.length);
+
+  for (let index = 0; index < length; index += 1) {
+    const currentPart = current[index] || 0;
+    const latestPart = latest[index] || 0;
+
+    if (currentPart < latestPart) return true;
+    if (currentPart > latestPart) return false;
+  }
+
+  return false;
+}
 
 function getEffectiveStatus(asset) {
   if (asset.last_seen_at) {
@@ -454,6 +476,7 @@ export default function Ativos() {
                   const TypeIcon = TYPE_ICONS[asset.asset_type] || Box;
                   const client = clientMap[asset.client_id];
                   const effStatus = getEffectiveStatus(asset);
+                  const agentOutdated = isAgentOutdated(asset.agent_version);
                   return (
                     <tr
                       key={asset.id}
@@ -489,9 +512,9 @@ export default function Ativos() {
                       <td className="px-4 py-3 hidden lg:table-cell font-mono-tech text-xs text-foreground/70">{asset.ip_local || "—"}</td>
                       <td className="px-4 py-3 hidden md:table-cell">
                         {asset.agent_version ? (
-                          <span className={`inline-flex items-center gap-1 text-xs font-mono-tech px-1.5 py-0.5 rounded ${asset.agent_version !== LATEST_AGENT_VERSION ? "bg-red-100 text-red-700" : "bg-secondary/60 text-foreground/70"}`} title={asset.agent_version !== LATEST_AGENT_VERSION ? `Desatualizado (atual: v${LATEST_AGENT_VERSION})` : "Atualizado"}>
+                          <span className={`inline-flex items-center gap-1 text-xs font-mono-tech px-1.5 py-0.5 rounded ${agentOutdated ? "bg-red-100 text-red-700" : "bg-secondary/60 text-foreground/70"}`} title={agentOutdated ? `Desatualizado (atual: v${LATEST_AGENT_VERSION})` : "Atualizado"}>
                             <Tag className="w-3 h-3" />v{asset.agent_version}
-                            {asset.agent_version !== LATEST_AGENT_VERSION && <AlertTriangle className="w-3 h-3" />}
+                            {agentOutdated && <AlertTriangle className="w-3 h-3" />}
                           </span>
                         ) : (
                           <span className="text-xs text-foreground/30">—</span>
