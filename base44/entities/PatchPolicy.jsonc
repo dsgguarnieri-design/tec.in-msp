@@ -50,6 +50,7 @@
     "next_full_run_at": { "type": "string", "format": "date-time" },
     "last_error": { "type": "string" },
     "last_dispatched_count": { "type": "number", "default": 0 },
+    "last_alerted_run_id": { "type": "string", "description": "Controle antirrepeticao dos alertas operacionais" },
     "created_by": { "type": "string" }
   },
   "required": ["name", "client_id"],
