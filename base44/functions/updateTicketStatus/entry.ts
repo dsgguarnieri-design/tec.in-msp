@@ -18,6 +18,29 @@ const RATING_LABELS = {
   5: 'Excelente',
 };
 
+function finalizeTimer(ticket) {
+  const accumulated = Number(ticket.timer_accumulated_ms || 0);
+  const startedAt = ticket.timer_started_at ? new Date(ticket.timer_started_at).getTime() : null;
+  const runningElapsed = ticket.timer_status === 'running' && startedAt && Number.isFinite(startedAt)
+    ? Math.max(0, Date.now() - startedAt)
+    : 0;
+  const total = Math.max(0, accumulated + runningElapsed);
+  const totalMinutes = total / 60000;
+  const billableMinutes = totalMinutes <= 0
+    ? 0
+    : totalMinutes <= 60
+      ? 60
+      : Math.ceil(totalMinutes / 30) * 30;
+
+  return {
+    timer_status: 'completed',
+    timer_started_at: null,
+    timer_accumulated_ms: total,
+    service_total_time_ms: total,
+    billable_time_ms: billableMinutes * 60000,
+  };
+}
+
 async function sendRatingNotification(base44, ticket, clientRecord, user, status, rating, feedback) {
   const recipients = new Set([
     Deno.env.get('TICKET_RATING_NOTIFICATION_EMAIL') || 'douglas.guarnieri@tecinmsp.com.br',
@@ -180,6 +203,9 @@ Deno.serve(async (req) => {
     const updateData = {};
     if (status) {
       updateData.status = status;
+      if ((status === 'resolved' || status === 'closed') && ticket.timer_status !== 'completed') {
+        Object.assign(updateData, finalizeTimer(ticket));
+      }
       // Ao reabrir um chamado, resetar o cronômetro para idle mas preservar o tempo acumulado
       const isReopen = ticket.status === 'resolved' || ticket.status === 'closed' || ticket.timer_status === 'completed';
       if (isReopen && (status === 'in_progress' || status === 'open' || status === 'reopened')) {
