@@ -21,9 +21,19 @@ Deno.serve(async (req) => {
       { $set: { status: 'failed', result: { success: false, message: 'Tempo limite excedido - agente nao respondeu' }, executed_at: new Date().toISOString() } }
     );
 
-    // Buscar tarefas pendentes para este hostname
+    const assets = await base44.asServiceRole.entities.Asset.filter(
+      { hostname, client_id },
+      '-created_date',
+      1
+    );
+    const asset = assets?.[0];
+    if (!asset) {
+      return Response.json(emptyResp, { status: 200 });
+    }
+
+    // Buscar tarefas pendentes para o ativo exato, evitando colisao de hostname entre empresas.
     const pending = await base44.asServiceRole.entities.AssetTask.filter(
-      { hostname, status: 'pending' },
+      { asset_id: asset.id, status: 'pending' },
       '-created_date',
       10
     );
