@@ -122,8 +122,8 @@ export default function GuiaChamadosUsuario() {
         {/* Alterar status */}
         <Section icon={Shield} title="5. Alterar o Status do Chamado">
           <div className="text-xs text-foreground/60 mb-2">Dentro da conversa, você verá botões de status na parte superior:</div>
-          <Step number={1} icon={CheckCircle}><strong>Resolver</strong> — marca o chamado como resolvido (vai pedir avaliação).</Step>
-          <Step number={2} icon={CheckCircle}><strong>Fechar</strong> — fecha o chamado definitivamente (também pede avaliação).</Step>
+          <Step number={1} icon={CheckCircle}><strong>Resolver</strong> — marca o chamado como resolvido e oferece uma avaliação opcional.</Step>
+          <Step number={2} icon={CheckCircle}><strong>Fechar</strong> — fecha o chamado definitivamente; a avaliação não é obrigatória.</Step>
           <div className="flex items-start gap-2 bg-teal-50 border border-teal-200 rounded-lg px-3 py-2 mb-3 print:break-inside-avoid">
             <span className="text-teal-700 font-bold text-sm shrink-0">⚠️</span>
             <p className="text-xs text-teal-700 leading-relaxed">Quando o técnico marcar o status como <strong>"Serviço Concluído"</strong>, você verá o botão <strong>"Finalizar e Avaliar"</strong>. Clique nele para concluir o atendimento.</p>
@@ -132,7 +132,7 @@ export default function GuiaChamadosUsuario() {
 
         {/* Avaliar */}
         <Section icon={Star} title="6. Avaliar o Atendimento">
-          <Step number={1} icon={Star}>Ao clicar em Resolver ou Fechar, uma janela de avaliação aparecerá com 5 estrelas.</Step>
+          <Step number={1} icon={Star}>Ao clicar em Resolver ou Fechar, uma janela oferece uma avaliação de 1 a 5 estrelas, mas você pode concluir sem avaliar.</Step>
           <Step number={2} icon={Star}>Selecione de <strong>1 a 5 estrelas</strong>: 1=Péssimo, 2=Ruim, 3=Bom, 4=Ótimo, 5=Excelente.</Step>
           <Step number={3} icon={CheckCircle}>Clique em <strong>"Concluir"</strong>. O chamado será finalizado e não aceitará mais mensagens.</Step>
         </Section>

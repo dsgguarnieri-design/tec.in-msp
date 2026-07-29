@@ -41,11 +41,9 @@ Deno.serve(async (req) => {
     if (!userEmail) {
       return Response.json({ success: false, error: 'O e-mail do solicitante é obrigatório.' }, { status: 200 });
     }
-    if (rating === undefined || rating === null) {
-      return Response.json({ success: false, error: 'A avaliação de satisfação é obrigatória.' }, { status: 200 });
-    }
-    const numericRating = Number(rating);
-    if (isNaN(numericRating) || numericRating < 1 || numericRating > 5) {
+    const hasRating = rating !== undefined && rating !== null && String(rating).trim() !== '';
+    const numericRating = hasRating ? Number(rating) : null;
+    if (hasRating && (isNaN(numericRating) || numericRating < 1 || numericRating > 5)) {
       return Response.json({ success: false, error: 'A avaliação deve ser um número entre 1 e 5.' }, { status: 200 });
     }
 
@@ -98,11 +96,11 @@ Deno.serve(async (req) => {
       resolutionFeedback += feedback;
     }
 
-    // Update the ticket: close it with rating and feedback
+    // Fechar o chamado independentemente de avaliação; nota e comentário são opcionais.
     const updated = await base44.asServiceRole.entities.SupportTicket.update(ticket.id, {
       status: 'closed',
-      satisfaction_rating: numericRating,
-      resolution_feedback: resolutionFeedback.trim(),
+      ...(hasRating ? { satisfaction_rating: numericRating } : {}),
+      ...(resolutionFeedback.trim() ? { resolution_feedback: resolutionFeedback.trim() } : {}),
       ...(ticket.timer_status === 'completed' ? {} : finalizeTimer(ticket)),
     });
 
@@ -120,27 +118,31 @@ Deno.serve(async (req) => {
         field: 'status',
         old_value: ticket.status || '',
         new_value: 'closed',
-        description: `Chamado fechado via WhatsApp com avaliação de ${numericRating} estrela(s)`,
+        description: hasRating
+          ? `Chamado fechado via WhatsApp com avaliação de ${numericRating} estrela(s)`
+          : 'Chamado fechado via WhatsApp sem avaliação',
         user_name: user ? (user.full_name || user.email) : (ticket.opened_by_name || userEmail),
         user_email: userEmail,
         requester_email: (ticket.opened_by_email || '').toLowerCase().trim(),
         user_role: user ? user.role : 'client',
         shared_with: historyAudience,
       });
-      await base44.asServiceRole.entities.TicketHistory.create({
-        ticket_id: ticket.id,
-        ticket_number: ticketNumber,
-        action: 'rating_submitted',
-        field: 'satisfaction_rating',
-        old_value: ticket.satisfaction_rating ? String(ticket.satisfaction_rating) : '',
-        new_value: String(numericRating),
-        description: `Avaliação de satisfação: ${numericRating} estrela(s)${feedback ? ' — ' + feedback : ''}`,
-        user_name: user ? (user.full_name || user.email) : (ticket.opened_by_name || userEmail),
-        user_email: userEmail,
-        requester_email: (ticket.opened_by_email || '').toLowerCase().trim(),
-        user_role: user ? user.role : 'client',
-        shared_with: historyAudience,
-      });
+      if (hasRating) {
+        await base44.asServiceRole.entities.TicketHistory.create({
+          ticket_id: ticket.id,
+          ticket_number: ticketNumber,
+          action: 'rating_submitted',
+          field: 'satisfaction_rating',
+          old_value: ticket.satisfaction_rating ? String(ticket.satisfaction_rating) : '',
+          new_value: String(numericRating),
+          description: `Avaliação de satisfação: ${numericRating} estrela(s)${feedback ? ' — ' + feedback : ''}`,
+          user_name: user ? (user.full_name || user.email) : (ticket.opened_by_name || userEmail),
+          user_email: userEmail,
+          requester_email: (ticket.opened_by_email || '').toLowerCase().trim(),
+          user_role: user ? user.role : 'client',
+          shared_with: historyAudience,
+        });
+      }
     } catch (e) {
       // History logging failure should not block the main operation
     }
@@ -149,7 +151,9 @@ Deno.serve(async (req) => {
       success: true,
       ticket_number: ticketNumber,
       status: 'closed',
-      message: 'Chamado "' + ticketNumber + '" foi fechado com avaliacao ' + numericRating + ' estrela(s).'
+      message: hasRating
+        ? 'Chamado "' + ticketNumber + '" foi fechado com avaliacao ' + numericRating + ' estrela(s).'
+        : 'Chamado "' + ticketNumber + '" foi fechado sem avaliacao.'
     });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 200 });

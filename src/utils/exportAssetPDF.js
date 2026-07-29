@@ -1,6 +1,7 @@
 import { jsPDF } from "jspdf";
 import { base44 } from "@/api/base44Client";
 import { formatDateTime, formatDate } from "@/utils/formatDate";
+import { getEffectiveAssetStatus } from "@/utils/assetStatus";
 
 const TEC_LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 const SENTIX_LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/018cc1bde_generated_image.png";
@@ -10,20 +11,6 @@ const STATUS_LABELS = {
   offline: "Offline",
   warning: "Atenção",
 };
-
-const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000;
-
-function getEffectiveStatus(asset) {
-  if (asset.last_seen_at) {
-    const lastSeen = new Date(asset.last_seen_at);
-    if (!isNaN(lastSeen.getTime())) {
-      const elapsed = Date.now() - lastSeen.getTime();
-      if (elapsed <= HEARTBEAT_TIMEOUT_MS) return "online";
-      return "offline";
-    }
-  }
-  return asset.status || "offline";
-}
 
 async function loadImageAsDataUrl(url) {
   return new Promise((resolve) => {
@@ -158,7 +145,7 @@ export async function exportAssetsPDF({ assets, clients, reportType, clientName 
         asset.operating_system || "—",
         asset.ip_local || "—",
         asset.asset_type || "—",
-        STATUS_LABELS[getEffectiveStatus(asset)] || asset.status || "—",
+        STATUS_LABELS[getEffectiveAssetStatus(asset)] || asset.status || "—",
       ];
       cells.forEach((cell, i) => {
         const truncated = doc.splitTextToSize(String(cell), colWidths[i] - 3)[0];
@@ -188,7 +175,7 @@ export async function exportAssetsPDF({ assets, clients, reportType, clientName 
       y = margin;
 
       const client = clientMap[asset.client_id];
-      const effStatus = getEffectiveStatus(asset);
+      const effStatus = getEffectiveAssetStatus(asset);
 
       // Asset header bar
       doc.setFillColor(...NAVY);

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from "react";
 import { X, FileText, FileBarChart, Loader2, CheckSquare, Square } from "lucide-react";
 import { exportAssetsPDF } from "@/utils/exportAssetPDF";
 import { toast } from "@/components/ui/use-toast";
+import { getEffectiveAssetStatus } from "@/utils/assetStatus";
 
 export default function AssetReportModal({ assets, clients, onClose }) {
   const [reportType, setReportType] = useState("simple");
@@ -142,9 +143,9 @@ export default function AssetReportModal({ assets, clients, onClose }) {
                       <span className="text-xs text-foreground/40">{client?.name || "—"} · {asset.asset_type}</span>
                     </div>
                     <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium shrink-0 ${
-                      asset.status === "online" ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-600"
+                      getEffectiveAssetStatus(asset) === "online" ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-600"
                     }`}>
-                      {asset.status === "online" ? "Online" : "Offline"}
+                      {getEffectiveAssetStatus(asset) === "online" ? "Online" : "Offline"}
                     </span>
                   </button>
                 );

@@ -1,28 +1,33 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { Monitor, CheckCircle, XCircle, AlertTriangle, Loader2 } from "lucide-react";
+import { getEffectiveAssetStatus } from "@/utils/assetStatus";
 
 export default function DashboardAssetsWidget() {
-  const [data, setData] = useState(null);
+  const [assets, setAssets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [statusNow, setStatusNow] = useState(() => Date.now());
 
   useEffect(() => {
     const load = async () => {
       try {
-        const assets = await base44.entities.Asset.list("-updated_date", 200);
-        setData({
-          online: assets.filter(a => a.status === "online").length,
-          offline: assets.filter(a => a.status === "offline").length,
-          warning: assets.filter(a => a.status === "warning").length,
-          total: assets.length,
-        });
+        setAssets(await base44.entities.Asset.list("-updated_date", 200));
       } catch (err) { console.error(err); }
       finally { setLoading(false); }
     };
     load();
+    const interval = setInterval(() => setStatusNow(Date.now()), 30000);
     // No realtime subscription — DashboardSecuritySummary already subscribes
     // to Asset changes; duplicating triggers cascading API reloads.
+    return () => clearInterval(interval);
   }, []);
+
+  const data = useMemo(() => ({
+    online: assets.filter((asset) => getEffectiveAssetStatus(asset, statusNow) === "online").length,
+    offline: assets.filter((asset) => getEffectiveAssetStatus(asset, statusNow) === "offline").length,
+    warning: assets.filter((asset) => getEffectiveAssetStatus(asset, statusNow) === "warning").length,
+    total: assets.length,
+  }), [assets, statusNow]);
 
   return (
     <div className="bg-card rounded-xl border border-border p-5">

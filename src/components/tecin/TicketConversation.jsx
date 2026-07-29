@@ -309,7 +309,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
     }
   };
 
-  const handleRatingConfirm = async (rating) => {
+  const handleRatingConfirm = async (rating = null) => {
     setRatingLoading(true);
     try {
       const res = await base44.functions.invoke("updateTicketStatus", {
@@ -318,8 +318,13 @@ export default function TicketConversation({ ticket, client, onClose }) {
         satisfaction_rating: rating,
       });
       if (res.data?.error) throw new Error(res.data.error);
-      setCurrentTicket({ ...currentTicket, status: pendingStatus, satisfaction_rating: rating });
-      toast({ title: "Chamado concluído", description: `Obrigado pela avaliação! Chamado marcado como ${STATUS_CONFIG[pendingStatus]?.label}.` });
+      setCurrentTicket({ ...currentTicket, status: pendingStatus, ...(rating ? { satisfaction_rating: rating } : {}) });
+      toast({
+        title: "Chamado concluído",
+        description: rating
+          ? `Obrigado pela avaliação! Chamado marcado como ${STATUS_CONFIG[pendingStatus]?.label}.`
+          : `Chamado marcado como ${STATUS_CONFIG[pendingStatus]?.label}. A avaliação poderá ser enviada depois.`,
+      });
       setPendingStatus(null);
     } catch (err) {
       toast({ title: "Erro ao atualizar status", description: err.message || "Tente novamente.", variant: "destructive" });

@@ -10,8 +10,8 @@ import WebsiteUsagePanel from "@/components/tecin/monitoring/WebsiteUsagePanel";
 import { Loader2, Filter, Search, RefreshCw } from "lucide-react";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { useAuth } from "@/lib/AuthContext";
+import { getEffectiveAssetStatus } from "@/utils/assetStatus";
 
-const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000;
 const LATEST_AGENT_VERSION = "4.9.7";
 
 function isAgentOutdated(version) {
@@ -24,16 +24,6 @@ function isAgentOutdated(version) {
     if ((current[index] || 0) > (latest[index] || 0)) return false;
   }
   return false;
-}
-
-function getEffectiveStatus(asset) {
-  if (asset.last_seen_at) {
-    const lastSeen = new Date(asset.last_seen_at);
-    if (!isNaN(lastSeen.getTime())) {
-      return Date.now() - lastSeen.getTime() <= HEARTBEAT_TIMEOUT_MS ? "online" : "offline";
-    }
-  }
-  return asset.status || "offline";
 }
 
 function isToday(dateStr) {
@@ -63,6 +53,7 @@ export default function MonitoringDashboard() {
   const [assetFilter, setAssetFilter] = useState("");
   const [search, setSearch] = useState("");
   const reloadRef = useRef(0);
+  const [statusNow, setStatusNow] = useState(() => Date.now());
 
   const loadAll = useCallback(async () => {
     try {
@@ -101,6 +92,11 @@ export default function MonitoringDashboard() {
     return () => { unsubs.forEach(u => u && u()); clearTimeout(reloadRef.current); };
   }, [loadAll]);
 
+  useEffect(() => {
+    const interval = setInterval(() => setStatusNow(Date.now()), 30000);
+    return () => clearInterval(interval);
+  }, []);
+
   const handleManualRefresh = useCallback(async () => {
     setRefreshing(true);
     await loadAll();
@@ -131,14 +127,14 @@ export default function MonitoringDashboard() {
       activeSessions: filteredSessions.filter(s => !s.logout_time).length,
       activitiesToday: filteredActivities.filter(a => isToday(a.started_at)).length,
       screenshots: filteredScreenshots.length,
-      onlineAssets: assets.filter(a => getEffectiveStatus(a) === "online").length,
+      onlineAssets: assets.filter(a => getEffectiveAssetStatus(a, statusNow) === "online").length,
       totalTime: formatTotalTime(totalSeconds),
       uniqueUsers,
       outdatedAgents: visibleAssets.filter((asset) => asset.registered_by_agent && isAgentOutdated(asset.agent_version)).length,
       pendingTasks: visibleTasks.filter((task) => ["pending", "processing", "running"].includes(task.status)).length,
       failedTasks: visibleTasks.filter((task) => task.status === "failed").length,
     };
-  }, [assets, assetFilter, tasks, filteredActivities, filteredSessions, filteredScreenshots]);
+  }, [assets, assetFilter, tasks, filteredActivities, filteredSessions, filteredScreenshots, statusNow]);
 
   if (isGestor) {
     return (

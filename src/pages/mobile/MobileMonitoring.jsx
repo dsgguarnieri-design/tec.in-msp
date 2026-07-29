@@ -8,8 +8,8 @@ import WebsiteUsagePanel from "@/components/tecin/monitoring/WebsiteUsagePanel";
 import { Loader2, Activity, Clock, Users, Cpu, Camera, Globe, ChevronDown, ChevronUp, Shield, Bot, ListChecks } from "lucide-react";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { toast } from "@/components/ui/use-toast";
+import { getEffectiveAssetStatus } from "@/utils/assetStatus";
 
-const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000;
 const LATEST_AGENT_VERSION = "4.9.7";
 
 function isAgentOutdated(version) {
@@ -22,16 +22,6 @@ function isAgentOutdated(version) {
     if ((current[index] || 0) > (latest[index] || 0)) return false;
   }
   return false;
-}
-
-function getEffectiveStatus(asset) {
-  if (asset.last_seen_at) {
-    const lastSeen = new Date(asset.last_seen_at);
-    if (!isNaN(lastSeen.getTime())) {
-      return Date.now() - lastSeen.getTime() <= HEARTBEAT_TIMEOUT_MS ? "online" : "offline";
-    }
-  }
-  return asset.status || "offline";
 }
 
 function isToday(dateStr) {
@@ -61,6 +51,7 @@ export default function MobileMonitoring() {
   const [selectedAssetId, setSelectedAssetId] = useState("");
   const [requestingScreenshot, setRequestingScreenshot] = useState(false);
   const reloadRef = useRef(0);
+  const [statusNow, setStatusNow] = useState(() => Date.now());
 
   const loadAll = useCallback(async () => {
     try {
@@ -99,6 +90,11 @@ export default function MobileMonitoring() {
     return () => { unsubs.forEach(u => u && u()); clearTimeout(reloadRef.current); };
   }, [loadAll]);
 
+  useEffect(() => {
+    const interval = setInterval(() => setStatusNow(Date.now()), 30000);
+    return () => clearInterval(interval);
+  }, []);
+
   const stats = useMemo(() => {
     const totalSeconds = activities.reduce((sum, a) => sum + (a.duration_seconds || 0), 0);
     const uniqueUsers = new Set(activities.map(a => a.username).filter(Boolean)).size;
@@ -106,14 +102,14 @@ export default function MobileMonitoring() {
       activeSessions: sessions.filter(s => !s.logout_time).length,
       activitiesToday: activities.filter(a => isToday(a.started_at)).length,
       screenshots: screenshots.length,
-      onlineAssets: assets.filter(a => getEffectiveStatus(a) === "online").length,
+      onlineAssets: assets.filter(a => getEffectiveAssetStatus(a, statusNow) === "online").length,
       totalTime: formatTotalTime(totalSeconds),
       uniqueUsers,
       outdatedAgents: assets.filter((asset) => asset.registered_by_agent && isAgentOutdated(asset.agent_version)).length,
       pendingTasks: tasks.filter((task) => ["pending", "processing", "running"].includes(task.status)).length,
       failedTasks: tasks.filter((task) => task.status === "failed").length,
     };
-  }, [assets, activities, sessions, screenshots, tasks]);
+  }, [assets, activities, sessions, screenshots, tasks, statusNow]);
 
   const cards = [
     { label: "Ativos Online", value: stats.onlineAssets, icon: Cpu, color: "text-green-600 bg-green-50" },

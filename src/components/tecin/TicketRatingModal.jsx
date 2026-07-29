@@ -35,11 +35,11 @@ export default function TicketRatingModal({ ticket, onConfirm, onCancel, loading
           </div>
           <h3 className="text-lg font-heading font-bold text-foreground">Avalie o Atendimento</h3>
           <p className="text-sm text-foreground/60 mt-1">
-            Antes de concluir o chamado{" "}
+            Você pode avaliar o atendimento antes de concluir o chamado{" "}
             {ticket?.ticket_number && (
               <span className="font-mono-tech text-primary font-semibold">{ticket.ticket_number}</span>
             )}
-            , deixe sua avaliação:
+            . A avaliação é opcional:
           </p>
         </div>
 
@@ -73,13 +73,20 @@ export default function TicketRatingModal({ ticket, onConfirm, onCancel, loading
           )}
         </div>
 
-        <div className="flex gap-2 justify-end">
+        <div className="flex flex-wrap gap-2 justify-end">
+          <button
+            onClick={() => onConfirm(null)}
+            disabled={loading}
+            className="px-4 py-2 text-sm rounded-md border border-border text-foreground/70 hover:bg-secondary transition-colors disabled:opacity-50"
+          >
+            Concluir sem avaliar
+          </button>
           <button
             onClick={onCancel}
             disabled={loading}
             className="px-4 py-2 text-sm rounded-md border border-border text-foreground/70 hover:bg-secondary transition-colors disabled:opacity-50"
           >
-            Cancelar
+            Voltar
           </button>
           <button
             onClick={handleSubmit}

@@ -8,6 +8,7 @@ import UserBlockSchedulePanel from "@/components/tecin/UserBlockSchedulePanel";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
+import { getEffectiveAssetStatus } from "@/utils/assetStatus";
 import { X, Loader2, Wrench, Pencil, Download, Cpu, HardDrive, MemoryStick, MapPin, Calendar, Tag, Network, Monitor, Server, Laptop, Shield, Printer, Wifi, Box, Clock, CheckCircle2, AlertCircle, Plus, User, Link2, ChevronDown, ChevronRight, Package, RefreshCw, Trash2, Layers, Maximize2, Minimize2 } from "lucide-react";
 
 const TYPE_ICONS = {
@@ -27,20 +28,6 @@ const STATUS_CONFIG = {
   offline: { label: "Offline", className: "bg-slate-100 text-slate-600" },
   warning: { label: "Atenção", className: "bg-amber-100 text-amber-700" },
 };
-
-const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000;
-
-function getEffectiveStatus(asset) {
-  if (asset.last_seen_at) {
-    const lastSeen = new Date(asset.last_seen_at);
-    if (!isNaN(lastSeen.getTime())) {
-      const elapsed = Date.now() - lastSeen.getTime();
-      if (elapsed <= HEARTBEAT_TIMEOUT_MS) return "online";
-      return "offline";
-    }
-  }
-  return asset.status || "offline";
-}
 
 const MAINT_STATUS_CONFIG = {
   scheduled: { label: "Agendada", className: "bg-blue-100 text-blue-700", icon: Clock },
@@ -67,6 +54,12 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
   const [removing, setRemoving] = useState(false);
   const [uninstalling, setUninstalling] = useState(null);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [statusNow, setStatusNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const interval = setInterval(() => setStatusNow(Date.now()), 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     const loadMaintenances = async () => {
@@ -91,8 +84,8 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
   const handleRefreshNow = async () => {
     setRefreshing(true);
     try {
-      await base44.entities.Asset.update(asset.id, { refresh_requested: true, status: 'online' });
-      toast({ title: "Atualização solicitada", description: "O agente irá coletar e enviar os dados atualizados em até 1 minuto (versões 3.13+). Ativo marcado como disponível." });
+      await base44.entities.Asset.update(asset.id, { refresh_requested: true });
+      toast({ title: "Atualização solicitada", description: "Se o agente estiver conectado, os dados serão atualizados em até 1 minuto." });
     } catch (err) {
       toast({ title: "Erro", description: err.message || "Tente novamente.", variant: "destructive" });
     } finally {
@@ -130,7 +123,7 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
     }
   };
 
-  const effStatus = getEffectiveStatus(asset);
+  const effStatus = getEffectiveAssetStatus(asset, statusNow);
   const TypeIcon = TYPE_ICONS[asset.asset_type] || Box;
   const warrantyStatus = isWarrantyExpiring(asset.warranty_expiration);
 

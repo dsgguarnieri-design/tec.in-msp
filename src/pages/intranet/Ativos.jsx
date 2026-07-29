@@ -16,6 +16,7 @@ import AssetReportModal from "@/components/tecin/AssetReportModal";
 import PatchPolicyManager from "@/components/tecin/PatchPolicyManager";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { exportToCSV } from "@/utils/exportCSV";
+import { getEffectiveAssetStatus } from "@/utils/assetStatus";
 
 const TYPE_ICONS = {
   "Servidor": Server,
@@ -37,7 +38,6 @@ const STATUS_CONFIG = {
 
 const ASSET_TYPES = ["Servidor", "Workstation", "Notebook", "Switch", "Roteador", "Firewall", "NAS", "Impressora", "Outro"];
 
-const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutos
 const LATEST_AGENT_VERSION = "4.9.7";
 
 function isAgentOutdated(version) {
@@ -57,18 +57,6 @@ function isAgentOutdated(version) {
     if (currentPart > latestPart) return false;
   }
   return false;
-}
-
-function getEffectiveStatus(asset) {
-  if (asset.last_seen_at) {
-    const lastSeen = new Date(asset.last_seen_at);
-    if (!isNaN(lastSeen.getTime())) {
-      const elapsed = Date.now() - lastSeen.getTime();
-      if (elapsed <= HEARTBEAT_TIMEOUT_MS) return "online";
-      return "offline";
-    }
-  }
-  return asset.status || "offline";
 }
 
 function isWarrantyAlert(warrantyStr) {
@@ -101,7 +89,7 @@ export default function Ativos() {
   const [currentPage, setCurrentPage] = useState(0);
   const [sortBy, setSortBy] = useState("hostname");
   const [sortDir, setSortDir] = useState("asc");
-  const [, setTick] = useState(0);
+  const [statusNow, setStatusNow] = useState(() => Date.now());
   const pageSize = 15;
 
   const handleManualRefresh = async () => {
@@ -139,7 +127,7 @@ export default function Ativos() {
 
   useEffect(() => {
     const unsub = base44.entities.Asset.subscribe(() => loadAll());
-    const interval = setInterval(() => setTick(t => t + 1), 60000);
+    const interval = setInterval(() => setStatusNow(Date.now()), 30000);
     return () => { unsub(); clearInterval(interval); };
   }, [loadAll]);
 
@@ -153,7 +141,7 @@ export default function Ativos() {
     return assets.filter(a => {
       if (filters.client_id && a.client_id !== filters.client_id) return false;
       if (filters.asset_type && a.asset_type !== filters.asset_type) return false;
-      if (filters.status && getEffectiveStatus(a) !== filters.status) return false;
+      if (filters.status && getEffectiveAssetStatus(a, statusNow) !== filters.status) return false;
       if (filters.vm_filter === "is_vm" && !a.is_virtual_machine) return false;
       if (filters.vm_filter === "has_vm_sw" && !(Array.isArray(a.virtualization_software) && a.virtualization_software.length > 0)) return false;
       if (filters.vm_filter === "physical" && a.is_virtual_machine) return false;
@@ -168,15 +156,15 @@ export default function Ativos() {
       }
       return true;
     });
-  }, [assets, filters]);
+  }, [assets, filters, statusNow]);
 
   const stats = useMemo(() => ({
     total: assets.length,
-    online: assets.filter(a => getEffectiveStatus(a) === "online").length,
+    online: assets.filter(a => getEffectiveAssetStatus(a, statusNow) === "online").length,
     agentRegistered: assets.filter(a => a.registered_by_agent).length,
     warrantyAlerts: assets.filter(a => isWarrantyAlert(a.warranty_expiration)).length,
     vmCount: assets.filter(a => a.is_virtual_machine || (Array.isArray(a.virtualization_software) && a.virtualization_software.length > 0)).length,
-  }), [assets]);
+  }), [assets, statusNow]);
 
   const sorted = useMemo(() => {
     if (!sortBy) return filtered;
@@ -338,7 +326,7 @@ export default function Ativos() {
                     Eh_VM: a.is_virtual_machine ? "Sim" : "Não",
                     Hipervisor: a.vm_hypervisor || "",
                     SW_Virtualizacao: Array.isArray(a.virtualization_software) ? a.virtualization_software.join("; ") : "",
-                    Status: getEffectiveStatus(a),
+                    Status: getEffectiveAssetStatus(a, statusNow),
                     RustDesk_ID: a.rustdesk_id || "",
                     Versao_Agente: a.agent_version,
                     Visto_Por_Ultimo: a.last_seen_at,
@@ -484,7 +472,7 @@ export default function Ativos() {
                 {pagedAssets.map(asset => {
                   const TypeIcon = TYPE_ICONS[asset.asset_type] || Box;
                   const client = clientMap[asset.client_id];
-                  const effStatus = getEffectiveStatus(asset);
+                  const effStatus = getEffectiveAssetStatus(asset, statusNow);
                   const agentOutdated = isAgentOutdated(asset.agent_version);
                   return (
                     <tr
