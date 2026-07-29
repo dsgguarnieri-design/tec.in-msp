@@ -7,7 +7,7 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ success: false, error: 'Unauthorized' }, { status: 200 });
 
     const body = await req.json();
-    const action = body.action; // "check" | "setup" | "verify" | "change"
+    const action = body.action; // "check" | "setup" | "verify" | "change" | "reset"
     const password = body.password; // senha do cofre
     const currentPassword = body.current_password; // senha atual do cofre
     const loginPassword = body.login_password; // senha de login do painel (para validar na criação)
@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
       return Array.from(saltBytes).map(b => b.toString(16).padStart(2, '0')).join('');
     };
 
-    // Helper: hash password with PBKDF2 + per-user salt (100k iterations)
+    // Hash atual: PBKDF2 + salt individual (100 mil iterações).
     const hashPassword = async (pwd, salt) => {
       const encoder = new TextEncoder();
       const keyMaterial = await crypto.subtle.importKey(
@@ -34,6 +34,46 @@ Deno.serve(async (req) => {
         keyMaterial, 256
       );
       return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+    };
+
+    // Hash usado pelas versões antigas. Mantido somente para migração transparente.
+    const hashLegacyPassword = async (pwd) => {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(pwd + ':sentix_vault_salt_2026');
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+    };
+
+    const verifyStoredPassword = async (pwd, record) => {
+      if (record.salt) {
+        const currentHash = await hashPassword(pwd, record.salt);
+        return { valid: currentHash === record.password_hash, needsUpgrade: false };
+      }
+
+      const legacyHash = await hashLegacyPassword(pwd);
+      const valid = legacyHash === record.password_hash;
+      return { valid, needsUpgrade: valid };
+    };
+
+    const saveCurrentHash = async (record, pwd) => {
+      const salt = generateSalt();
+      const passwordHash = await hashPassword(pwd, salt);
+      const values = { password_hash: passwordHash, salt, hash_version: 2 };
+      if (record) {
+        await base44.asServiceRole.entities.VaultAccess.update(record.id, values);
+      } else {
+        await base44.asServiceRole.entities.VaultAccess.create({ user_email: user.email, ...values });
+      }
+    };
+
+    const validateLoginPassword = async (pwd) => {
+      if (!pwd) return false;
+      try {
+        await base44.auth.loginViaEmailPassword(user.email, pwd);
+        return true;
+      } catch {
+        return false;
+      }
     };
 
     // Busca registro de acesso do cofre do usuário
@@ -63,13 +103,7 @@ Deno.serve(async (req) => {
         return Response.json({ success: false, error: 'Senha de login incorreta. Digite sua senha de login atual do painel.' }, { status: 200 });
       }
 
-      const salt = generateSalt();
-      const hash = await hashPassword(password, salt);
-      if (existing.length > 0) {
-        await base44.asServiceRole.entities.VaultAccess.update(existing[0].id, { password_hash: hash, salt });
-      } else {
-        await base44.asServiceRole.entities.VaultAccess.create({ user_email: user.email, password_hash: hash, salt });
-      }
+      await saveCurrentHash(existing[0], password);
       return Response.json({ success: true, message: 'Senha de cofre definida com sucesso' });
     }
 
@@ -80,10 +114,11 @@ Deno.serve(async (req) => {
       if (existing.length === 0) {
         return Response.json({ success: false, error: 'not_setup', not_setup: true }, { status: 200 });
       }
-      const storedSalt = existing[0].salt || '';
-      const hash = await hashPassword(password, storedSalt);
-      const valid = hash === existing[0].password_hash;
-      return Response.json({ success: true, valid });
+      const verification = await verifyStoredPassword(password, existing[0]);
+      if (verification.needsUpgrade) {
+        await saveCurrentHash(existing[0], password);
+      }
+      return Response.json({ success: true, valid: verification.valid, migrated: verification.needsUpgrade });
     }
 
     if (action === 'change') {
@@ -100,9 +135,8 @@ Deno.serve(async (req) => {
         return Response.json({ success: false, error: 'Informe sua senha de login atual' }, { status: 200 });
       }
 
-      const storedSalt = existing[0].salt || '';
-      const currentHash = await hashPassword(currentPassword, storedSalt);
-      if (currentHash !== existing[0].password_hash) {
+      const currentVerification = await verifyStoredPassword(currentPassword, existing[0]);
+      if (!currentVerification.valid) {
         return Response.json({ success: false, error: 'Senha atual do cofre incorreta' }, { status: 200 });
       }
       if (currentPassword === password) {
@@ -112,16 +146,33 @@ Deno.serve(async (req) => {
         return Response.json({ success: false, error: 'A senha do cofre não pode ser igual à senha de login do painel' }, { status: 200 });
       }
 
-      try {
-        await base44.auth.loginViaEmailPassword(user.email, loginPassword);
-      } catch (e) {
+      if (!(await validateLoginPassword(loginPassword))) {
         return Response.json({ success: false, error: 'Senha de login incorreta. Digite sua senha atual do painel.' }, { status: 200 });
       }
 
-      const newSalt = generateSalt();
-      const newHash = await hashPassword(password, newSalt);
-      await base44.asServiceRole.entities.VaultAccess.update(existing[0].id, { password_hash: newHash, salt: newSalt });
+      await saveCurrentHash(existing[0], password);
       return Response.json({ success: true, message: 'Senha do cofre alterada com sucesso' });
+    }
+
+    if (action === 'reset') {
+      if (user.role !== 'admin') {
+        return Response.json({ success: false, error: 'A redefinição sem a senha atual é restrita a administradores' }, { status: 200 });
+      }
+      if (!password || password.length < 4) {
+        return Response.json({ success: false, error: 'A nova senha do cofre deve ter pelo menos 4 caracteres' }, { status: 200 });
+      }
+      if (!loginPassword) {
+        return Response.json({ success: false, error: 'Informe sua senha de login atual' }, { status: 200 });
+      }
+      if (password === loginPassword) {
+        return Response.json({ success: false, error: 'A senha do cofre não pode ser igual à senha de login do painel' }, { status: 200 });
+      }
+      if (!(await validateLoginPassword(loginPassword))) {
+        return Response.json({ success: false, error: 'Senha de login incorreta. Digite sua senha atual do painel.' }, { status: 200 });
+      }
+
+      await saveCurrentHash(existing[0], password);
+      return Response.json({ success: true, message: 'Senha do cofre redefinida com sucesso' });
     }
 
     return Response.json({ success: false, error: 'Ação inválida' }, { status: 200 });
