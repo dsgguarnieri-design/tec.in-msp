@@ -38,7 +38,7 @@ const STATUS_CONFIG = {
 const ASSET_TYPES = ["Servidor", "Workstation", "Notebook", "Switch", "Roteador", "Firewall", "NAS", "Impressora", "Outro"];
 
 const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000; // 15 minutos
-const LATEST_AGENT_VERSION = "4.9.6";
+const LATEST_AGENT_VERSION = "4.9.7";
 
 function isAgentOutdated(version) {
   const parseVersion = (value) => String(value || "")
@@ -208,19 +208,21 @@ export default function Ativos() {
     try {
       const res = await base44.functions.invoke("generateAgentScript", { client_id: clientId });
       if (res.data?.error) throw new Error(res.data.error);
-      const script = res.data?.script;
-      if (!script) throw new Error("Script vazio recebido do endpoint.");
-
-      const blob = new Blob([script], { type: "application/octet-stream" });
+      const installerBase64 = res.data?.installer_zip_base64;
+      if (!installerBase64) throw new Error("Pacote seguro do agente não foi recebido.");
+      const binary = atob(installerBase64);
+      const bytes = new Uint8Array(binary.length);
+      for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+      const blob = new Blob([bytes], { type: "application/zip" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `agente-tecin-v${LATEST_AGENT_VERSION}-${(clientName || "cliente").replace(/\s+/g, "-").toLowerCase()}.bat`;
+      a.download = `agente-tecin-v${LATEST_AGENT_VERSION}-${(clientName || "cliente").replace(/\s+/g, "-").toLowerCase()}.zip`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      toast({ title: "Agente gerado!", description: "Baixou o .bat. Se o Windows bloquear: 'Mais informações' > 'Executar mesmo assim'." });
+      toast({ title: "Pacote do agente gerado!", description: "Extraia o ZIP e execute instalar-agente.cmd como administrador." });
     } catch (err) {
       toast({ title: "Erro ao gerar agente", description: err.message || "Tente novamente.", variant: "destructive" });
     } finally {

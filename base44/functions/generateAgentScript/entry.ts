@@ -1,12 +1,118 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.9.6";
+const AGENT_VERSION = "4.9.7";
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest))
     .map((byte) => byte.toString(16).padStart(2, '0'))
     .join('');
+}
+
+function crc32(data: Uint8Array) {
+  let crc = 0xffffffff;
+  for (const byte of data) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function concatBytes(parts: Uint8Array[]) {
+  const total = parts.reduce((sum, part) => sum + part.length, 0);
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const part of parts) {
+    result.set(part, offset);
+    offset += part.length;
+  }
+  return result;
+}
+
+function zipHeader(size: number) {
+  return new Uint8Array(size);
+}
+
+function writeU16(target: Uint8Array, offset: number, value: number) {
+  new DataView(target.buffer, target.byteOffset, target.byteLength).setUint16(offset, value, true);
+}
+
+function writeU32(target: Uint8Array, offset: number, value: number) {
+  new DataView(target.buffer, target.byteOffset, target.byteLength).setUint32(offset, value >>> 0, true);
+}
+
+function buildInstallerZip(files: Array<{ name: string; content: string }>) {
+  const encoder = new TextEncoder();
+  const localParts: Uint8Array[] = [];
+  const centralParts: Uint8Array[] = [];
+  const now = new Date();
+  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const dosDate = ((Math.max(1980, now.getFullYear()) - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  let localOffset = 0;
+
+  for (const file of files) {
+    const name = encoder.encode(file.name);
+    const data = encoder.encode(file.content);
+    const checksum = crc32(data);
+    const local = zipHeader(30);
+    writeU32(local, 0, 0x04034b50);
+    writeU16(local, 4, 20);
+    writeU16(local, 6, 0x0800);
+    writeU16(local, 8, 0);
+    writeU16(local, 10, dosTime);
+    writeU16(local, 12, dosDate);
+    writeU32(local, 14, checksum);
+    writeU32(local, 18, data.length);
+    writeU32(local, 22, data.length);
+    writeU16(local, 26, name.length);
+    writeU16(local, 28, 0);
+    localParts.push(local, name, data);
+
+    const central = zipHeader(46);
+    writeU32(central, 0, 0x02014b50);
+    writeU16(central, 4, 20);
+    writeU16(central, 6, 20);
+    writeU16(central, 8, 0x0800);
+    writeU16(central, 10, 0);
+    writeU16(central, 12, dosTime);
+    writeU16(central, 14, dosDate);
+    writeU32(central, 16, checksum);
+    writeU32(central, 20, data.length);
+    writeU32(central, 24, data.length);
+    writeU16(central, 28, name.length);
+    writeU16(central, 30, 0);
+    writeU16(central, 32, 0);
+    writeU16(central, 34, 0);
+    writeU16(central, 36, 0);
+    writeU32(central, 38, 0);
+    writeU32(central, 42, localOffset);
+    centralParts.push(central, name);
+    localOffset += local.length + name.length + data.length;
+  }
+
+  const localBytes = concatBytes(localParts);
+  const centralBytes = concatBytes(centralParts);
+  const end = zipHeader(22);
+  writeU32(end, 0, 0x06054b50);
+  writeU16(end, 4, 0);
+  writeU16(end, 6, 0);
+  writeU16(end, 8, files.length);
+  writeU16(end, 10, files.length);
+  writeU32(end, 12, centralBytes.length);
+  writeU32(end, 16, localBytes.length);
+  writeU16(end, 20, 0);
+  return concatBytes([localBytes, centralBytes, end]);
+}
+
+function bytesToBase64(bytes: Uint8Array) {
+  const chunks: string[] = [];
+  const chunkSize = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    chunks.push(String.fromCharCode(...bytes.subarray(index, index + chunkSize)));
+  }
+  return btoa(chunks.join(''));
 }
 
 Deno.serve(async (req) => {
@@ -43,26 +149,55 @@ Deno.serve(async (req) => {
     };
 
     const activityMonitorB64 = buildActivityMonitorBase64(client_id, urls.activity, urls.check);
-    const script = buildBatInstaller(client_id, clientName, clientCompany, AGENT_VERSION, urls, activityMonitorB64);
-    const payloadMarker = '# __TECIN_PAYLOAD_START__';
-    const payloadIndex = script.indexOf(payloadMarker);
-    const payload = payloadIndex >= 0
-      ? script.substring(payloadIndex + payloadMarker.length).replace(/^[\r\n]+/, '')
-      : '';
+    const payload = buildPs1Script(client_id, clientName, clientCompany, AGENT_VERSION, urls, activityMonitorB64);
+    const script = buildLegacyBatInstaller(payload, AGENT_VERSION);
     const payloadSha256 = await sha256Hex(payload);
+    const installCmd = buildInstallCmd(AGENT_VERSION);
+    const readme = [
+      `TEC.IN MSP - Agente Sentix IA v${AGENT_VERSION}`,
+      '',
+      '1. Extraia todos os arquivos deste ZIP.',
+      '2. Clique com o botao direito em instalar-agente.cmd e escolha Executar como administrador.',
+      '3. Nao execute arquivos diretamente de dentro do ZIP.',
+      '',
+      `SHA-256 do payload agente-tecin.ps1: ${payloadSha256}`,
+      '',
+      'O instalador e transparente: o script PowerShell fica separado do iniciador CMD.',
+    ].join('\r\n');
+    const installerZip = buildInstallerZip([
+      { name: 'instalar-agente.cmd', content: installCmd },
+      { name: 'agente-tecin.ps1', content: payload },
+      { name: 'LEIA-ME.txt', content: readme },
+    ]);
 
-    return Response.json({
+    const commonResponse = {
       success: true,
-      script,
       version: AGENT_VERSION,
       payload_sha256: payloadSha256,
+    };
+    if (req.headers.get('x-agent-secret')) {
+      return Response.json({
+        ...commonResponse,
+        // Mantido somente para agentes antigos que ainda extraem o marcador do BAT.
+        script,
+        // Agentes novos atualizam diretamente este payload, sem ScriptBlock/arquivo BAT embutido.
+        payload,
+      });
+    }
+    return Response.json({
+      ...commonResponse,
+      // Fallback garante atualizacao de agentes legados caso um proxy remova o cabecalho customizado.
+      script,
+      payload,
+      installer_zip_base64: bytesToBase64(installerZip),
+      installer_filename: `agente-tecin-v${AGENT_VERSION}.zip`,
     });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 200 });
   }
 });
 
-function buildBatInstaller(clientId, clientName, clientCompany, version, urls, activityMonitorB64) {
+function buildLegacyBatInstaller(ps1: string, version: string) {
   const batHeader = [
     '@echo off',
     'chcp 65001 >nul',
@@ -85,8 +220,35 @@ function buildBatInstaller(clientId, clientName, clientCompany, version, urls, a
     '# __TECIN_PAYLOAD_START__',
   ].join('\r\n');
 
-  const ps1 = buildPs1Script(clientId, clientName, clientCompany, version, urls, activityMonitorB64);
   return batHeader + '\r\n' + ps1;
+}
+
+function buildInstallCmd(version: string) {
+  return [
+    '@echo off',
+    'setlocal',
+    'chcp 65001 >nul',
+    `title TEC.IN MSP - Instalador do Agente v${version}`,
+    'net session >nul 2>&1',
+    'if %errorlevel% neq 0 (',
+    '  echo Solicitando permissao de administrador...',
+    "  powershell.exe -NoProfile -Command \"Start-Process -FilePath '%~f0' -Verb RunAs\"",
+    '  goto :eof',
+    ')',
+    'set "TECIN_SCRIPT=%~dp0agente-tecin.ps1"',
+    'if not exist "%TECIN_SCRIPT%" (',
+    '  echo ERRO: agente-tecin.ps1 nao foi encontrado nesta pasta.',
+    '  echo Extraia todos os arquivos do ZIP antes de executar.',
+    '  pause',
+    '  exit /b 2',
+    ')',
+    'echo Instalando o agente TEC.IN MSP...',
+    'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%TECIN_SCRIPT%"',
+    'set "TECIN_EXIT=%errorlevel%"',
+    'if not "%TECIN_EXIT%"=="0" echo A instalacao terminou com erro %TECIN_EXIT%.',
+    'pause',
+    'exit /b %TECIN_EXIT%',
+  ].join('\r\n');
 }
 
 function buildPs1Script(clientId, clientName, clientCompany, version, urls, activityMonitorB64) {
@@ -120,7 +282,10 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('$ErrorActionPreference = "SilentlyContinue"');
   L.push('[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12');
   L.push('');
-  L.push('# --- Win32 API para lancar processo na sessao interativa do usuario ---');
+  L.push('# --- Win32 API carregada somente quando uma sessao interativa realmente precisa ser iniciada ---');
+  L.push('function Initialize-WTSInterop {');
+  L.push('    if ("WTSLaunch" -as [type]) { return $true }');
+  L.push('    try {');
   L.push('Add-Type @"');
   L.push('using System;');
   L.push('using System.Collections.Generic;');
@@ -199,7 +364,10 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        return false;');
   L.push('    }');
   L.push('}');
-  L.push('"@ -ErrorAction SilentlyContinue');
+  L.push('"@ -ErrorAction Stop');
+  L.push('        return [bool]("WTSLaunch" -as [type])');
+  L.push('    } catch { return $false }');
+  L.push('}');
   L.push('');
 
   // ============================================================
@@ -529,14 +697,44 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    return $null');
   L.push('}');
   L.push('');
+  L.push('function Get-InteractiveSessionRecords {');
+  L.push('    $records = @()');
+  L.push('    try {');
+  L.push('        $rows = @(& "$env:SystemRoot\\System32\\quser.exe" 2>$null | Select-Object -Skip 1)');
+  L.push('        foreach ($row in $rows) {');
+  L.push('            $clean = ([string]$row).Trim().TrimStart(">")');
+  L.push('            if (-not $clean) { continue }');
+  L.push('            $parts = @($clean -split "\\s+" | Where-Object { $_ })');
+  L.push('            if ($parts.Count -lt 2) { continue }');
+  L.push('            $sessionId = $null');
+  L.push('            for ($index = 1; $index -lt $parts.Count; $index++) {');
+  L.push('                if ($parts[$index] -match "^\\d+$") { $sessionId = [int]$parts[$index]; break }');
+  L.push('            }');
+  L.push('            if ($null -ne $sessionId) { $records += @{ username = [string]$parts[0]; session_id = $sessionId } }');
+  L.push('        }');
+  L.push('    } catch { }');
+  L.push('    return @($records)');
+  L.push('}');
+  L.push('');
   L.push('function Get-InteractiveUsers {');
   L.push('    $users = @()');
-  L.push('    try { $users += @([WTSLaunch]::GetInteractiveAccounts()) } catch { }');
-  L.push('    if ($users.Count -eq 0) {');
-  L.push('        $fallbackUser = Get-LoggedInUser');
-  L.push('        if ($fallbackUser) { $users += $fallbackUser }');
-  L.push('    }');
+  L.push('    foreach ($session in @(Get-InteractiveSessionRecords)) { if ($session.username) { $users += [string]$session.username } }');
+  L.push('    $fallbackUser = Get-LoggedInUser');
+  L.push('    if ($fallbackUser) { $users += $fallbackUser }');
   L.push('    return @($users | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim() } | Sort-Object -Unique)');
+  L.push('}');
+  L.push('');
+  L.push('function Disconnect-InteractiveAccount {');
+  L.push('    param([string]$Account)');
+  L.push('    $targetUser = (([string]$Account -split "\\\\")[-1] -split "@")[0]');
+  L.push('    if (-not $targetUser) { return $false }');
+  L.push('    foreach ($session in @(Get-InteractiveSessionRecords)) {');
+  L.push('        if ($session.username -and ([string]$session.username -ieq $targetUser)) {');
+  L.push('            & "$env:SystemRoot\\System32\\tsdiscon.exe" ([int]$session.session_id) 2>$null');
+  L.push('            if ($LASTEXITCODE -eq 0) { return $true }');
+  L.push('        }');
+  L.push('    }');
+  L.push('    return $false');
   L.push('}');
   L.push('');
 
@@ -1160,6 +1358,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    param([string]$Ps1Path)');
   L.push('    try {');
   L.push('        if (-not (Test-Path $Ps1Path)) { return $false }');
+  L.push('        if (-not (Initialize-WTSInterop)) { return $false }');
   L.push('        # Coletar todos os sessionIds ativos: console + WTS enumerados');
   L.push('        $sessionIds = @()');
   L.push('        $consoleId = [WTSLaunch]::WTSGetActiveConsoleSessionId()');
@@ -1290,7 +1489,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        if (-not $updateLockTaken) { return $false }');
   L.push('        Write-UpdateLog "Atualizacao solicitada; iniciando download."');
   L.push('        # Throttle: 1 tentativa a cada 5 min (ignorado com -Force para atualizacao imediata)');
-  L.push('        $updateMarker = Join-Path $env:TEMP "tecin_update_marker.txt"');
+  L.push('        if (-not (Test-Path $INSTALL_DIR)) { New-Item -ItemType Directory -Path $INSTALL_DIR -Force | Out-Null }');
+  L.push('        $updateMarker = Join-Path $INSTALL_DIR "agent-update.marker"');
   L.push('        if (-not $Force -and (Test-Path $updateMarker)) {');
   L.push('            $lastUpdate = (Get-Item $updateMarker).LastWriteTime');
   L.push('            if (((Get-Date) - $lastUpdate).TotalMinutes -lt 5) { return $false }');
@@ -1298,12 +1498,16 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        New-Item -Path $updateMarker -ItemType File -Force | Out-Null');
   L.push('        $updateBody = @{ client_id = $CLIENT_ID } | ConvertTo-Json');
   L.push(`        $updateResp = Invoke-RestMethod -Uri $URL_UPDATE -Method POST -ContentType "application/json" -Body $updateBody -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 60`);
-  L.push('        if (-not ($updateResp.success -and $updateResp.script)) { Write-UpdateLog "Resposta de atualizacao invalida."; return $false }');
-  L.push('        $batContent = $updateResp.script');
-  L.push('        $marker = "# __TECIN_" + "PAYLOAD_START__"');
-  L.push('        $markerIdx = $batContent.IndexOf($marker)');
-  L.push('        if ($markerIdx -lt 0) { Write-UpdateLog "Marcador do payload nao encontrado."; return $false }');
-  L.push('        $ps1Content = $batContent.Substring($markerIdx + $marker.Length).TrimStart([char[]]@(13, 10))');
+  L.push('        if (-not $updateResp.success) { Write-UpdateLog "Resposta de atualizacao invalida."; return $false }');
+  L.push('        $ps1Content = [string]$updateResp.payload');
+  L.push('        if ([string]::IsNullOrWhiteSpace($ps1Content) -and $updateResp.script) {');
+  L.push('            # Compatibilidade com servidores antigos: extrair o payload legado do BAT.');
+  L.push('            $batContent = [string]$updateResp.script');
+  L.push('            $marker = "# __TECIN_" + "PAYLOAD_START__"');
+  L.push('            $markerIdx = $batContent.IndexOf($marker)');
+  L.push('            if ($markerIdx -ge 0) { $ps1Content = $batContent.Substring($markerIdx + $marker.Length).TrimStart([char[]]@(13, 10)) }');
+  L.push('        }');
+  L.push('        if ([string]::IsNullOrWhiteSpace($ps1Content)) { Write-UpdateLog "Payload PowerShell ausente."; return $false }');
   L.push('        if ($updateResp.payload_sha256) {');
   L.push('            $sha = [System.Security.Cryptography.SHA256]::Create()');
   L.push('            try {');
@@ -1313,11 +1517,10 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            } finally { $sha.Dispose() }');
   L.push('        }');
   L.push('        $updateToken = [Guid]::NewGuid().ToString("N")');
-  L.push('        if (-not (Test-Path $INSTALL_DIR)) { New-Item -ItemType Directory -Path $INSTALL_DIR -Force | Out-Null }');
   L.push('        $nextScript = Join-Path $INSTALL_DIR ("agent_update_" + $updateToken + ".next")');
   L.push('        Set-Content -Path $nextScript -Value $ps1Content -Force -Encoding UTF8');
   L.push('        Write-UpdateLog ("Payload validado para v" + [string]$updateResp.version + "; iniciando instalador.")');
-  L.push('        # Updater executado em memoria: nao cria .ps1 temporario, evitando bloqueio por antivirus/indexador.');
+  L.push('        # Updater transparente em arquivo fixo: sem EncodedCommand e sem artefatos em TEMP.');
   L.push('        $currentPid = $PID');
   L.push('        $scriptPath = $SCRIPT_PATH');
   L.push('        $updaterScript = @"');
@@ -1346,11 +1549,10 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('if (`$copied) {');
   L.push('    Remove-Item -Path "$nextScript" -Force -ErrorAction SilentlyContinue');
   L.push('    Write-InstallLog "Novo script copiado; registrando tarefas e confirmando inventario."');
-  L.push('    # Codificar a segunda inicializacao evita que caminhos com espacos (Program Files) sejam separados em argumentos.');
-  L.push('    `$restartCommand = "& \'" + "$scriptPath".Replace("\'", "\'\'") + "\' -UpdateTasks"');
-  L.push('    `$restartEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(`$restartCommand))');
-  L.push('    `$restartProcess = Start-Process -FilePath "powershell.exe" -ArgumentList ("-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand " + `$restartEncoded) -WindowStyle Hidden -PassThru -ErrorAction Stop');
-  L.push('    Write-InstallLog ("Processo de ativacao da nova versao iniciado com PID " + `$restartProcess.Id + ".")');
+  L.push('    # Executar diretamente preserva o caminho Program Files e evita uma segunda cadeia codificada.');
+  L.push('    & "$scriptPath" -UpdateTasks');
+  L.push('    if (`$LASTEXITCODE -eq 0) { Write-InstallLog "Nova versao ativada e inventario confirmado." }');
+  L.push('    else { Write-InstallLog ("Nova versao retornou codigo " + `$LASTEXITCODE + ".") }');
   L.push('} else {');
   L.push('    Write-InstallLog ("Falha ao substituir o agente apos 30 tentativas: " + `$lastCopyError)');
   L.push('}');
@@ -1361,8 +1563,14 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    if (`$installMutex) { `$installMutex.Dispose() }');
   L.push('}');
   L.push('"@');
-  L.push('        $encodedUpdater = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($updaterScript))');
-  L.push('        $updaterProcess = Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand $encodedUpdater" -WindowStyle Hidden -PassThru -ErrorAction Stop');
+  L.push('        $updaterPath = Join-Path $INSTALL_DIR "agent-updater.ps1"');
+  L.push('        Set-Content -Path $updaterPath -Value $updaterScript -Force -Encoding UTF8');
+  L.push('        $updaterStart = New-Object System.Diagnostics.ProcessStartInfo');
+  L.push('        $updaterStart.FileName = "$env:SystemRoot\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"');
+  L.push('        $updaterStart.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$updaterPath`""');
+  L.push('        $updaterStart.UseShellExecute = $false');
+  L.push('        $updaterStart.CreateNoWindow = $true');
+  L.push('        $updaterProcess = [System.Diagnostics.Process]::Start($updaterStart)');
   L.push('        if (-not $updaterProcess) { Write-UpdateLog "Falha ao iniciar o processo instalador."; return $false }');
   L.push('        Write-UpdateLog ("Instalador iniciado com PID " + $updaterProcess.Id + ".")');
   L.push('        return $true');
@@ -1532,7 +1740,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
     L.push('                $blockBody = @{ asset_id = $null; hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; windows_account = $currentUser; local_day = (Get-Date).DayOfWeek.ToString().ToLower(); local_time = (Get-Date).ToString("HH:mm") } | ConvertTo-Json');
     L.push('                $blockResp = Invoke-RestMethod -Uri $URL_CHECK_BLOCK -Method POST -ContentType "application/json" -Body $blockBody -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 10');
     L.push('                if ($blockResp.success -and $blockResp.should_block) {');
-    L.push('                    $disconnected = [WTSLaunch]::DisconnectAccount($currentUser)');
+    L.push('                    $disconnected = Disconnect-InteractiveAccount -Account $currentUser');
     L.push('                    if ($disconnected) {');
     L.push('                        $blockLog = "[$((Get-Date).ToString(\'yyyy-MM-dd HH:mm:ss\'))] Conta desconectada por agendamento: $currentUser ($($blockResp.reason))"');
     L.push('                        Add-Content -Path (Join-Path $INSTALL_DIR "agent-block.log") -Value $blockLog -Encoding UTF8 -ErrorAction SilentlyContinue');
@@ -1736,7 +1944,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('                            switch ($action) {');
   L.push('                                "shutdown" { shutdown.exe /s /t 30; $taskResult = @{ success = $true; message = "Desligamento agendado para 30s" } }');
   L.push('                                "restart" { shutdown.exe /r /t 30; $taskResult = @{ success = $true; message = "Reinicializacao agendada para 30s" } }');
-  L.push('                                "lock" { $sessionId = [WTSLaunch]::WTSGetActiveConsoleSessionId(); if ($sessionId -ne 0xFFFFFFFF) { & "$env:SystemRoot\\System32\\tsdiscon.exe" $sessionId; $taskResult = @{ success = ($LASTEXITCODE -eq 0); message = "Estacao bloqueada" } } else { $taskResult = @{ success = $false; message = "Nenhuma sessao interativa ativa" } } }');
+  L.push('                                "lock" { $session = @(Get-InteractiveSessionRecords | Select-Object -First 1); if ($session.Count -gt 0) { & "$env:SystemRoot\\System32\\tsdiscon.exe" ([int]$session[0].session_id); $taskResult = @{ success = ($LASTEXITCODE -eq 0); message = "Estacao bloqueada" } } else { $taskResult = @{ success = $false; message = "Nenhuma sessao interativa ativa" } } }');
   L.push('                                default { $taskResult = @{ success = $false; message = "Acao de energia desconhecida: $action" } }');
   L.push('                            }');
   L.push('                        } catch {');
@@ -2017,7 +2225,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.9.6',
+    '# TEC.IN MSP - Monitor de Atividade v4.9.7',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
