@@ -12,7 +12,7 @@ import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { useAuth } from "@/lib/AuthContext";
 
 const HEARTBEAT_TIMEOUT_MS = 15 * 60 * 1000;
-const LATEST_AGENT_VERSION = "4.9.1";
+const LATEST_AGENT_VERSION = "4.9.2";
 
 function isAgentOutdated(version) {
   const parse = (value) => String(value || "").replace(/^v/i, "").split(".").map((part) => Number.parseInt(part, 10) || 0);
