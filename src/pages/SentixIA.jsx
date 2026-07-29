@@ -1,347 +1,831 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Cpu, Activity, Brain, ShieldCheck, ArrowRight, Bot, HardDrive,
-  Network, Zap, Eye, AlertTriangle, CheckCircle2, LineChart, Server,
-  Workflow, Lock, Sparkles, Monitor, Clock, Database
+  Activity,
+  ArrowRight,
+  BarChart3,
+  BellRing,
+  Bot,
+  Building2,
+  CalendarClock,
+  CheckCircle2,
+  ChevronDown,
+  Clock3,
+  Cpu,
+  Eye,
+  FileBarChart,
+  Gauge,
+  KeyRound,
+  Laptop,
+  LockKeyhole,
+  MessageCircle,
+  Monitor,
+  RefreshCcw,
+  Shield,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  TicketCheck,
+  UserRound,
+  Users,
+  Wrench,
+  Zap,
 } from "lucide-react";
 import Navbar from "@/components/tecin/Navbar";
-import ComplianceFooter from "@/components/tecin/ComplianceFooter";
 import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 
 const SENTIX_LOGO = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/018cc1bde_generated_image.png";
 const TECIN_LOGO = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
+const WHATSAPP_URL = "https://wa.me/551931991671";
 
-const POWER_MATRIX = [
-  {
-    icon: Activity,
-    title: "Inventário Dinâmico",
-    desc: "Visão completa e em tempo real de cada ativo da sua rede — hardware, software, placas de rede, módulos de RAM e discos. Tudo coletado automaticamente, sem intervenção manual.",
-    features: ["Detecção automática de hardware", "Mapeamento de programas instalados", "Histórico de mudanças", "Status online/offline em tempo real"]
-  },
-  {
-    icon: Brain,
-    title: "Análise Preditiva",
-    desc: "O Sentix IA monitora padrões de uso e alerta antes que problemas aconteçam. Disco prestes a encher? RAM no limite? Você sabe antes de parar de produzir.",
-    features: ["Alertas de capacidade de disco", "Monitoramento de memória", "Previsão de falhas de hardware", "Dashboards de tendências"]
-  },
-  {
-    icon: Bot,
-    title: "Agente Inteligente",
-    desc: "Um agente silencioso instalado em cada máquina coleta dados a cada 6 horas e verifica atualizações a cada 10 minutos. Sem impacto na produtividade, sem janelas irritantes.",
-    features: ["Instalação com 1 clique", "Coleta em segundo plano", "Atualização sob demanda", "Desinstalação remota"]
-  },
-  {
-    icon: ShieldCheck,
-    title: "Gestão de Manutenções",
-    desc: "Registro completo de manutenções preventivas e corretivas por equipamento. Controle de custos, técnicos responsáveis e histórico de intervenções em um só lugar.",
-    features: ["Histórico por ativo", "Controle de custo e prazo", "Garantias rastreadas", "Relatórios de intervenção"]
-  },
-  {
-    icon: Workflow,
-    title: "Fila de Atendimentos Inteligente",
-    desc: "Centralize e priorize chamados com uma fila visual. Cronômetro de atendimento, tempo faturável, SLA e satisfação do cliente — tudo integrado e auditável.",
-    features: ["Priorização automática por peso", "Cronômetro de sessão", "Cálculo de tempo faturável", "Avaliação de satisfação"]
-  },
-  {
-    icon: Network,
-    title: "Multiplataforma",
-    desc: "Acesso completo via web, mobile e app dedicado. Gestores acompanham seus chamados no celular, administradores gerenciam a operação no desktop. Cada perfil vê o que precisa.",
-    features: ["Painel web responsivo", "App mobile dedicado", "Controle por perfil (admin/gestor)", "Compartilhamento granular"]
-  },
+const OUTCOMES = [
+  { icon: Eye, title: "Visibilidade contínua", text: "Inventário, status e histórico em uma visão centralizada." },
+  { icon: Zap, title: "Menos trabalho manual", text: "Rotinas operacionais e atualizações organizadas por políticas." },
+  { icon: Clock3, title: "Atendimento rastreável", text: "Chamados, SLA, cronômetro e histórico em um único fluxo." },
+  { icon: ShieldCheck, title: "Controle por empresa", text: "Usuários e gestores acessam somente o que lhes pertence." },
 ];
 
-const WORKFLOW_STEPS = [
+const BACKUP_STANDARDS = [
   {
-    icon: Database,
-    step: "01",
-    title: "Coleta",
-    desc: "O agente Sentix IA é instalado em cada máquina e coleta dados de hardware, software e rede em segundo plano, sem interferir na rotina do usuário."
-  },
-  {
-    icon: Brain,
-    step: "02",
-    title: "Análise",
-    desc: "A camada de inteligência processa os dados coletados, identifica padrões, detecta anomalias e prevê problemas antes que eles impactem a operação."
+    icon: ShieldCheck,
+    label: "LGPD",
+    subtitle: "Proteção de dados",
+    text: "Recursos e práticas que apoiam o tratamento responsável, a segurança e a governança de dados pessoais.",
   },
   {
     icon: Eye,
-    step: "03",
-    title: "Visualização",
-    desc: "Todos os dados são apresentados em dashboards claros e acionáveis. Você vê o que importa, quando precisa, no desktop ou no celular."
+    label: "SOC 2",
+    subtitle: "Controles auditados",
+    text: "Provedores selecionados possuem relatórios de controles relacionados à segurança, disponibilidade e confidencialidade.",
   },
   {
-    icon: Zap,
-    step: "04",
-    title: "Ação",
-    desc: "Com a inteligência do Sentix IA, você age antes: atualiza inventário sob demanda, desinstala programas remotamente e previne falhas com dados."
+    icon: LockKeyhole,
+    label: "HIPAA",
+    subtitle: "Dados de saúde",
+    text: "Plataformas compatíveis podem oferecer recursos adequados a cargas reguladas de saúde, quando aplicável ao serviço.",
+  },
+  {
+    icon: Shield,
+    label: "ISO 27001",
+    subtitle: "Gestão de segurança",
+    text: "Provedores com sistemas de gestão de segurança da informação certificados dentro de seus respectivos escopos.",
   },
 ];
 
+const PRODUCT_TABS = [
+  {
+    id: "ativos",
+    label: "Ativos",
+    icon: Cpu,
+    eyebrow: "Inventário automático",
+    title: "Cada equipamento com contexto, histórico e responsável.",
+    description: "O agente coleta informações técnicas e mantém o inventário organizado para facilitar suporte, planejamento e auditoria.",
+    bullets: ["Hardware e softwares instalados", "Máquinas físicas e virtualizadas", "Garantias e manutenções", "Vinculação do ativo ao usuário"],
+    stats: [["Ativos", "24"], ["Online", "21"], ["Com agente", "23"]],
+    rows: [
+      { name: "NOTE-COMERCIAL", detail: "Windows 11 Pro · Notebook", status: "Online", tone: "green" },
+      { name: "SRV-ARQUIVOS", detail: "Windows Server · Virtual", status: "Online", tone: "green" },
+      { name: "PC-FINANCEIRO", detail: "Windows 10 Pro · Desktop", status: "Offline", tone: "slate" },
+    ],
+  },
+  {
+    id: "monitoramento",
+    label: "Monitoramento",
+    icon: Activity,
+    eyebrow: "Visão operacional",
+    title: "Entenda o uso e identifique sinais que pedem atenção.",
+    description: "Indicadores claros ajudam a equipe de TI a investigar falhas, acompanhar sessões e agir com mais contexto.",
+    bullets: ["Sessões e atividades dos equipamentos", "Aplicativos e sites mais utilizados", "Capturas autorizadas para suporte", "Indicadores de falhas remotas"],
+    stats: [["Sessões", "18"], ["Atividades", "1.248"], ["Alertas", "3"]],
+    rows: [
+      { name: "Microsoft Edge", detail: "Uso acumulado no período", status: "42 min", tone: "blue" },
+      { name: "Outlook", detail: "Uso acumulado no período", status: "31 min", tone: "blue" },
+      { name: "Sistema corporativo", detail: "Uso acumulado no período", status: "24 min", tone: "blue" },
+    ],
+  },
+  {
+    id: "patches",
+    label: "Patches",
+    icon: RefreshCcw,
+    eyebrow: "Atualizações gerenciadas",
+    title: "Padronize atualizações sem perder o controle da operação.",
+    description: "Crie políticas por empresa, defina janelas de manutenção e acompanhe o histórico de cada execução.",
+    bullets: ["Políticas por empresa", "Janelas de manutenção", "Implantação piloto", "Histórico e status de execução"],
+    stats: [["Políticas", "4"], ["Piloto", "1"], ["Concluídas", "32"]],
+    rows: [
+      { name: "Estações administrativas", detail: "Seg–Sex · 20:00–05:00", status: "Ativa", tone: "green" },
+      { name: "Servidores", detail: "Sábado · 23:00–04:00", status: "Pausada", tone: "amber" },
+      { name: "Piloto comercial", detail: "Validação antes da implantação", status: "Concluída", tone: "blue" },
+    ],
+  },
+  {
+    id: "chamados",
+    label: "Chamados",
+    icon: TicketCheck,
+    eyebrow: "Central de atendimento",
+    title: "Do pedido do usuário ao histórico final do atendimento.",
+    description: "Organize prioridades, acompanhe o tempo investido e mantenha cliente e equipe atualizados durante todo o chamado.",
+    bullets: ["Fila por prioridade", "Atendimento remoto ou presencial", "SLA e cronômetro", "Notificações segmentadas"],
+    stats: [["Abertos", "5"], ["Em atendimento", "2"], ["No prazo", "96%"]],
+    rows: [
+      { name: "Acesso ao sistema", detail: "Prioridade alta · Remoto", status: "Em atendimento", tone: "blue" },
+      { name: "Troca de equipamento", detail: "Prioridade média · Local", status: "Aberto", tone: "amber" },
+      { name: "Atualização concluída", detail: "Histórico e avaliação opcional", status: "Resolvido", tone: "green" },
+    ],
+  },
+  {
+    id: "cofre",
+    label: "Cofre",
+    icon: KeyRound,
+    eyebrow: "Acesso controlado",
+    title: "Credenciais organizadas por empresa e por usuário.",
+    description: "Centralize acessos operacionais com separação de dados, controle por perfil e registro de visualizações.",
+    bullets: ["Cofre individual por usuário", "Organização por empresa", "Histórico de visualizações", "Recuperação administrativa controlada"],
+    stats: [["Empresas", "8"], ["Usuários", "36"], ["Acessos", "Controlados"]],
+    rows: [
+      { name: "Portal corporativo", detail: "Financeiro · acesso individual", status: "Protegido", tone: "green" },
+      { name: "Servidor de arquivos", detail: "TI · acesso administrativo", status: "Protegido", tone: "green" },
+      { name: "Conta de serviço", detail: "Infraestrutura · acesso auditado", status: "Auditado", tone: "blue" },
+    ],
+  },
+];
+
+const MODULES = [
+  { icon: Cpu, title: "Gestão de ativos", text: "Inventário automático de hardware, software, rede, garantias, manutenções e responsáveis." },
+  { icon: Activity, title: "Monitoramento", text: "Sessões, atividades, indicadores operacionais e recursos de apoio ao diagnóstico." },
+  { icon: RefreshCcw, title: "Automação de patches", text: "Políticas por empresa, janelas de manutenção, pilotos e histórico de implantação." },
+  { icon: TicketCheck, title: "Chamados e SLA", text: "Fila priorizada, atendimento remoto ou local, cronômetro, anexos e notificações." },
+  { icon: Wrench, title: "Operações remotas", text: "Diagnósticos e ações administrativas controladas, com contexto do equipamento." },
+  { icon: KeyRound, title: "Cofre de acessos", text: "Credenciais organizadas por usuário e empresa, com controle e rastreabilidade." },
+  { icon: FileBarChart, title: "Relatórios gerenciais", text: "Exportações e visões consolidadas para apoiar planejamento e tomada de decisão." },
+  { icon: BellRing, title: "Alertas relevantes", text: "Notificações direcionadas conforme empresa, perfil e contexto de cada evento." },
+];
+
+const PROFILES = [
+  {
+    icon: Shield,
+    title: "Administrador",
+    text: "Visão consolidada da operação, empresas, ativos, automações, chamados e recursos administrativos.",
+  },
+  {
+    icon: Users,
+    title: "Gestor",
+    text: "Acompanha os ativos, chamados e notificações somente das empresas sob sua responsabilidade.",
+  },
+  {
+    icon: UserRound,
+    title: "Usuário",
+    text: "Acessa seus próprios chamados, ativos vinculados, notificações e credenciais autorizadas.",
+  },
+];
+
+const STEPS = [
+  { number: "01", icon: Bot, title: "Conectar", text: "O agente é instalado nos equipamentos autorizados e passa a atualizar o inventário." },
+  { number: "02", icon: Eye, title: "Visualizar", text: "Dados técnicos, alertas e atendimentos são organizados em painéis por empresa." },
+  { number: "03", icon: Gauge, title: "Priorizar", text: "A equipe identifica riscos, pendências e necessidades com mais contexto." },
+  { number: "04", icon: Zap, title: "Agir", text: "Ações, políticas e chamados são executados com rastreabilidade e controle." },
+];
+
+const FAQS = [
+  {
+    question: "O SENTIX IA substitui o suporte técnico?",
+    answer: "Não. A plataforma organiza informações, automações e atendimentos para que a equipe técnica trabalhe com mais velocidade e contexto. O suporte humano da TEC.IN MSP continua disponível quando necessário.",
+  },
+  {
+    question: "Quais informações o agente coleta?",
+    answer: "O agente pode coletar inventário de hardware, software, rede, status e dados operacionais autorizados pela empresa. O escopo é definido conforme a política de cada cliente e os recursos contratados.",
+  },
+  {
+    question: "Os usuários de uma empresa conseguem ver dados de outra?",
+    answer: "Não. O acesso é segmentado por empresa, perfil e vínculo do usuário. Gestores visualizam apenas suas empresas e usuários comuns acessam apenas os próprios dados autorizados.",
+  },
+  {
+    question: "O monitoramento é feito sem conhecimento da empresa?",
+    answer: "Não. Recursos de monitoramento devem ser utilizados com autorização, política interna e finalidade legítima de suporte, segurança ou gestão. A TEC.IN MSP orienta a configuração adequada para cada ambiente.",
+  },
+  {
+    question: "É possível controlar quando as atualizações acontecem?",
+    answer: "Sim. As políticas permitem organizar empresas, equipamentos piloto e janelas de manutenção. A implantação pode ser acompanhada pelo histórico de cada execução.",
+  },
+  {
+    question: "O painel funciona no celular?",
+    answer: "Sim. O SENTIX IA possui experiência responsiva e uma navegação mobile dedicada para os recursos adequados a cada perfil.",
+  },
+  {
+    question: "Como começar?",
+    answer: "Solicite uma demonstração. A equipe da TEC.IN MSP entende o cenário, apresenta os módulos relevantes e define uma implantação compatível com a operação da empresa.",
+  },
+];
+
+const TONE_CLASSES = {
+  green: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  blue: "bg-blue-500/10 text-blue-700 dark:text-blue-300",
+  amber: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  slate: "bg-slate-500/10 text-slate-600 dark:text-slate-300",
+};
+
+function ProductPreview({ tab }) {
+  return (
+    <div className="rounded-2xl border border-border bg-card shadow-2xl shadow-foreground/5 overflow-hidden">
+      <div className="flex items-center justify-between gap-4 border-b border-border bg-secondary/30 px-4 sm:px-5 py-3">
+        <div className="flex items-center gap-2">
+          <div className="flex gap-1.5" aria-hidden="true">
+            <span className="h-2.5 w-2.5 rounded-full bg-primary/70" />
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-400/70" />
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/70" />
+          </div>
+          <span className="hidden sm:inline text-[11px] font-mono-tech text-foreground/40">prévia ilustrativa da plataforma</span>
+        </div>
+        <div className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-300">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Plataforma ativa
+        </div>
+      </div>
+
+      <div className="p-4 sm:p-6">
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <div>
+            <p className="font-mono-tech text-[10px] uppercase tracking-[0.22em] text-primary">{tab.eyebrow}</p>
+            <h3 className="mt-1 font-heading text-lg font-bold text-foreground">Visão operacional</h3>
+          </div>
+          <div className="rounded-lg bg-primary/10 p-2.5">
+            <tab.icon className="h-5 w-5 text-primary" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          {tab.stats.map(([label, value]) => (
+            <div key={label} className="rounded-xl border border-border bg-background p-3 sm:p-4">
+              <div className="truncate text-[10px] sm:text-xs text-foreground/45">{label}</div>
+              <div className="mt-1 truncate font-heading text-base sm:text-xl font-bold text-foreground">{value}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-3 rounded-xl border border-border bg-background overflow-hidden">
+          <div className="flex items-center justify-between border-b border-border px-3 sm:px-4 py-2.5">
+            <span className="text-xs font-semibold text-foreground">Informações recentes</span>
+            <span className="text-[10px] text-foreground/40">Atualização contínua</span>
+          </div>
+          <div className="divide-y divide-border">
+            {tab.rows.map((row) => (
+              <div key={row.name} className="flex items-center justify-between gap-3 px-3 sm:px-4 py-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-secondary">
+                    <tab.icon className="h-4 w-4 text-foreground/55" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate text-xs sm:text-sm font-semibold text-foreground">{row.name}</div>
+                    <div className="truncate text-[10px] sm:text-xs text-foreground/45">{row.detail}</div>
+                  </div>
+                </div>
+                <span className={`shrink-0 rounded-full px-2 py-1 text-[9px] sm:text-[10px] font-semibold ${TONE_CLASSES[row.tone]}`}>
+                  {row.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function SentixIA() {
+  const [activeTabId, setActiveTabId] = useState(PRODUCT_TABS[0].id);
+  const [openFaq, setOpenFaq] = useState(0);
+  const activeTab = PRODUCT_TABS.find((tab) => tab.id === activeTabId) || PRODUCT_TABS[0];
+
+  useEffect(() => {
+    const previousTitle = document.title;
+    const description = "SENTIX IA: gestão de ativos, monitoramento, automação de patches, chamados e operações de TI com controle por empresa.";
+    document.title = "SENTIX IA | Gestão inteligente de ativos e operações de TI";
+
+    let metaDescription = document.querySelector('meta[name="description"]');
+    const createdMetaDescription = !metaDescription;
+    const previousDescription = metaDescription?.getAttribute("content") || "";
+    if (!metaDescription) {
+      metaDescription = document.createElement("meta");
+      metaDescription.setAttribute("name", "description");
+      document.head.appendChild(metaDescription);
+    }
+    metaDescription.setAttribute("content", description);
+
+    const schema = document.createElement("script");
+    schema.type = "application/ld+json";
+    schema.dataset.sentixSchema = "true";
+    schema.textContent = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      name: "SENTIX IA",
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web, Windows",
+      description,
+      provider: { "@type": "Organization", name: "TEC.IN MSP" },
+      featureList: [
+        "Gestão de ativos",
+        "Monitoramento operacional",
+        "Automação de patches",
+        "Central de chamados",
+        "Operações remotas",
+        "Relatórios gerenciais",
+      ],
+    });
+    document.head.appendChild(schema);
+
+    return () => {
+      document.title = previousTitle;
+      if (createdMetaDescription) {
+        metaDescription?.remove();
+      } else {
+        metaDescription?.setAttribute("content", previousDescription);
+      }
+      schema.remove();
+    };
+  }, []);
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
-      <main>
-        {/* Hero */}
-        <section className="relative pt-40 pb-20 overflow-hidden bg-secondary/20">
-          <div className="absolute inset-0 grid-bg-light opacity-40" />
-          <div className="absolute top-20 right-10 w-72 h-72 bg-primary/5 rounded-full blur-3xl" />
-          <div className="absolute bottom-10 left-10 w-96 h-96 bg-foreground/5 rounded-full blur-3xl" />
 
-          <div className="relative z-10 max-w-7xl mx-auto px-6">
-            <div className="grid lg:grid-cols-2 gap-12 items-center">
+      <main>
+        <section className="relative overflow-hidden bg-secondary/25 pb-20 pt-36 sm:pt-40 lg:pb-24">
+          <div className="absolute inset-0 grid-bg-light opacity-45" />
+          <div className="absolute -right-20 top-20 h-80 w-80 rounded-full bg-primary/10 blur-3xl" />
+          <div className="absolute -left-28 bottom-0 h-96 w-96 rounded-full bg-foreground/5 blur-3xl" />
+
+          <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-6">
+            <div className="grid items-center gap-12 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16">
               <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 mb-6">
-                  <Sparkles className="w-3.5 h-3.5 text-primary" />
-                  <span className="font-mono-tech text-xs text-primary font-medium tracking-wide">POWERED BY TEC.IN MSP</span>
+                <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-primary" />
+                  <span className="font-mono-tech text-[11px] font-semibold tracking-[0.18em] text-primary">GESTÃO OPERACIONAL DE TI</span>
                 </div>
 
-                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-heading font-bold tracking-tight mb-6 text-foreground leading-[1.1]">
-                  Domine sua TI com o <span className="text-primary">Sentix IA</span>.
+                <h1 className="max-w-3xl font-heading text-4xl font-bold leading-[1.06] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+                  Sua TI visível, organizada e <span className="text-primary">pronta para agir</span>.
                 </h1>
 
-                <p className="text-lg text-foreground/60 max-w-xl mb-8 leading-relaxed">
-                  A inteligência operacional que a TEC.IN MSP desenvolveu para transformar a gestão dos seus ativos de TI. Inventário automático, análise preditiva e controle total — em uma única plataforma.
+                <p className="mt-6 max-w-2xl text-base leading-relaxed text-foreground/60 sm:text-lg">
+                  O SENTIX IA reúne gestão de ativos, monitoramento, automação de patches, chamados e operações remotas em uma plataforma com controle por empresa e perfil.
                 </p>
 
-                <div className="flex flex-col sm:flex-row gap-3">
+                <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                   <a
-                    href="https://wa.me/551931991671"
+                    href={WHATSAPP_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="liquid-fill relative inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors"
+                    className="liquid-fill relative inline-flex items-center justify-center gap-2 rounded-md bg-primary px-6 py-3.5 font-semibold text-white transition-colors hover:bg-primary/90"
                   >
-                    Solicitar Demonstração
-                    <ArrowRight className="w-4 h-4" />
+                    Solicitar demonstração <ArrowRight className="h-4 w-4" />
                   </a>
-                  <Link
-                    to="/contato"
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-md border border-border text-foreground font-semibold hover:border-primary hover:text-primary transition-colors"
+                  <a
+                    href="#visao-da-plataforma"
+                    className="inline-flex items-center justify-center gap-2 rounded-md border border-border bg-background/70 px-6 py-3.5 font-semibold text-foreground transition-colors hover:border-primary hover:text-primary"
                   >
-                    Falar com Especialista
+                    Conhecer a plataforma <Eye className="h-4 w-4" />
+                  </a>
+                </div>
+
+                <div className="mt-9 grid max-w-2xl gap-3 sm:grid-cols-3">
+                  {[
+                    [RefreshCcw, "Inventário contínuo"],
+                    [LockKeyhole, "Acesso por perfil"],
+                    [Smartphone, "Web e mobile"],
+                  ].map(([Icon, label]) => (
+                    <div key={label} className="flex items-center gap-2 text-xs font-medium text-foreground/55">
+                      <Icon className="h-4 w-4 text-primary" />
+                      <span>{label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="relative">
+                <div className="absolute inset-8 rounded-full bg-primary/10 blur-3xl" />
+                <div className="relative rounded-3xl border border-border bg-card/95 p-4 shadow-2xl shadow-foreground/10 backdrop-blur sm:p-6">
+                  <div className="mb-5 flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      <img src={SENTIX_LOGO} alt="SENTIX IA" className="h-12 w-auto rounded-lg bg-white p-1.5" />
+                      <div>
+                        <p className="font-heading font-bold text-foreground">Painel executivo</p>
+                        <p className="text-xs text-foreground/45">Exemplo ilustrativo do painel</p>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Online
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    {[
+                      [Cpu, "Ativos acompanhados", "24", "text-blue-600 bg-blue-500/10"],
+                      [ShieldCheck, "Endpoints protegidos", "21", "text-emerald-600 bg-emerald-500/10"],
+                      [TicketCheck, "Chamados ativos", "5", "text-primary bg-primary/10"],
+                      [RefreshCcw, "Políticas de patches", "4", "text-violet-600 bg-violet-500/10"],
+                    ].map(([Icon, label, value, color]) => (
+                      <div key={label} className="rounded-xl border border-border bg-background p-3 sm:p-4">
+                        <div className={`mb-3 flex h-8 w-8 items-center justify-center rounded-lg ${color}`}>
+                          <Icon className="h-4 w-4" />
+                        </div>
+                        <div className="text-[11px] text-foreground/45">{label}</div>
+                        <div className="mt-0.5 font-heading text-xl font-bold text-foreground">{value}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-3 rounded-xl border border-border bg-background p-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-foreground">Saúde operacional</span>
+                      <span className="text-[10px] text-foreground/40">Última sincronização agora</span>
+                    </div>
+                    <div className="mt-4 space-y-3">
+                      {[
+                        ["Ativos online", "87%", "w-[87%] bg-emerald-500"],
+                        ["Patches concluídos", "74%", "w-[74%] bg-blue-500"],
+                        ["Chamados dentro do SLA", "96%", "w-[96%] bg-primary"],
+                      ].map(([label, value, width]) => (
+                        <div key={label}>
+                          <div className="mb-1.5 flex justify-between text-[10px] text-foreground/50"><span>{label}</span><span>{value}</span></div>
+                          <div className="h-1.5 overflow-hidden rounded-full bg-secondary"><div className={`h-full rounded-full ${width}`} /></div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="border-y border-border bg-card">
+          <div className="mx-auto grid max-w-7xl sm:grid-cols-2 lg:grid-cols-4">
+            {OUTCOMES.map((item, index) => (
+              <div key={item.title} className={`p-6 sm:p-7 ${index > 0 ? "border-t sm:border-t-0 sm:border-l border-border" : ""} ${index === 2 ? "sm:border-l-0 lg:border-l" : ""}`}>
+                <item.icon className="mb-3 h-5 w-5 text-primary" />
+                <h2 className="font-heading text-sm font-bold text-foreground">{item.title}</h2>
+                <p className="mt-1 text-xs leading-relaxed text-foreground/50">{item.text}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section id="visao-da-plataforma" className="relative overflow-hidden bg-secondary/20 py-20 sm:py-24">
+          <div className="absolute inset-0 grid-bg-light opacity-30" />
+          <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-6">
+            <div className="mx-auto max-w-3xl text-center">
+              <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// VISÃO DA PLATAFORMA</div>
+              <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+                Informação técnica transformada em <span className="text-primary">ação</span>.
+              </h2>
+              <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-foreground/60 sm:text-lg">
+                Navegue pelos principais módulos e veja como o SENTIX IA organiza a rotina da equipe de TI.
+              </p>
+            </div>
+
+            <div className="mt-10 flex overflow-x-auto rounded-xl border border-border bg-card p-1.5" role="tablist" aria-label="Módulos da plataforma">
+              {PRODUCT_TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTabId === tab.id}
+                  onClick={() => setActiveTabId(tab.id)}
+                  className={`flex min-w-fit flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition-colors ${activeTabId === tab.id ? "bg-primary text-white shadow-sm" : "text-foreground/55 hover:bg-secondary hover:text-foreground"}`}
+                >
+                  <tab.icon className="h-4 w-4" /> {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-8 grid items-center gap-10 lg:grid-cols-[0.82fr_1.18fr] lg:gap-14">
+              <div>
+                <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
+                  <activeTab.icon className="h-3.5 w-3.5" /> {activeTab.eyebrow}
+                </div>
+                <h3 className="mt-5 font-heading text-2xl font-bold leading-tight text-foreground sm:text-3xl">{activeTab.title}</h3>
+                <p className="mt-4 text-sm leading-relaxed text-foreground/60 sm:text-base">{activeTab.description}</p>
+                <ul className="mt-6 space-y-3">
+                  {activeTab.bullets.map((bullet) => (
+                    <li key={bullet} className="flex items-start gap-3 text-sm text-foreground/65">
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" /> {bullet}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <ProductPreview tab={activeTab} />
+            </div>
+          </div>
+        </section>
+
+        <section id="modulos" className="bg-background py-20 sm:py-24">
+          <div className="mx-auto max-w-7xl px-5 sm:px-6">
+            <div className="grid gap-8 lg:grid-cols-[0.72fr_1.28fr] lg:gap-14">
+              <div>
+                <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// MÓDULOS INTEGRADOS</div>
+                <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                  Uma plataforma para acompanhar a operação de ponta a ponta.
+                </h2>
+                <p className="mt-5 text-base leading-relaxed text-foreground/60">
+                  Cada módulo compartilha contexto com os demais, reduzindo planilhas, cadastros duplicados e buscas manuais.
+                </p>
+                <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="mt-7 inline-flex items-center gap-2 text-sm font-bold text-primary hover:text-primary/80">
+                  Ver uma demonstração <ArrowRight className="h-4 w-4" />
+                </a>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                {MODULES.map((module) => (
+                  <article key={module.title} className="group rounded-2xl border border-border bg-card p-5 transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg">
+                    <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 transition-colors group-hover:bg-primary/15">
+                      <module.icon className="h-5 w-5 text-primary" />
+                    </div>
+                    <h3 className="font-heading font-bold text-foreground">{module.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-foreground/55">{module.text}</p>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="relative overflow-hidden bg-foreground py-20 text-white sm:py-24">
+          <div className="absolute -right-16 top-0 h-80 w-80 rounded-full bg-primary/20 blur-3xl" />
+          <div className="absolute -left-20 bottom-0 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
+          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-12 px-5 sm:px-6 lg:grid-cols-2 lg:gap-16">
+            <div>
+              <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// AUTOMAÇÃO DE PATCHES</div>
+              <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
+                Atualize com método, não no improviso.
+              </h2>
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-white/60 sm:text-lg">
+                Organize o ciclo de atualizações por empresa, valide primeiro em equipamentos piloto e acompanhe o resultado de cada execução.
+              </p>
+              <div className="mt-8 grid gap-3 sm:grid-cols-2">
+                {[
+                  [Building2, "Políticas por empresa"],
+                  [CalendarClock, "Janelas de manutenção"],
+                  [Laptop, "Grupos piloto"],
+                  [BarChart3, "Histórico de execução"],
+                ].map(([Icon, label]) => (
+                  <div key={label} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4">
+                    <Icon className="h-5 w-5 text-primary" />
+                    <span className="text-sm font-semibold text-white/80">{label}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-3xl border border-white/10 bg-white/5 p-5 shadow-2xl backdrop-blur sm:p-7">
+              <div className="mb-5 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-bold">Política de atualização</div>
+                  <div className="mt-0.5 text-xs text-white/40">Implantação gradual por empresa</div>
+                </div>
+                <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold text-emerald-300">Ativa</span>
+              </div>
+              <div className="space-y-3">
+                {[
+                  ["1", "Validar em equipamentos piloto", "Concluído", "text-emerald-300"],
+                  ["2", "Aguardar janela de manutenção", "Programado", "text-blue-300"],
+                  ["3", "Implantar nos demais equipamentos", "Pendente", "text-white/45"],
+                  ["4", "Registrar resultado e falhas", "Automático", "text-violet-300"],
+                ].map(([number, label, status, color]) => (
+                  <div key={number} className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/10 p-3.5">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/20 font-mono-tech text-xs font-bold text-primary">{number}</span>
+                    <span className="min-w-0 flex-1 text-xs font-medium text-white/75 sm:text-sm">{label}</span>
+                    <span className={`shrink-0 text-[10px] font-semibold ${color}`}>{status}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="bg-background py-20 sm:py-24">
+          <div className="mx-auto max-w-7xl px-5 sm:px-6">
+            <div className="mx-auto max-w-3xl text-center">
+              <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// CONFORMIDADE EM BACKUP</div>
+              <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                Plataformas de backup alinhadas a padrões reconhecidos.
+              </h2>
+              <p className="mt-5 text-base leading-relaxed text-foreground/60">
+                A TEC.IN MSP utiliza plataformas e provedores de backup que disponibilizam controles, recursos e certificações relevantes para diferentes necessidades de proteção de dados.
+              </p>
+            </div>
+
+            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {BACKUP_STANDARDS.map((standard) => (
+                <article key={standard.label} className="rounded-2xl border border-border bg-card p-5 text-center transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10">
+                    <standard.icon className="h-5 w-5 text-primary" />
+                  </div>
+                  <h3 className="mt-4 font-heading text-xl font-bold text-foreground">{standard.label}</h3>
+                  <p className="mt-1 text-xs font-semibold text-primary">{standard.subtitle}</p>
+                  <p className="mt-3 text-xs leading-relaxed text-foreground/55">{standard.text}</p>
+                </article>
+              ))}
+            </div>
+
+            <div className="mt-6 rounded-xl border border-border bg-secondary/30 p-4 text-center text-xs leading-relaxed text-foreground/55">
+              As certificações e relatórios pertencem aos respectivos provedores e plataformas de backup. Disponibilidade, escopo e aplicabilidade podem variar conforme serviço, região e contrato. Evidências podem ser apresentadas durante a avaliação da solução.
+            </div>
+
+            <div className="mt-7 text-center">
+              <Link to="/servicos" className="inline-flex items-center gap-2 text-sm font-bold text-primary hover:text-primary/80">
+                Conhecer as soluções de backup <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        <section id="privacidade" className="bg-secondary/20 py-20 sm:py-24">
+          <div className="mx-auto max-w-7xl px-5 sm:px-6">
+            <div className="mx-auto max-w-3xl text-center">
+              <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// CONTROLE & PRIVACIDADE</div>
+              <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                Cada pessoa vê o que precisa. Cada empresa mantém seu contexto.
+              </h2>
+              <p className="mt-5 text-base leading-relaxed text-foreground/60">
+                A plataforma organiza o acesso por perfil, empresa e vínculo do usuário, apoiando uma operação responsável e rastreável.
+              </p>
+            </div>
+
+            <div className="mt-10 grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
+              <div className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {[
+                    [Building2, "Separação por empresa", "Chamados, ativos e notificações são apresentados conforme os vínculos autorizados."],
+                    [LockKeyhole, "Controle por perfil", "Administrador, gestor e usuário possuem visões compatíveis com suas responsabilidades."],
+                    [Eye, "Rastreabilidade", "Históricos ajudam a acompanhar atendimentos, ações e visualizações relevantes."],
+                    [ShieldCheck, "Uso responsável", "Recursos de monitoramento devem seguir autorização, finalidade legítima e política interna."],
+                  ].map(([Icon, title, text]) => (
+                    <div key={title} className="rounded-2xl bg-secondary/35 p-5">
+                      <Icon className="h-5 w-5 text-primary" />
+                      <h3 className="mt-4 font-heading text-sm font-bold text-foreground">{title}</h3>
+                      <p className="mt-2 text-xs leading-relaxed text-foreground/55">{text}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-3xl border border-primary/20 bg-primary/5 p-6 sm:p-8">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-white">
+                  <KeyRound className="h-6 w-6" />
+                </div>
+                <h3 className="mt-6 font-heading text-2xl font-bold text-foreground">Cofre de acessos organizado.</h3>
+                <p className="mt-3 text-sm leading-relaxed text-foreground/60">
+                  Credenciais podem ser distribuídas por empresa e usuário, com acesso controlado e histórico de visualizações para apoiar a rotina operacional.
+                </p>
+                <ul className="mt-6 space-y-3">
+                  {["Organização por empresa", "Cofre individual por usuário", "Registro de visualizações", "Recuperação administrativa controlada"].map((item) => (
+                    <li key={item} className="flex items-center gap-2 text-sm text-foreground/65"><CheckCircle2 className="h-4 w-4 text-primary" /> {item}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="bg-background py-20 sm:py-24">
+          <div className="mx-auto max-w-7xl px-5 sm:px-6">
+            <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
+              <div>
+                <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// EXPERIÊNCIA POR PERFIL</div>
+                <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                  A informação certa para cada responsabilidade.
+                </h2>
+                <p className="mt-5 text-base leading-relaxed text-foreground/60">
+                  A navegação se adapta ao perfil para simplificar o uso sem misturar responsabilidades ou empresas.
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {PROFILES.map((profile) => (
+                  <article key={profile.title} className="rounded-2xl border border-border bg-card p-5">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                      <profile.icon className="h-5 w-5 text-primary" />
+                    </div>
+                    <h3 className="mt-5 font-heading font-bold text-foreground">{profile.title}</h3>
+                    <p className="mt-2 text-xs leading-relaxed text-foreground/55">{profile.text}</p>
+                  </article>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-16 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+              {STEPS.map((step) => (
+                <div key={step.number} className="relative rounded-2xl border border-border bg-secondary/20 p-5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                      <step.icon className="h-5 w-5 text-primary" />
+                    </div>
+                    <span className="font-mono-tech text-xl font-bold text-foreground/10">{step.number}</span>
+                  </div>
+                  <h3 className="mt-5 font-heading font-bold text-foreground">{step.title}</h3>
+                  <p className="mt-2 text-xs leading-relaxed text-foreground/55">{step.text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="bg-secondary/25 py-20 sm:py-24">
+          <div className="mx-auto grid max-w-7xl gap-12 px-5 sm:px-6 lg:grid-cols-[0.72fr_1.28fr] lg:gap-16">
+            <div>
+              <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// PERGUNTAS FREQUENTES</div>
+              <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                O que sua empresa precisa saber antes de começar.
+              </h2>
+              <p className="mt-5 text-base leading-relaxed text-foreground/60">
+                Transparência sobre funcionamento, acesso e implantação faz parte de uma boa gestão de TI.
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              {FAQS.map((faq, index) => {
+                const isOpen = openFaq === index;
+                return (
+                  <div key={faq.question} className="overflow-hidden rounded-xl border border-border bg-card">
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenFaq(isOpen ? -1 : index)}
+                      className="flex w-full items-center justify-between gap-4 p-5 text-left transition-colors hover:bg-secondary/30"
+                    >
+                      <span className="text-sm font-semibold text-foreground">{faq.question}</span>
+                      <ChevronDown className={`h-5 w-5 shrink-0 text-primary transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                    </button>
+                    {isOpen && <div className="px-5 pb-5 text-sm leading-relaxed text-foreground/60">{faq.answer}</div>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section className="bg-background py-20 sm:py-24">
+          <div className="mx-auto max-w-5xl px-5 sm:px-6">
+            <div className="relative overflow-hidden rounded-3xl bg-foreground px-6 py-12 text-center text-white sm:px-12 sm:py-16">
+              <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-primary/25 blur-3xl" />
+              <div className="absolute -bottom-20 -left-20 h-64 w-64 rounded-full bg-primary/15 blur-3xl" />
+              <div className="relative z-10">
+                <Monitor className="mx-auto h-10 w-10 text-primary" />
+                <h2 className="mx-auto mt-5 max-w-2xl font-heading text-3xl font-bold tracking-tight sm:text-4xl">
+                  Veja o SENTIX IA aplicado à realidade da sua empresa.
+                </h2>
+                <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-white/60 sm:text-base">
+                  Agende uma demonstração com a TEC.IN MSP e conheça os módulos mais relevantes para sua operação.
+                </p>
+                <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+                  <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-7 py-3.5 font-semibold text-white transition-colors hover:bg-primary/90">
+                    <MessageCircle className="h-4 w-4" /> Agendar demonstração
+                  </a>
+                  <Link to="/contato" className="inline-flex items-center justify-center gap-2 rounded-md border border-white/20 px-7 py-3.5 font-semibold text-white/80 transition-colors hover:border-primary hover:text-white">
+                    Falar com especialista <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
-
-                <div className="flex items-center gap-6 mt-10 pt-8 border-t border-border">
-                  <div>
-                    <div className="text-2xl font-heading font-bold text-foreground">24/7</div>
-                    <div className="text-xs text-foreground/50">Monitoramento</div>
-                  </div>
-                  <div className="w-px h-10 bg-border" />
-                  <div>
-                    <div className="text-2xl font-heading font-bold text-foreground">10 min</div>
-                    <div className="text-xs text-foreground/50">Sincronização</div>
-                  </div>
-                  <div className="w-px h-10 bg-border" />
-                  <div>
-                    <div className="text-2xl font-heading font-bold text-foreground">100%</div>
-                    <div className="text-xs text-foreground/50">Automatizado</div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="relative flex justify-center lg:justify-end">
-                <div className="relative">
-                  <div className="absolute inset-0 bg-primary/10 blur-3xl rounded-full" />
-                  <img
-                    src={SENTIX_LOGO}
-                    alt="Sentix IA - Gestão de TI Inteligente"
-                    className="relative w-72 sm:w-96 w-auto drop-shadow-2xl bg-white rounded-2xl p-4"
-                  />
-                  <div className="absolute -top-4 -right-4 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white shadow-lg border border-border">
-                    <span className="relative flex h-2 w-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-500 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
-                    </span>
-                    <span className="font-mono-tech text-[10px] text-foreground/60 uppercase tracking-wider">Online</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* O Porquê */}
-        <section className="py-20 bg-white">
-          <div className="max-w-4xl mx-auto px-6 text-center">
-            <div className="font-mono-tech text-xs text-primary tracking-widest mb-4">
-              // POR QUE SENTIX IA
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-heading font-bold tracking-tight mb-6 text-foreground">
-              Não é apenas um software. É a camada de inteligência da sua TI.
-            </h2>
-            <p className="text-lg text-foreground/60 leading-relaxed">
-              O Sentix IA não é mais uma ferramenta de inventário. É uma camada de inteligência que analisa, monitora e previne falhas automaticamente — desenvolvida pela TEC.IN MSP com base em anos de experiência real em campo. Enquanto outras ferramentas apenas listam dados, o Sentix IA os interpreta.
-            </p>
-
-            <div className="grid sm:grid-cols-3 gap-4 mt-12">
-              <div className="p-5 rounded-xl border border-border bg-secondary/20 text-left">
-                <AlertTriangle className="w-6 h-6 text-primary mb-3" />
-                <h4 className="font-heading font-semibold text-foreground mb-1 text-sm">Sem Sentix IA</h4>
-                <p className="text-xs text-foreground/50">Você descobre o problema quando a máquina já parou. Perde produção, perde dinheiro.</p>
-              </div>
-              <div className="p-5 rounded-xl border-2 border-primary bg-primary/5 text-left relative">
-                <div className="absolute -top-2.5 left-4 px-2 py-0.5 rounded-full bg-primary text-white text-[10px] font-bold uppercase tracking-wider">Sentix IA</div>
-                <CheckCircle2 className="w-6 h-6 text-primary mb-3" />
-                <h4 className="font-heading font-semibold text-foreground mb-1 text-sm">Com Sentix IA</h4>
-                <p className="text-xs text-foreground/60">Você é avisado antes do problema acontecer e age proativamente, sem interrupção.</p>
-              </div>
-              <div className="p-5 rounded-xl border border-border bg-secondary/20 text-left">
-                <LineChart className="w-6 h-6 text-primary mb-3" />
-                <h4 className="font-heading font-semibold text-foreground mb-1 text-sm">Resultado</h4>
-                <p className="text-xs text-foreground/50">Menos downtime, menos custos com emergências e uma TI que trabalha para você.</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Matriz de Poder */}
-        <section id="plataforma" className="py-20 bg-secondary/20 relative overflow-hidden">
-          <div className="absolute inset-0 grid-bg-light opacity-30" />
-          <div className="relative z-10 max-w-7xl mx-auto px-6">
-            <div className="text-center mb-14">
-              <div className="font-mono-tech text-xs text-primary tracking-widest mb-4">
-                // MATRIZ DE PODER
-              </div>
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-heading font-bold tracking-tight mb-4 text-foreground">
-                Seis pilares de <span className="text-primary">inteligência</span>.
-              </h2>
-              <p className="text-lg text-foreground/60 max-w-2xl mx-auto">
-                Cada funcionalidade do Sentix IA foi projetada para eliminar trabalho manual e antecipar problemas.
-              </p>
-            </div>
-
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {POWER_MATRIX.map((item) => (
-                <div
-                  key={item.title}
-                  className="group bg-white rounded-2xl border border-border p-6 hover:border-primary/30 hover:shadow-lg transition-all duration-300"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-4 group-hover:bg-primary/20 transition-colors">
-                    <item.icon className="w-6 h-6 text-primary" />
-                  </div>
-                  <h3 className="font-heading font-bold text-lg text-foreground mb-2">{item.title}</h3>
-                  <p className="text-sm text-foreground/60 mb-4 leading-relaxed">{item.desc}</p>
-                  <ul className="space-y-1.5">
-                    {item.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2 text-xs text-foreground/50">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-primary/60 shrink-0 mt-0.5" />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Como Funciona */}
-        <section className="py-20 bg-white">
-          <div className="max-w-6xl mx-auto px-6">
-            <div className="text-center mb-14">
-              <div className="font-mono-tech text-xs text-primary tracking-widest mb-4">
-                // FLUXO DE INTELIGÊNCIA
-              </div>
-              <h2 className="text-3xl sm:text-4xl font-heading font-bold tracking-tight mb-4 text-foreground">
-                Da coleta à ação, em <span className="text-primary">4 passos</span>.
-              </h2>
-              <p className="text-lg text-foreground/60 max-w-2xl mx-auto">
-                Um ciclo contínuo de inteligência que mantém sua infraestrutura saudável sem esforço manual.
-              </p>
-            </div>
-
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 relative">
-              {WORKFLOW_STEPS.map((step, idx) => (
-                <div key={step.step} className="relative">
-                  {idx < WORKFLOW_STEPS.length - 1 && (
-                    <div className="hidden lg:block absolute top-8 left-[60%] w-full h-px bg-gradient-to-r from-primary/40 to-transparent" />
-                  )}
-                  <div className="relative bg-secondary/20 rounded-2xl border border-border p-6 h-full">
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
-                        <step.icon className="w-6 h-6 text-primary" />
-                      </div>
-                      <span className="font-mono-tech text-2xl font-bold text-foreground/10">{step.step}</span>
-                    </div>
-                    <h3 className="font-heading font-bold text-foreground mb-2">{step.title}</h3>
-                    <p className="text-sm text-foreground/60 leading-relaxed">{step.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Integração / Powered by */}
-        <section className="py-20 bg-secondary/20 relative overflow-hidden">
-          <div className="absolute inset-0 grid-bg-light opacity-30" />
-          <div className="relative z-10 max-w-4xl mx-auto px-6 text-center">
-            <div className="font-mono-tech text-xs text-primary tracking-widest mb-4">
-              // UMA SOLUÇÃO TEC.IN MSP
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-heading font-bold tracking-tight mb-6 text-foreground">
-              A tecnologia exclusiva da TEC.IN MSP.
-            </h2>
-            <p className="text-lg text-foreground/60 mb-10 leading-relaxed">
-              O Sentix IA foi desenvolvido pela equipe de engenharia da TEC.IN MSP para entregar aos clientes uma gestão de TI que vai além do suporte reativo. É a nossa camada de inteligência proprietária, integrada a cada atendimento.
-            </p>
-
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-6 mb-10">
-              <img src={SENTIX_LOGO} alt="Sentix IA" className="h-20 w-auto bg-white rounded-lg p-2" />
-              <div className="hidden sm:block">
-                <div className="w-16 h-px bg-foreground/20" />
-              </div>
-              <img src={TECIN_LOGO} alt="TEC.IN MSP" className="h-20 w-auto" />
-            </div>
-
-            <div className="grid sm:grid-cols-3 gap-4 max-w-3xl mx-auto">
-              <div className="flex flex-col items-center gap-2 p-4 rounded-xl bg-white border border-border">
-                <Lock className="w-5 h-5 text-primary" />
-                <span className="text-xs font-medium text-foreground/70 text-center">Segurança de dados em primeiro lugar</span>
-              </div>
-              <div className="flex flex-col items-center gap-2 p-4 rounded-xl bg-white border border-border">
-                <Server className="w-5 h-5 text-primary" />
-                <span className="text-xs font-medium text-foreground/70 text-center">Infraestrutura em nuvem redundante</span>
-              </div>
-              <div className="flex flex-col items-center gap-2 p-4 rounded-xl bg-white border border-border">
-                <Clock className="w-5 h-5 text-primary" />
-                <span className="text-xs font-medium text-foreground/70 text-center">Suporte humano quando precisar</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* CTA Final */}
-        <section className="py-20 bg-white">
-          <div className="max-w-4xl mx-auto px-6">
-            <div className="relative rounded-3xl bg-foreground p-10 sm:p-14 text-center overflow-hidden">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-primary/20 rounded-full blur-3xl" />
-              <div className="absolute bottom-0 left-0 w-64 h-64 bg-primary/10 rounded-full blur-3xl" />
-              <div className="relative z-10">
-                <Monitor className="w-10 h-10 text-primary mx-auto mb-4" />
-                <h2 className="text-3xl sm:text-4xl font-heading font-bold text-white mb-4">
-                  Pronto para uma TI inteligente?
-                </h2>
-                <p className="text-white/60 max-w-xl mx-auto mb-8">
-                  Agende uma demonstração gratuita e veja o Sentix IA em ação na sua infraestrutura.
-                </p>
-                <a
-                  href="https://wa.me/551931991671"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="liquid-fill relative inline-flex items-center justify-center gap-2 px-8 py-4 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors"
-                >
-                  Agendar Demonstração Gratuita
-                  <ArrowRight className="w-4 h-4" />
-                </a>
               </div>
             </div>
           </div>
         </section>
       </main>
-      <ComplianceFooter />
+
+      <footer className="border-t border-border bg-secondary/25">
+        <div className="mx-auto max-w-7xl px-5 py-10 sm:px-6">
+          <div className="grid gap-8 md:grid-cols-[1.2fr_0.8fr_0.8fr]">
+            <div>
+              <div className="flex items-center gap-4">
+                <img src={SENTIX_LOGO} alt="SENTIX IA" className="h-14 w-auto rounded-lg bg-white p-1.5" />
+                <span className="h-8 w-px bg-border" />
+                <img src={TECIN_LOGO} alt="TEC.IN MSP" className="h-14 w-auto" />
+              </div>
+              <p className="mt-4 max-w-md text-sm leading-relaxed text-foreground/55">
+                Tecnologia desenvolvida pela TEC.IN MSP para transformar inventário, monitoramento e atendimento em uma operação de TI mais organizada.
+              </p>
+            </div>
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-foreground">Plataforma</h3>
+              <div className="mt-4 space-y-2.5 text-sm text-foreground/55">
+                <a href="#visao-da-plataforma" className="block hover:text-primary">Visão geral</a>
+                <a href="#modulos" className="block hover:text-primary">Módulos</a>
+                <a href="#privacidade" className="block hover:text-primary">Controle e privacidade</a>
+              </div>
+            </div>
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-foreground">Contato</h3>
+              <div className="mt-4 space-y-2.5 text-sm text-foreground/55">
+                <a href="mailto:contato@tecinmsp.com.br" className="block hover:text-primary">contato@tecinmsp.com.br</a>
+                <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="block hover:text-primary">+55 19 3199-1671</a>
+                <Link to="/contato" className="block hover:text-primary">Formulário de contato</Link>
+              </div>
+            </div>
+          </div>
+          <div className="mt-9 flex flex-col gap-3 border-t border-border pt-5 text-xs text-foreground/40 sm:flex-row sm:items-center sm:justify-between">
+            <span>© 2026 TEC.IN MSP · Todos os direitos reservados</span>
+            <span>SENTIX IA · Inteligência em Gestão de TI</span>
+          </div>
+        </div>
+      </footer>
+
       <FloatingWhatsApp />
     </div>
   );
