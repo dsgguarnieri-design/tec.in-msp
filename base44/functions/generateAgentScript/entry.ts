@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.9.2";
+const AGENT_VERSION = "4.9.3";
 
 Deno.serve(async (req) => {
   try {
@@ -111,6 +111,10 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    public static extern bool WTSQueryUserToken(uint sessionId, out IntPtr token);');
   L.push('    [DllImport("wtsapi32.dll")]');
   L.push('    public static extern bool WTSEnumerateSessions(IntPtr hServer, int Reserved, int Version, ref IntPtr ppSessionInfo, ref int pCount);');
+  L.push('    [DllImport("wtsapi32.dll", CharSet=CharSet.Unicode, SetLastError=true)]');
+  L.push('    public static extern bool WTSQuerySessionInformation(IntPtr hServer, int sessionId, int infoClass, out IntPtr ppBuffer, out int pBytesReturned);');
+  L.push('    [DllImport("wtsapi32.dll", SetLastError=true)]');
+  L.push('    public static extern bool WTSDisconnectSession(IntPtr hServer, int sessionId, bool bWait);');
   L.push('    [DllImport("wtsapi32.dll")]');
   L.push('    public static extern void WTSFreeMemory(IntPtr pMemory);');
   L.push('    [DllImport("advapi32.dll", SetLastError=true, CharSet=CharSet.Auto)]');
@@ -123,6 +127,38 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    public struct STARTUPINFO { public int cb; public string lpReserved; public string lpDesktop; public string lpTitle; public uint dwX; public uint dwY; public uint dwXSize; public uint dwYSize; public uint dwXCountChars; public uint dwYCountChars; public uint dwFillAttribute; public uint dwFlags; public ushort wShowWindow; public ushort cbReserved2; public IntPtr lpReserved2; public IntPtr hStdInput; public IntPtr hStdOutput; public IntPtr hStdError; }');
   L.push('    [StructLayout(LayoutKind.Sequential)]');
   L.push('    public struct PROCESS_INFORMATION { public IntPtr hProcess; public IntPtr hThread; public uint dwProcessId; public uint dwThreadId; }');
+  L.push('    private static string SessionValue(int sessionId, int infoClass) {');
+  L.push('        IntPtr buffer = IntPtr.Zero; int bytes = 0;');
+  L.push('        try {');
+  L.push('            if (!WTSQuerySessionInformation(IntPtr.Zero, sessionId, infoClass, out buffer, out bytes) || buffer == IntPtr.Zero) return "";');
+  L.push('            return Marshal.PtrToStringUni(buffer) ?? "";');
+  L.push('        } finally { if (buffer != IntPtr.Zero) WTSFreeMemory(buffer); }');
+  L.push('    }');
+  L.push('    public static bool DisconnectAccount(string account) {');
+  L.push('        if (String.IsNullOrWhiteSpace(account)) return false;');
+  L.push('        string normalized = account.Trim();');
+  L.push('        int slash = normalized.LastIndexOf("\\\\", StringComparison.Ordinal);');
+  L.push('        string targetUser = slash >= 0 ? normalized.Substring(slash + 1) : normalized;');
+  L.push('        int at = targetUser.IndexOf("@", StringComparison.Ordinal);');
+  L.push('        if (at > 0) targetUser = targetUser.Substring(0, at);');
+  L.push('        IntPtr sessions = IntPtr.Zero; int count = 0;');
+  L.push('        if (!WTSEnumerateSessions(IntPtr.Zero, 0, 1, ref sessions, ref count)) return false;');
+  L.push('        try {');
+  L.push('            int size = Marshal.SizeOf(typeof(WTS_SESSION_INFO));');
+  L.push('            for (int index = 0; index < count; index++) {');
+  L.push('                IntPtr current = IntPtr.Add(sessions, index * size);');
+  L.push('                WTS_SESSION_INFO info = (WTS_SESSION_INFO)Marshal.PtrToStructure(current, typeof(WTS_SESSION_INFO));');
+  L.push('                string user = SessionValue(info.SessionId, 5);');
+  L.push('                string sessionUser = user;');
+  L.push('                int sessionAt = sessionUser.IndexOf("@", StringComparison.Ordinal);');
+  L.push('                if (sessionAt > 0) sessionUser = sessionUser.Substring(0, sessionAt);');
+  L.push('                if (!String.IsNullOrWhiteSpace(sessionUser) && String.Equals(sessionUser, targetUser, StringComparison.OrdinalIgnoreCase)) {');
+  L.push('                    return WTSDisconnectSession(IntPtr.Zero, info.SessionId, false);');
+  L.push('                }');
+  L.push('            }');
+  L.push('        } finally { if (sessions != IntPtr.Zero) WTSFreeMemory(sessions); }');
+  L.push('        return false;');
+  L.push('    }');
   L.push('}');
   L.push('"@ -ErrorAction SilentlyContinue');
   L.push('');
@@ -199,6 +235,45 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    # Hardware');
   L.push('    $cs = Get-CimInstance Win32_ComputerSystem');
   L.push('    $loggedInUser = Get-LoggedInUser');
+  L.push('');
+  L.push('    # Contas e perfis Windows registrados na maquina');
+  L.push('    $localUsers = @()');
+  L.push('    try {');
+  L.push('        $ignoredAccounts = @("administrator", "administrador", "defaultaccount", "guest", "convidado", "wdagutilityaccount")');
+  L.push('        $accountRecords = @(Get-CimInstance Win32_UserAccount -Filter "LocalAccount=True" -ErrorAction SilentlyContinue)');
+  L.push('        $accountsBySid = @{}');
+  L.push('        foreach ($record in $accountRecords) { if ($record.SID) { $accountsBySid[$record.SID] = $record } }');
+  L.push('        $profiles = @(Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue | Where-Object { -not $_.Special -and $_.LocalPath })');
+  L.push('        foreach ($profile in $profiles) {');
+  L.push('            $record = $accountsBySid[$profile.SID]');
+  L.push('            $account = ""');
+  L.push('            if ($record) { $account = "$($record.Domain)\\$($record.Name)" }');
+  L.push('            if (-not $account) { try { $account = ([System.Security.Principal.SecurityIdentifier]$profile.SID).Translate([System.Security.Principal.NTAccount]).Value } catch { } }');
+  L.push('            $name = if ($record -and $record.Name) { [string]$record.Name } else { Split-Path $profile.LocalPath -Leaf }');
+  L.push('            if (-not $account) { $account = "$env:COMPUTERNAME\\$name" }');
+  L.push('            if ($name -and ($ignoredAccounts -notcontains $name.ToLower()) -and -not ($record -and $record.Disabled)) {');
+  L.push('                $accountDomain = if ($record) { [string]$record.Domain } else { ($account -split "\\\\", 2)[0] }');
+  L.push('                $accountFullName = if ($record) { [string]$record.FullName } else { "" }');
+  L.push('                $accountIsLocal = [bool]($record -and $record.LocalAccount)');
+  L.push('                $localUsers += @{ account = $account; name = $name; domain = $accountDomain; full_name = $accountFullName; sid = [string]$profile.SID; is_local = $accountIsLocal; disabled = $false }');
+  L.push('            }');
+  L.push('        }');
+  L.push('        foreach ($record in ($accountRecords | Where-Object { $_.LocalAccount -and -not $_.Disabled })) {');
+  L.push('            $name = [string]$record.Name');
+  L.push('            if ($name -and ($ignoredAccounts -notcontains $name.ToLower())) {');
+  L.push('                $account = "$($record.Domain)\\$name"');
+  L.push('                if (-not ($localUsers | Where-Object { $_.account -ieq $account })) {');
+  L.push('                    $localUsers += @{ account = $account; name = $name; domain = [string]$record.Domain; full_name = [string]$record.FullName; sid = [string]$record.SID; is_local = $true; disabled = $false }');
+  L.push('                }');
+  L.push('            }');
+  L.push('        }');
+  L.push('        if ($loggedInUser -and -not ($localUsers | Where-Object { $_.account -ieq $loggedInUser })) {');
+  L.push('            $loggedName = ($loggedInUser -split "\\\\")[-1]');
+  L.push('            $loggedDomain = if ($loggedInUser -match "\\\\") { ($loggedInUser -split "\\\\", 2)[0] } else { "" }');
+  L.push('            $localUsers += @{ account = $loggedInUser; name = $loggedName; domain = $loggedDomain; full_name = ""; sid = ""; is_local = ($loggedDomain -ieq $env:COMPUTERNAME); disabled = $false }');
+  L.push('        }');
+  L.push('        $localUsers = @($localUsers | Sort-Object account -Unique | Select-Object -First 100)');
+  L.push('    } catch { $localUsers = @() }');
   L.push('    $manufacturer = $cs.Manufacturer');
   L.push('    $model = $cs.Model');
   L.push('    $bios = Get-CimInstance Win32_BIOS');
@@ -314,6 +389,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        network_adapters   = $networkAdaptersList');
   L.push('        installed_programs = $installedPrograms');
   L.push('        logged_in_user     = $loggedInUser');
+  L.push('        local_users        = $localUsers');
   L.push('        manufacturer       = $manufacturer');
   L.push('        model              = $model');
   L.push('        serial_number      = $serialNumber');
@@ -1357,10 +1433,10 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
     L.push('        $currentUser = Get-LoggedInUser');
     L.push('        if ($currentUser) {');
     L.push('            try {');
-    L.push('                $blockBody = @{ asset_id = $null; hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; user_email = $currentUser; local_day = (Get-Date).DayOfWeek.ToString().ToLower(); local_time = (Get-Date).ToString("HH:mm") } | ConvertTo-Json');
-    L.push('                $blockResp = Invoke-RestMethod -Uri $URL_CHECK_BLOCK -Method POST -ContentType "application/json" -Body $blockBody -TimeoutSec 10');
+    L.push('                $blockBody = @{ asset_id = $null; hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; windows_account = $currentUser; local_day = (Get-Date).DayOfWeek.ToString().ToLower(); local_time = (Get-Date).ToString("HH:mm") } | ConvertTo-Json');
+    L.push('                $blockResp = Invoke-RestMethod -Uri $URL_CHECK_BLOCK -Method POST -ContentType "application/json" -Body $blockBody -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 10');
     L.push('                if ($blockResp.success -and $blockResp.should_block) {');
-    L.push('                    rundll32.exe user32.dll,LockWorkStation');
+    L.push('                    [WTSLaunch]::DisconnectAccount($currentUser) | Out-Null');
     L.push('                }');
     L.push('            } catch { }');
     L.push('        }');
@@ -1831,7 +1907,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.9.2',
+    '# TEC.IN MSP - Monitor de Atividade v4.9.3',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',

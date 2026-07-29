@@ -16,11 +16,30 @@ Deno.serve(async (req) => {
       return Response.json({ success: false, error: 'Method not allowed' }, { status: 405 });
     }
 
-    const base44 = createClientFromRequest(req);
-    const { asset_id, hostname, client_id, user_email, local_day, local_time } = await req.json();
+    const configuredSecret = Deno.env.get('AGENT_SHARED_SECRET');
+    if (configuredSecret && req.headers.get('x-agent-secret') !== configuredSecret) {
+      return Response.json({ success: false, error: 'Não autorizado' }, { status: 401 });
+    }
 
-    if ((!asset_id && !hostname) || !user_email) {
-      return Response.json({ success: false, error: 'asset_id/hostname e user_email sao obrigatorios' }, { status: 400 });
+    const base44 = createClientFromRequest(req);
+    const body = await req.json();
+    const {
+      asset_id,
+      hostname,
+      client_id,
+      windows_account,
+      current_user,
+      user_email,
+      local_day,
+      local_time,
+    } = body;
+    const currentAccount = windows_account || current_user || user_email;
+
+    if ((!asset_id && !hostname) || !currentAccount) {
+      return Response.json(
+        { success: false, error: 'asset_id/hostname e windows_account são obrigatórios' },
+        { status: 400 },
+      );
     }
 
     let asset;
@@ -30,19 +49,16 @@ Deno.serve(async (req) => {
       const assets = await base44.asServiceRole.entities.Asset.filter({ hostname, client_id }, '-created_date', 1);
       asset = assets[0];
     }
+
     if (!asset) {
-      return Response.json({ success: false, error: 'Ativo nao encontrado' }, { status: 404 });
+      return Response.json({ success: false, error: 'Ativo não encontrado' }, { status: 404 });
     }
 
+    const windowsAccount = normalizeAccount(currentAccount);
     const schedules = Array.isArray(asset.block_schedule) ? asset.block_schedule : [];
-    const windowsAccount = normalizeAccount(user_email);
-    const linkedAccount = normalizeAccount(asset.linked_user_email);
-    const userSchedules = schedules.filter((schedule: any) => {
-      const scheduledAccount = normalizeAccount(schedule?.user_email);
-      return scheduledAccount && (
-        scheduledAccount === windowsAccount ||
-        (linkedAccount && scheduledAccount === linkedAccount)
-      );
+    const userSchedules = schedules.filter((schedule: Record<string, unknown>) => {
+      const scheduledAccount = normalizeAccount(schedule?.windows_account || schedule?.user_email);
+      return scheduledAccount && scheduledAccount === windowsAccount;
     });
 
     if (userSchedules.length === 0) {
@@ -57,12 +73,14 @@ Deno.serve(async (req) => {
       ? requestedTime
       : `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-    const activeSchedule = userSchedules.find((schedule: any) => {
+    const activeSchedule = userSchedules.find((schedule: Record<string, unknown>) => {
       const days = Array.isArray(schedule?.days) ? schedule.days : [];
       if (!days.includes(dayOfWeek)) return false;
+
       const start = String(schedule.start_time || '');
       const end = String(schedule.end_time || '');
       if (!start || !end) return false;
+
       return start < end
         ? currentTime >= start && currentTime < end
         : currentTime >= start || currentTime < end;
@@ -71,12 +89,16 @@ Deno.serve(async (req) => {
     return Response.json({
       success: true,
       should_block: Boolean(activeSchedule),
+      matched_account: activeSchedule ? currentAccount : null,
       reason: activeSchedule
-        ? `Usuario bloqueado de ${activeSchedule.start_time} a ${activeSchedule.end_time}`
+        ? `Usuário bloqueado de ${activeSchedule.start_time} a ${activeSchedule.end_time}`
         : null,
     });
   } catch (error) {
     console.error('Error checking user block schedule:', error);
-    return Response.json({ success: false, error: error.message }, { status: 500 });
+    return Response.json(
+      { success: false, error: error instanceof Error ? error.message : 'Erro interno' },
+      { status: 500 },
+    );
   }
 });

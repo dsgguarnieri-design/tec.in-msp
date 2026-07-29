@@ -212,6 +212,38 @@
       "type": "string",
       "description": "Usuario Windows logado no equipamento (coletado pelo agente)"
     },
+    "local_users": {
+      "type": "array",
+      "description": "Contas Windows e perfis registrados no equipamento, coletados pelo agente",
+      "items": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "description": "Conta no formato DOMINIO\\usuario ou MAQUINA\\usuario"
+          },
+          "name": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "sid": {
+            "type": "string"
+          },
+          "is_local": {
+            "type": "boolean"
+          },
+          "disabled": {
+            "type": "boolean"
+          }
+        },
+        "required": ["account"]
+      }
+    },
     "linked_user_email": {
       "type": "string",
       "description": "E-mail do usuario do painel vinculado ao ativo"
@@ -387,9 +419,17 @@
       "items": {
         "type": "object",
         "properties": {
+          "windows_account": {
+            "type": "string",
+            "description": "Conta Windows selecionada para bloqueio"
+          },
+          "user_display_name": {
+            "type": "string",
+            "description": "Nome de exibicao da conta Windows"
+          },
           "user_email": {
             "type": "string",
-            "description": "E-mail do usuario a ser bloqueado"
+            "description": "Campo legado; nos novos registros replica a conta Windows"
           },
           "days": {
             "type": "array",

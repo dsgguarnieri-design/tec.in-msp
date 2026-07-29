@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/use-toast";
-import { Clock, Plus, Trash2, Loader2 } from "lucide-react";
+import { Clock, Plus, Trash2, Loader2, UserRound } from "lucide-react";
 
 const DAYS = [
   { value: "monday", label: "Segunda" },
@@ -14,15 +14,43 @@ const DAYS = [
 ];
 
 export default function UserBlockSchedulePanel({ asset, isAdmin }) {
-  const [userEmail, setUserEmail] = useState("");
+  const [windowsAccount, setWindowsAccount] = useState("");
   const [selectedDays, setSelectedDays] = useState([]);
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("17:00");
   const [saving, setSaving] = useState(false);
   const [blockSchedule, setBlockSchedule] = useState(asset.block_schedule || []);
 
+  const registeredUsers = useMemo(() => {
+    const byAccount = new Map();
+    const addUser = (entry) => {
+      const account = typeof entry === "string"
+        ? entry.trim()
+        : String(entry?.account || entry?.username || entry?.name || "").trim();
+      if (!account) return;
+
+      const key = account.toLowerCase();
+      const fallbackName = account.split("\\").pop();
+      const displayName = typeof entry === "object"
+        ? String(entry?.full_name || entry?.display_name || fallbackName || account).trim()
+        : fallbackName || account;
+
+      if (!byAccount.has(key)) {
+        byAccount.set(key, { account, displayName });
+      }
+    };
+
+    (Array.isArray(asset.local_users) ? asset.local_users : []).forEach(addUser);
+    addUser(asset.logged_in_user);
+
+    return Array.from(byAccount.values()).sort((a, b) =>
+      a.displayName.localeCompare(b.displayName, "pt-BR")
+    );
+  }, [asset.local_users, asset.logged_in_user]);
+
   useEffect(() => {
     setBlockSchedule(Array.isArray(asset.block_schedule) ? asset.block_schedule : []);
+    setWindowsAccount("");
   }, [asset.id, asset.block_schedule]);
 
   if (!isAdmin || !asset.registered_by_agent) {
@@ -31,13 +59,17 @@ export default function UserBlockSchedulePanel({ asset, isAdmin }) {
 
   const handleToggleDay = (day) => {
     setSelectedDays((prev) =>
-      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]
+      prev.includes(day) ? prev.filter((value) => value !== day) : [...prev, day]
     );
   };
 
   const handleAddSchedule = async () => {
-    if (!userEmail.trim()) {
-      toast({ title: "Erro", description: "Digite um e-mail válido.", variant: "destructive" });
+    if (!windowsAccount.trim()) {
+      toast({
+        title: "Erro",
+        description: "Selecione um usuário Windows da máquina.",
+        variant: "destructive",
+      });
       return;
     }
 
@@ -47,14 +79,22 @@ export default function UserBlockSchedulePanel({ asset, isAdmin }) {
     }
 
     if (startTime >= endTime) {
-      toast({ title: "Erro", description: "A hora de início deve ser anterior à hora de fim.", variant: "destructive" });
+      toast({
+        title: "Erro",
+        description: "A hora de início deve ser anterior à hora de fim.",
+        variant: "destructive",
+      });
       return;
     }
 
     setSaving(true);
     try {
+      const selectedUser = registeredUsers.find((user) => user.account === windowsAccount);
       const newSchedule = {
-        user_email: userEmail,
+        windows_account: windowsAccount,
+        user_display_name: selectedUser?.displayName || windowsAccount,
+        // Mantido para compatibilidade com agentes e agendamentos anteriores.
+        user_email: windowsAccount,
         days: selectedDays,
         start_time: startTime,
         end_time: endTime,
@@ -65,12 +105,12 @@ export default function UserBlockSchedulePanel({ asset, isAdmin }) {
       setBlockSchedule(updated);
 
       toast({ title: "Sucesso", description: "Bloqueio de usuário adicionado com sucesso." });
-      setUserEmail("");
+      setWindowsAccount("");
       setSelectedDays([]);
       setStartTime("09:00");
       setEndTime("17:00");
-    } catch (err) {
-      toast({ title: "Erro", description: err.message || "Tente novamente.", variant: "destructive" });
+    } catch (error) {
+      toast({ title: "Erro", description: error.message || "Tente novamente.", variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -81,12 +121,12 @@ export default function UserBlockSchedulePanel({ asset, isAdmin }) {
 
     setSaving(true);
     try {
-      const updated = blockSchedule.filter((_, i) => i !== index);
+      const updated = blockSchedule.filter((_, itemIndex) => itemIndex !== index);
       await base44.entities.Asset.update(asset.id, { block_schedule: updated });
       setBlockSchedule(updated);
       toast({ title: "Sucesso", description: "Agendamento removido." });
-    } catch (err) {
-      toast({ title: "Erro", description: err.message || "Tente novamente.", variant: "destructive" });
+    } catch (error) {
+      toast({ title: "Erro", description: error.message || "Tente novamente.", variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -94,36 +134,53 @@ export default function UserBlockSchedulePanel({ asset, isAdmin }) {
 
   return (
     <div>
-      <h4 className="text-xs font-heading font-bold text-foreground/60 uppercase tracking-wider mb-3">
+      <h4 className="mb-3 text-xs font-heading font-bold uppercase tracking-wider text-foreground/60">
         Bloqueio de Usuário por Horário
       </h4>
+
       <div className="space-y-3">
-        {/* Add Schedule */}
-        <div className="rounded-lg border border-border p-4 bg-card">
+        <div className="rounded-lg border border-border bg-card p-4">
           <div className="space-y-3">
-            {/* Email Input */}
             <div>
-              <label className="text-xs font-semibold text-foreground/70 mb-1 block">E-mail do Usuário</label>
-              <input
-                type="email"
-                value={userEmail}
-                onChange={(e) => setUserEmail(e.target.value)}
-                placeholder="usuario@empresa.com"
-                className="w-full px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground placeholder-foreground/40 focus:outline-none focus:ring-2 focus:ring-primary"
-                disabled={saving}
-              />
+              <label className="mb-1 block text-xs font-semibold text-foreground/70">
+                Usuário Windows da máquina
+              </label>
+              <select
+                value={windowsAccount}
+                onChange={(event) => setWindowsAccount(event.target.value)}
+                className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                disabled={saving || registeredUsers.length === 0}
+              >
+                <option value="">Selecione um usuário detectado</option>
+                {registeredUsers.map((user) => (
+                  <option key={user.account.toLowerCase()} value={user.account}>
+                    {user.displayName} — {user.account}
+                  </option>
+                ))}
+              </select>
+
+              {registeredUsers.length === 0 ? (
+                <p className="mt-1.5 text-xs text-amber-600">
+                  Nenhum usuário foi detectado. Atualize o agente deste ativo para carregar as contas da máquina.
+                </p>
+              ) : (
+                <p className="mt-1.5 flex items-center gap-1 text-xs text-foreground/50">
+                  <UserRound className="h-3 w-3" />
+                  Contas coletadas automaticamente pelo agente.
+                </p>
+              )}
             </div>
 
-            {/* Days Selection */}
             <div>
-              <label className="text-xs font-semibold text-foreground/70 mb-2 block">Dias da Semana</label>
+              <label className="mb-2 block text-xs font-semibold text-foreground/70">Dias da Semana</label>
               <div className="grid grid-cols-4 gap-2">
                 {DAYS.map((day) => (
                   <button
                     key={day.value}
+                    type="button"
                     onClick={() => handleToggleDay(day.value)}
                     disabled={saving}
-                    className={`px-2 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                    className={`rounded-md px-2 py-1.5 text-xs font-medium transition-colors ${
                       selectedDays.includes(day.value)
                         ? "bg-primary text-primary-foreground"
                         : "bg-secondary text-foreground/70 hover:bg-secondary/80"
@@ -135,44 +192,43 @@ export default function UserBlockSchedulePanel({ asset, isAdmin }) {
               </div>
             </div>
 
-            {/* Time Range */}
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-xs font-semibold text-foreground/70 mb-1 block">Início</label>
+                <label className="mb-1 block text-xs font-semibold text-foreground/70">Início</label>
                 <input
                   type="time"
                   value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  className="w-full px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  onChange={(event) => setStartTime(event.target.value)}
+                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                   disabled={saving}
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-foreground/70 mb-1 block">Fim</label>
+                <label className="mb-1 block text-xs font-semibold text-foreground/70">Fim</label>
                 <input
                   type="time"
                   value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                  className="w-full px-3 py-2 rounded-md border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  onChange={(event) => setEndTime(event.target.value)}
+                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                   disabled={saving}
                 />
               </div>
             </div>
 
-            {/* Add Button */}
             <button
+              type="button"
               onClick={handleAddSchedule}
-              disabled={saving}
-              className="w-full px-3 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
+              disabled={saving || registeredUsers.length === 0}
+              className="flex w-full items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" />
                   Salvando...
                 </>
               ) : (
                 <>
-                  <Plus className="w-4 h-4" />
+                  <Plus className="h-4 w-4" />
                   Adicionar Bloqueio
                 </>
               )}
@@ -180,38 +236,48 @@ export default function UserBlockSchedulePanel({ asset, isAdmin }) {
           </div>
         </div>
 
-        {/* Existing Schedules */}
         {blockSchedule.length > 0 && (
           <div className="space-y-2">
             <h5 className="text-xs font-semibold text-foreground/70">Agendamentos Ativos</h5>
-            {blockSchedule.map((schedule, idx) => (
-              <div key={idx} className="rounded-lg border border-border p-3 bg-secondary/20">
-                <div className="flex items-start justify-between gap-2 mb-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-foreground truncate">{schedule.user_email}</p>
-                    <p className="text-xs text-foreground/60 mt-0.5">
-                      {schedule.days.map((d) => DAYS.find((day) => day.value === d)?.label).join(", ")}
-                    </p>
-                    <p className="text-xs text-foreground/60">
-                      <Clock className="w-3 h-3 inline mr-1" />
-                      {schedule.start_time} - {schedule.end_time}
-                    </p>
+            {blockSchedule.map((schedule, index) => {
+              const account = schedule.windows_account || schedule.user_email;
+              const displayName = schedule.user_display_name || account;
+              const days = Array.isArray(schedule.days) ? schedule.days : [];
+
+              return (
+                <div key={`${account}-${index}`} className="rounded-lg border border-border bg-secondary/20 p-3">
+                  <div className="mb-2 flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-foreground">{displayName}</p>
+                      {displayName !== account && (
+                        <p className="truncate text-xs text-foreground/50">{account}</p>
+                      )}
+                      <p className="mt-0.5 text-xs text-foreground/60">
+                        {days.map((value) => DAYS.find((day) => day.value === value)?.label || value).join(", ")}
+                      </p>
+                      <p className="text-xs text-foreground/60">
+                        <Clock className="mr-1 inline h-3 w-3" />
+                        {schedule.start_time} - {schedule.end_time}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveSchedule(index)}
+                      disabled={saving}
+                      aria-label={`Remover bloqueio de ${displayName}`}
+                      className="rounded-md p-1.5 text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
-                  <button
-                    onClick={() => handleRemoveSchedule(idx)}
-                    disabled={saving}
-                    className="p-1.5 rounded-md hover:bg-destructive/10 text-destructive transition-colors disabled:opacity-50"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
         {blockSchedule.length === 0 && (
-          <p className="text-xs text-foreground/50 text-center py-2">Nenhum bloqueio configurado</p>
+          <p className="py-2 text-center text-xs text-foreground/50">Nenhum bloqueio configurado</p>
         )}
       </div>
     </div>
