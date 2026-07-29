@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.9.5";
+const AGENT_VERSION = "4.9.6";
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -1346,7 +1346,11 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('if (`$copied) {');
   L.push('    Remove-Item -Path "$nextScript" -Force -ErrorAction SilentlyContinue');
   L.push('    Write-InstallLog "Novo script copiado; registrando tarefas e confirmando inventario."');
-  L.push('    Start-Process -FilePath "powershell.exe" -ArgumentList "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$scriptPath`" -UpdateTasks" -WindowStyle Hidden -ErrorAction SilentlyContinue');
+  L.push('    # Codificar a segunda inicializacao evita que caminhos com espacos (Program Files) sejam separados em argumentos.');
+  L.push('    `$restartCommand = "& \'" + "$scriptPath".Replace("\'", "\'\'") + "\' -UpdateTasks"');
+  L.push('    `$restartEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(`$restartCommand))');
+  L.push('    `$restartProcess = Start-Process -FilePath "powershell.exe" -ArgumentList ("-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand " + `$restartEncoded) -WindowStyle Hidden -PassThru -ErrorAction Stop');
+  L.push('    Write-InstallLog ("Processo de ativacao da nova versao iniciado com PID " + `$restartProcess.Id + ".")');
   L.push('} else {');
   L.push('    Write-InstallLog ("Falha ao substituir o agente apos 30 tentativas: " + `$lastCopyError)');
   L.push('}');
@@ -2013,7 +2017,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.9.5',
+    '# TEC.IN MSP - Monitor de Atividade v4.9.6',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
