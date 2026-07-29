@@ -5,13 +5,65 @@ import { toUTCTime } from "@/utils/formatDate";
 import { toast } from "@/components/ui/use-toast";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
+const MAX_SEEN_TICKETS = 500;
+
+function getTicketKey(ticket) {
+  return String(ticket?.id || ticket?.ticket_number || "").trim();
+}
+
+function readSeenTickets(storageKey) {
+  if (!storageKey || typeof window === "undefined") return [];
+
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(storageKey) || "[]");
+    return Array.isArray(stored) ? stored.filter(Boolean).map(String) : [];
+  } catch {
+    return [];
+  }
+}
 
 export function useTicketNotifications() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const mountedAtRef = useRef(Date.now());
-  const lastTicketIdRef = useRef(null);
+  const seenTicketIdsRef = useRef(new Set());
   const [pushEnabled, setPushEnabled] = useState(false);
+  const storageKey = user?.email
+    ? `sentix:ticket-notifications:seen:${user.email.trim().toLowerCase()}`
+    : null;
+
+  useEffect(() => {
+    seenTicketIdsRef.current = new Set(readSeenTickets(storageKey));
+  }, [storageKey]);
+
+  const rememberTicket = useCallback((ticket) => {
+    const ticketKey = getTicketKey(ticket);
+    if (!ticketKey) return false;
+
+    // Releia o armazenamento para deduplicar tambem quando os layouts desktop
+    // e mobile estiverem montados ao mesmo tempo durante uma troca responsiva.
+    const persistedIds = readSeenTickets(storageKey);
+    const seenIds = new Set([...persistedIds, ...seenTicketIdsRef.current]);
+    if (seenIds.has(ticketKey)) {
+      seenTicketIdsRef.current = seenIds;
+      return false;
+    }
+
+    seenIds.add(ticketKey);
+    const boundedIds = Array.from(seenIds).slice(-MAX_SEEN_TICKETS);
+    seenTicketIdsRef.current = new Set(boundedIds);
+
+    if (storageKey && typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(boundedIds));
+      } catch {
+        // A notificacao continua deduplicada em memoria se o armazenamento
+        // estiver indisponivel ou bloqueado pelo navegador.
+      }
+    }
+
+    return true;
+  }, [storageKey]);
 
   const checkPushPermission = useCallback(() => {
     if (!("Notification" in window)) return false;
@@ -87,18 +139,16 @@ export function useTicketNotifications() {
       const ticket = event.data;
       if (!ticket) return;
 
-      if (lastTicketIdRef.current === ticket.id) return;
-      lastTicketIdRef.current = ticket.id;
-
       const ticketTime = toUTCTime(ticket.created_date);
       if (!ticketTime) return;
       if (ticketTime < mountedAtRef.current - 30000) return;
+      if (!rememberTicket(ticket)) return;
 
       notifyNewTicket(ticket);
     });
 
     return unsubscribe;
-  }, [isAdmin, notifyNewTicket]);
+  }, [isAdmin, notifyNewTicket, rememberTicket]);
 
   // Polling fallback — check for new tickets every 15s
   useEffect(() => {
@@ -112,10 +162,8 @@ export function useTicketNotifications() {
         for (const ticket of recent) {
           const ticketTime = toUTCTime(ticket.created_date);
           if (!ticketTime) continue;
-          if (ticketTime > mountedAtRef.current - 30000 && lastTicketIdRef.current !== ticket.id) {
-            lastTicketIdRef.current = ticket.id;
+          if (ticketTime > mountedAtRef.current - 30000 && rememberTicket(ticket)) {
             notifyNewTicket(ticket);
-            break;
           }
         }
       } catch (err) {
@@ -126,7 +174,7 @@ export function useTicketNotifications() {
     const initialTimeout = setTimeout(poll, 5000);
     const interval = setInterval(poll, 15000);
     return () => { clearTimeout(initialTimeout); clearInterval(interval); };
-  }, [isAdmin, notifyNewTicket]);
+  }, [isAdmin, notifyNewTicket, rememberTicket]);
 
   return {
     pushEnabled,
