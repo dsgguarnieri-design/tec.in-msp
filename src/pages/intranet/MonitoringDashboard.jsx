@@ -7,12 +7,13 @@ import ScreenshotGallery from "@/components/tecin/monitoring/ScreenshotGallery";
 import AssetGeoMap from "@/components/tecin/monitoring/AssetGeoMap";
 import TopUsersPanel from "@/components/tecin/monitoring/TopUsersPanel";
 import WebsiteUsagePanel from "@/components/tecin/monitoring/WebsiteUsagePanel";
+import AlertAutomationPanel from "@/components/tecin/monitoring/AlertAutomationPanel";
 import { Loader2, Filter, Search, RefreshCw } from "lucide-react";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { useAuth } from "@/lib/AuthContext";
 import { getEffectiveAssetStatus } from "@/utils/assetStatus";
 
-const LATEST_AGENT_VERSION = "4.9.7";
+const LATEST_AGENT_VERSION = "4.9.8";
 
 function isAgentOutdated(version) {
   const parse = (value) => String(value || "").replace(/^v/i, "").split(".").map((part) => Number.parseInt(part, 10) || 0);
@@ -169,6 +170,8 @@ export default function MonitoringDashboard() {
           {refreshing ? "Atualizando..." : "Atualizar Dados"}
         </button>
       </div>
+
+      {isAdmin && <AlertAutomationPanel />}
 
       {/* Asset filter */}
       <div className="bg-card rounded-xl border border-border p-3 mb-4 flex items-center gap-2 flex-wrap">

@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.9.7";
+const AGENT_VERSION = "4.9.8";
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -496,6 +496,13 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name');
   L.push('    $totalRAM = [math]::Round($cs.TotalPhysicalMemory / 1GB, 0)');
   L.push('    $ram = "$totalRAM GB"');
+  L.push('    $cpuUsagePct = 0');
+  L.push('    $memoryUsagePct = 0');
+  L.push('    try {');
+  L.push('        $cpuUsagePct = [math]::Round((Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average, 0)');
+  L.push('        $osMemory = Get-CimInstance Win32_OperatingSystem');
+  L.push('        if ($osMemory.TotalVisibleMemorySize -gt 0) { $memoryUsagePct = [math]::Round((($osMemory.TotalVisibleMemorySize - $osMemory.FreePhysicalMemory) / $osMemory.TotalVisibleMemorySize) * 100, 0) }');
+  L.push('    } catch { }');
   L.push('');
   L.push('    # Modulos de RAM');
   L.push('    $ramTypeMap = @{ 20="DDR"; 21="DDR2"; 24="DDR3"; 26="DDR4"; 34="DDR5" }');
@@ -609,7 +616,10 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        model              = $model');
   L.push('        serial_number      = $serialNumber');
   L.push('        cpu                = $cpu');
+  L.push('        cpu_usage_pct      = $cpuUsagePct');
   L.push('        ram                = $ram');
+  L.push('        memory_usage_pct   = $memoryUsagePct');
+  L.push('        performance_collected_at = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssZ")');
   L.push('        disk               = $disk');
   L.push('        disks              = $diskInfo');
   L.push('        ram_modules        = $ramModules');
@@ -1726,7 +1736,16 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    $sessionCheckCounter = 0');
   L.push('    while ($true) {');
   L.push('    $hbCounter++');
-  L.push('    $checkBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
+  L.push('    $checkPayload = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID }');
+  L.push('    if (($hbCounter % 12) -eq 0) {');
+  L.push('        try {');
+  L.push('            $checkPayload.cpu_usage_pct = [math]::Round((Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average, 0)');
+  L.push('            $osMemory = Get-CimInstance Win32_OperatingSystem');
+  L.push('            if ($osMemory.TotalVisibleMemorySize -gt 0) { $checkPayload.memory_usage_pct = [math]::Round((($osMemory.TotalVisibleMemorySize - $osMemory.FreePhysicalMemory) / $osMemory.TotalVisibleMemorySize) * 100, 0) }');
+  L.push('            $checkPayload.performance_collected_at = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssZ")');
+  L.push('        } catch { }');
+  L.push('    }');
+  L.push('    $checkBody = $checkPayload | ConvertTo-Json');
   L.push('    try {');
   L.push(`        $response = Invoke-RestMethod -Uri $URL_CHECK -Method POST -ContentType "application/json" -Body $checkBody -TimeoutSec 15`);
   L.push('    } catch {');
@@ -2225,7 +2244,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.9.7',
+    '# TEC.IN MSP - Monitor de Atividade v4.9.8',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',

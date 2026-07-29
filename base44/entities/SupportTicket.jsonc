@@ -113,6 +113,29 @@
       "type": "string",
       "description": "ID do ativo (m\u00e1quina) vinculado ao chamado"
     },
+    "source": {
+      "type": "string",
+      "enum": ["user", "admin", "whatsapp", "agent_alert"],
+      "description": "Origem do chamado"
+    },
+    "alert_rule_key": {
+      "type": "string",
+      "description": "Regra automatica que originou o chamado"
+    },
+    "alert_fingerprint": {
+      "type": "string",
+      "description": "Chave antirrepeticao do alerta automatico"
+    },
+    "notification_admin_only": {
+      "type": "boolean",
+      "default": false,
+      "description": "Quando verdadeiro, somente administradores recebem notificacoes deste chamado"
+    },
+    "auto_resolve_enabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Permite resolver o chamado quando o alerta normalizar"
+    },
     "attachments": {
       "type": "array",
       "items": {

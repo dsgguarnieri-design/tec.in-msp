@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "4.9.7";
+const LATEST_AGENT_VERSION = "4.9.8";
 
 Deno.serve(async (req) => {
   try {
@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
 
     const {
       client_id, hostname, asset_type, operating_system, ip_local,
-      manufacturer, model, serial_number, cpu, ram, disk, agent_version, collected_at,
+      manufacturer, model, serial_number, cpu, cpu_usage_pct, ram, memory_usage_pct, performance_collected_at, disk, agent_version, collected_at,
       network_adapters, installed_programs, disks, ram_modules, logged_in_user, local_users,
       anydesk_id, anydesk_password,
       public_ip, geo_city, geo_region, geo_country, geo_lat, geo_lng,
@@ -63,7 +63,10 @@ Deno.serve(async (req) => {
       model: model || '',
       serial_number: serial_number || '',
       cpu: cpu || '',
+      ...(typeof cpu_usage_pct === 'number' ? { cpu_usage_pct: Math.max(0, Math.min(100, cpu_usage_pct)) } : {}),
       ram: ram || '',
+      ...(typeof memory_usage_pct === 'number' ? { memory_usage_pct: Math.max(0, Math.min(100, memory_usage_pct)) } : {}),
+      ...(performance_collected_at ? { performance_collected_at } : {}),
       disk: disk || '',
       agent_version: agent_version || LATEST_AGENT_VERSION,
       ...(updateSucceeded ? {

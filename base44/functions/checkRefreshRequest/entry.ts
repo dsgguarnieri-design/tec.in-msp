@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "4.9.7";
+const LATEST_AGENT_VERSION = "4.9.8";
 const PUSH_AUTO_UPDATE = true;
 const UPDATE_LEASE_MS = 6 * 60 * 1000;
 
@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
-    const { hostname, client_id } = await req.json();
+    const { hostname, client_id, cpu_usage_pct, memory_usage_pct, performance_collected_at } = await req.json();
 
     if (!hostname || !client_id) {
       return Response.json(emptyResp, { status: 200 });
@@ -72,6 +72,15 @@ Deno.serve(async (req) => {
       last_seen_at: now,
       status: 'online',
     };
+    if (typeof cpu_usage_pct === 'number' && Number.isFinite(cpu_usage_pct)) {
+      bulkRecord.cpu_usage_pct = Math.max(0, Math.min(100, cpu_usage_pct));
+    }
+    if (typeof memory_usage_pct === 'number' && Number.isFinite(memory_usage_pct)) {
+      bulkRecord.memory_usage_pct = Math.max(0, Math.min(100, memory_usage_pct));
+    }
+    if (performance_collected_at) {
+      bulkRecord.performance_collected_at = performance_collected_at;
+    }
 
     if (hasRefresh) {
       bulkRecord.refresh_requested = false;

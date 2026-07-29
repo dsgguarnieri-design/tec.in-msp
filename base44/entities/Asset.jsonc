@@ -70,9 +70,22 @@
       "type": "string",
       "description": "Processador"
     },
+    "cpu_usage_pct": {
+      "type": "number",
+      "description": "Uso atual de CPU em percentual, coletado pelo agente"
+    },
     "ram": {
       "type": "string",
       "description": "Memoria RAM"
+    },
+    "memory_usage_pct": {
+      "type": "number",
+      "description": "Uso atual de memoria em percentual, coletado pelo agente"
+    },
+    "performance_collected_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Horario da ultima coleta de CPU e memoria"
     },
     "ram_modules": {
       "type": "array",

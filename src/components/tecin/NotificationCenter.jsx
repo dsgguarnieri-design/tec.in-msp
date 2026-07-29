@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { Bell, BellRing, CheckCheck, AlertTriangle, MessageSquare, RefreshCw, Activity, ShieldAlert, UserPlus } from "lucide-react";
+import { Bell, BellRing, CheckCheck, AlertTriangle, MessageSquare, RefreshCw, Activity, ShieldAlert, UserPlus, Bot } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDateTime } from "@/utils/formatDate";
 import { filterVisibleTickets } from "@/utils/ticketAccess";
@@ -39,7 +39,7 @@ export default function NotificationCenter() {
   const loadNotifications = useCallback(async () => {
     if (!user?.email) return;
     try {
-      const [tickets, history, messages, clients, patchPolicies, patchTasks, registeredUsers] = await Promise.all([
+      const [tickets, history, messages, clients, patchPolicies, patchTasks, registeredUsers, monitoringAlerts] = await Promise.all([
         base44.entities.SupportTicket.list("-updated_date", 100).catch(() => []),
         base44.entities.TicketHistory.list("-created_date", 100).catch(() => []),
         base44.entities.TicketMessage.list("-created_date", 100).catch(() => []),
@@ -47,6 +47,7 @@ export default function NotificationCenter() {
         isAdmin ? base44.entities.PatchPolicy.list("-updated_date", 100).catch(() => []) : Promise.resolve([]),
         isAdmin ? base44.entities.AssetTask.list("-created_date", 200).catch(() => []) : Promise.resolve([]),
         isAdmin ? base44.entities.User.list("-created_date", 50).catch(() => []) : Promise.resolve([]),
+        isAdmin ? base44.entities.MonitoringAlert.list("-updated_date", 100).catch(() => []) : Promise.resolve([]),
       ]);
       const allowedClientIds = new Set(clients.map((client) => client.id));
       const visibleTickets = filterVisibleTickets(tickets, user, allowedClientIds);
@@ -58,6 +59,8 @@ export default function NotificationCenter() {
         if ((entry.user_email || "").toLowerCase() === currentEmail) continue;
         const ticket = ticketById.get(entry.ticket_id);
         if (!ticket) continue;
+        if (ticket.notification_admin_only && !isAdmin) continue;
+        if (ticket.source === "agent_alert") continue;
         const isCreated = entry.action === "created";
         items.push({
           id: `history:${entry.id}`,
@@ -73,6 +76,7 @@ export default function NotificationCenter() {
         if ((message.author_email || "").toLowerCase() === currentEmail || message.is_internal) continue;
         const ticket = ticketById.get(message.ticket_id);
         if (!ticket) continue;
+        if (ticket.notification_admin_only && !isAdmin) continue;
         items.push({
           id: `message:${message.id}`,
           type: "message",
@@ -84,6 +88,8 @@ export default function NotificationCenter() {
       }
 
       for (const ticket of visibleTickets) {
+        if (ticket.notification_admin_only && !isAdmin) continue;
+        if (ticket.source === "agent_alert") continue;
         if (ticket.priority !== "Crítica" || ["resolved", "closed"].includes(ticket.status)) continue;
         items.push({
           id: `alert:${ticket.id}:${ticket.status}`,
@@ -96,6 +102,20 @@ export default function NotificationCenter() {
       }
 
       if (isAdmin) {
+        for (const alert of monitoringAlerts) {
+          if (alert.status !== "triggered") continue;
+          items.push({
+            id: `monitoring-alert:${alert.id}:${alert.triggered_at || alert.updated_date}`,
+            type: "monitor",
+            title: alert.ticket_number
+              ? `Chamado automático ${alert.ticket_number}`
+              : "Alerta automático do agente",
+            description: `${alert.summary || alert.rule_name || "Monitoramento"} · ${alert.details || "Requer atenção"}`,
+            date: alert.triggered_at || alert.updated_date,
+            route: "monitoring",
+          });
+        }
+
         const registrationCutoff = Date.now() - (7 * 24 * 60 * 60 * 1000);
         for (const registeredUser of registeredUsers) {
           const registeredAt = registeredUser.created_date || registeredUser.created_at;
@@ -182,6 +202,7 @@ export default function NotificationCenter() {
     if (isAdmin) {
       unsubscribers.push(base44.entities.PatchPolicy.subscribe(loadNotifications));
       unsubscribers.push(base44.entities.AssetTask.subscribe(loadNotifications));
+      unsubscribers.push(base44.entities.MonitoringAlert.subscribe(loadNotifications));
       try {
         const unsubscribeUsers = base44.entities.User.subscribe(loadNotifications);
         if (unsubscribeUsers) unsubscribers.push(unsubscribeUsers);
@@ -207,6 +228,10 @@ export default function NotificationCenter() {
     setOpen(false);
     if (notification.route === "assets") {
       navigate(location.pathname.startsWith("/m") ? "/m/ativos" : "/intranet/ativos");
+      return;
+    }
+    if (notification.route === "monitoring") {
+      navigate(location.pathname.startsWith("/m") ? "/m/monitoramento" : "/intranet/monitoramento");
       return;
     }
     if (notification.route === "users") {
@@ -236,6 +261,7 @@ export default function NotificationCenter() {
     if (type === "change") return <Activity className="h-4 w-4 text-amber-600" />;
     if (type === "patch") return <ShieldAlert className="h-4 w-4 text-blue-600" />;
     if (type === "user") return <UserPlus className="h-4 w-4 text-blue-600" />;
+    if (type === "monitor") return <Bot className="h-4 w-4 text-blue-600" />;
     return <BellRing className="h-4 w-4 text-primary" />;
   };
 

@@ -10,6 +10,8 @@ const ENTITIES_TO_BACKUP = [
   'AssetActivity',
   'AssetChatMessage',
   'AssetMaintenance',
+  'AlertAutomationRule',
+  'MonitoringAlert',
   'TicketHistory',
   'TicketMessage',
   'ClientDocument',

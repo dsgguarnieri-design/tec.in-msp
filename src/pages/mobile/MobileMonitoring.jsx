@@ -5,12 +5,13 @@ import SessionTable from "@/components/tecin/monitoring/SessionTable";
 import ScreenshotGallery from "@/components/tecin/monitoring/ScreenshotGallery";
 import TopUsersPanel from "@/components/tecin/monitoring/TopUsersPanel";
 import WebsiteUsagePanel from "@/components/tecin/monitoring/WebsiteUsagePanel";
+import AlertAutomationPanel from "@/components/tecin/monitoring/AlertAutomationPanel";
 import { Loader2, Activity, Clock, Users, Cpu, Camera, Globe, ChevronDown, ChevronUp, Shield, Bot, ListChecks } from "lucide-react";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { toast } from "@/components/ui/use-toast";
 import { getEffectiveAssetStatus } from "@/utils/assetStatus";
 
-const LATEST_AGENT_VERSION = "4.9.7";
+const LATEST_AGENT_VERSION = "4.9.8";
 
 function isAgentOutdated(version) {
   const parse = (value) => String(value || "").replace(/^v/i, "").split(".").map((part) => Number.parseInt(part, 10) || 0);
@@ -181,6 +182,8 @@ export default function MobileMonitoring() {
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-0.5">// MONITORAMENTO</div>
         <h1 className="text-xl font-heading font-bold text-foreground">Atividades & Acessos</h1>
       </div>
+
+      {isAdmin && <AlertAutomationPanel compact />}
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 gap-3">

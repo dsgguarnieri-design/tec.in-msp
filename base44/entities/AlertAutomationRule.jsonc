@@ -1,0 +1,61 @@
+{
+  "name": "AlertAutomationRule",
+  "type": "object",
+  "properties": {
+    "rule_key": {
+      "type": "string",
+      "description": "Identificador estavel da regra de monitoramento"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": true
+    },
+    "action": {
+      "type": "string",
+      "enum": ["notify_only", "open_ticket"],
+      "default": "open_ticket",
+      "description": "Somente notificar o admin ou tambem abrir chamado"
+    },
+    "priority": {
+      "type": "string",
+      "enum": ["Baixa", "Média", "Alta", "Crítica"],
+      "default": "Média"
+    },
+    "threshold": {
+      "type": "number",
+      "description": "Limite numerico interpretado conforme o tipo da regra"
+    },
+    "duration_minutes": {
+      "type": "number",
+      "default": 0,
+      "description": "Tempo que a condicao deve permanecer ativa antes do disparo"
+    },
+    "cooldown_hours": {
+      "type": "number",
+      "default": 24,
+      "description": "Intervalo minimo antes de um novo disparo para o mesmo ativo"
+    },
+    "auto_resolve": {
+      "type": "boolean",
+      "default": true,
+      "description": "Resolve automaticamente o chamado quando a condicao normaliza"
+    },
+    "category": {
+      "type": "string",
+      "default": "Infraestrutura"
+    }
+  },
+  "required": ["rule_key", "name"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}
