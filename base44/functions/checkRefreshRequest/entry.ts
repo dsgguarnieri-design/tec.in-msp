@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "4.9.1";
+const LATEST_AGENT_VERSION = "4.9.2";
 const PUSH_AUTO_UPDATE = true;
 const UPDATE_LEASE_MS = 10 * 60 * 1000;
 
