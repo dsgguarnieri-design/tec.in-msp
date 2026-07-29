@@ -105,7 +105,7 @@ export default function IntranetLayout() {
   return (
     <div className="min-h-screen bg-secondary/20">
       <header className="sticky top-0 z-40 bg-background border-b border-border shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between">
+        <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link to="/" className="flex items-center gap-3">
               <img src={LOGO_URL} alt="Sentix IA" className="h-24 sm:h-28 lg:h-32 w-auto transition-all duration-300 dark:invert dark:mix-blend-screen" />
@@ -247,7 +247,7 @@ export default function IntranetLayout() {
           </nav>
         </div>
       </header>
-      <main className="max-w-7xl mx-auto px-6 py-8">
+      <main className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
         <Outlet />
       </main>
       <ChangePasswordModal open={showChangePassword} onOpenChange={setShowChangePassword} />
