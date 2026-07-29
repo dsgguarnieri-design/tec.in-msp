@@ -2,6 +2,31 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
 const VALID_DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
+function previousDay(day: string) {
+  const index = VALID_DAYS.indexOf(day);
+  return VALID_DAYS[(index + VALID_DAYS.length - 1) % VALID_DAYS.length];
+}
+
+function isScheduleActive(schedule: Record<string, unknown>, dayOfWeek: string, currentTime: string) {
+  const days = Array.isArray(schedule?.days) ? schedule.days : [];
+  const start = String(schedule.start_time || '');
+  const end = String(schedule.end_time || '');
+  if (!start || !end) return false;
+
+  if (start < end) {
+    return days.includes(dayOfWeek) && currentTime >= start && currentTime < end;
+  }
+
+  // Em uma janela noturna (ex.: quarta 18:00-07:00), a parte depois
+  // da meia-noite pertence ao agendamento iniciado no dia anterior.
+  if (start > end) {
+    return (days.includes(dayOfWeek) && currentTime >= start)
+      || (days.includes(previousDay(dayOfWeek)) && currentTime < end);
+  }
+
+  return false;
+}
+
 function normalizeAccount(value: unknown) {
   return String(value || '')
     .trim()
@@ -73,18 +98,9 @@ Deno.serve(async (req) => {
       ? requestedTime
       : `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-    const activeSchedule = userSchedules.find((schedule: Record<string, unknown>) => {
-      const days = Array.isArray(schedule?.days) ? schedule.days : [];
-      if (!days.includes(dayOfWeek)) return false;
-
-      const start = String(schedule.start_time || '');
-      const end = String(schedule.end_time || '');
-      if (!start || !end) return false;
-
-      return start < end
-        ? currentTime >= start && currentTime < end
-        : currentTime >= start || currentTime < end;
-    });
+    const activeSchedule = userSchedules.find((schedule: Record<string, unknown>) =>
+      isScheduleActive(schedule, dayOfWeek, currentTime)
+    );
 
     return Response.json({
       success: true,

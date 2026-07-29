@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.9.4";
+const AGENT_VERSION = "4.9.5";
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -123,6 +123,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('# --- Win32 API para lancar processo na sessao interativa do usuario ---');
   L.push('Add-Type @"');
   L.push('using System;');
+  L.push('using System.Collections.Generic;');
   L.push('using System.Runtime.InteropServices;');
   L.push('public class WTSLaunch {');
   L.push('    [DllImport("kernel32.dll")]');
@@ -153,6 +154,24 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            if (!WTSQuerySessionInformation(IntPtr.Zero, sessionId, infoClass, out buffer, out bytes) || buffer == IntPtr.Zero) return "";');
   L.push('            return Marshal.PtrToStringUni(buffer) ?? "";');
   L.push('        } finally { if (buffer != IntPtr.Zero) WTSFreeMemory(buffer); }');
+  L.push('    }');
+  L.push('    public static string[] GetInteractiveAccounts() {');
+  L.push('        var accounts = new List<string>();');
+  L.push('        IntPtr sessions = IntPtr.Zero; int count = 0;');
+  L.push('        if (!WTSEnumerateSessions(IntPtr.Zero, 0, 1, ref sessions, ref count)) return accounts.ToArray();');
+  L.push('        try {');
+  L.push('            int size = Marshal.SizeOf(typeof(WTS_SESSION_INFO));');
+  L.push('            for (int index = 0; index < count; index++) {');
+  L.push('                IntPtr current = IntPtr.Add(sessions, index * size);');
+  L.push('                WTS_SESSION_INFO info = (WTS_SESSION_INFO)Marshal.PtrToStructure(current, typeof(WTS_SESSION_INFO));');
+  L.push('                string user = SessionValue(info.SessionId, 5);');
+  L.push('                string domain = SessionValue(info.SessionId, 7);');
+  L.push('                if (String.IsNullOrWhiteSpace(user)) continue;');
+  L.push('                string account = String.IsNullOrWhiteSpace(domain) ? user : domain + "\\\\" + user;');
+  L.push('                if (!accounts.Exists(value => String.Equals(value, account, StringComparison.OrdinalIgnoreCase))) accounts.Add(account);');
+  L.push('            }');
+  L.push('        } finally { if (sessions != IntPtr.Zero) WTSFreeMemory(sessions); }');
+  L.push('        return accounts.ToArray();');
   L.push('    }');
   L.push('    public static bool DisconnectAccount(string account) {');
   L.push('        if (String.IsNullOrWhiteSpace(account)) return false;');
@@ -291,6 +310,14 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            $loggedName = ($loggedInUser -split "\\\\")[-1]');
   L.push('            $loggedDomain = if ($loggedInUser -match "\\\\") { ($loggedInUser -split "\\\\", 2)[0] } else { "" }');
   L.push('            $localUsers += @{ account = $loggedInUser; name = $loggedName; domain = $loggedDomain; full_name = ""; sid = ""; is_local = ($loggedDomain -ieq $env:COMPUTERNAME); disabled = $false }');
+  L.push('        }');
+  L.push('        # Incluir todas as sessoes interativas, nao apenas a primeira conta encontrada');
+  L.push('        foreach ($sessionAccount in @(Get-InteractiveUsers)) {');
+  L.push('            if ($sessionAccount -and -not ($localUsers | Where-Object { $_.account -ieq $sessionAccount })) {');
+  L.push('                $sessionName = ($sessionAccount -split "\\\\")[-1]');
+  L.push('                $sessionDomain = if ($sessionAccount -match "\\\\") { ($sessionAccount -split "\\\\", 2)[0] } else { "" }');
+  L.push('                $localUsers += @{ account = $sessionAccount; name = $sessionName; domain = $sessionDomain; full_name = ""; sid = ""; is_local = ($sessionDomain -ieq $env:COMPUTERNAME); disabled = $false }');
+  L.push('            }');
   L.push('        }');
   L.push('        $localUsers = @($localUsers | Sort-Object account -Unique | Select-Object -First 100)');
   L.push('    } catch { $localUsers = @() }');
@@ -500,6 +527,16 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        }');
   L.push('    } catch { }');
   L.push('    return $null');
+  L.push('}');
+  L.push('');
+  L.push('function Get-InteractiveUsers {');
+  L.push('    $users = @()');
+  L.push('    try { $users += @([WTSLaunch]::GetInteractiveAccounts()) } catch { }');
+  L.push('    if ($users.Count -eq 0) {');
+  L.push('        $fallbackUser = Get-LoggedInUser');
+  L.push('        if ($fallbackUser) { $users += $fallbackUser }');
+  L.push('    }');
+  L.push('    return @($users | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim() } | Sort-Object -Unique)');
   L.push('}');
   L.push('');
 
@@ -1473,6 +1510,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    if (-not $hbMutex.WaitOne(0, $false)) { exit }');
   L.push('    $hbCounter = 0');
   L.push('    $lastSessionUser = ""');
+  L.push('    $lastInteractiveUsersKey = ""');
   L.push('    $sessionCheckCounter = 0');
   L.push('    while ($true) {');
   L.push('    $hbCounter++');
@@ -1484,13 +1522,17 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    }');
     L.push('    if ($response) {');
     L.push('        # Bloqueio de usuario por horario');
-    L.push('        $currentUser = Get-LoggedInUser');
-    L.push('        if ($currentUser) {');
+    L.push('        $interactiveUsers = @(Get-InteractiveUsers)');
+    L.push('        foreach ($currentUser in $interactiveUsers) {');
     L.push('            try {');
     L.push('                $blockBody = @{ asset_id = $null; hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; windows_account = $currentUser; local_day = (Get-Date).DayOfWeek.ToString().ToLower(); local_time = (Get-Date).ToString("HH:mm") } | ConvertTo-Json');
     L.push('                $blockResp = Invoke-RestMethod -Uri $URL_CHECK_BLOCK -Method POST -ContentType "application/json" -Body $blockBody -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 10');
     L.push('                if ($blockResp.success -and $blockResp.should_block) {');
-    L.push('                    [WTSLaunch]::DisconnectAccount($currentUser) | Out-Null');
+    L.push('                    $disconnected = [WTSLaunch]::DisconnectAccount($currentUser)');
+    L.push('                    if ($disconnected) {');
+    L.push('                        $blockLog = "[$((Get-Date).ToString(\'yyyy-MM-dd HH:mm:ss\'))] Conta desconectada por agendamento: $currentUser ($($blockResp.reason))"');
+    L.push('                        Add-Content -Path (Join-Path $INSTALL_DIR "agent-block.log") -Value $blockLog -Encoding UTF8 -ErrorAction SilentlyContinue');
+    L.push('                    }');
     L.push('                }');
     L.push('            } catch { }');
     L.push('        }');
@@ -1711,6 +1753,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        if ($sessionCheckCounter -ge 12) {');
   L.push('            $sessionCheckCounter = 0');
   L.push('            $currentUser = Get-LoggedInUser');
+  L.push('            $detectedUsers = @(Get-InteractiveUsers)');
+  L.push('            $detectedUsersKey = ($detectedUsers | Sort-Object) -join "|"');
   L.push('            if ($currentUser -ne $lastSessionUser) {');
   L.push('                $sessNow = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ssZ")');
   L.push('                try {');
@@ -1723,6 +1767,14 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('                        Invoke-RestMethod -Uri $URL_ACTIVITY -Method POST -ContentType "application/json" -Body $startBody -TimeoutSec 15 | Out-Null');
   L.push('                    }');
   L.push('                    $lastSessionUser = $currentUser');
+  L.push('                } catch { }');
+  L.push('            }');
+  L.push('            # Atualizar o inventario assim que uma sessao entrar ou sair');
+  L.push('            if ($detectedUsersKey -ne $lastInteractiveUsersKey) {');
+  L.push('                try {');
+  L.push('                    $sessionAsset = Collect-Inventory');
+  L.push('                    $sessionInventoryResult = Send-Inventory -AssetData $sessionAsset');
+  L.push('                    if ($sessionInventoryResult -and $sessionInventoryResult.success) { $lastInteractiveUsersKey = $detectedUsersKey }');
   L.push('                } catch { }');
   L.push('            }');
   L.push('        }');
@@ -1961,7 +2013,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.9.4',
+    '# TEC.IN MSP - Monitor de Atividade v4.9.5',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',

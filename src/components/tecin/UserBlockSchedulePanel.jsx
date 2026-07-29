@@ -13,6 +13,25 @@ const DAYS = [
   { value: "sunday", label: "Domingo" },
 ];
 
+const TIME_24H_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function sanitizeTimeInput(value) {
+  return String(value || "")
+    .replace(/[^0-9:]/g, "")
+    .slice(0, 5);
+}
+
+function normalizeTimeInput(value) {
+  const cleaned = sanitizeTimeInput(value);
+  const match = cleaned.match(/^(\d{1,2}):(\d{1,2})$/);
+  if (match) return `${match[1].padStart(2, "0")}:${match[2].padStart(2, "0")}`;
+
+  const digits = cleaned.replace(/:/g, "");
+  if (digits.length === 3) return `0${digits[0]}:${digits.slice(1)}`;
+  if (digits.length === 4) return `${digits.slice(0, 2)}:${digits.slice(2)}`;
+  return cleaned;
+}
+
 export default function UserBlockSchedulePanel({ asset, isAdmin }) {
   const [windowsAccount, setWindowsAccount] = useState("");
   const [selectedDays, setSelectedDays] = useState([]);
@@ -78,10 +97,21 @@ export default function UserBlockSchedulePanel({ asset, isAdmin }) {
       return;
     }
 
-    if (startTime >= endTime) {
+    const normalizedStart = normalizeTimeInput(startTime);
+    const normalizedEnd = normalizeTimeInput(endTime);
+    if (!TIME_24H_PATTERN.test(normalizedStart) || !TIME_24H_PATTERN.test(normalizedEnd)) {
       toast({
         title: "Erro",
-        description: "A hora de início deve ser anterior à hora de fim.",
+        description: "Informe os horários no formato 24 horas (HH:mm).",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (normalizedStart === normalizedEnd) {
+      toast({
+        title: "Erro",
+        description: "Os horários de início e fim precisam ser diferentes.",
         variant: "destructive",
       });
       return;
@@ -96,8 +126,8 @@ export default function UserBlockSchedulePanel({ asset, isAdmin }) {
         // Mantido para compatibilidade com agentes e agendamentos anteriores.
         user_email: windowsAccount,
         days: selectedDays,
-        start_time: startTime,
-        end_time: endTime,
+        start_time: normalizedStart,
+        end_time: normalizedEnd,
       };
 
       const updated = [...blockSchedule, newSchedule];
@@ -196,24 +226,37 @@ export default function UserBlockSchedulePanel({ asset, isAdmin }) {
               <div>
                 <label className="mb-1 block text-xs font-semibold text-foreground/70">Início</label>
                 <input
-                  type="time"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={5}
+                  placeholder="18:00"
                   value={startTime}
-                  onChange={(event) => setStartTime(event.target.value)}
-                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  onChange={(event) => setStartTime(sanitizeTimeInput(event.target.value))}
+                  onBlur={() => setStartTime(normalizeTimeInput(startTime))}
+                  className="w-full rounded-md border border-border bg-background px-3 py-2 font-mono text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                   disabled={saving}
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-foreground/70">Fim</label>
                 <input
-                  type="time"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={5}
+                  placeholder="07:00"
                   value={endTime}
-                  onChange={(event) => setEndTime(event.target.value)}
-                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  onChange={(event) => setEndTime(sanitizeTimeInput(event.target.value))}
+                  onBlur={() => setEndTime(normalizeTimeInput(endTime))}
+                  className="w-full rounded-md border border-border bg-background px-3 py-2 font-mono text-sm tabular-nums text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                   disabled={saving}
                 />
               </div>
             </div>
+
+            <p className="text-xs text-foreground/50">
+              Use o formato 24 horas. Se o fim for menor que o início, o bloqueio termina no dia seguinte
+              (ex.: 18:00–07:00).
+            </p>
 
             <button
               type="button"
@@ -258,6 +301,7 @@ export default function UserBlockSchedulePanel({ asset, isAdmin }) {
                       <p className="text-xs text-foreground/60">
                         <Clock className="mr-1 inline h-3 w-3" />
                         {schedule.start_time} - {schedule.end_time}
+                        {schedule.start_time > schedule.end_time ? " (dia seguinte)" : ""}
                       </p>
                     </div>
                     <button
