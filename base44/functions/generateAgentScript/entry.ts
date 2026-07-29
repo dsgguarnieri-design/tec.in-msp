@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.9.1";
+const AGENT_VERSION = "4.9.2";
 
 Deno.serve(async (req) => {
   try {
@@ -53,12 +53,16 @@ function buildBatInstaller(clientId, clientName, clientCompany, version, urls, a
     '::   Clique em "Mais informacoes" > "Executar mesmo assim"',
     ':: IMPORTANTE: Execute o "Script Kaspersky" ANTES deste instalador',
     ':: se a maquina tiver Kaspersky Small Office Security instalado.',
-    'set "PS1FILE=%TEMP%\\tecin_agent_%RANDOM%_%RANDOM%.ps1"',
-    'more +13 "%~f0" > "%PS1FILE%"',
-    'powershell -ExecutionPolicy Bypass -NoProfile -Command "$p=$env:PS1FILE; for($i=0;$i -lt 10;$i++){ & powershell.exe -ExecutionPolicy Bypass -NoProfile -File $p; if($LASTEXITCODE -eq 0){ exit 0 }; Start-Sleep -Milliseconds 750 }; exit 1"',
-    'del "%PS1FILE%" >nul 2>&1',
+    'net session >nul 2>&1',
+    'if %errorlevel% neq 0 (',
+    '  powershell -NoProfile -Command "Start-Process -FilePath \'%~f0\' -Verb RunAs"',
+    '  exit /b',
+    ')',
+    'set "TECIN_BATFILE=%~f0"',
+    'powershell -ExecutionPolicy Bypass -NoProfile -Command "$raw=[System.IO.File]::ReadAllText($env:TECIN_BATFILE); $marker=\'# __TECIN_\'+\'PAYLOAD_START__\'; $idx=$raw.IndexOf($marker); if($idx -lt 0){exit 2}; $src=$raw.Substring($idx+$marker.Length).TrimStart([char[]]@(13,10)); $global:TECIN_SELF_SOURCE=$src; & ([ScriptBlock]::Create($src))"',
     'pause',
     'exit /b',
+    '# __TECIN_PAYLOAD_START__',
   ].join('\r\n');
 
   const ps1 = buildPs1Script(clientId, clientName, clientCompany, version, urls, activityMonitorB64);
@@ -1150,22 +1154,17 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push(`        $updateResp = Invoke-RestMethod -Uri $URL_UPDATE -Method POST -ContentType "application/json" -Body $updateBody -TimeoutSec 60`);
   L.push('        if (-not ($updateResp.success -and $updateResp.script)) { return $false }');
   L.push('        $batContent = $updateResp.script');
-  L.push('        $marker = "exit /b"');
+  L.push('        $marker = "# __TECIN_" + "PAYLOAD_START__"');
   L.push('        $markerIdx = $batContent.IndexOf($marker)');
   L.push('        if ($markerIdx -lt 0) { return $false }');
   L.push('        $ps1Content = $batContent.Substring($markerIdx + $marker.Length).TrimStart([char[]]@(13, 10))');
   L.push('        $updateToken = [Guid]::NewGuid().ToString("N")');
-  L.push('        $tempPs1 = Join-Path $env:TEMP ("tecin_update_" + $updateToken + ".ps1")');
-  L.push('        Set-Content -Path $tempPs1 -Value $ps1Content -Force -Encoding UTF8');
-  L.push('        $tempUpdater = Join-Path $env:TEMP ("tecin_updater_" + $updateToken + ".ps1")');
-  L.push('        # Updater em PowerShell puro (sem timeout/cmd.exe que falham como SYSTEM no Win10/11)');
+  L.push('        if (-not (Test-Path $INSTALL_DIR)) { New-Item -ItemType Directory -Path $INSTALL_DIR -Force | Out-Null }');
+  L.push('        $nextScript = Join-Path $INSTALL_DIR ("agent_update_" + $updateToken + ".next")');
+  L.push('        Set-Content -Path $nextScript -Value $ps1Content -Force -Encoding UTF8');
+  L.push('        # Updater executado em memoria: nao cria .ps1 temporario, evitando bloqueio por antivirus/indexador.');
   L.push('        $currentPid = $PID');
   L.push('        $scriptPath = $SCRIPT_PATH');
-  // Create post-update VBS BEFORE the here-string to avoid nested here-strings (PowerShell does not support nesting @"..."@)
-  L.push('        $postUpdateVbs = Join-Path $env:TEMP ("tecin_post_update_" + $updateToken + ".vbs")');
-  L.push('        $postVbsLine1 = \'Set WshShell = CreateObject("WScript.Shell")\'');
-  L.push('        $postVbsLine2 = \'WshShell.Run "powershell.exe -ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File ""\' + $scriptPath + \'"" -UpdateTasks", 0, False\'');
-  L.push('        Set-Content -Path $postUpdateVbs -Value ($postVbsLine1 + "`r`n" + $postVbsLine2) -Force -Encoding ASCII');
   L.push('        $updaterScript = @"');
   L.push('`$ErrorActionPreference = "Stop"');
   L.push('[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12');
@@ -1182,27 +1181,20 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('Start-Sleep -Seconds 1');
   L.push('`$copied = `$false');
   L.push('for (`$i = 0; `$i -lt 10; `$i++) {');
-  L.push('    try { Copy-Item -Path "$tempPs1" -Destination "$scriptPath" -Force -ErrorAction Stop; `$copied = `$true; break }');
+  L.push('    try { Copy-Item -Path "$nextScript" -Destination "$scriptPath" -Force -ErrorAction Stop; `$copied = `$true; break }');
   L.push('    catch { Start-Sleep -Seconds 1 }');
   L.push('}');
   L.push('if (`$copied) {');
-  L.push('    Start-Process -FilePath "wscript.exe" -ArgumentList "`"$postUpdateVbs`"" -WindowStyle Hidden -ErrorAction SilentlyContinue');
-  L.push('    Start-Process -FilePath "schtasks.exe" -ArgumentList "/run /tn TECIN_MSP_Check_Refresh" -WindowStyle Hidden -ErrorAction SilentlyContinue');
+  L.push('    Remove-Item -Path "$nextScript" -Force -ErrorAction SilentlyContinue');
+  L.push('    Start-Process -FilePath "powershell.exe" -ArgumentList "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$scriptPath`" -UpdateTasks" -WindowStyle Hidden -ErrorAction SilentlyContinue');
   L.push('}');
   L.push('} finally {');
   L.push('    if (`$installLockTaken) { try { `$installMutex.ReleaseMutex() } catch { } }');
   L.push('    if (`$installMutex) { `$installMutex.Dispose() }');
   L.push('}');
   L.push('"@');
-  L.push('        Set-Content -Path $tempUpdater -Value $updaterScript -Force -Encoding UTF8');
-  L.push('        # Win11: usar wscript.exe + VBS launcher para evitar janela do Windows Terminal');
-  L.push('        $updaterVbs = Join-Path $env:TEMP ("tecin_updater_" + $updateToken + ".vbs")');
-  L.push('        $updaterVbsContent = @"');
-  L.push('Set WshShell = CreateObject("WScript.Shell")');
-  L.push('WshShell.Run "powershell.exe -ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File ""$tempUpdater""", 0, False');
-  L.push('"@');
-  L.push('        Set-Content -Path $updaterVbs -Value $updaterVbsContent -Force -Encoding ASCII');
-  L.push('        Start-Process -FilePath "wscript.exe" -ArgumentList "`"$updaterVbs`"" -WindowStyle Hidden');
+  L.push('        $encodedUpdater = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($updaterScript))');
+  L.push('        Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand $encodedUpdater" -WindowStyle Hidden');
   L.push('        return $true');
   L.push('    } catch {');
   L.push('        return $false');
@@ -1242,7 +1234,9 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    } catch { }');
   L.push('    Start-Sleep -Seconds 2');
   L.push('    # Copiar script atual para o diretorio de instalacao');
-  L.push('    if ($PSCommandPath -and (Test-Path $PSCommandPath)) {');
+  L.push('    if ($global:TECIN_SELF_SOURCE) {');
+  L.push('        Set-Content -Path $SCRIPT_PATH -Value $global:TECIN_SELF_SOURCE -Force -Encoding UTF8');
+  L.push('    } elseif ($PSCommandPath -and (Test-Path $PSCommandPath)) {');
   L.push('        Copy-Item -Path $PSCommandPath -Destination $SCRIPT_PATH -Force -ErrorAction SilentlyContinue');
   L.push('    }');
   L.push('    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15)');
@@ -1837,7 +1831,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.9.1',
+    '# TEC.IN MSP - Monitor de Atividade v4.9.2',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
