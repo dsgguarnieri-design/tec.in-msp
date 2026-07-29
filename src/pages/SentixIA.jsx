@@ -40,7 +40,7 @@ const WHATSAPP_URL = "https://wa.me/551931991671";
 
 const OUTCOMES = [
   { icon: Eye, title: "Visibilidade contínua", text: "Inventário, status e histórico em uma visão centralizada." },
-  { icon: Zap, title: "Menos trabalho manual", text: "Rotinas operacionais e atualizações organizadas por políticas." },
+  { icon: Bot, title: "Atuação proativa", text: "O agente identifica sinais de risco e pode iniciar o atendimento automaticamente." },
   { icon: Clock3, title: "Atendimento rastreável", text: "Chamados, SLA, cronômetro e histórico em um único fluxo." },
   { icon: ShieldCheck, title: "Controle por empresa", text: "Usuários e gestores acessam somente o que lhes pertence." },
 ];
@@ -93,14 +93,14 @@ const PRODUCT_TABS = [
     label: "Monitoramento",
     icon: Activity,
     eyebrow: "Visão operacional",
-    title: "Entenda o uso e identifique sinais que pedem atenção.",
-    description: "Indicadores claros ajudam a equipe de TI a investigar falhas, acompanhar sessões e agir com mais contexto.",
-    bullets: ["Sessões e atividades dos equipamentos", "Aplicativos e sites mais utilizados", "Capturas autorizadas para suporte", "Indicadores de falhas remotas"],
-    stats: [["Sessões", "18"], ["Atividades", "1.248"], ["Alertas", "3"]],
+    title: "Identifique sinais de risco e transforme alertas em ação.",
+    description: "O SENTIX acompanha condições técnicas, aplica regras configuráveis e pode abrir um chamado automaticamente quando algo exige atenção.",
+    bullets: ["CPU, memória, disco e disponibilidade do agente", "Alertas de proteção, backup e falhas remotas", "Chamados automáticos sem duplicidade", "Normalização e resolução automática configurável"],
+    stats: [["Regras ativas", "8"], ["Em observação", "2"], ["Alertas", "3"]],
     rows: [
-      { name: "Microsoft Edge", detail: "Uso acumulado no período", status: "42 min", tone: "blue" },
-      { name: "Outlook", detail: "Uso acumulado no período", status: "31 min", tone: "blue" },
-      { name: "Sistema corporativo", detail: "Uso acumulado no período", status: "24 min", tone: "blue" },
+      { name: "Disco acima do limite", detail: "NOTE-FINANCEIRO · condição persistente", status: "Chamado criado", tone: "amber" },
+      { name: "CPU em uso crítico", detail: "SRV-APLICACAO · validação em andamento", status: "Observando", tone: "blue" },
+      { name: "Agente normalizado", detail: "PC-COMERCIAL · comunicação restabelecida", status: "Resolvido", tone: "green" },
     ],
   },
   {
@@ -152,13 +152,13 @@ const PRODUCT_TABS = [
 
 const MODULES = [
   { icon: Cpu, title: "Gestão de ativos", text: "Inventário automático de hardware, software, rede, garantias, manutenções e responsáveis." },
-  { icon: Activity, title: "Monitoramento", text: "Sessões, atividades, indicadores operacionais e recursos de apoio ao diagnóstico." },
+  { icon: Activity, title: "Monitoramento proativo", text: "Telemetria, regras configuráveis e indicadores que ajudam a agir antes que o problema cause uma parada." },
   { icon: RefreshCcw, title: "Automação de patches", text: "Políticas por empresa, janelas de manutenção, pilotos e histórico de implantação." },
   { icon: TicketCheck, title: "Chamados e SLA", text: "Fila priorizada, atendimento remoto ou local, cronômetro, anexos e notificações." },
   { icon: Wrench, title: "Operações remotas", text: "Diagnósticos e ações administrativas controladas, com contexto do equipamento." },
   { icon: KeyRound, title: "Cofre de acessos", text: "Credenciais organizadas por usuário e empresa, com controle e rastreabilidade." },
   { icon: FileBarChart, title: "Relatórios gerenciais", text: "Exportações e visões consolidadas para apoiar planejamento e tomada de decisão." },
-  { icon: BellRing, title: "Alertas relevantes", text: "Notificações direcionadas conforme empresa, perfil e contexto de cada evento." },
+  { icon: BellRing, title: "Alertas e chamados automáticos", text: "Eventos relevantes podem notificar a equipe administrativa e abrir atendimentos sem gerar duplicidade." },
 ];
 
 const PROFILES = [
@@ -182,8 +182,8 @@ const PROFILES = [
 const STEPS = [
   { number: "01", icon: Bot, title: "Conectar", text: "O agente é instalado nos equipamentos autorizados e passa a atualizar o inventário." },
   { number: "02", icon: Eye, title: "Visualizar", text: "Dados técnicos, alertas e atendimentos são organizados em painéis por empresa." },
-  { number: "03", icon: Gauge, title: "Priorizar", text: "A equipe identifica riscos, pendências e necessidades com mais contexto." },
-  { number: "04", icon: Zap, title: "Agir", text: "Ações, políticas e chamados são executados com rastreabilidade e controle." },
+  { number: "03", icon: Gauge, title: "Analisar", text: "Regras avaliam persistência, gravidade e repetição antes de disparar um alerta." },
+  { number: "04", icon: TicketCheck, title: "Atender", text: "O SENTIX pode abrir o chamado automaticamente e direcionar a equipe para a ação necessária." },
 ];
 
 const FAQS = [
@@ -206,6 +206,10 @@ const FAQS = [
   {
     question: "É possível controlar quando as atualizações acontecem?",
     answer: "Sim. As políticas permitem organizar empresas, equipamentos piloto e janelas de manutenção. A implantação pode ser acompanhada pelo histórico de cada execução.",
+  },
+  {
+    question: "O SENTIX IA pode abrir chamados automaticamente?",
+    answer: "Sim. Regras configuráveis podem acompanhar condições como uso elevado de CPU ou memória, pouco espaço em disco, agente offline, falhas de backup e riscos de proteção. Quando a condição permanece ativa pelo período definido, o sistema pode notificar a equipe administrativa e abrir um chamado sem duplicar ocorrências do mesmo ativo.",
   },
   {
     question: "O painel funciona no celular?",
@@ -297,7 +301,7 @@ export default function SentixIA() {
 
   useEffect(() => {
     const previousTitle = document.title;
-    const description = "SENTIX IA: gestão de ativos, monitoramento, automação de patches, chamados e operações de TI com controle por empresa.";
+    const description = "SENTIX IA: gestão de ativos, monitoramento proativo, chamados automáticos, automação de patches e operações de TI com controle por empresa.";
     document.title = "SENTIX IA | Gestão inteligente de ativos e operações de TI";
 
     let metaDescription = document.querySelector('meta[name="description"]');
@@ -324,6 +328,7 @@ export default function SentixIA() {
       featureList: [
         "Gestão de ativos",
         "Monitoramento operacional",
+        "Alertas proativos e abertura automática de chamados",
         "Automação de patches",
         "Central de chamados",
         "Operações remotas",
@@ -366,7 +371,7 @@ export default function SentixIA() {
                 </h1>
 
                 <p className="mt-6 max-w-2xl text-base leading-relaxed text-foreground/60 sm:text-lg">
-                  O SENTIX IA reúne gestão de ativos, monitoramento, automação de patches, chamados e operações remotas em uma plataforma com controle por empresa e perfil.
+                  O SENTIX IA reúne gestão de ativos, monitoramento proativo, chamados automáticos, patches e operações remotas em uma plataforma com controle por empresa e perfil.
                 </p>
 
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -543,6 +548,95 @@ export default function SentixIA() {
                     <p className="mt-2 text-sm leading-relaxed text-foreground/55">{module.text}</p>
                   </article>
                 ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="relative overflow-hidden bg-secondary/25 py-20 sm:py-24">
+          <div className="absolute inset-0 grid-bg-light opacity-30" />
+          <div className="absolute -right-20 top-8 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
+          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-12 px-5 sm:px-6 lg:grid-cols-[0.92fr_1.08fr] lg:gap-16">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5">
+                <Bot className="h-3.5 w-3.5 text-primary" />
+                <span className="font-mono-tech text-[11px] font-semibold tracking-[0.18em] text-primary">AUTOMAÇÃO PROATIVA</span>
+              </div>
+              <h2 className="mt-5 font-heading text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+                O agente identifica. O SENTIX prioriza. <span className="text-primary">Sua equipe age.</span>
+              </h2>
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-foreground/60 sm:text-lg">
+                Condições técnicas deixam de ser apenas números no painel. O SENTIX aplica limites, tempo de persistência e antirrepetição para transformar sinais relevantes em atendimentos rastreáveis.
+              </p>
+
+              <div className="mt-8 grid gap-3 sm:grid-cols-2">
+                {[
+                  [Gauge, "Limites configuráveis", "Defina quando cada condição realmente exige atenção."],
+                  [Clock3, "Validação por tempo", "Evita chamados causados por picos rápidos e passageiros."],
+                  [TicketCheck, "Chamado automático", "O atendimento já nasce vinculado ao ativo e à empresa."],
+                  [BellRing, "Alerta direcionado", "A equipe administrativa recebe o aviso para começar a agir."],
+                ].map(([Icon, title, text]) => (
+                  <div key={title} className="rounded-2xl border border-border bg-card p-4">
+                    <Icon className="h-5 w-5 text-primary" />
+                    <h3 className="mt-3 text-sm font-bold text-foreground">{title}</h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-foreground/50">{text}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-2xl shadow-foreground/10">
+              <div className="flex items-center justify-between gap-4 border-b border-border bg-secondary/35 px-5 py-4">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                    <Activity className="h-5 w-5 text-primary" />
+                  </span>
+                  <div>
+                    <div className="text-sm font-bold text-foreground">Análise automática</div>
+                    <div className="text-[10px] text-foreground/40">Exemplo ilustrativo de regras em execução</div>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Ativa
+                </span>
+              </div>
+
+              <div className="p-5 sm:p-6">
+                <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                  {[["Regras", "8"], ["Observando", "2"], ["Chamados", "1"]].map(([label, value]) => (
+                    <div key={label} className="rounded-xl border border-border bg-background p-3 text-center">
+                      <div className="text-[10px] text-foreground/40">{label}</div>
+                      <div className="mt-1 font-heading text-xl font-bold text-foreground">{value}</div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  {[
+                    [AlertTriangle, "Disco acima de 90%", "NOTE-FINANCEIRO", "Chamado criado", "text-amber-700 bg-amber-500/10 dark:text-amber-300"],
+                    [Cpu, "CPU crítica persistente", "SRV-APLICACAO", "Observando", "text-blue-700 bg-blue-500/10 dark:text-blue-300"],
+                    [ShieldCheck, "Proteção normalizada", "PC-COMERCIAL", "Resolvido", "text-emerald-700 bg-emerald-500/10 dark:text-emerald-300"],
+                  ].map(([Icon, title, asset, status, tone]) => (
+                    <div key={title} className="flex items-center gap-3 rounded-xl border border-border bg-background p-3.5">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary">
+                        <Icon className="h-4 w-4 text-foreground/55" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-bold text-foreground sm:text-sm">{title}</div>
+                        <div className="mt-0.5 truncate font-mono-tech text-[10px] text-foreground/40">{asset}</div>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-semibold ${tone}`}>{status}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4 grid gap-2 border-t border-border pt-4 sm:grid-cols-3">
+                  {["Sem duplicidade", "Por ativo e empresa", "Resolução configurável"].map((label) => (
+                    <div key={label} className="flex items-center gap-1.5 text-[10px] font-semibold text-foreground/50">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-primary" /> {label}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

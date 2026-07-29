@@ -17,15 +17,15 @@ const SENTIX_LOGO = "https://media.base44.com/images/public/6a4bce411a4d574894ff
 
 const HIGHLIGHTS = [
   { icon: Cpu, label: "Gestão de ativos", description: "Inventário automático" },
-  { icon: Activity, label: "Monitoramento", description: "Visão operacional" },
+  { icon: Activity, label: "Monitoramento proativo", description: "Alertas antes da parada" },
   { icon: RefreshCcw, label: "Automação de patches", description: "Políticas por empresa" },
-  { icon: TicketCheck, label: "Central de chamados", description: "SLA e histórico" },
+  { icon: TicketCheck, label: "Chamados automáticos", description: "Detecção vira atendimento" },
 ];
 
 const PREVIEW_ROWS = [
   { icon: Cpu, title: "Inventário sincronizado", detail: "Hardware, software e responsáveis", status: "Atualizado", color: "text-emerald-700 bg-emerald-500/10 dark:text-emerald-300" },
   { icon: RefreshCcw, title: "Políticas de atualização", detail: "Janelas e grupos piloto", status: "Gerenciado", color: "text-blue-700 bg-blue-500/10 dark:text-blue-300" },
-  { icon: BellRing, title: "Alertas direcionados", detail: "Separação por empresa e perfil", status: "Controlado", color: "text-violet-700 bg-violet-500/10 dark:text-violet-300" },
+  { icon: Bot, title: "Análise proativa do agente", detail: "Condições técnicas transformadas em chamados", status: "Automático", color: "text-violet-700 bg-violet-500/10 dark:text-violet-300" },
 ];
 
 export default function SentixIntro() {
@@ -48,7 +48,7 @@ export default function SentixIntro() {
             </h1>
 
             <p className="mt-6 max-w-2xl text-base leading-relaxed text-foreground/60 sm:text-lg">
-              Gestão de ativos, monitoramento, automação de patches, chamados e operações de TI em uma plataforma com controle por empresa e perfil.
+              Gestão de ativos, monitoramento proativo, chamados automáticos, patches e operações de TI em uma plataforma com controle por empresa e perfil.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -103,9 +103,9 @@ export default function SentixIntro() {
                 <div className="grid grid-cols-2 gap-3">
                   {[
                     [Cpu, "Ativos", "Inventário contínuo", "text-blue-600 bg-blue-500/10"],
-                    [Activity, "Monitoramento", "Contexto operacional", "text-emerald-600 bg-emerald-500/10"],
+                    [Activity, "Monitoramento", "Análise proativa", "text-emerald-600 bg-emerald-500/10"],
                     [RefreshCcw, "Patches", "Implantação gradual", "text-violet-600 bg-violet-500/10"],
-                    [TicketCheck, "Chamados", "Fila e SLA", "text-primary bg-primary/10"],
+                    [TicketCheck, "Chamados", "Abertura automática", "text-primary bg-primary/10"],
                   ].map(([Icon, label, detail, color]) => (
                     <div key={label} className="rounded-xl border border-border bg-background p-3.5">
                       <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${color}`}>
@@ -115,6 +115,16 @@ export default function SentixIntro() {
                       <div className="mt-0.5 text-[10px] text-foreground/40">{detail}</div>
                     </div>
                   ))}
+                </div>
+
+                <div className="mt-3 flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                    <Bot className="h-4 w-4 text-primary" />
+                  </span>
+                  <div>
+                    <div className="text-xs font-bold text-foreground">Do alerta ao chamado, automaticamente</div>
+                    <div className="mt-1 text-[10px] leading-relaxed text-foreground/45">Regras configuráveis identificam riscos, evitam ocorrências duplicadas e direcionam a equipe para o que precisa de atenção.</div>
+                  </div>
                 </div>
 
                 <div className="mt-3 overflow-hidden rounded-xl border border-border bg-background">
@@ -148,7 +158,7 @@ export default function SentixIntro() {
           {[
             [CheckCircle2, "Dados separados por empresa"],
             [KeyRound, "Acesso controlado por perfil"],
-            [BellRing, "Notificações direcionadas"],
+            [BellRing, "Alertas proativos e direcionados"],
           ].map(([Icon, label]) => (
             <div key={label} className="flex items-center justify-center gap-2 text-xs font-semibold text-foreground/55 sm:justify-start">
               <Icon className="h-4 w-4 text-primary" /> {label}
