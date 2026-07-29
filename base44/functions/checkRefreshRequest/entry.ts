@@ -1,8 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "4.9.3";
+const LATEST_AGENT_VERSION = "4.9.4";
 const PUSH_AUTO_UPDATE = true;
-const UPDATE_LEASE_MS = 10 * 60 * 1000;
+const UPDATE_LEASE_MS = 6 * 60 * 1000;
 
 function isVersionOlder(currentValue: unknown, latestValue: string) {
   const parse = (value: unknown) => String(value || '').replace(/^v/i, '').split('.').map((part) => Number.parseInt(part, 10) || 0);
@@ -42,6 +42,11 @@ Deno.serve(async (req) => {
     const autoUpdateNeeded = PUSH_AUTO_UPDATE && isVersionOlder(asset.agent_version, LATEST_AGENT_VERSION);
     const leaseUntil = new Date(asset.agent_update_lease_until || 0).getTime();
     const leaseActive = asset.agent_update_target_version === LATEST_AGENT_VERSION && leaseUntil > Date.now();
+    const previousAttemptExpired = autoUpdateNeeded
+      && asset.agent_update_target_version === LATEST_AGENT_VERSION
+      && Number.isFinite(leaseUntil)
+      && leaseUntil > 0
+      && leaseUntil <= Date.now();
     // Entrega a atualizacao uma vez e abre nova tentativa apos o lease, evitando dois instaladores concorrentes.
     const versionFlag = forceUpdate || (autoUpdateNeeded && !leaseActive) ? LATEST_AGENT_VERSION : null;
 
@@ -80,6 +85,12 @@ Deno.serve(async (req) => {
     if (versionFlag) {
       bulkRecord.agent_update_target_version = LATEST_AGENT_VERSION;
       bulkRecord.agent_update_lease_until = new Date(Date.now() + UPDATE_LEASE_MS).toISOString();
+      bulkRecord.agent_update_status = 'pending';
+      bulkRecord.agent_update_attempts = (Number(asset.agent_update_attempts) || 0) + 1;
+      bulkRecord.agent_update_last_requested_at = now;
+      bulkRecord.agent_update_last_error = previousAttemptExpired
+        ? 'A tentativa anterior não foi confirmada; uma nova tentativa foi enviada.'
+        : '';
     }
 
     await base44.asServiceRole.entities.Asset.bulkUpdate([bulkRecord]);

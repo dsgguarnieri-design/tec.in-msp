@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "4.9.3";
+const LATEST_AGENT_VERSION = "4.9.4";
 
 Deno.serve(async (req) => {
   try {
@@ -34,6 +34,8 @@ Deno.serve(async (req) => {
 
     const now = new Date().toISOString();
     const status = ip_local ? 'online' : 'offline';
+    const normalizedAgentVersion = String(agent_version || '').replace(/^v/i, '');
+    const updateSucceeded = normalizedAgentVersion === LATEST_AGENT_VERSION;
 
     // Buscar ativo existente pelo hostname + client_id (atualizar) ou criar novo
     const existing = await base44.asServiceRole.entities.Asset.filter({
@@ -64,6 +66,14 @@ Deno.serve(async (req) => {
       ram: ram || '',
       disk: disk || '',
       agent_version: agent_version || LATEST_AGENT_VERSION,
+      ...(updateSucceeded ? {
+        agent_update_target_version: LATEST_AGENT_VERSION,
+        agent_update_status: 'succeeded',
+        agent_update_completed_at: now,
+        agent_update_last_error: '',
+        agent_update_lease_until: now,
+        force_agent_update: false,
+      } : {}),
       notes: collected_at ? `Ultima coleta do agente: ${collected_at}` : '',
       network_adapters: Array.isArray(network_adapters) ? network_adapters : [],
       installed_programs: Array.isArray(installed_programs) ? installed_programs : [],

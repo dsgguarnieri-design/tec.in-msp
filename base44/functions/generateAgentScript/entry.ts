@@ -1,6 +1,13 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.9.3";
+const AGENT_VERSION = "4.9.4";
+
+async function sha256Hex(value: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+}
 
 Deno.serve(async (req) => {
   try {
@@ -37,8 +44,19 @@ Deno.serve(async (req) => {
 
     const activityMonitorB64 = buildActivityMonitorBase64(client_id, urls.activity, urls.check);
     const script = buildBatInstaller(client_id, clientName, clientCompany, AGENT_VERSION, urls, activityMonitorB64);
+    const payloadMarker = '# __TECIN_PAYLOAD_START__';
+    const payloadIndex = script.indexOf(payloadMarker);
+    const payload = payloadIndex >= 0
+      ? script.substring(payloadIndex + payloadMarker.length).replace(/^[\r\n]+/, '')
+      : '';
+    const payloadSha256 = await sha256Hex(payload);
 
-    return Response.json({ success: true, script });
+    return Response.json({
+      success: true,
+      script,
+      version: AGENT_VERSION,
+      payload_sha256: payloadSha256,
+    });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 200 });
   }
@@ -56,7 +74,9 @@ function buildBatInstaller(clientId, clientName, clientCompany, version, urls, a
     'net session >nul 2>&1',
     'if %errorlevel% neq 0 (',
     '  powershell -NoProfile -Command "Start-Process -FilePath \'%~f0\' -Verb RunAs"',
-    '  exit /b',
+    // Agentes <= 4.9.1 procuram o PRIMEIRO "exit /b" para extrair o payload.
+    // Portanto, deve existir apenas o exit /b imediatamente anterior ao marcador.
+    '  goto :eof',
     ')',
     'set "TECIN_BATFILE=%~f0"',
     'powershell -ExecutionPolicy Bypass -NoProfile -Command "$raw=[System.IO.File]::ReadAllText($env:TECIN_BATFILE); $marker=\'# __TECIN_\'+\'PAYLOAD_START__\'; $idx=$raw.IndexOf($marker); if($idx -lt 0){exit 2}; $src=$raw.Substring($idx+$marker.Length).TrimStart([char[]]@(13,10)); $global:TECIN_SELF_SOURCE=$src; & ([ScriptBlock]::Create($src))"',
@@ -1209,6 +1229,18 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   // FUNCAO: Do-AutoUpdate (simplificada - batch launcher limpo)
   // ============================================================
   L.push('# ============================================================');
+  L.push('# FUNCAO: Registrar diagnostico local da atualizacao');
+  L.push('# ============================================================');
+  L.push('function Write-UpdateLog {');
+  L.push('    param([string]$Message)');
+  L.push('    try {');
+  L.push('        if (-not (Test-Path $INSTALL_DIR)) { New-Item -ItemType Directory -Path $INSTALL_DIR -Force | Out-Null }');
+  L.push('        $line = "[$((Get-Date).ToString(\'yyyy-MM-dd HH:mm:ss\'))] v$AGENT_VERSION $Message"');
+  L.push('        Add-Content -Path (Join-Path $INSTALL_DIR "agent-update.log") -Value $line -Encoding UTF8');
+  L.push('    } catch { }');
+  L.push('}');
+  L.push('');
+  L.push('# ============================================================');
   L.push('# FUNCAO: Auto-update (baixa novo script, substitui, re-registra)');
   L.push('# ============================================================');
   L.push('function Do-AutoUpdate {');
@@ -1216,9 +1248,10 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    $updateMutex = $null');
   L.push('    $updateLockTaken = $false');
   L.push('    try {');
-  L.push('        $updateMutex = New-Object System.Threading.Mutex($false, "Global\\TECIN_MSP_Agent_Update_Mutex")');
+  L.push('        $updateMutex = New-Object System.Threading.Mutex($false, "Global\\TECIN_MSP_Agent_Update_Request_Mutex")');
   L.push('        $updateLockTaken = $updateMutex.WaitOne(0, $false)');
   L.push('        if (-not $updateLockTaken) { return $false }');
+  L.push('        Write-UpdateLog "Atualizacao solicitada; iniciando download."');
   L.push('        # Throttle: 1 tentativa a cada 5 min (ignorado com -Force para atualizacao imediata)');
   L.push('        $updateMarker = Join-Path $env:TEMP "tecin_update_marker.txt"');
   L.push('        if (-not $Force -and (Test-Path $updateMarker)) {');
@@ -1227,28 +1260,40 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        }');
   L.push('        New-Item -Path $updateMarker -ItemType File -Force | Out-Null');
   L.push('        $updateBody = @{ client_id = $CLIENT_ID } | ConvertTo-Json');
-  L.push(`        $updateResp = Invoke-RestMethod -Uri $URL_UPDATE -Method POST -ContentType "application/json" -Body $updateBody -TimeoutSec 60`);
-  L.push('        if (-not ($updateResp.success -and $updateResp.script)) { return $false }');
+  L.push(`        $updateResp = Invoke-RestMethod -Uri $URL_UPDATE -Method POST -ContentType "application/json" -Body $updateBody -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 60`);
+  L.push('        if (-not ($updateResp.success -and $updateResp.script)) { Write-UpdateLog "Resposta de atualizacao invalida."; return $false }');
   L.push('        $batContent = $updateResp.script');
   L.push('        $marker = "# __TECIN_" + "PAYLOAD_START__"');
   L.push('        $markerIdx = $batContent.IndexOf($marker)');
-  L.push('        if ($markerIdx -lt 0) { return $false }');
+  L.push('        if ($markerIdx -lt 0) { Write-UpdateLog "Marcador do payload nao encontrado."; return $false }');
   L.push('        $ps1Content = $batContent.Substring($markerIdx + $marker.Length).TrimStart([char[]]@(13, 10))');
+  L.push('        if ($updateResp.payload_sha256) {');
+  L.push('            $sha = [System.Security.Cryptography.SHA256]::Create()');
+  L.push('            try {');
+  L.push('                $bytes = [Text.Encoding]::UTF8.GetBytes($ps1Content)');
+  L.push('                $actualHash = ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace("-", "").ToLowerInvariant()');
+  L.push('                if ($actualHash -ne ([string]$updateResp.payload_sha256).ToLowerInvariant()) { Write-UpdateLog "Hash do payload divergente."; return $false }');
+  L.push('            } finally { $sha.Dispose() }');
+  L.push('        }');
   L.push('        $updateToken = [Guid]::NewGuid().ToString("N")');
   L.push('        if (-not (Test-Path $INSTALL_DIR)) { New-Item -ItemType Directory -Path $INSTALL_DIR -Force | Out-Null }');
   L.push('        $nextScript = Join-Path $INSTALL_DIR ("agent_update_" + $updateToken + ".next")');
   L.push('        Set-Content -Path $nextScript -Value $ps1Content -Force -Encoding UTF8');
+  L.push('        Write-UpdateLog ("Payload validado para v" + [string]$updateResp.version + "; iniciando instalador.")');
   L.push('        # Updater executado em memoria: nao cria .ps1 temporario, evitando bloqueio por antivirus/indexador.');
   L.push('        $currentPid = $PID');
   L.push('        $scriptPath = $SCRIPT_PATH');
   L.push('        $updaterScript = @"');
   L.push('`$ErrorActionPreference = "Stop"');
   L.push('[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12');
-  L.push('`$installMutex = New-Object System.Threading.Mutex(`$false, "Global\\TECIN_MSP_Agent_Update_Mutex")');
+  L.push('`$updateLogPath = Join-Path "$INSTALL_DIR" "agent-update.log"');
+  L.push('function Write-InstallLog([string]`$message) { try { Add-Content -Path `$updateLogPath -Value ("[" + (Get-Date).ToString("yyyy-MM-dd HH:mm:ss") + "] installer " + `$message) -Encoding UTF8 } catch { } }');
+  L.push('`$installMutex = New-Object System.Threading.Mutex(`$false, "Global\\TECIN_MSP_Agent_Update_Install_Mutex")');
   L.push('`$installLockTaken = `$false');
   L.push('try {');
   L.push('`$installLockTaken = `$installMutex.WaitOne(60000, `$false)');
-  L.push('if (-not `$installLockTaken) { exit 2 }');
+  L.push('if (-not `$installLockTaken) { Write-InstallLog "Nao foi possivel obter o mutex de instalacao."; exit 2 }');
+  L.push('Write-InstallLog "Instalador iniciado; aguardando o processo anterior encerrar."');
   L.push('`$waited = 0');
   L.push('while (`$waited -lt 30) {');
   L.push('    try { `$p = Get-Process -Id $currentPid -ErrorAction Stop; Start-Sleep -Seconds 1; `$waited++ }');
@@ -1256,23 +1301,32 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('}');
   L.push('Start-Sleep -Seconds 1');
   L.push('`$copied = `$false');
-  L.push('for (`$i = 0; `$i -lt 10; `$i++) {');
+  L.push('`$lastCopyError = ""');
+  L.push('for (`$i = 0; `$i -lt 30; `$i++) {');
   L.push('    try { Copy-Item -Path "$nextScript" -Destination "$scriptPath" -Force -ErrorAction Stop; `$copied = `$true; break }');
-  L.push('    catch { Start-Sleep -Seconds 1 }');
+  L.push('    catch { `$lastCopyError = `$_.Exception.Message; Start-Sleep -Seconds 2 }');
   L.push('}');
   L.push('if (`$copied) {');
   L.push('    Remove-Item -Path "$nextScript" -Force -ErrorAction SilentlyContinue');
+  L.push('    Write-InstallLog "Novo script copiado; registrando tarefas e confirmando inventario."');
   L.push('    Start-Process -FilePath "powershell.exe" -ArgumentList "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$scriptPath`" -UpdateTasks" -WindowStyle Hidden -ErrorAction SilentlyContinue');
+  L.push('} else {');
+  L.push('    Write-InstallLog ("Falha ao substituir o agente apos 30 tentativas: " + `$lastCopyError)');
   L.push('}');
+  L.push('} catch {');
+  L.push('    Write-InstallLog ("Falha inesperada do instalador: " + `$_.Exception.Message)');
   L.push('} finally {');
   L.push('    if (`$installLockTaken) { try { `$installMutex.ReleaseMutex() } catch { } }');
   L.push('    if (`$installMutex) { `$installMutex.Dispose() }');
   L.push('}');
   L.push('"@');
   L.push('        $encodedUpdater = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($updaterScript))');
-  L.push('        Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand $encodedUpdater" -WindowStyle Hidden');
+  L.push('        $updaterProcess = Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand $encodedUpdater" -WindowStyle Hidden -PassThru -ErrorAction Stop');
+  L.push('        if (-not $updaterProcess) { Write-UpdateLog "Falha ao iniciar o processo instalador."; return $false }');
+  L.push('        Write-UpdateLog ("Instalador iniciado com PID " + $updaterProcess.Id + ".")');
   L.push('        return $true');
   L.push('    } catch {');
+  L.push('        Write-UpdateLog ("Falha antes da instalacao: " + $_.Exception.Message)');
   L.push('        return $false');
   L.push('    } finally {');
   L.push('        if ($updateLockTaken -and $updateMutex) { try { $updateMutex.ReleaseMutex() } catch { } }');
@@ -1907,7 +1961,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.9.3',
+    '# TEC.IN MSP - Monitor de Atividade v4.9.4',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',

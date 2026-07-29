@@ -279,6 +279,30 @@
       "format": "date-time",
       "description": "Impede disparos concorrentes do instalador ate o fim desta janela"
     },
+    "agent_update_status": {
+      "type": "string",
+      "enum": ["pending", "installing", "succeeded", "failed"],
+      "description": "Estado da tentativa mais recente de atualizacao do agente"
+    },
+    "agent_update_attempts": {
+      "type": "number",
+      "default": 0,
+      "description": "Quantidade de tentativas enviadas para a versao alvo atual"
+    },
+    "agent_update_last_requested_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Quando a atualizacao foi solicitada pela ultima vez"
+    },
+    "agent_update_completed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Quando o agente confirmou a nova versao pelo inventario"
+    },
+    "agent_update_last_error": {
+      "type": "string",
+      "description": "Ultima falha ou ausencia de confirmacao da atualizacao"
+    },
     "pending_uninstalls": {
       "type": "array",
       "description": "Programas com desinstalacao solicitada pelo admin",
