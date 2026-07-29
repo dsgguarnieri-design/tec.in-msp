@@ -16,6 +16,10 @@
       "type": "string",
       "description": "E-mail do autor da mensagem"
     },
+    "requester_email": {
+      "type": "string",
+      "description": "E-mail do solicitante original do chamado"
+    },
     "author_role": {
       "type": "string",
       "enum": [
@@ -61,16 +65,9 @@
   ],
   "rls": {
     "create": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "data.shared_with": "{{user.email}}"
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "read": {
       "$or": [
@@ -96,6 +93,23 @@
             {
               "data.is_internal": {
                 "$ne": true
+              }
+            },
+            {
+              "data.requester_email": "{{user.email}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "data.is_internal": {
+                "$ne": true
+              }
+            },
+            {
+              "user_condition": {
+                "role": "gestor"
               }
             },
             {

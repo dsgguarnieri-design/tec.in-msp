@@ -47,8 +47,9 @@ Deno.serve(async (req) => {
     const isCreator = ticket.created_by_id && ticket.created_by_id === user.id;
     const isRequester = normalizeEmail(ticket.opened_by_email) === userEmail;
     const isShared = (ticket.shared_with || []).some(email => normalizeEmail(email) === userEmail);
+    const hasTicketAccess = isAdmin || isCreator || isRequester || (user.role === 'gestor' && isShared);
 
-    if (!isAdmin && !isCreator && !isRequester && !isShared) {
+    if (!hasTicketAccess) {
       return Response.json({ success: false, error: 'Você não tem permissão para enviar mensagens neste chamado.' }, { status: 403 });
     }
     if (requestedInternal && !isStaff) {
@@ -69,6 +70,7 @@ Deno.serve(async (req) => {
       content,
       author_name: user.full_name || user.email || 'Usuário',
       author_email: user.email || '',
+      requester_email: normalizeEmail(ticket.opened_by_email),
       author_role: isStaff ? 'admin' : 'client',
       is_internal: requestedInternal,
       attachments,

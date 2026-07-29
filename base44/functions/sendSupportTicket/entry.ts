@@ -1,5 +1,24 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 
+const normalizeEmail = (value) => String(value || '').trim().toLowerCase();
+
+async function getCompanyManagerEmails(base44, clientRecord) {
+  const companyEmails = new Set([
+    normalizeEmail(clientRecord?.email),
+    ...(clientRecord?.shared_with || []).map(normalizeEmail),
+  ].filter(Boolean));
+
+  if (companyEmails.size === 0) return [];
+
+  const users = await base44.asServiceRole.entities.User.list('-created_date', 1000);
+  return Array.from(new Set(
+    users
+      .filter((listedUser) => listedUser.role === 'gestor' && companyEmails.has(normalizeEmail(listedUser.email)))
+      .map((listedUser) => normalizeEmail(listedUser.email))
+      .filter(Boolean)
+  ));
+}
+
 Deno.serve(async (req) => {
   try {
     if (req.method !== 'POST') {
@@ -13,7 +32,7 @@ Deno.serve(async (req) => {
 
     const {
       clientId, clientName, clientCompany, clientEmail, clientPhone,
-      sharedWith, category, priority, subject, description,
+      category, priority, subject, description,
       userName, userEmail, userPhone, attachments, assetId,
     } = await req.json();
 
@@ -28,6 +47,13 @@ Deno.serve(async (req) => {
     const isAdminCreated = user && user.role === 'admin';
     let registeredUser = null;
 
+    if (user && !isAdminCreated && normalizeEmail(user.email) !== normalizeEmail(userEmail)) {
+      return Response.json({
+        success: false,
+        error: 'CHAMADO REJEITADO: o e-mail do solicitante deve ser o mesmo da conta autenticada.'
+      }, { status: 403 });
+    }
+
     if (!isAdminCreated) {
       // STEP 1: Verify the requester's email matches a registered user
       const registeredUsers = await base44.asServiceRole.entities.User.filter({ email: userEmail });
@@ -40,6 +66,9 @@ Deno.serve(async (req) => {
       registeredUser = registeredUsers[0];
     }
 
+    // Somente gestores vinculados a esta empresa recebem acesso aos chamados
+    // de todos os colaboradores. Usuários comuns acessam exclusivamente os
+    // chamados em que opened_by_email corresponde à própria conta.
     // STEP 2: Verify the client (company) exists and is active
     let clientRecord = null;
     try {
@@ -81,6 +110,15 @@ Deno.serve(async (req) => {
         }, { status: 200 });
       }
     }
+
+    // Somente gestores vinculados a esta empresa recebem acesso aos chamados
+    // de todos os colaboradores. Usuários comuns acessam exclusivamente os
+    // chamados em que opened_by_email corresponde à própria conta.
+    const managerEmails = await getCompanyManagerEmails(base44, clientRecord);
+    const historyAudience = Array.from(new Set([
+      ...managerEmails,
+      requesterEmailNormalized,
+    ].filter(Boolean)));
 
     // STEP 4: Re-upload attachments to permanent storage (WhatsApp media URLs expire)
     const processedAttachments = [];
@@ -150,7 +188,7 @@ Deno.serve(async (req) => {
       opened_by_email: userEmail,
       opened_by_phone: userPhone || registeredUser?.phone || '',
       attachments: processedAttachments,
-      shared_with: sharedWith || sharedWithList,
+      shared_with: managerEmails,
       asset_id: assetId || '',
       unread_count_admin: 1,
     });
@@ -167,8 +205,9 @@ Deno.serve(async (req) => {
         description: `Chamado criado — Categoria: ${category || 'Outro'} · Prioridade: ${priority || 'Média'} · Assunto: ${subject}`,
         user_name: userName || registeredUser?.full_name || registeredUser?.email || userEmail,
         user_email: userEmail,
+        requester_email: requesterEmailNormalized,
         user_role: user ? user.role : 'client',
-        shared_with: sharedWith || sharedWithList,
+        shared_with: historyAudience,
       });
     } catch (e) {
       // History logging failure should not block ticket creation

@@ -186,7 +186,16 @@
           }
         },
         {
-          "data.shared_with": "{{user.email}}"
+          "$and": [
+            {
+              "user_condition": {
+                "role": "gestor"
+              }
+            },
+            {
+              "data.shared_with": "{{user.email}}"
+            }
+          ]
         }
       ]
     },
@@ -204,7 +213,16 @@
           }
         },
         {
-          "data.shared_with": "{{user.email}}"
+          "$and": [
+            {
+              "user_condition": {
+                "role": "gestor"
+              }
+            },
+            {
+              "data.shared_with": "{{user.email}}"
+            }
+          ]
         }
       ]
     },

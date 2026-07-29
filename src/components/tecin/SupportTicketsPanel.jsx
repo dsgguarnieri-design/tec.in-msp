@@ -6,6 +6,7 @@ import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as Wh
 import TicketConversation from "@/components/tecin/TicketConversation";
 import { exportTicketsPDF } from "@/utils/exportTicketPDF";
 import { formatDate, formatDateTime, toUTCTime } from "@/utils/formatDate";
+import { filterVisibleTickets } from "@/utils/ticketAccess";
 
 const STATUS_CONFIG = {
 open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -54,7 +55,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
         "-created_date",
         100
       );
-      setTickets(tix);
+      setTickets(filterVisibleTickets(tix, user, new Set([client.id])));
     } catch (err) {
       console.error(err);
     } finally {
@@ -138,10 +139,14 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
   const handleExportCSV = async (ticketsToExport) => {
     setExportingCSV(true);
     try {
-      const allTickets = ticketsToExport || await base44.entities.SupportTicket.filter(
-        { client_id: client.id },
-        "-created_date",
-        10000
+      const allTickets = ticketsToExport || filterVisibleTickets(
+        await base44.entities.SupportTicket.filter(
+          { client_id: client.id },
+          "-created_date",
+          10000
+        ),
+        user,
+        new Set([client.id])
       );
 
       const headers = [
@@ -196,10 +201,14 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
   const handleExportPDF = async (ticketsToExport) => {
     setExportingPDF(true);
     try {
-      const allTickets = ticketsToExport || await base44.entities.SupportTicket.filter(
-        { client_id: client.id },
-        "-created_date",
-        10000
+      const allTickets = ticketsToExport || filterVisibleTickets(
+        await base44.entities.SupportTicket.filter(
+          { client_id: client.id },
+          "-created_date",
+          10000
+        ),
+        user,
+        new Set([client.id])
       );
       await exportTicketsPDF(client, allTickets);
     } catch (err) {

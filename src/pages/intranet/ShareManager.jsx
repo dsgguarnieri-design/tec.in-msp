@@ -116,6 +116,13 @@ export default function ShareManager() {
         });
         setClients(updated);
       }
+
+      // Recalcula a audiência dos chamados: gestores recebem os chamados da
+      // empresa; usuários comuns continuam restritos aos próprios chamados.
+      const repairResponse = await base44.functions.invoke("repairTicketAccess", {});
+      if (!repairResponse.data?.success) {
+        throw new Error(repairResponse.data?.error || "Não foi possível atualizar o acesso aos chamados.");
+      }
       setSaved(true);
     } catch (err) {
       console.error(err);

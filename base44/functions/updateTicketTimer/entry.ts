@@ -163,6 +163,7 @@ Deno.serve(async (req) => {
           description: `Status alterado de "${STATUS_LABELS[oldStatus] || oldStatus || '—'}" para "${STATUS_LABELS[newStatus] || newStatus}"`,
           user_name: user.full_name || user.email || 'Sistema',
           user_email: user.email || '',
+          requester_email: (ticket.opened_by_email || '').toLowerCase().trim(),
           user_role: user.role || 'system',
           shared_with: ticket.shared_with || [],
         });

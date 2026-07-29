@@ -30,6 +30,12 @@ export default function EditUserDialog({ user, open, onOpenChange, onUserUpdated
         role,
       });
       if (res.data?.error) throw new Error(res.data.error);
+      if (role !== user.role) {
+        const repairResponse = await base44.functions.invoke("repairTicketAccess", {});
+        if (!repairResponse.data?.success) {
+          throw new Error(repairResponse.data?.error || "Não foi possível atualizar o acesso aos chamados.");
+        }
+      }
       toast({ title: "Usuário atualizado", description: `${user.email} foi atualizado com sucesso.` });
       onUserUpdated?.();
       onOpenChange(false);

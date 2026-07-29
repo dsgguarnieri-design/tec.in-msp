@@ -6,6 +6,7 @@ import { LifeBuoy, Clock, Plus, Filter, X, Download, Loader2, FileText, ChevronD
 import TicketConversation from "@/components/tecin/TicketConversation";
 import { exportTicketsPDF } from "@/utils/exportTicketPDF";
 import { formatDate, formatDateTime, toUTCTime } from "@/utils/formatDate";
+import { filterVisibleTickets } from "@/utils/ticketAccess";
 
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -50,7 +51,7 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
   const loadTickets = async () => {
     try {
       const tix = await base44.entities.SupportTicket.filter({ client_id: client.id }, "-created_date", 100);
-      setTickets(tix);
+      setTickets(filterVisibleTickets(tix, user, new Set([client.id])));
     } catch (err) {
       console.error(err);
     } finally {
@@ -113,7 +114,11 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
   const handleExportCSV = async (ticketsToExport) => {
     setExportingCSV(true);
     try {
-      const allTickets = ticketsToExport || await base44.entities.SupportTicket.filter({ client_id: client.id }, "-created_date", 10000);
+      const allTickets = ticketsToExport || filterVisibleTickets(
+        await base44.entities.SupportTicket.filter({ client_id: client.id }, "-created_date", 10000),
+        user,
+        new Set([client.id])
+      );
       const headers = ["Número", "Assunto", "Categoria", "Prioridade", "Status", "Tipo de Atendimento", "Técnico", "Avaliação", "Data de Abertura", "Última Atualização"];
       const escapeCSV = (val) => { const s = String(val ?? ""); return (s.includes(",") || s.includes('"') || s.includes("\n")) ? `"${s.replace(/"/g, '""')}"` : s; };
       const statusLabels = { open: "Aberto", in_progress: "Em Andamento", service_completed: "Serviço Concluído", reopened: "Reaberto", resolved: "Resolvido", closed: "Fechado" };
@@ -142,7 +147,11 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
   const handleExportPDF = async (ticketsToExport) => {
     setExportingPDF(true);
     try {
-      const allTickets = ticketsToExport || await base44.entities.SupportTicket.filter({ client_id: client.id }, "-created_date", 10000);
+      const allTickets = ticketsToExport || filterVisibleTickets(
+        await base44.entities.SupportTicket.filter({ client_id: client.id }, "-created_date", 10000),
+        user,
+        new Set([client.id])
+      );
       await exportTicketsPDF(client, allTickets);
     } catch (err) {
       console.error(err);

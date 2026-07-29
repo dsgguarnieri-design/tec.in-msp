@@ -195,9 +195,15 @@ Deno.serve(async (req) => {
     const userEmail = (user.email || '').toLowerCase().trim();
     const isOpenedByUser = (ticket.opened_by_email || '').toLowerCase().trim() === userEmail;
     const isShared = (ticket.shared_with || []).some(e => (e || '').toLowerCase().trim() === userEmail);
-    if (!isAdmin && !isShared && !isOpenedByUser) {
+    const hasTicketAccess = isAdmin || isOpenedByUser || (user.role === 'gestor' && isShared);
+    if (!hasTicketAccess) {
       return Response.json({ error: 'Você não tem permissão para alterar este chamado' }, { status: 403 });
     }
+
+    const historyAudience = Array.from(new Set([
+      ...(ticket.shared_with || []),
+      ticket.opened_by_email,
+    ].map(email => (email || '').toLowerCase().trim()).filter(Boolean)));
 
     // Build update object with only provided fields
     const updateData = {};
@@ -251,8 +257,9 @@ Deno.serve(async (req) => {
         description: `${isReopen ? 'Chamado reaberto' : 'Status alterado'} de "${STATUS_LABELS[ticket.status] || ticket.status || '—'}" para "${STATUS_LABELS[status] || status}"`,
         user_name: user.full_name || user.email || 'Sistema',
         user_email: user.email || '',
+        requester_email: (ticket.opened_by_email || '').toLowerCase().trim(),
         user_role: user.role || 'system',
-        shared_with: ticket.shared_with || [],
+        shared_with: historyAudience,
       });
     }
     if (service_type) {
@@ -267,8 +274,9 @@ Deno.serve(async (req) => {
         description: `Tipo de atendimento alterado de "${SERVICE_TYPE_LABELS[ticket.service_type] || 'Não definido'}" para "${SERVICE_TYPE_LABELS[service_type] || service_type}"`,
         user_name: user.full_name || user.email || 'Sistema',
         user_email: user.email || '',
+        requester_email: (ticket.opened_by_email || '').toLowerCase().trim(),
         user_role: user.role || 'system',
-        shared_with: ticket.shared_with || [],
+        shared_with: historyAudience,
       });
     }
     if (satisfaction_rating !== undefined && satisfaction_rating !== null) {
@@ -282,8 +290,9 @@ Deno.serve(async (req) => {
         description: `Avaliação de satisfação: ${satisfaction_rating} estrela(s)`,
         user_name: user.full_name || user.email || 'Sistema',
         user_email: user.email || '',
+        requester_email: (ticket.opened_by_email || '').toLowerCase().trim(),
         user_role: user.role || 'system',
-        shared_with: ticket.shared_with || [],
+        shared_with: historyAudience,
       });
     }
     if (historyEntries.length > 0) {

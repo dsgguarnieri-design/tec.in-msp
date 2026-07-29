@@ -15,12 +15,15 @@ Deno.serve(async (req) => {
     }
 
     const normalizedEmail = userEmail.toLowerCase().trim();
+    const matchingUsers = await base44.asServiceRole.entities.User.filter({ email: userEmail });
+    const isGestor = matchingUsers?.[0]?.role === 'gestor';
 
-    // List recent tickets and filter by opened_by_email or shared_with
+    // Usuários comuns veem apenas os próprios chamados. Somente gestores
+    // podem usar o vínculo da empresa (shared_with) para listar os demais.
     const allTickets = await base44.asServiceRole.entities.SupportTicket.list('-created_date', 200);
     const userTickets = (allTickets || []).filter(t =>
       (t.opened_by_email || '').toLowerCase().trim() === normalizedEmail ||
-      (t.shared_with || []).some(e => (e || '').toLowerCase().trim() === normalizedEmail)
+      (isGestor && (t.shared_with || []).some(e => (e || '').toLowerCase().trim() === normalizedEmail))
     );
 
     // Lista todos os chamados exceto os ja fechados e avaliados (closed, resolved)

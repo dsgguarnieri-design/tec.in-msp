@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { Bell, BellRing, CheckCheck, AlertTriangle, MessageSquare, RefreshCw, Activity, ShieldAlert, UserPlus } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDateTime } from "@/utils/formatDate";
+import { filterVisibleTickets } from "@/utils/ticketAccess";
 
 const STATUS_LABELS = {
   open: "Aberto",
@@ -48,9 +49,7 @@ export default function NotificationCenter() {
         isAdmin ? base44.entities.User.list("-created_date", 50).catch(() => []) : Promise.resolve([]),
       ]);
       const allowedClientIds = new Set(clients.map((client) => client.id));
-      const visibleTickets = isAdmin
-        ? tickets
-        : tickets.filter((ticket) => ticket.client_id && allowedClientIds.has(ticket.client_id));
+      const visibleTickets = filterVisibleTickets(tickets, user, allowedClientIds);
       const ticketById = new Map(visibleTickets.map((ticket) => [ticket.id, ticket]));
       const currentEmail = user.email.toLowerCase();
       const items = [];
@@ -153,7 +152,24 @@ export default function NotificationCenter() {
     } finally {
       setLoading(false);
     }
-  }, [user?.email, isAdmin]);
+  }, [user?.email, user?.id, user?.role, isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    const repairKey = "sentix_ticket_access_repair_v1";
+    if (window.localStorage.getItem(repairKey) === "done") return;
+
+    base44.functions.invoke("repairTicketAccess", {})
+      .then((response) => {
+        if (response.data?.success) {
+          window.localStorage.setItem(repairKey, "done");
+          loadNotifications();
+        }
+      })
+      .catch(() => {
+        // A próxima abertura tentará novamente caso a função ainda não esteja publicada.
+      });
+  }, [isAdmin, loadNotifications]);
 
   useEffect(() => {
     loadNotifications();
