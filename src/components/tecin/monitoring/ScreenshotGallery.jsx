@@ -7,6 +7,46 @@ import {
   Loader2, Monitor, Search, Trash2, UserRound, X,
 } from "lucide-react";
 
+const getScreenshotFileName = (screenshot, fallback = "captura") => {
+  const timestamp = screenshot?.captured_at
+    ? new Date(screenshot.captured_at).toISOString().slice(0, 19).replace(/:/g, "-")
+    : "sem-data";
+  const hostname = String(screenshot?.hostname || fallback)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "") || fallback;
+  const extMatch = String(screenshot?.file_url || "").match(/\.([a-z0-9]+)(?:\?.*)?$/i);
+  const ext = extMatch?.[1] || "png";
+  return `${hostname}-${timestamp}.${ext}`;
+};
+
+const downloadScreenshot = async (screenshot) => {
+  if (!screenshot?.file_url) return;
+
+  try {
+    const response = await fetch(screenshot.file_url, { cache: "no-store" });
+    if (!response.ok) throw new Error("Não foi possível baixar a captura.");
+
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = getScreenshotFileName(screenshot);
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(objectUrl);
+  } catch (error) {
+    toast({
+      title: "Não foi possível baixar a captura",
+      description: error.message || "Tente novamente em instantes.",
+      variant: "destructive",
+    });
+  }
+};
+
 export default function ScreenshotGallery({ screenshots, canDelete = false, onDeleted }) {
   const [selected, setSelected] = useState(null);
   const [visibleCount, setVisibleCount] = useState(12);
@@ -152,9 +192,9 @@ export default function ScreenshotGallery({ screenshots, canDelete = false, onDe
                 <a href={selected.file_url} target="_blank" rel="noreferrer" className="inline-flex h-9 w-9 items-center justify-center rounded-md text-foreground/60 hover:bg-secondary" title="Abrir imagem original">
                   <ExternalLink className="h-4 w-4" />
                 </a>
-                <a href={selected.file_url} download className="inline-flex h-9 w-9 items-center justify-center rounded-md text-foreground/60 hover:bg-secondary" title="Baixar captura">
+                <button type="button" onClick={() => void downloadScreenshot(selected)} className="inline-flex h-9 w-9 items-center justify-center rounded-md text-foreground/60 hover:bg-secondary" title="Baixar captura">
                   <Download className="h-4 w-4" />
-                </a>
+                </button>
                 {canDelete && (
                   <button type="button" onClick={() => handleDelete(selected)} disabled={deletingId === selected.id} className="inline-flex h-9 w-9 items-center justify-center rounded-md text-destructive hover:bg-destructive/10 disabled:opacity-50" title="Excluir captura">
                     {deletingId === selected.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
