@@ -5,6 +5,7 @@ import TicketTimer from "@/components/tecin/TicketTimer";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import ServiceHistory from "@/components/tecin/ServiceHistory";
 import AdminCreateTicketForm from "@/components/tecin/AdminCreateTicketForm";
+import { isTicketOverSla } from "@/utils/ticketSla";
 
 const PRIORITY_WEIGHT = { "Crítica": 4, "Alta": 3, "Média": 2, "Baixa": 1 };
 const PRIORITY_CONFIG = {
@@ -13,8 +14,6 @@ const PRIORITY_CONFIG = {
   "Alta": "bg-orange-100 text-orange-700",
   "Crítica": "bg-red-100 text-red-700",
 };
-const SLA_THRESHOLDS = { "Crítica": 3600000, "Alta": 14400000, "Média": 86400000, "Baixa": Infinity };
-
 function timeElapsed(dateStr) {
   const diff = Date.now() - new Date(dateStr).getTime();
   const minutes = Math.floor(diff / 60000);
@@ -115,8 +114,7 @@ export default function MobileServiceQueue() {
   };
 
   const isOverSLA = (ticket) => {
-    const threshold = SLA_THRESHOLDS[ticket.priority] || Infinity;
-    return (Date.now() - new Date(ticket.created_date).getTime()) > threshold;
+    return isTicketOverSla(ticket);
   };
 
   const totalPages = Math.ceil(sorted.length / pageSize);

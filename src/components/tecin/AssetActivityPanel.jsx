@@ -27,46 +27,6 @@ function formatSessionDuration(ms) {
 
 const BROWSER_PROCESSES = ["chrome", "firefox", "msedge", "opera", "iexplore", "brave"];
 
-const getScreenshotFileName = (screenshot, fallback = "captura") => {
-  const timestamp = screenshot?.captured_at
-    ? new Date(screenshot.captured_at).toISOString().slice(0, 19).replace(/:/g, "-")
-    : "sem-data";
-  const hostname = String(screenshot?.hostname || fallback)
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "") || fallback;
-  const extMatch = String(screenshot?.file_url || "").match(/\.([a-z0-9]+)(?:\?.*)?$/i);
-  const ext = extMatch?.[1] || "png";
-  return `${hostname}-${timestamp}.${ext}`;
-};
-
-const downloadScreenshot = async (screenshot) => {
-  if (!screenshot?.file_url) return;
-
-  try {
-    const response = await fetch(screenshot.file_url, { cache: "no-store" });
-    if (!response.ok) throw new Error("Não foi possível baixar a captura.");
-
-    const blob = await response.blob();
-    const objectUrl = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = objectUrl;
-    anchor.download = getScreenshotFileName(screenshot);
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    URL.revokeObjectURL(objectUrl);
-  } catch (error) {
-    toast({
-      title: "Não foi possível baixar a captura",
-      description: error.message || "Tente novamente em instantes.",
-      variant: "destructive",
-    });
-  }
-};
-
 export default function AssetActivityPanel({ asset, isAdmin }) {
   const { user } = useAuth();
   const [tab, setTab] = useState("activity");
@@ -367,32 +327,18 @@ export default function AssetActivityPanel({ asset, isAdmin }) {
                   ) : (
                     <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto">
                       {screenshots.map((ss) => (
-                        <div key={ss.id} className="group relative overflow-hidden rounded-lg border border-border transition-colors hover:border-primary/40">
-                          <a
-                            href={ss.file_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="block"
-                          >
-                            <img src={ss.file_url} alt={`Captura ${formatDateTime(ss.captured_at)}`} className="h-24 w-full object-cover" />
-                          </a>
-                          <div className="absolute bottom-0 left-0 right-0 bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
-                            <div className="truncate">{formatDateTime(ss.captured_at)}</div>
+                        <a
+                          key={ss.id}
+                          href={ss.file_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block rounded-lg overflow-hidden border border-border hover:border-primary/40 transition-colors group relative"
+                        >
+                          <img src={ss.file_url} alt={`Captura ${formatDateTime(ss.captured_at)}`} className="w-full h-24 object-cover" />
+                          <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[10px] px-1.5 py-0.5 truncate">
+                            {formatDateTime(ss.captured_at)}
                           </div>
-                          <button
-                            type="button"
-                            onClick={(event) => {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              void downloadScreenshot(ss);
-                            }}
-                            className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-950/70 text-white backdrop-blur-sm transition hover:bg-slate-900"
-                            title="Baixar captura"
-                            aria-label="Baixar captura"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                        </a>
                       ))}
                     </div>
                   )}

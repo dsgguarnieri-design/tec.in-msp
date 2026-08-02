@@ -1,0 +1,45 @@
+{
+  "name": "Lembrar Fechamento de Chamados",
+  "description": "Avisa o solicitante 24 horas apos a conclusao do servico e repete a cada 12 horas enquanto o chamado nao for fechado",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "0 * * * *",
+      "one_time_date": null,
+      "timezone": "America/Sao_Paulo",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "send_ticket_closure_reminders",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "send_closure_reminders": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "sendTicketClosureReminders",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Lembrar fechamento dos chamados",
+            "description": "Envia notificacao no painel e e-mail ao solicitante de chamados concluidos e ainda nao fechados"
+          }
+        }
+      }
+    ]
+  }
+}

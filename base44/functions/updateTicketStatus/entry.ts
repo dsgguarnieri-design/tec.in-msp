@@ -209,6 +209,11 @@ Deno.serve(async (req) => {
     const updateData = {};
     if (status) {
       updateData.status = status;
+      if (status === 'service_completed' && ticket.status !== 'service_completed') {
+        updateData.service_completed_at = new Date().toISOString();
+        updateData.closure_reminder_last_sent_at = null;
+        updateData.closure_reminder_count = 0;
+      }
       if ((status === 'resolved' || status === 'closed') && ticket.timer_status !== 'completed') {
         Object.assign(updateData, finalizeTimer(ticket));
       }

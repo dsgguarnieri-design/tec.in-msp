@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, ChevronLeft, ChevronRight, RefreshCw, Plus, MapPin, Monitor } from "lucide-react";
 import TicketTimer from "@/components/tecin/TicketTimer";
 import { toUTCTime } from "@/utils/formatDate";
+import { isTicketOverSla } from "@/utils/ticketSla";
 
 const AdminCreateTicketForm = lazy(() => import("@/components/tecin/AdminCreateTicketForm"));
 const TicketConversation = lazy(() => import("@/components/tecin/TicketConversation"));
@@ -27,13 +28,6 @@ const PRIORITY_CONFIG = {
 const SERVICE_TYPE_CONFIG = {
   local: { label: "Local", className: "bg-orange-100 text-orange-700", icon: MapPin },
   remoto: { label: "Remoto", className: "bg-purple-100 text-purple-700", icon: Monitor },
-};
-
-const SLA_THRESHOLDS = {
-  "Crítica": 1 * 3600000,
-  "Alta": 4 * 3600000,
-  "Média": 24 * 3600000,
-  "Baixa": Infinity,
 };
 
 function timeElapsed(dateStr) {
@@ -148,8 +142,7 @@ export default function ServiceQueuePanel() {
   };
 
   const isOverSLA = (ticket) => {
-    const threshold = SLA_THRESHOLDS[ticket.priority] || Infinity;
-    return (Date.now() - new Date(ticket.created_date).getTime()) > threshold;
+    return isTicketOverSla(ticket);
   };
 
   const totalPages = Math.ceil(sorted.length / pageSize);

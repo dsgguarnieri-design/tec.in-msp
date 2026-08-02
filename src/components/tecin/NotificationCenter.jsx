@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { Bell, BellRing, CheckCheck, AlertTriangle, MessageSquare, RefreshCw, Activity, ShieldAlert, UserPlus, Bot } from "lucide-react";
+import { Bell, BellRing, CheckCheck, AlertTriangle, MessageSquare, RefreshCw, Activity, ShieldAlert, UserPlus, Bot, Clock3 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDateTime } from "@/utils/formatDate";
 import { filterVisibleTickets } from "@/utils/ticketAccess";
@@ -59,13 +59,17 @@ export default function NotificationCenter() {
         if ((entry.user_email || "").toLowerCase() === currentEmail) continue;
         const ticket = ticketById.get(entry.ticket_id);
         if (!ticket) continue;
+        const isClosureReminder = entry.action === "closure_reminder";
+        if (isClosureReminder && (entry.requester_email || "").toLowerCase() !== currentEmail) continue;
         if (ticket.notification_admin_only && !isAdmin) continue;
         if (ticket.source === "agent_alert") continue;
         const isCreated = entry.action === "created";
         items.push({
           id: `history:${entry.id}`,
-          type: isCreated ? "ticket" : "change",
-          title: isCreated ? "Novo chamado recebido" : `Alteração no chamado ${entry.ticket_number || ticket?.ticket_number || ""}`,
+          type: isClosureReminder ? "reminder" : isCreated ? "ticket" : "change",
+          title: isClosureReminder
+            ? `Fechamento pendente ${entry.ticket_number || ticket?.ticket_number || ""}`
+            : isCreated ? "Novo chamado recebido" : `Alteração no chamado ${entry.ticket_number || ticket?.ticket_number || ""}`,
           description: entry.description,
           date: entry.created_date,
           clientId: ticket?.client_id,
@@ -262,6 +266,7 @@ export default function NotificationCenter() {
     if (type === "patch") return <ShieldAlert className="h-4 w-4 text-blue-600" />;
     if (type === "user") return <UserPlus className="h-4 w-4 text-blue-600" />;
     if (type === "monitor") return <Bot className="h-4 w-4 text-blue-600" />;
+    if (type === "reminder") return <Clock3 className="h-4 w-4 text-blue-600" />;
     return <BellRing className="h-4 w-4 text-primary" />;
   };
 

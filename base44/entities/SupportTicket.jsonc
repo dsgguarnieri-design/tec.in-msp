@@ -40,6 +40,21 @@
       ],
       "default": "open"
     },
+    "service_completed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Momento em que o atendimento entrou em Servico Concluido"
+    },
+    "closure_reminder_last_sent_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Momento do ultimo lembrete de fechamento enviado ao solicitante"
+    },
+    "closure_reminder_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Quantidade de lembretes de fechamento enviados ao solicitante"
+    },
     "service_type": {
       "type": "string",
       "enum": [

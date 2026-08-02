@@ -129,6 +129,9 @@ Deno.serve(async (req) => {
       updateData.timer_accumulated_ms = total;
       updateData.service_total_time_ms = total;
       updateData.status = 'service_completed';
+      updateData.service_completed_at = new Date(now).toISOString();
+      updateData.closure_reminder_last_sent_at = null;
+      updateData.closure_reminder_count = 0;
 
       // Regra de faturação: ≤60min = 1h; >60min arredonda para cima em blocos de 30min
       const totalMinutes = total / 60000;

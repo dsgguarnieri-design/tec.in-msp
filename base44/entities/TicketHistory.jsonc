@@ -17,7 +17,8 @@
         "status_changed",
         "service_type_changed",
         "rating_submitted",
-        "reopened"
+        "reopened",
+        "closure_reminder"
       ],
       "description": "Tipo de a\u00e7\u00e3o realizada"
     },

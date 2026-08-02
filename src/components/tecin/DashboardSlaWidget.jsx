@@ -1,13 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { AlertTriangle, CheckCircle, Clock, Loader2 } from "lucide-react";
-
-const SLA_THRESHOLDS = {
-  "Crítica": 1 * 3600000,
-  "Alta": 4 * 3600000,
-  "Média": 24 * 3600000,
-  "Baixa": Infinity,
-};
+import { isTicketIncludedInSla, isTicketOverSla } from "@/utils/ticketSla";
 
 const PRIORITY_CONFIG = {
   "Baixa": "bg-slate-100 text-slate-600",
@@ -28,14 +22,10 @@ export default function DashboardSlaWidget() {
           base44.entities.SupportTicket.filter({ status: "in_progress" }, "-created_date", 100),
           base44.entities.SupportTicket.filter({ status: "reopened" }, "-created_date", 100),
         ]);
-        const tickets = [...openTix, ...inProgressTix, ...reopenedTix];
+        const tickets = [...openTix, ...inProgressTix, ...reopenedTix]
+          .filter(isTicketIncludedInSla);
 
-        const isOverSLA = (t) => {
-          const threshold = SLA_THRESHOLDS[t.priority] || Infinity;
-          return (Date.now() - new Date(t.created_date).getTime()) > threshold;
-        };
-
-        const overSLACount = tickets.filter(isOverSLA).length;
+        const overSLACount = tickets.filter((ticket) => isTicketOverSla(ticket)).length;
         const compliance = tickets.length > 0
           ? Math.round(((tickets.length - overSLACount) / tickets.length) * 100)
           : 100;
@@ -86,7 +76,7 @@ export default function DashboardSlaWidget() {
                 Dentro do SLA
               </span>
             )}
-            <span className="text-xs text-foreground/50 ml-auto">{data.total} ativos</span>
+            <span className="text-xs text-foreground/50 ml-auto">{data.total} chamados no SLA</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {Object.entries(data.byPriority).map(([priority, count]) => (
