@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { Bell, BellRing, CheckCheck, AlertTriangle, MessageSquare, RefreshCw, Activity, ShieldAlert, UserPlus, Bot, Clock3 } from "lucide-react";
+import { Bell, BellRing, CheckCheck, AlertTriangle, MessageSquare, RefreshCw, Activity, ShieldAlert, UserPlus } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDateTime } from "@/utils/formatDate";
 import { filterVisibleTickets } from "@/utils/ticketAccess";
@@ -265,8 +265,8 @@ export default function NotificationCenter() {
     if (type === "change") return <Activity className="h-4 w-4 text-amber-600" />;
     if (type === "patch") return <ShieldAlert className="h-4 w-4 text-blue-600" />;
     if (type === "user") return <UserPlus className="h-4 w-4 text-blue-600" />;
-    if (type === "monitor") return <Bot className="h-4 w-4 text-blue-600" />;
-    if (type === "reminder") return <Clock3 className="h-4 w-4 text-blue-600" />;
+    if (type === "monitor") return <Activity className="h-4 w-4 text-blue-600" />;
+    if (type === "reminder") return <BellRing className="h-4 w-4 text-blue-600" />;
     return <BellRing className="h-4 w-4 text-primary" />;
   };
 
