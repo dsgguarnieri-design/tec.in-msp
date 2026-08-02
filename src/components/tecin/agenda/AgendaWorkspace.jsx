@@ -327,6 +327,8 @@ export default function AgendaWorkspace({
   const [showNewBoard, setShowNewBoard] = useState(false);
   const [showNewColumn, setShowNewColumn] = useState(false);
   const [newColumnName, setNewColumnName] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
+  const [archiveSearch, setArchiveSearch] = useState("");
   const [localCalendarMonth, setLocalCalendarMonth] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState(new Date());
   const bootstrapped = useRef(false);
@@ -387,6 +389,11 @@ export default function AgendaWorkspace({
 
   const boardColumns = useMemo(() => columns.filter((column) => column.board_id === boardId).sort((a, b) => (a.position || 0) - (b.position || 0)), [columns, boardId]);
   const activeCards = useMemo(() => cards.filter((card) => card.board_id === boardId && card.status !== "archived").sort((a, b) => (a.position || 0) - (b.position || 0)), [cards, boardId]);
+  const archivedCards = useMemo(() => cards.filter((card) => card.board_id === boardId && card.status === "archived").sort((a, b) => new Date(b.updated_date || b.created_date || 0) - new Date(a.updated_date || a.created_date || 0)), [cards, boardId]);
+  const visibleArchivedCards = useMemo(() => {
+    const query = archiveSearch.trim().toLowerCase();
+    return query ? archivedCards.filter((card) => [card.title, card.description].some((value) => String(value || "").toLowerCase().includes(query))) : archivedCards;
+  }, [archiveSearch, archivedCards]);
   const filteredCards = useMemo(() => {
     const query = search.trim().toLowerCase();
     return activeCards.filter((card) => {
@@ -396,6 +403,12 @@ export default function AgendaWorkspace({
     });
   }, [activeCards, assigneeFilter, clientFilter, clients, priorityFilter, search]);
   const isFiltering = Boolean(search.trim() || priorityFilter !== "all" || clientFilter !== "all" || assigneeFilter !== "all");
+  const clearFilters = () => {
+    setSearch("");
+    setPriorityFilter("all");
+    setClientFilter("all");
+    setAssigneeFilter("all");
+  };
 
   const invoke = async (payload) => {
     const response = await base44.functions.invoke("agendaBoard", payload);
@@ -460,7 +473,7 @@ export default function AgendaWorkspace({
       await invoke({ action: "updateCard", card_id: card.id, card: { status: "archived", outlook_sync_enabled: false } });
       setModal(null);
       await loadData({ quiet: true });
-      toast({ title: "Cartão arquivado" });
+      toast({ title: "Cartão arquivado", description: "Ele está disponível no botão Arquivados e pode ser restaurado." });
     } catch (error) {
       toast({ title: "Erro ao arquivar", description: error.message, variant: "destructive" });
     } finally {
@@ -482,6 +495,35 @@ export default function AgendaWorkspace({
     } finally { setSaving(false); }
   };
 
+  const renameBoard = async () => {
+    const current = boards.find((item) => item.id === boardId);
+    if (!current) return;
+    const name = window.prompt("Novo nome do quadro", current.name)?.trim();
+    if (!name || name === current.name) return;
+    try {
+      await invoke({ action: "updateBoard", board_id: current.id, board: { name } });
+      await loadData({ quiet: true });
+      toast({ title: "Quadro renomeado" });
+    } catch (error) { toast({ title: "Erro ao renomear quadro", description: error.message, variant: "destructive" }); }
+  };
+
+  const deleteBoard = async () => {
+    const current = boards.find((item) => item.id === boardId);
+    if (!current) return;
+    const boardCards = cards.filter((card) => card.board_id === current.id);
+    const syncedCount = boardCards.filter((card) => card.outlook_event_id).length;
+    const warning = `Excluir permanentemente o quadro “${current.name}”, suas colunas e ${boardCards.length} cartão(ões)?${syncedCount ? `\n\n${syncedCount} compromisso(s) já sincronizado(s) continuarão existindo no Outlook.` : ""}`;
+    if (!window.confirm(warning)) return;
+    setSaving(true);
+    try {
+      await invoke({ action: "deleteBoard", board_id: current.id });
+      setShowArchived(false);
+      await loadData({ quiet: true });
+      toast({ title: "Quadro excluído", description: "O quadro e seus dados internos foram removidos." });
+    } catch (error) { toast({ title: "Não foi possível excluir o quadro", description: error.message, variant: "destructive" }); }
+    finally { setSaving(false); }
+  };
+
   const createColumn = async () => {
     const name = newColumnName.trim();
     if (!name || !boardId) return;
@@ -499,6 +541,45 @@ export default function AgendaWorkspace({
     if (!name || name === column.name) return;
     try { await invoke({ action: "updateColumn", column_id: column.id, column: { name } }); await loadData({ quiet: true }); }
     catch (error) { toast({ title: "Erro ao renomear coluna", description: error.message, variant: "destructive" }); }
+  };
+
+  const deleteColumn = async (column) => {
+    const destination = boardColumns.find((item) => item.id !== column.id);
+    if (!destination) {
+      toast({ title: "Não é possível excluir", description: "Mantenha pelo menos uma coluna ativa no quadro.", variant: "destructive" });
+      return;
+    }
+    const columnCards = cards.filter((card) => card.column_id === column.id);
+    const message = columnCards.length
+      ? `Excluir a coluna “${column.name}”? Os ${columnCards.length} cartão(ões), inclusive arquivados, serão movidos para “${destination.name}”.`
+      : `Excluir a coluna vazia “${column.name}”?`;
+    if (!window.confirm(message)) return;
+    try {
+      await invoke({ action: "deleteColumn", column_id: column.id, destination_column_id: destination.id });
+      await loadData({ quiet: true });
+      toast({ title: "Coluna excluída", description: columnCards.length ? `Cartões movidos para “${destination.name}”.` : "A coluna foi removida." });
+    } catch (error) { toast({ title: "Erro ao excluir coluna", description: error.message, variant: "destructive" }); }
+  };
+
+  const restoreCard = async (card) => {
+    const columnExists = boardColumns.some((column) => column.id === card.column_id);
+    const target = columnExists ? card.column_id : boardColumns[0]?.id;
+    if (!target) return;
+    try {
+      await invoke({ action: "updateCard", card_id: card.id, card: { status: "active", column_id: target } });
+      await loadData({ quiet: true });
+      toast({ title: "Cartão restaurado", description: "O cartão voltou para o quadro." });
+    } catch (error) { toast({ title: "Erro ao restaurar cartão", description: error.message, variant: "destructive" }); }
+  };
+
+  const deleteArchivedCard = async (card) => {
+    const outlookWarning = card.outlook_event_id ? " O compromisso correspondente continuará existindo no Outlook." : "";
+    if (!window.confirm(`Excluir definitivamente o cartão “${card.title}”? Esta ação não pode ser desfeita.${outlookWarning}`)) return;
+    try {
+      await invoke({ action: "deleteCard", card_id: card.id });
+      await loadData({ quiet: true });
+      toast({ title: "Cartão excluído definitivamente" });
+    } catch (error) { toast({ title: "Erro ao excluir cartão", description: error.message, variant: "destructive" }); }
   };
 
   const handleDragEnd = async (result) => {
@@ -569,6 +650,8 @@ export default function AgendaWorkspace({
               {boards.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
             <button type="button" onClick={() => setShowNewBoard((current) => !current)} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm text-foreground/65 hover:border-primary hover:text-primary"><Plus className="h-4 w-4" />Quadro</button>
+            <button type="button" onClick={renameBoard} disabled={!board} className="rounded-md border border-border p-2 text-foreground/50 hover:border-primary hover:text-primary disabled:opacity-40" title="Renomear quadro"><MoreHorizontal className="h-4 w-4" /></button>
+            <button type="button" onClick={deleteBoard} disabled={!board || boards.length <= 1 || saving} className="rounded-md border border-border p-2 text-foreground/40 hover:border-destructive/40 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-30" title={boards.length <= 1 ? "Mantenha pelo menos um quadro" : "Excluir quadro"}><Trash2 className="h-4 w-4" /></button>
             {showNewBoard && <div className="flex gap-1"><input value={newBoardName} onChange={(event) => setNewBoardName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && createBoard()} placeholder="Nome do novo quadro" className="w-48 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary" /><button type="button" onClick={createBoard} disabled={saving} className="rounded-md bg-primary px-3 text-white"><Check className="h-4 w-4" /></button></div>}
           </div>
           <div className="flex flex-wrap gap-2">
@@ -576,6 +659,8 @@ export default function AgendaWorkspace({
             <select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)} className="rounded-md border border-input bg-background px-3 py-2 text-sm"><option value="all">Prioridades</option>{Object.keys(PRIORITY).map((item) => <option key={item}>{item}</option>)}</select>
             <select value={clientFilter} onChange={(event) => setClientFilter(event.target.value)} className="max-w-[190px] rounded-md border border-input bg-background px-3 py-2 text-sm"><option value="all">Empresas</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name || client.company}</option>)}</select>
             <select value={assigneeFilter} onChange={(event) => setAssigneeFilter(event.target.value)} className="max-w-[190px] rounded-md border border-input bg-background px-3 py-2 text-sm"><option value="all">Responsáveis</option>{admins.map((admin) => <option key={admin.id || admin.email} value={admin.email}>{admin.full_name || admin.email}</option>)}</select>
+            {isFiltering && <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-semibold text-foreground/55 hover:border-primary hover:text-primary"><X className="h-4 w-4" />Limpar</button>}
+            <button type="button" onClick={() => setShowArchived(true)} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-semibold text-foreground/55 hover:border-primary hover:text-primary"><Archive className="h-4 w-4" />Arquivados <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px]">{archivedCards.length}</span></button>
             <button type="button" onClick={() => setModal({ card: null })} disabled={!boardColumns.length} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-50"><Plus className="h-4 w-4" />Novo cartão</button>
           </div>
         </div>
@@ -598,6 +683,7 @@ export default function AgendaWorkspace({
                             <h3 className="min-w-0 flex-1 truncate text-sm font-bold text-foreground">{column.name}</h3>
                             <span className="rounded-full bg-background px-2 py-0.5 text-[10px] font-bold text-foreground/50">{columnCards.length}</span>
                             <button type="button" onClick={() => editColumn(column)} className="rounded p-1 text-foreground/35 hover:bg-background hover:text-primary" title="Renomear coluna"><MoreHorizontal className="h-4 w-4" /></button>
+                            <button type="button" onClick={() => deleteColumn(column)} disabled={boardColumns.length <= 1} className="rounded p-1 text-foreground/25 hover:bg-destructive/5 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-25" title={boardColumns.length <= 1 ? "Mantenha pelo menos uma coluna" : "Excluir coluna"}><Trash2 className="h-3.5 w-3.5" /></button>
                           </div>
                           <Droppable droppableId={`column:${column.id}`} type="CARD">
                             {(cardProvided, cardSnapshot) => (
@@ -676,6 +762,37 @@ export default function AgendaWorkspace({
               </div>
             )}
           </aside>
+        </div>
+      )}
+
+      {showArchived && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 px-4 backdrop-blur-sm" onClick={() => setShowArchived(false)}>
+          <div className="flex max-h-[82vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-border px-5 py-4">
+              <div><h2 className="font-heading text-lg font-bold text-foreground">Cartões arquivados</h2><p className="mt-0.5 text-xs text-foreground/45">Restaure um cartão ou exclua-o definitivamente.</p></div>
+              <button type="button" onClick={() => setShowArchived(false)} className="rounded-md p-2 text-foreground/45 hover:bg-secondary"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="border-b border-border p-4">
+              <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/35" /><input value={archiveSearch} onChange={(event) => setArchiveSearch(event.target.value)} placeholder="Buscar nos cartões arquivados..." className="w-full rounded-md border border-input bg-background py-2 pl-9 pr-10 text-sm outline-none focus:border-primary" />{archiveSearch && <button type="button" onClick={() => setArchiveSearch("")} className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-foreground/35 hover:text-primary"><X className="h-4 w-4" /></button>}</div>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+              {visibleArchivedCards.length === 0 ? (
+                <div className="py-16 text-center"><Archive className="mx-auto mb-3 h-9 w-9 text-foreground/20" /><p className="text-sm text-foreground/45">{archiveSearch ? "Nenhum cartão arquivado encontrado." : "Nenhum cartão arquivado neste quadro."}</p></div>
+              ) : (
+                <div className="space-y-2">
+                  {visibleArchivedCards.map((card) => {
+                    const column = boardColumns.find((item) => item.id === card.column_id);
+                    return (
+                      <div key={card.id} className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:flex-row sm:items-center">
+                        <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold text-foreground">{card.title}</div><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-foreground/45"><span>{column?.name || "Coluna removida"}</span>{card.updated_date && <span>Arquivado em {format(new Date(card.updated_date), "dd/MM/yyyy HH:mm")}</span>}{card.outlook_event_id && <span className="text-blue-600">Vinculado ao Outlook</span>}</div></div>
+                        <div className="flex shrink-0 gap-2"><button type="button" onClick={() => restoreCard(card)} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-semibold text-primary hover:border-primary"><RefreshCw className="h-3.5 w-3.5" />Restaurar</button><button type="button" onClick={() => deleteArchivedCard(card)} className="inline-flex items-center gap-1.5 rounded-md border border-destructive/25 px-3 py-2 text-xs font-semibold text-destructive hover:bg-destructive/5"><Trash2 className="h-3.5 w-3.5" />Excluir</button></div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

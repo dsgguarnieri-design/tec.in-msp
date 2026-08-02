@@ -101,6 +101,25 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, board: updated });
     }
 
+    if (action === 'deleteBoard') {
+      if (!body.board_id) return error('board_id é obrigatório.');
+      const board = await base44.asServiceRole.entities.AgendaBoard.get(body.board_id).catch(() => null);
+      if (!board) return error('Quadro não encontrado.', 404);
+      const activeBoards = (await base44.asServiceRole.entities.AgendaBoard.list('position', 200)).filter((item: any) => !item.is_archived);
+      if (activeBoards.length <= 1) return error('Mantenha pelo menos um quadro ativo na agenda.');
+
+      const [columns, cards, activities] = await Promise.all([
+        base44.asServiceRole.entities.AgendaColumn.filter({ board_id: board.id }, 'position', 500),
+        base44.asServiceRole.entities.AgendaCard.filter({ board_id: board.id }, 'position', 2000),
+        base44.asServiceRole.entities.AgendaActivity.filter({ board_id: board.id }, '-created_date', 2000),
+      ]);
+      for (const item of activities || []) await base44.asServiceRole.entities.AgendaActivity.delete(item.id);
+      for (const item of cards || []) await base44.asServiceRole.entities.AgendaCard.delete(item.id);
+      for (const item of columns || []) await base44.asServiceRole.entities.AgendaColumn.delete(item.id);
+      await base44.asServiceRole.entities.AgendaBoard.delete(board.id);
+      return Response.json({ success: true, deleted: { board: 1, columns: columns.length, cards: cards.length } });
+    }
+
     if (action === 'createColumn') {
       if (!body.board_id) return error('board_id é obrigatório.');
       const columns = await base44.asServiceRole.entities.AgendaColumn.filter({ board_id: body.board_id }, 'position', 100);
@@ -123,6 +142,41 @@ Deno.serve(async (req) => {
       if (updates.name !== undefined) updates.name = cleanText(updates.name, 80);
       const updated = await base44.asServiceRole.entities.AgendaColumn.update(column.id, updates);
       return Response.json({ success: true, column: updated });
+    }
+
+    if (action === 'deleteColumn') {
+      if (!body.column_id) return error('column_id é obrigatório.');
+      const column = await base44.asServiceRole.entities.AgendaColumn.get(body.column_id).catch(() => null);
+      if (!column) return error('Coluna não encontrada.', 404);
+      const activeColumns = (await base44.asServiceRole.entities.AgendaColumn.filter({ board_id: column.board_id }, 'position', 500)).filter((item: any) => !item.is_archived);
+      if (activeColumns.length <= 1) return error('Mantenha pelo menos uma coluna ativa no quadro.');
+      const cards = await base44.asServiceRole.entities.AgendaCard.filter({ column_id: column.id }, 'position', 2000);
+      let destination = null;
+      if (cards.length) {
+        if (!body.destination_column_id) return error('Escolha outra coluna para receber os cartões existentes.');
+        destination = await base44.asServiceRole.entities.AgendaColumn.get(body.destination_column_id).catch(() => null);
+        if (!destination || destination.board_id !== column.board_id || destination.id === column.id || destination.is_archived) {
+          return error('A coluna de destino é inválida.');
+        }
+        const destinationCards = await base44.asServiceRole.entities.AgendaCard.filter({ column_id: destination.id }, 'position', 2000);
+        for (let index = 0; index < cards.length; index += 1) {
+          const card = cards[index];
+          const nextStatus = card.status === 'archived' ? 'archived' : destination.is_done ? 'completed' : card.status === 'completed' ? 'active' : card.status;
+          await base44.asServiceRole.entities.AgendaCard.update(card.id, {
+            column_id: destination.id,
+            position: destinationCards.length + index,
+            status: nextStatus,
+            ...(nextStatus === 'completed' ? { completed_at: card.completed_at || new Date().toISOString() } : nextStatus === 'active' ? { completed_at: '' } : {}),
+          });
+        }
+      }
+      await base44.asServiceRole.entities.AgendaColumn.delete(column.id);
+      await activity(base44, user, {
+        board_id: column.board_id,
+        action: 'updated',
+        description: cards.length ? `Coluna “${column.name}” excluída; ${cards.length} cartão(ões) movido(s) para “${destination.name}”.` : `Coluna “${column.name}” excluída.`,
+      });
+      return Response.json({ success: true, moved_cards: cards.length });
     }
 
     if (action === 'createCard') {
@@ -170,6 +224,16 @@ Deno.serve(async (req) => {
         description: actionName === 'completed' ? `Cartão “${card.title}” concluído.` : actionName === 'archived' ? `Cartão “${card.title}” arquivado.` : `Cartão “${card.title}” atualizado.`,
       });
       return Response.json({ success: true, card });
+    }
+
+    if (action === 'deleteCard') {
+      if (!body.card_id) return error('card_id é obrigatório.');
+      const card = await base44.asServiceRole.entities.AgendaCard.get(body.card_id).catch(() => null);
+      if (!card) return error('Cartão não encontrado.', 404);
+      const activities = await base44.asServiceRole.entities.AgendaActivity.filter({ card_id: card.id }, '-created_date', 1000);
+      for (const item of activities || []) await base44.asServiceRole.entities.AgendaActivity.delete(item.id);
+      await base44.asServiceRole.entities.AgendaCard.delete(card.id);
+      return Response.json({ success: true });
     }
 
     if (action === 'reorder') {
