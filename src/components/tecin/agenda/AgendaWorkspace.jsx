@@ -102,7 +102,7 @@ function CardPreview({ card, clients, assets, onOpen, dragHandleProps }) {
   );
 }
 
-function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, clients, assets, tickets, admins, saving, onSave, onArchive, onClose }) {
+function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, clients, assets, tickets, admins, outlookConnected, saving, onSave, onArchive, onClose }) {
   const { user } = useAuth();
   const firstColumn = defaultColumnId || columns[0]?.id || "";
   const defaultStart = defaultDay ? new Date(defaultDay) : null;
@@ -265,9 +265,9 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
 
           <aside className="space-y-5 border-t border-border bg-secondary/10 p-5 lg:overflow-y-auto lg:border-l lg:border-t-0">
             <section className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4">
-              <label className="flex cursor-pointer items-start gap-3">
-                <input type="checkbox" checked={form.outlook_sync_enabled} onChange={(event) => setForm((current) => ({ ...current, outlook_sync_enabled: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-blue-600" />
-                <span><span className="block text-sm font-bold text-foreground">Sincronizar com Outlook</span><span className="mt-1 block text-xs leading-relaxed text-foreground/50">Cria ou atualiza um compromisso usando as datas de início e término.</span></span>
+              <label className={`flex items-start gap-3 ${outlookConnected ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}>
+                <input type="checkbox" checked={form.outlook_sync_enabled} disabled={!outlookConnected} onChange={(event) => setForm((current) => ({ ...current, outlook_sync_enabled: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-blue-600" />
+                <span><span className="block text-sm font-bold text-foreground">Sincronizar com Outlook</span><span className="mt-1 block text-xs leading-relaxed text-foreground/50">{outlookConnected ? "Cria ou atualiza um compromisso usando as datas de início e término." : "Conecte o Outlook em Sincronização para ativar esta opção."}</span></span>
               </label>
               {card?.outlook_web_link && <a href={card.outlook_web_link} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"><ExternalLink className="h-3.5 w-3.5" />Abrir no Outlook</a>}
               {card?.outlook_sync_status === "error" && <p className="mt-2 text-xs text-destructive">{card.outlook_sync_error || "Falha na sincronização."}</p>}
@@ -299,7 +299,15 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
   );
 }
 
-export default function AgendaWorkspace({ view = "board" }) {
+export default function AgendaWorkspace({
+  view = "board",
+  calendarMonth: controlledCalendarMonth,
+  onCalendarMonthChange,
+  externalEvents = [],
+  externalLoading = false,
+  outlookConnected = false,
+  onExternalEventOpen,
+}) {
   const [boards, setBoards] = useState([]);
   const [columns, setColumns] = useState([]);
   const [cards, setCards] = useState([]);
@@ -319,9 +327,15 @@ export default function AgendaWorkspace({ view = "board" }) {
   const [showNewBoard, setShowNewBoard] = useState(false);
   const [showNewColumn, setShowNewColumn] = useState(false);
   const [newColumnName, setNewColumnName] = useState("");
-  const [calendarMonth, setCalendarMonth] = useState(new Date());
+  const [localCalendarMonth, setLocalCalendarMonth] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState(new Date());
   const bootstrapped = useRef(false);
+  const calendarMonth = controlledCalendarMonth || localCalendarMonth;
+  const setCalendarMonth = (value) => {
+    const next = typeof value === "function" ? value(calendarMonth) : value;
+    setLocalCalendarMonth(next);
+    onCalendarMonthChange?.(next);
+  };
 
   const loadData = useCallback(async ({ quiet = false } = {}) => {
     if (!quiet) setLoading(true);
@@ -542,6 +556,9 @@ export default function AgendaWorkspace({ view = "board" }) {
   const rangeEnd = endOfWeek(endOfMonth(calendarMonth), { weekStartsOn: 0 });
   const calendarDays = eachDayOfInterval({ start: rangeStart, end: rangeEnd });
   const selectedCards = filteredCards.filter((card) => card.start_at && isSameDay(new Date(card.start_at), selectedDay) || !card.start_at && card.due_at && isSameDay(new Date(card.due_at), selectedDay));
+  const linkedOutlookIds = new Set(activeCards.map((card) => card.outlook_event_id).filter(Boolean));
+  const visibleExternalEvents = externalEvents.filter((event) => !linkedOutlookIds.has(event.id));
+  const selectedExternalEvents = visibleExternalEvents.filter((event) => event.start && isSameDay(new Date(event.start), selectedDay));
 
   return (
     <div className="space-y-4">
@@ -615,14 +632,54 @@ export default function AgendaWorkspace({ view = "board" }) {
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="flex items-center justify-between border-b border-border p-4"><button type="button" onClick={() => setCalendarMonth(subMonths(calendarMonth, 1))} className="rounded-md p-2 hover:bg-secondary"><ChevronLeft className="h-5 w-5" /></button><button type="button" onClick={() => { setCalendarMonth(new Date()); setSelectedDay(new Date()); }} className="font-heading text-lg font-bold capitalize text-foreground">{format(calendarMonth, "MMMM 'de' yyyy", { locale: ptBR })}</button><button type="button" onClick={() => setCalendarMonth(addMonths(calendarMonth, 1))} className="rounded-md p-2 hover:bg-secondary"><ChevronRight className="h-5 w-5" /></button></div>
+            <div className="flex flex-wrap items-center gap-4 border-b border-border bg-secondary/10 px-4 py-2 text-[11px] text-foreground/50">
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-primary" />Agenda Sentix</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-blue-600" />Outlook sincronizado</span>
+              {externalLoading && <span className="ml-auto inline-flex items-center gap-1.5 text-blue-600"><Loader2 className="h-3.5 w-3.5 animate-spin" />Sincronizando...</span>}
+            </div>
             <div className="grid grid-cols-7 border-b border-border bg-secondary/20">{WEEK_DAYS.map((day) => <div key={day} className="py-2 text-center text-[11px] font-semibold text-foreground/45">{day}</div>)}</div>
-            <div className="grid grid-cols-7">{calendarDays.map((day) => { const dayCards = filteredCards.filter((card) => card.start_at && isSameDay(new Date(card.start_at), day) || !card.start_at && card.due_at && isSameDay(new Date(card.due_at), day)); return <button type="button" key={day.toISOString()} onClick={() => setSelectedDay(day)} onDoubleClick={() => setModal({ card: null, day })} className={`min-h-[104px] border-b border-r border-border p-1.5 text-left hover:bg-secondary/25 ${isSameDay(day, selectedDay) ? "bg-primary/5 ring-1 ring-inset ring-primary/25" : ""}`}><span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${isSameDay(day, new Date()) ? "bg-primary text-white" : isSameMonth(day, calendarMonth) ? "text-foreground" : "text-foreground/25"}`}>{format(day, "d")}</span><div className="mt-1 space-y-1">{dayCards.slice(0, 3).map((card) => <div key={card.id} className="truncate rounded px-1.5 py-0.5 text-[10px] font-semibold text-white" style={{ background: boardColumns.find((column) => column.id === card.column_id)?.color || "#2563eb" }}>{card.start_at ? format(new Date(card.start_at), "HH:mm") : "Prazo"} {card.title}</div>)}{dayCards.length > 3 && <div className="px-1 text-[10px] text-foreground/40">+{dayCards.length - 3} cartões</div>}</div></button>; })}</div>
+            <div className="grid grid-cols-7">
+              {calendarDays.map((day) => {
+                const dayCards = filteredCards.filter((card) => card.start_at && isSameDay(new Date(card.start_at), day) || !card.start_at && card.due_at && isSameDay(new Date(card.due_at), day));
+                const dayExternalEvents = visibleExternalEvents.filter((event) => event.start && isSameDay(new Date(event.start), day));
+                const visibleItems = [
+                  ...dayCards.map((card) => ({ kind: "card", item: card, time: card.start_at || card.due_at })),
+                  ...dayExternalEvents.map((event) => ({ kind: "outlook", item: event, time: event.start })),
+                ].sort((a, b) => new Date(a.time || 0) - new Date(b.time || 0));
+                return (
+                  <button type="button" key={day.toISOString()} onClick={() => setSelectedDay(day)} onDoubleClick={() => setModal({ card: null, day })} className={`min-h-[112px] border-b border-r border-border p-1.5 text-left hover:bg-secondary/25 ${isSameDay(day, selectedDay) ? "bg-primary/5 ring-1 ring-inset ring-primary/25" : ""}`}>
+                    <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${isSameDay(day, new Date()) ? "bg-primary text-white" : isSameMonth(day, calendarMonth) ? "text-foreground" : "text-foreground/25"}`}>{format(day, "d")}</span>
+                    <div className="mt-1 space-y-1">
+                      {visibleItems.slice(0, 3).map(({ kind, item, time }) => (
+                        <div key={`${kind}:${item.id}`} className={`truncate rounded px-1.5 py-0.5 text-[10px] font-semibold ${kind === "outlook" ? "border border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-300" : "text-white"}`} style={kind === "card" ? { background: boardColumns.find((column) => column.id === item.column_id)?.color || "#2563eb" } : undefined}>
+                          {time ? format(new Date(time), "HH:mm") : "Prazo"} {kind === "outlook" ? "↻ " : ""}{item.title || item.subject}
+                        </div>
+                      ))}
+                      {visibleItems.length > 3 && <div className="px-1 text-[10px] text-foreground/40">+{visibleItems.length - 3} item(ns)</div>}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <aside className="rounded-xl border border-border bg-card p-4"><div className="mb-4 flex items-center justify-between"><div><div className="text-xs text-foreground/40">Planejamento de</div><h3 className="font-heading font-bold capitalize text-foreground">{format(selectedDay, "dd 'de' MMMM", { locale: ptBR })}</h3></div><button type="button" onClick={() => setModal({ card: null, day: selectedDay })} className="rounded-md p-2 text-primary hover:bg-primary/10"><Plus className="h-5 w-5" /></button></div>{selectedCards.length === 0 ? <div className="py-12 text-center"><CalendarDays className="mx-auto mb-2 h-8 w-8 text-foreground/20" /><p className="text-sm text-foreground/40">Nenhum cartão nesta data.</p></div> : <div className="space-y-2">{selectedCards.map((card) => <button type="button" key={card.id} onClick={() => setModal({ card })} className="w-full rounded-lg border border-border p-3 text-left hover:border-primary/40"><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold text-foreground">{card.title}</span><span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${PRIORITY[card.priority] || PRIORITY.Média}`}>{card.priority}</span></div>{card.start_at && <div className="mt-1 flex items-center gap-1 text-xs text-primary"><Clock3 className="h-3 w-3" />{format(new Date(card.start_at), "HH:mm")}{card.end_at ? ` – ${format(new Date(card.end_at), "HH:mm")}` : ""}</div>}{card.location && <div className="mt-1 flex items-center gap-1 text-xs text-foreground/40"><MapPin className="h-3 w-3" />{card.location}</div>}</button>)}</div>}</aside>
+          <aside className="rounded-xl border border-border bg-card p-4">
+            <div className="mb-4 flex items-center justify-between">
+              <div><div className="text-xs text-foreground/40">Agenda de</div><h3 className="font-heading font-bold capitalize text-foreground">{format(selectedDay, "dd 'de' MMMM", { locale: ptBR })}</h3></div>
+              <button type="button" onClick={() => setModal({ card: null, day: selectedDay })} className="rounded-md p-2 text-primary hover:bg-primary/10" title="Novo cartão Sentix"><Plus className="h-5 w-5" /></button>
+            </div>
+            {selectedCards.length === 0 && selectedExternalEvents.length === 0 ? (
+              <div className="py-12 text-center"><CalendarDays className="mx-auto mb-2 h-8 w-8 text-foreground/20" /><p className="text-sm text-foreground/40">Nenhuma atividade nesta data.</p></div>
+            ) : (
+              <div className="space-y-2">
+                {selectedCards.map((card) => <button type="button" key={card.id} onClick={() => setModal({ card })} className="w-full rounded-lg border border-border p-3 text-left hover:border-primary/40"><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold text-foreground">{card.title}</span><span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${PRIORITY[card.priority] || PRIORITY.Média}`}>{card.priority}</span></div>{card.start_at && <div className="mt-1 flex items-center gap-1 text-xs text-primary"><Clock3 className="h-3 w-3" />{format(new Date(card.start_at), "HH:mm")}{card.end_at ? ` – ${format(new Date(card.end_at), "HH:mm")}` : ""}</div>}{card.location && <div className="mt-1 flex items-center gap-1 text-xs text-foreground/40"><MapPin className="h-3 w-3" />{card.location}</div>}</button>)}
+                {selectedExternalEvents.map((event) => <button type="button" key={event.id} onClick={() => onExternalEventOpen?.(event)} className="w-full rounded-lg border border-blue-500/25 bg-blue-500/5 p-3 text-left hover:border-blue-500/50"><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold text-foreground">{event.subject}</span><span className="rounded-full bg-blue-500/10 px-2 py-0.5 text-[9px] font-bold text-blue-700 dark:text-blue-300">Outlook</span></div><div className="mt-1 flex items-center gap-1 text-xs text-blue-600"><Clock3 className="h-3 w-3" />{format(new Date(event.start), "HH:mm")}{event.end ? ` – ${format(new Date(event.end), "HH:mm")}` : ""}</div>{event.location && <div className="mt-1 flex items-center gap-1 text-xs text-foreground/40"><MapPin className="h-3 w-3" />{event.location}</div>}</button>)}
+              </div>
+            )}
+          </aside>
         </div>
       )}
 
-      {modal && <CardModal key={modal.card?.id || `new-${modal.columnId || ""}-${modal.day || ""}`} card={modal.card} boardId={boardId} defaultColumnId={modal.columnId} defaultDay={modal.day} columns={boardColumns} clients={clients} assets={assets} tickets={tickets} admins={admins} saving={saving} onSave={saveCard} onArchive={archiveCard} onClose={() => !saving && setModal(null)} />}
+      {modal && <CardModal key={modal.card?.id || `new-${modal.columnId || ""}-${modal.day || ""}`} card={modal.card} boardId={boardId} defaultColumnId={modal.columnId} defaultDay={modal.day} columns={boardColumns} clients={clients} assets={assets} tickets={tickets} admins={admins} outlookConnected={outlookConnected} saving={saving} onSave={saveCard} onArchive={archiveCard} onClose={() => !saving && setModal(null)} />}
       {!board && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-700"><AlertTriangle className="mr-2 inline h-4 w-4" />Nenhum quadro disponível.</div>}
     </div>
   );
