@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { Bell, BellRing, CheckCheck, AlertTriangle, MessageSquare, RefreshCw, Activity, ShieldAlert, UserPlus } from "lucide-react";
+import { Bell, BellRing, CalendarClock, CheckCheck, AlertTriangle, MessageSquare, RefreshCw, Activity, ShieldAlert, UserPlus } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDateTime } from "@/utils/formatDate";
 import { filterVisibleTickets } from "@/utils/ticketAccess";
@@ -39,7 +39,7 @@ export default function NotificationCenter() {
   const loadNotifications = useCallback(async () => {
     if (!user?.email) return;
     try {
-      const [tickets, history, messages, clients, patchPolicies, patchTasks, registeredUsers, monitoringAlerts] = await Promise.all([
+      const [tickets, history, messages, clients, patchPolicies, patchTasks, registeredUsers, monitoringAlerts, agendaCards] = await Promise.all([
         base44.entities.SupportTicket.list("-updated_date", 100).catch(() => []),
         base44.entities.TicketHistory.list("-created_date", 100).catch(() => []),
         base44.entities.TicketMessage.list("-created_date", 100).catch(() => []),
@@ -48,6 +48,7 @@ export default function NotificationCenter() {
         isAdmin ? base44.entities.AssetTask.list("-created_date", 200).catch(() => []) : Promise.resolve([]),
         isAdmin ? base44.entities.User.list("-created_date", 50).catch(() => []) : Promise.resolve([]),
         isAdmin ? base44.entities.MonitoringAlert.list("-updated_date", 100).catch(() => []) : Promise.resolve([]),
+        isAdmin ? base44.entities.AgendaCard.list("due_at", 200).catch(() => []) : Promise.resolve([]),
       ]);
       const allowedClientIds = new Set(clients.map((client) => client.id));
       const visibleTickets = filterVisibleTickets(tickets, user, allowedClientIds);
@@ -106,6 +107,23 @@ export default function NotificationCenter() {
       }
 
       if (isAdmin) {
+        const agendaNow = Date.now();
+        const agendaWindow = agendaNow + (24 * 60 * 60 * 1000);
+        for (const card of agendaCards) {
+          if (card.status === "completed" || card.status === "archived") continue;
+          const dueAt = new Date(card.due_at || card.end_at || 0).getTime();
+          if (!dueAt || dueAt > agendaWindow) continue;
+          const overdue = dueAt < agendaNow;
+          items.push({
+            id: `agenda-card:${card.id}:${card.due_at || card.end_at}`,
+            type: "agenda",
+            title: overdue ? "Atividade atrasada" : "Atividade nas próximas 24 horas",
+            description: `${card.title}${overdue ? " · prazo vencido" : " · prazo próximo"}`,
+            date: card.due_at || card.end_at,
+            route: "agenda",
+          });
+        }
+
         for (const alert of monitoringAlerts) {
           if (alert.status !== "triggered") continue;
           items.push({
@@ -207,6 +225,7 @@ export default function NotificationCenter() {
       unsubscribers.push(base44.entities.PatchPolicy.subscribe(loadNotifications));
       unsubscribers.push(base44.entities.AssetTask.subscribe(loadNotifications));
       unsubscribers.push(base44.entities.MonitoringAlert.subscribe(loadNotifications));
+      unsubscribers.push(base44.entities.AgendaCard.subscribe(loadNotifications));
       try {
         const unsubscribeUsers = base44.entities.User.subscribe(loadNotifications);
         if (unsubscribeUsers) unsubscribers.push(unsubscribeUsers);
@@ -242,6 +261,10 @@ export default function NotificationCenter() {
       navigate(location.pathname.startsWith("/m") ? "/m/usuarios" : "/intranet/usuarios");
       return;
     }
+    if (notification.route === "agenda") {
+      navigate(location.pathname.startsWith("/m") ? "/m/agenda" : "/intranet/agenda");
+      return;
+    }
     if (notification.clientId) {
       const basePath = location.pathname.startsWith("/m") ? "/m/clientes" : "/intranet/clientes";
       navigate(`${basePath}/${notification.clientId}`);
@@ -267,6 +290,7 @@ export default function NotificationCenter() {
     if (type === "user") return <UserPlus className="h-4 w-4 text-blue-600" />;
     if (type === "monitor") return <Activity className="h-4 w-4 text-blue-600" />;
     if (type === "reminder") return <BellRing className="h-4 w-4 text-blue-600" />;
+    if (type === "agenda") return <CalendarClock className="h-4 w-4 text-blue-600" />;
     return <BellRing className="h-4 w-4 text-primary" />;
   };
 

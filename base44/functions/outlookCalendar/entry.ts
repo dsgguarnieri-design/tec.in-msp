@@ -13,39 +13,63 @@ async function getConnection(base44, email) {
   return rows?.[0] || null;
 }
 
-async function refreshAccessToken(base44, connection, clientId, clientSecret) {
-  if (!connection.refresh_token) throw new Error('Reconecte sua conta Microsoft para continuar.');
+async function getCredential(base44, connection) {
+  if (!connection?.id) return null;
+  const rows = await base44.asServiceRole.entities.CalendarCredential.filter({ connection_id: connection.id });
+  if (rows?.[0]) return rows[0];
+  if (!connection.access_token && !connection.refresh_token) return null;
+  const credential = await base44.asServiceRole.entities.CalendarCredential.create({
+    provider: 'outlook', connection_id: connection.id, connected_by: connection.connected_by,
+    access_token: connection.access_token || '', refresh_token: connection.refresh_token || '', expires_at: connection.expires_at || '',
+  });
+  await base44.asServiceRole.entities.CalendarConnection.update(connection.id, { access_token: '', refresh_token: '' });
+  return credential;
+}
+
+async function saveCredential(base44, connection, values) {
+  const current = await getCredential(base44, connection);
+  if (current) return base44.asServiceRole.entities.CalendarCredential.update(current.id, values);
+  return base44.asServiceRole.entities.CalendarCredential.create({ provider: 'outlook', connection_id: connection.id, connected_by: connection.connected_by, ...values });
+}
+
+async function refreshAccessToken(base44, connection, credential, clientId, clientSecret) {
+  if (!credential?.refresh_token) throw new Error('Reconecte sua conta Microsoft para continuar.');
   const response = await fetch('https://login.microsoftonline.com/common/oauth2/v2.0/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: connection.refresh_token, grant_type: 'refresh_token', scope: SCOPES }),
+    body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: credential.refresh_token, grant_type: 'refresh_token', scope: SCOPES }),
   });
   const tokens = await response.json();
   if (!response.ok || tokens.error) throw new Error(tokens.error_description || tokens.error || 'Falha ao renovar a conexao Microsoft.');
   const expiresAt = new Date(Date.now() + Math.max(60, Number(tokens.expires_in || 3600) - 120) * 1000).toISOString();
-  await base44.asServiceRole.entities.CalendarConnection.update(connection.id, {
+  const updatedCredential = await saveCredential(base44, connection, {
     access_token: tokens.access_token,
-    refresh_token: tokens.refresh_token || connection.refresh_token,
+    refresh_token: tokens.refresh_token || credential.refresh_token,
+    expires_at: expiresAt,
+  });
+  await base44.asServiceRole.entities.CalendarConnection.update(connection.id, {
     expires_at: expiresAt,
     status: 'connected',
     last_error: '',
   });
-  return { ...connection, access_token: tokens.access_token, refresh_token: tokens.refresh_token || connection.refresh_token, expires_at: expiresAt };
+  return updatedCredential;
 }
 
 async function getActiveConnection(base44, email, clientId, clientSecret) {
-  let connection = await getConnection(base44, email);
+  const connection = await getConnection(base44, email);
   if (!connection || connection.status !== 'connected') throw new Error('Conecte uma conta Microsoft 365 antes de acessar a agenda.');
-  const expiresSoon = !connection.expires_at || new Date(connection.expires_at).getTime() <= Date.now() + 120000;
-  if (expiresSoon) connection = await refreshAccessToken(base44, connection, clientId, clientSecret);
-  return connection;
+  let credential = await getCredential(base44, connection);
+  if (!credential) throw new Error('Reconecte sua conta Microsoft para proteger as credenciais da agenda.');
+  const expiresSoon = !credential.expires_at || new Date(credential.expires_at).getTime() <= Date.now() + 120000;
+  if (expiresSoon) credential = await refreshAccessToken(base44, connection, credential, clientId, clientSecret);
+  return { connection, credential };
 }
 
-async function graphRequest(connection, path, options = {}) {
+async function graphRequest(credential, path, options = {}) {
   const response = await fetch(`${GRAPH_URL}${path}`, {
     ...options,
     headers: {
-      Authorization: `Bearer ${connection.access_token}`,
+      Authorization: `Bearer ${credential.access_token}`,
       'Content-Type': 'application/json',
       Prefer: `outlook.timezone="${OUTLOOK_TIMEZONE}"`,
       ...(options.headers || {}),
@@ -139,11 +163,16 @@ Deno.serve(async (req) => {
       const profileResponse = await fetch(`${GRAPH_URL}/me?$select=displayName,mail,userPrincipalName`, { headers: { Authorization: `Bearer ${tokens.access_token}` } });
       const profile = await profileResponse.json().catch(() => ({}));
       const expiresAt = new Date(Date.now() + Math.max(60, Number(tokens.expires_in || 3600) - 120) * 1000).toISOString();
+      await saveCredential(base44, connection, {
+        access_token: tokens.access_token,
+        refresh_token: tokens.refresh_token || '',
+        expires_at: expiresAt,
+      });
       await base44.asServiceRole.entities.CalendarConnection.update(connection.id, {
         account_email: profile.mail || profile.userPrincipalName || '',
         account_name: profile.displayName || '',
-        access_token: tokens.access_token,
-        refresh_token: tokens.refresh_token || '',
+        access_token: '',
+        refresh_token: '',
         expires_at: expiresAt,
         oauth_state: '',
         status: 'connected',
@@ -155,34 +184,38 @@ Deno.serve(async (req) => {
 
     if (action === 'disconnect') {
       const connection = await getConnection(base44, user.email);
-      if (connection) await base44.asServiceRole.entities.CalendarConnection.delete(connection.id);
+      if (connection) {
+        const credential = await getCredential(base44, connection);
+        if (credential) await base44.asServiceRole.entities.CalendarCredential.delete(credential.id);
+        await base44.asServiceRole.entities.CalendarConnection.delete(connection.id);
+      }
       return Response.json({ success: true });
     }
 
-    const connection = await getActiveConnection(base44, user.email, clientId, clientSecret);
+    const { connection, credential } = await getActiveConnection(base44, user.email, clientId, clientSecret);
 
     if (action === 'listEvents') {
       if (!body.start || !body.end) return jsonError('Periodo da agenda e obrigatorio.');
       const params = new URLSearchParams({ startDateTime: body.start, endDateTime: body.end, '$orderby': 'start/dateTime', '$top': '250', '$select': 'id,subject,body,bodyPreview,start,end,isAllDay,location,webLink,organizer,attendees,isOnlineMeeting' });
-      const result = await graphRequest(connection, `/me/calendarView?${params}`);
+      const result = await graphRequest(credential, `/me/calendarView?${params}`);
       await base44.asServiceRole.entities.CalendarConnection.update(connection.id, { last_sync_at: new Date().toISOString(), last_error: '' });
       return Response.json({ success: true, events: (result.value || []).map(normalizeEvent) });
     }
 
     if (action === 'createEvent') {
-      const created = await graphRequest(connection, '/me/events', { method: 'POST', body: JSON.stringify(buildEventPayload(body.event)) });
+      const created = await graphRequest(credential, '/me/events', { method: 'POST', body: JSON.stringify(buildEventPayload(body.event)) });
       return Response.json({ success: true, event: normalizeEvent(created) });
     }
 
     if (action === 'updateEvent') {
       if (!body.event_id) return jsonError('event_id e obrigatorio.');
-      const updated = await graphRequest(connection, `/me/events/${encodeURIComponent(body.event_id)}`, { method: 'PATCH', body: JSON.stringify(buildEventPayload(body.event)) });
+      const updated = await graphRequest(credential, `/me/events/${encodeURIComponent(body.event_id)}`, { method: 'PATCH', body: JSON.stringify(buildEventPayload(body.event)) });
       return Response.json({ success: true, event: normalizeEvent(updated) });
     }
 
     if (action === 'deleteEvent') {
       if (!body.event_id) return jsonError('event_id e obrigatorio.');
-      await graphRequest(connection, `/me/events/${encodeURIComponent(body.event_id)}`, { method: 'DELETE' });
+      await graphRequest(credential, `/me/events/${encodeURIComponent(body.event_id)}`, { method: 'DELETE' });
       return Response.json({ success: true });
     }
 

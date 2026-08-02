@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, startOfMonth, startOfWeek, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, Loader2, MapPin, Plus, RefreshCw, Trash2, Unplug, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Columns3, ExternalLink, List, Loader2, MapPin, Plus, RefreshCw, Trash2, Unplug, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
+import AgendaWorkspace from "@/components/tecin/agenda/AgendaWorkspace";
 
 const WEEK_DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -24,7 +25,7 @@ function defaultEventForm(day = new Date()) {
   return { subject: "", start: localValue(start), end: localValue(end), location: "", body: "", reminder_minutes: 15 };
 }
 
-function EventModal({ event, day, saving, onSave, onDelete, onClose }) {
+function EventModal({ event, day, saving, onSave, onDelete, onConvert, onClose }) {
   const [form, setForm] = useState(() => event ? {
     subject: event.subject || "",
     start: toInputDate(event.start),
@@ -78,6 +79,11 @@ function EventModal({ event, day, saving, onSave, onDelete, onClose }) {
                   <Trash2 className="h-4 w-4" /> Excluir
                 </button>
               )}
+              {event && (
+                <button type="button" onClick={() => onConvert(event)} disabled={saving} className="inline-flex items-center gap-1.5 rounded-md border border-primary/30 px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/5">
+                  <Columns3 className="h-4 w-4" /> Criar cartão
+                </button>
+              )}
             </div>
             <div className="flex gap-2">
               <button type="button" onClick={onClose} disabled={saving} className="rounded-md border border-border px-4 py-2 text-sm text-foreground/70 hover:bg-secondary">Cancelar</button>
@@ -103,6 +109,7 @@ export default function Agenda() {
   const [connecting, setConnecting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [modal, setModal] = useState(null);
+  const [view, setView] = useState("board");
 
   const range = useMemo(() => {
     const start = startOfWeek(startOfMonth(month), { weekStartsOn: 0 });
@@ -219,6 +226,53 @@ export default function Agenda() {
     }
   };
 
+  const convertEventToCard = async (event) => {
+    setSaving(true);
+    try {
+      const duplicates = await base44.entities.AgendaCard.filter({ outlook_event_id: event.id }, "-created_date", 1).catch(() => []);
+      if (duplicates.length) {
+        throw new Error("Este compromisso já foi transformado em cartão.");
+      }
+
+      await base44.functions.invoke("agendaBoard", { action: "bootstrap" });
+      const boards = (await base44.entities.AgendaBoard.list("position", 100)).filter((board) => !board.is_archived);
+      const board = boards[0];
+      if (!board) throw new Error("Não foi possível localizar um quadro administrativo.");
+      const columns = (await base44.entities.AgendaColumn.filter({ board_id: board.id }, "position", 100)).filter((column) => !column.is_archived);
+      const column = columns[0];
+      if (!column) throw new Error("O quadro não possui uma coluna disponível.");
+
+      const response = await base44.functions.invoke("agendaBoard", {
+        action: "createCard",
+        card: {
+          board_id: board.id,
+          column_id: column.id,
+          title: event.subject || "Compromisso do Outlook",
+          description: event.body || event.body_preview || "",
+          location: event.location || "",
+          start_at: event.start || "",
+          end_at: event.end || "",
+          due_at: event.end || event.start || "",
+          priority: "Média",
+          recurrence: "none",
+          outlook_sync_enabled: true,
+          outlook_event_id: event.id,
+          outlook_web_link: event.web_link || "",
+          outlook_sync_status: "synced",
+          outlook_last_sync_at: new Date().toISOString(),
+        },
+      });
+      if (response.data?.error) throw new Error(response.data.error);
+      setModal(null);
+      setView("board");
+      toast({ title: "Cartão criado", description: "O compromisso foi adicionado ao quadro administrativo sem duplicar o evento do Outlook." });
+    } catch (error) {
+      toast({ title: "Erro ao criar cartão", description: error.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const disconnect = async () => {
     if (!window.confirm("Desconectar a agenda do Outlook deste administrador?")) return;
     await base44.functions.invoke("outlookCalendar", { action: "disconnect" });
@@ -241,22 +295,41 @@ export default function Agenda() {
       <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <div className="mb-1 font-mono-tech text-xs tracking-widest text-primary">ADMINISTRAÇÃO</div>
-          <h1 className="font-heading text-2xl font-bold text-foreground">Agenda Microsoft 365</h1>
-          <p className="mt-1 text-sm text-foreground/50">Compromissos sincronizados com o calendário do Outlook.</p>
+          <h1 className="font-heading text-2xl font-bold text-foreground">Agenda Administrativa</h1>
+          <p className="mt-1 text-sm text-foreground/50">Planejamento em quadros, calendário, lista e integração com o Outlook.</p>
         </div>
-        {connection.connected && (
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-border bg-card p-1">
+            {[
+              { id: "board", label: "Quadro", icon: Columns3 },
+              { id: "calendar", label: "Calendário", icon: CalendarDays },
+              { id: "list", label: "Lista", icon: List },
+              { id: "outlook", label: "Outlook", icon: RefreshCw },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <button key={item.id} type="button" onClick={() => setView(item.id)} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${view === item.id ? "bg-primary text-white shadow-sm" : "text-foreground/55 hover:bg-secondary hover:text-foreground"}`}>
+                  <Icon className="h-3.5 w-3.5" /><span className="hidden sm:inline">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          {view === "outlook" && connection.connected && (
+            <>
             <button onClick={loadEvents} disabled={loading} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm text-foreground/70 hover:border-primary hover:text-primary disabled:opacity-50">
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Sincronizar
             </button>
             <button onClick={() => setModal({ day: selectedDay })} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary/90">
               <Plus className="h-4 w-4" /> Novo compromisso
             </button>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
 
-      {!connection.connected ? (
+      {view !== "outlook" ? (
+        <AgendaWorkspace view={view} />
+      ) : !connection.connected ? (
         <div className="rounded-xl border border-border bg-card p-8 text-center">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-blue-500/10"><CalendarDays className="h-7 w-7 text-blue-600" /></div>
           <h2 className="font-heading text-lg font-bold text-foreground">Conectar calendário do Outlook</h2>
@@ -330,7 +403,7 @@ export default function Agenda() {
         </>
       )}
 
-      {modal && <EventModal event={modal.event} day={modal.day} saving={saving} onSave={saveEvent} onDelete={deleteEvent} onClose={() => !saving && setModal(null)} />}
+      {modal && <EventModal event={modal.event} day={modal.day} saving={saving} onSave={saveEvent} onDelete={deleteEvent} onConvert={convertEventToCard} onClose={() => !saving && setModal(null)} />}
     </div>
   );
 }

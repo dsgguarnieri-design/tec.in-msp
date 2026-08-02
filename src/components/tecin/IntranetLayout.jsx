@@ -61,26 +61,31 @@ export default function IntranetLayout() {
     }
 
     try {
-      const statusResponse = await base44.functions.invoke("outlookCalendar", { action: "status" });
-      if (!statusResponse.data?.connected) {
-        setCalendarReminders([]);
-        return;
-      }
-
       const start = new Date();
       const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-      const eventsResponse = await base44.functions.invoke("outlookCalendar", {
-        action: "listEvents",
-        start: start.toISOString(),
-        end: end.toISOString(),
-      });
-      const upcomingEvents = (eventsResponse.data?.events || [])
+      const [statusResponse, agendaCards] = await Promise.all([
+        base44.functions.invoke("outlookCalendar", { action: "status" }).catch(() => ({ data: { connected: false } })),
+        base44.entities.AgendaCard.list("due_at", 200).catch(() => []),
+      ]);
+      const upcomingCards = agendaCards
+        .filter(card => !["completed", "archived"].includes(card.status))
+        .map(card => ({ id: `card:${card.id}`, subject: card.title, start: card.due_at || card.end_at, source: "sentix" }))
         .filter(event => {
           const eventStart = new Date(event.start).getTime();
           return Number.isFinite(eventStart) && eventStart >= start.getTime() && eventStart <= end.getTime();
-        })
-        .sort((a, b) => new Date(a.start) - new Date(b.start));
-      setCalendarReminders(upcomingEvents);
+        });
+      let upcomingEvents = [];
+      if (statusResponse.data?.connected) {
+        const eventsResponse = await base44.functions.invoke("outlookCalendar", {
+          action: "listEvents",
+          start: start.toISOString(),
+          end: end.toISOString(),
+        });
+        upcomingEvents = eventsResponse.data?.events || [];
+      }
+      const unique = new Map();
+      [...upcomingCards, ...upcomingEvents].forEach(event => unique.set(`${event.subject}:${event.start}`, event));
+      setCalendarReminders([...unique.values()].sort((a, b) => new Date(a.start) - new Date(b.start)));
     } catch {
       setCalendarReminders([]);
     }
@@ -89,12 +94,14 @@ export default function IntranetLayout() {
   useEffect(() => {
     loadCalendarReminders();
     const refreshInterval = window.setInterval(loadCalendarReminders, 5 * 60 * 1000);
+    const unsubscribeAgenda = isAdmin ? base44.entities.AgendaCard.subscribe(loadCalendarReminders) : null;
     window.addEventListener("focus", loadCalendarReminders);
     return () => {
       window.clearInterval(refreshInterval);
+      unsubscribeAgenda?.();
       window.removeEventListener("focus", loadCalendarReminders);
     };
-  }, [loadCalendarReminders]);
+  }, [isAdmin, loadCalendarReminders]);
 
   const reminderCount = calendarReminders.length;
   const nextReminder = calendarReminders[0];

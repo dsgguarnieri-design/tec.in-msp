@@ -1,0 +1,45 @@
+{
+  "name": "Processar Recorrência da Agenda",
+  "description": "Cria a próxima ocorrência dos cartões recorrentes concluídos na agenda administrativa",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/15 * * * *",
+      "one_time_date": null,
+      "timezone": "America/Sao_Paulo",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "process_agenda_recurrence",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "process_recurrence": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "processAgendaRecurrence",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Processar recorrência da agenda",
+            "description": "Gera os próximos cartões recorrentes concluídos"
+          }
+        }
+      }
+    ]
+  }
+}

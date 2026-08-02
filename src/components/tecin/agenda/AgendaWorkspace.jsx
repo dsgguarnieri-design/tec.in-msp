@@ -1,0 +1,629 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
+import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, startOfMonth, startOfWeek, subMonths } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import {
+  AlertTriangle, Archive, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight,
+  Circle, Clock3, ExternalLink, Filter, GripVertical, Link2, ListChecks, Loader2, MapPin,
+  MessageSquare, MoreHorizontal, Plus, RefreshCw, Search, Tag, Trash2, User, X,
+} from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
+import { toast } from "@/components/ui/use-toast";
+
+const PRIORITY = {
+  Baixa: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+  "Média": "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
+  Alta: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+  "Crítica": "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300",
+};
+
+const LABEL_COLORS = ["#2563eb", "#7c3aed", "#db2777", "#ea580c", "#16a34a", "#0891b2"];
+const WEEK_DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+function uid() {
+  return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function localInput(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const offset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+function iso(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : "";
+}
+
+function dueState(card) {
+  const value = card.due_at || card.end_at;
+  if (!value || card.status === "completed") return "none";
+  const difference = new Date(value).getTime() - Date.now();
+  if (difference < 0) return "overdue";
+  if (difference <= 24 * 60 * 60 * 1000) return "soon";
+  return "future";
+}
+
+function relationName(list, id, fields = ["name"]) {
+  const item = list.find((entry) => entry.id === id);
+  if (!item) return "";
+  return fields.map((field) => item[field]).find(Boolean) || "";
+}
+
+function CardPreview({ card, clients, assets, onOpen, dragHandleProps }) {
+  const checklist = card.checklist || [];
+  const completed = checklist.filter((item) => item.completed).length;
+  const due = dueState(card);
+  const clientName = relationName(clients, card.client_id, ["name", "company"]);
+  const assetName = relationName(assets, card.asset_id, ["hostname", "name"]);
+
+  return (
+    <div className="group rounded-xl border border-border bg-card p-3 shadow-sm transition-shadow hover:shadow-md">
+      <div className="mb-2 flex items-start gap-2">
+        <button type="button" {...dragHandleProps} className="mt-0.5 shrink-0 cursor-grab rounded p-0.5 text-foreground/25 hover:bg-secondary hover:text-foreground/55 active:cursor-grabbing" aria-label="Mover cartão">
+          <GripVertical className="h-4 w-4" />
+        </button>
+        <button type="button" onClick={() => onOpen(card)} className="min-w-0 flex-1 text-left">
+          <div className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">{card.title}</div>
+        </button>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${PRIORITY[card.priority] || PRIORITY.Média}`}>{card.priority || "Média"}</span>
+      </div>
+
+      {(card.labels || []).length > 0 && (
+        <div className="mb-2 flex flex-wrap gap-1">
+          {card.labels.slice(0, 4).map((label) => (
+            <span key={label.id || label.name} className="rounded-full px-2 py-0.5 text-[9px] font-semibold text-white" style={{ backgroundColor: label.color || "#64748b" }}>{label.name}</span>
+          ))}
+        </div>
+      )}
+
+      {(clientName || assetName) && (
+        <div className="mb-2 space-y-0.5 text-[10px] text-foreground/45">
+          {clientName && <div className="truncate">{clientName}</div>}
+          {assetName && <div className="truncate">Ativo: {assetName}</div>}
+        </div>
+      )}
+
+      <button type="button" onClick={() => onOpen(card)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-left text-[10px] text-foreground/45">
+        {(card.due_at || card.end_at) && (
+          <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 ${due === "overdue" ? "bg-red-500/10 text-red-600" : due === "soon" ? "bg-amber-500/10 text-amber-600" : "bg-secondary"}`}>
+            <Clock3 className="h-3 w-3" /> {format(new Date(card.due_at || card.end_at), "dd/MM HH:mm")}
+          </span>
+        )}
+        {checklist.length > 0 && <span className="inline-flex items-center gap-1"><ListChecks className="h-3 w-3" /> {completed}/{checklist.length}</span>}
+        {(card.assigned_to || []).length > 0 && <span className="inline-flex items-center gap-1"><User className="h-3 w-3" /> {card.assigned_to.length}</span>}
+        {card.outlook_sync_status === "synced" && <span className="ml-auto inline-flex items-center gap-1 text-blue-600"><RefreshCw className="h-3 w-3" /> Outlook</span>}
+      </button>
+    </div>
+  );
+}
+
+function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, clients, assets, tickets, admins, saving, onSave, onArchive, onClose }) {
+  const { user } = useAuth();
+  const firstColumn = defaultColumnId || columns[0]?.id || "";
+  const defaultStart = defaultDay ? new Date(defaultDay) : null;
+  if (defaultStart) defaultStart.setHours(9, 0, 0, 0);
+  const defaultEnd = defaultStart ? new Date(defaultStart.getTime() + 60 * 60 * 1000) : null;
+  const [form, setForm] = useState(() => ({
+    column_id: card?.column_id || firstColumn,
+    title: card?.title || "",
+    description: card?.description || "",
+    priority: card?.priority || "Média",
+    start_at: localInput(card?.start_at || defaultStart),
+    end_at: localInput(card?.end_at || defaultEnd),
+    due_at: localInput(card?.due_at || defaultEnd),
+    location: card?.location || "",
+    assigned_to: card?.assigned_to || (user?.email ? [user.email] : []),
+    labels: card?.labels || [],
+    checklist: card?.checklist || [],
+    links: card?.links || [],
+    client_id: card?.client_id || "",
+    asset_id: card?.asset_id || "",
+    support_ticket_id: card?.support_ticket_id || "",
+    reminder_minutes: card?.reminder_minutes ?? 1440,
+    recurrence: card?.recurrence || "none",
+    outlook_sync_enabled: Boolean(card?.outlook_sync_enabled),
+  }));
+  const [labelText, setLabelText] = useState((card?.labels || []).map((label) => label.name).join(", "));
+  const [checkText, setCheckText] = useState("");
+  const [linkTitle, setLinkTitle] = useState("");
+  const [linkUrl, setLinkUrl] = useState("");
+  const [activities, setActivities] = useState([]);
+  const [comment, setComment] = useState("");
+  const [commenting, setCommenting] = useState(false);
+
+  const loadActivities = useCallback(async () => {
+    if (!card?.id) return;
+    const items = await base44.entities.AgendaActivity.filter({ card_id: card.id }, "-created_date", 100).catch(() => []);
+    setActivities(items);
+  }, [card?.id]);
+
+  useEffect(() => { loadActivities(); }, [loadActivities]);
+
+  const availableAssets = form.client_id ? assets.filter((asset) => asset.client_id === form.client_id) : assets;
+  const availableTickets = form.client_id ? tickets.filter((ticket) => ticket.client_id === form.client_id) : tickets;
+  const fieldClass = "w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
+
+  const submit = (event) => {
+    event.preventDefault();
+    const labels = labelText.split(",").map((name) => name.trim()).filter(Boolean).slice(0, 12).map((name, index) => ({ id: form.labels[index]?.id || uid(), name, color: form.labels[index]?.color || LABEL_COLORS[index % LABEL_COLORS.length] }));
+    onSave({
+      ...form,
+      board_id: boardId,
+      title: form.title.trim(),
+      labels,
+      start_at: iso(form.start_at),
+      end_at: iso(form.end_at),
+      due_at: iso(form.due_at),
+    });
+  };
+
+  const addChecklist = () => {
+    const text = checkText.trim();
+    if (!text) return;
+    setForm((current) => ({ ...current, checklist: [...current.checklist, { id: uid(), text, completed: false }] }));
+    setCheckText("");
+  };
+
+  const addLink = () => {
+    const url = linkUrl.trim();
+    if (!/^https?:\/\//i.test(url)) {
+      toast({ title: "Link inválido", description: "Informe um endereço iniciado por http:// ou https://.", variant: "destructive" });
+      return;
+    }
+    setForm((current) => ({ ...current, links: [...current.links, { id: uid(), title: linkTitle.trim() || url, url }] }));
+    setLinkTitle("");
+    setLinkUrl("");
+  };
+
+  const sendComment = async () => {
+    if (!card?.id || !comment.trim()) return;
+    setCommenting(true);
+    try {
+      const response = await base44.functions.invoke("agendaBoard", { action: "comment", card_id: card.id, content: comment });
+      if (response.data?.error) throw new Error(response.data.error);
+      setComment("");
+      await loadActivities();
+    } catch (error) {
+      toast({ title: "Erro ao comentar", description: error.message, variant: "destructive" });
+    } finally {
+      setCommenting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/45 p-2 backdrop-blur-sm sm:p-5" onClick={() => !saving && onClose()}>
+      <div className="flex max-h-[96vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-border px-5 py-4">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold uppercase tracking-widest text-primary">{card ? "Cartão" : "Novo cartão"}</div>
+            <h2 className="truncate font-heading text-lg font-bold text-foreground">{card?.title || "Planejar atividade"}</h2>
+          </div>
+          <button type="button" onClick={onClose} disabled={saving} className="rounded-md p-2 hover:bg-secondary"><X className="h-5 w-5" /></button>
+        </div>
+
+        <form onSubmit={submit} className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_320px] lg:overflow-hidden">
+          <div className="space-y-5 overflow-y-auto p-5">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-foreground/65">Título *</label>
+              <input autoFocus value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} className={fieldClass} disabled={saving} />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-foreground/65">Descrição</label>
+              <textarea value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} rows={5} className={`${fieldClass} resize-y`} disabled={saving} />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Coluna</label><select value={form.column_id} onChange={(event) => setForm((current) => ({ ...current, column_id: event.target.value }))} className={fieldClass}>{columns.map((column) => <option key={column.id} value={column.id}>{column.name}</option>)}</select></div>
+              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Prioridade</label><select value={form.priority} onChange={(event) => setForm((current) => ({ ...current, priority: event.target.value }))} className={fieldClass}>{Object.keys(PRIORITY).map((item) => <option key={item}>{item}</option>)}</select></div>
+              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Responsável</label><select value={form.assigned_to[0] || ""} onChange={(event) => setForm((current) => ({ ...current, assigned_to: event.target.value ? [event.target.value] : [] }))} className={fieldClass}><option value="">Não atribuído</option>{admins.map((admin) => <option key={admin.id || admin.email} value={admin.email}>{admin.full_name || admin.display_name || admin.email}</option>)}</select></div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Início</label><input type="datetime-local" value={form.start_at} onChange={(event) => setForm((current) => ({ ...current, start_at: event.target.value }))} className={fieldClass} /></div>
+              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Término</label><input type="datetime-local" value={form.end_at} onChange={(event) => setForm((current) => ({ ...current, end_at: event.target.value }))} className={fieldClass} /></div>
+              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Prazo</label><input type="datetime-local" value={form.due_at} onChange={(event) => setForm((current) => ({ ...current, due_at: event.target.value }))} className={fieldClass} /></div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Empresa relacionada</label><select value={form.client_id} onChange={(event) => setForm((current) => ({ ...current, client_id: event.target.value, asset_id: "", support_ticket_id: "" }))} className={fieldClass}><option value="">Nenhuma</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name || client.company}</option>)}</select></div>
+              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Ativo relacionado</label><select value={form.asset_id} onChange={(event) => setForm((current) => ({ ...current, asset_id: event.target.value }))} className={fieldClass}><option value="">Nenhum</option>{availableAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.hostname}</option>)}</select></div>
+              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Chamado relacionado</label><select value={form.support_ticket_id} onChange={(event) => setForm((current) => ({ ...current, support_ticket_id: event.target.value }))} className={fieldClass}><option value="">Nenhum</option>{availableTickets.map((ticket) => <option key={ticket.id} value={ticket.id}>{ticket.ticket_number || ticket.id} — {ticket.subject}</option>)}</select></div>
+              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Local</label><input value={form.location} onChange={(event) => setForm((current) => ({ ...current, location: event.target.value }))} className={fieldClass} /></div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-foreground/65"><Tag className="mr-1 inline h-3.5 w-3.5" />Etiquetas</label>
+              <input value={labelText} onChange={(event) => setLabelText(event.target.value)} placeholder="Ex.: Comercial, Urgente, Visita" className={fieldClass} />
+              <p className="mt-1 text-[10px] text-foreground/40">Separe as etiquetas por vírgula.</p>
+            </div>
+
+            <section className="rounded-xl border border-border p-4">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground"><ListChecks className="h-4 w-4 text-primary" />Checklist</h3>
+              <div className="space-y-2">
+                {form.checklist.map((item) => (
+                  <div key={item.id} className="flex items-center gap-2">
+                    <button type="button" onClick={() => setForm((current) => ({ ...current, checklist: current.checklist.map((entry) => entry.id === item.id ? { ...entry, completed: !entry.completed } : entry) }))} className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${item.completed ? "border-primary bg-primary text-white" : "border-border"}`}>{item.completed && <Check className="h-3.5 w-3.5" />}</button>
+                    <span className={`flex-1 text-sm ${item.completed ? "text-foreground/40 line-through" : "text-foreground/75"}`}>{item.text}</span>
+                    <button type="button" onClick={() => setForm((current) => ({ ...current, checklist: current.checklist.filter((entry) => entry.id !== item.id) }))} className="rounded p-1 text-foreground/35 hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 flex gap-2"><input value={checkText} onChange={(event) => setCheckText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addChecklist(); } }} placeholder="Adicionar item..." className={fieldClass} /><button type="button" onClick={addChecklist} className="rounded-md border border-border px-3 text-primary hover:bg-primary/5"><Plus className="h-4 w-4" /></button></div>
+            </section>
+
+            <section className="rounded-xl border border-border p-4">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground"><Link2 className="h-4 w-4 text-primary" />Links e anexos externos</h3>
+              <div className="space-y-2">{form.links.map((link) => <div key={link.id} className="flex items-center gap-2 rounded-md bg-secondary/40 px-3 py-2"><a href={link.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate text-sm text-primary hover:underline">{link.title}</a><button type="button" onClick={() => setForm((current) => ({ ...current, links: current.links.filter((entry) => entry.id !== link.id) }))} className="text-foreground/35 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button></div>)}</div>
+              <div className="mt-3 grid gap-2 sm:grid-cols-[0.8fr_1.2fr_auto]"><input value={linkTitle} onChange={(event) => setLinkTitle(event.target.value)} placeholder="Nome" className={fieldClass} /><input value={linkUrl} onChange={(event) => setLinkUrl(event.target.value)} placeholder="https://..." className={fieldClass} /><button type="button" onClick={addLink} className="rounded-md border border-border px-3 text-primary hover:bg-primary/5"><Plus className="h-4 w-4" /></button></div>
+            </section>
+          </div>
+
+          <aside className="space-y-5 border-t border-border bg-secondary/10 p-5 lg:overflow-y-auto lg:border-l lg:border-t-0">
+            <section className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4">
+              <label className="flex cursor-pointer items-start gap-3">
+                <input type="checkbox" checked={form.outlook_sync_enabled} onChange={(event) => setForm((current) => ({ ...current, outlook_sync_enabled: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-blue-600" />
+                <span><span className="block text-sm font-bold text-foreground">Sincronizar com Outlook</span><span className="mt-1 block text-xs leading-relaxed text-foreground/50">Cria ou atualiza um compromisso usando as datas de início e término.</span></span>
+              </label>
+              {card?.outlook_web_link && <a href={card.outlook_web_link} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"><ExternalLink className="h-3.5 w-3.5" />Abrir no Outlook</a>}
+              {card?.outlook_sync_status === "error" && <p className="mt-2 text-xs text-destructive">{card.outlook_sync_error || "Falha na sincronização."}</p>}
+            </section>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Lembrete</label><select value={form.reminder_minutes} onChange={(event) => setForm((current) => ({ ...current, reminder_minutes: Number(event.target.value) }))} className={fieldClass}><option value={15}>15 minutos</option><option value={60}>1 hora</option><option value={1440}>24 horas</option><option value={2880}>48 horas</option></select></div>
+              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Recorrência</label><select value={form.recurrence} onChange={(event) => setForm((current) => ({ ...current, recurrence: event.target.value }))} className={fieldClass}><option value="none">Não repetir</option><option value="daily">Diária</option><option value="weekly">Semanal</option><option value="monthly">Mensal</option></select></div>
+            </div>
+
+            {card && (
+              <section>
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground"><MessageSquare className="h-4 w-4 text-primary" />Atividade</h3>
+                <div className="max-h-60 space-y-3 overflow-y-auto pr-1">
+                  {activities.length === 0 ? <p className="py-4 text-center text-xs text-foreground/40">Nenhuma atividade registrada.</p> : activities.map((item) => <div key={item.id} className="border-l-2 border-border pl-3"><div className="text-xs text-foreground/70">{item.description}</div><div className="mt-1 text-[10px] text-foreground/35">{item.user_email} · {item.created_date ? format(new Date(item.created_date), "dd/MM/yyyy HH:mm") : ""}</div></div>)}
+                </div>
+                <div className="mt-3 flex gap-2"><textarea value={comment} onChange={(event) => setComment(event.target.value)} rows={2} placeholder="Adicionar comentário..." className={`${fieldClass} resize-none`} /><button type="button" onClick={sendComment} disabled={commenting || !comment.trim()} className="self-end rounded-md bg-primary p-2.5 text-white disabled:opacity-50">{commenting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}</button></div>
+              </section>
+            )}
+          </aside>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-card px-5 py-4 lg:col-span-2">
+            <div>{card && <button type="button" onClick={() => onArchive(card)} disabled={saving} className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/5"><Archive className="h-4 w-4" />Arquivar</button>}</div>
+            <div className="flex gap-2"><button type="button" onClick={onClose} disabled={saving} className="rounded-md border border-border px-4 py-2 text-sm text-foreground/65 hover:bg-secondary">Cancelar</button><button type="submit" disabled={saving || !form.title.trim()} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-50">{saving && <Loader2 className="h-4 w-4 animate-spin" />}Salvar cartão</button></div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default function AgendaWorkspace({ view = "board" }) {
+  const [boards, setBoards] = useState([]);
+  const [columns, setColumns] = useState([]);
+  const [cards, setCards] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [assets, setAssets] = useState([]);
+  const [tickets, setTickets] = useState([]);
+  const [admins, setAdmins] = useState([]);
+  const [boardId, setBoardId] = useState(() => window.localStorage.getItem("sentix-agenda-board") || "");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [modal, setModal] = useState(null);
+  const [search, setSearch] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState("all");
+  const [clientFilter, setClientFilter] = useState("all");
+  const [assigneeFilter, setAssigneeFilter] = useState("all");
+  const [newBoardName, setNewBoardName] = useState("");
+  const [showNewBoard, setShowNewBoard] = useState(false);
+  const [showNewColumn, setShowNewColumn] = useState(false);
+  const [newColumnName, setNewColumnName] = useState("");
+  const [calendarMonth, setCalendarMonth] = useState(new Date());
+  const [selectedDay, setSelectedDay] = useState(new Date());
+  const bootstrapped = useRef(false);
+
+  const loadData = useCallback(async ({ quiet = false } = {}) => {
+    if (!quiet) setLoading(true);
+    try {
+      let [boardRows, columnRows, cardRows, clientRows, assetRows, ticketRows, userRows] = await Promise.all([
+        base44.entities.AgendaBoard.list("position", 200).catch(() => []),
+        base44.entities.AgendaColumn.list("position", 500).catch(() => []),
+        base44.entities.AgendaCard.list("position", 1000).catch(() => []),
+        base44.entities.Client.list("name", 500).catch(() => []),
+        base44.entities.Asset.list("hostname", 1000).catch(() => []),
+        base44.entities.SupportTicket.list("-updated_date", 500).catch(() => []),
+        base44.entities.User.list("full_name", 200).catch(() => []),
+      ]);
+      boardRows = boardRows.filter((board) => !board.is_archived);
+      if (!boardRows.length && !bootstrapped.current) {
+        bootstrapped.current = true;
+        const response = await base44.functions.invoke("agendaBoard", { action: "bootstrap" });
+        if (response.data?.error) throw new Error(response.data.error);
+        [boardRows, columnRows, cardRows] = await Promise.all([
+          base44.entities.AgendaBoard.list("position", 200),
+          base44.entities.AgendaColumn.list("position", 500),
+          base44.entities.AgendaCard.list("position", 1000),
+        ]);
+        boardRows = boardRows.filter((board) => !board.is_archived);
+      }
+      setBoards(boardRows);
+      setColumns(columnRows.filter((column) => !column.is_archived));
+      setCards(cardRows);
+      setClients(clientRows);
+      setAssets(assetRows);
+      setTickets(ticketRows);
+      setAdmins(userRows.filter((entry) => entry.role === "admin"));
+      setBoardId((current) => boardRows.some((board) => board.id === current) ? current : boardRows[0]?.id || "");
+    } catch (error) {
+      toast({ title: "Erro ao carregar agenda", description: error.message, variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadData(); }, [loadData]);
+  useEffect(() => { if (boardId) window.localStorage.setItem("sentix-agenda-board", boardId); }, [boardId]);
+  useEffect(() => {
+    let timer;
+    const reload = () => { window.clearTimeout(timer); timer = window.setTimeout(() => loadData({ quiet: true }), 350); };
+    const unsubscribers = [base44.entities.AgendaBoard.subscribe(reload), base44.entities.AgendaColumn.subscribe(reload), base44.entities.AgendaCard.subscribe(reload)];
+    return () => { window.clearTimeout(timer); unsubscribers.forEach((unsubscribe) => unsubscribe?.()); };
+  }, [loadData]);
+
+  const boardColumns = useMemo(() => columns.filter((column) => column.board_id === boardId).sort((a, b) => (a.position || 0) - (b.position || 0)), [columns, boardId]);
+  const activeCards = useMemo(() => cards.filter((card) => card.board_id === boardId && card.status !== "archived").sort((a, b) => (a.position || 0) - (b.position || 0)), [cards, boardId]);
+  const filteredCards = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return activeCards.filter((card) => {
+      const clientName = relationName(clients, card.client_id, ["name", "company"]).toLowerCase();
+      const matchesQuery = !query || [card.title, card.description, clientName, ...(card.labels || []).map((label) => label.name)].some((value) => String(value || "").toLowerCase().includes(query));
+      return matchesQuery && (priorityFilter === "all" || card.priority === priorityFilter) && (clientFilter === "all" || card.client_id === clientFilter) && (assigneeFilter === "all" || (card.assigned_to || []).includes(assigneeFilter));
+    });
+  }, [activeCards, assigneeFilter, clientFilter, clients, priorityFilter, search]);
+  const isFiltering = Boolean(search.trim() || priorityFilter !== "all" || clientFilter !== "all" || assigneeFilter !== "all");
+
+  const invoke = async (payload) => {
+    const response = await base44.functions.invoke("agendaBoard", payload);
+    if (response.data?.error) throw new Error(response.data.error);
+    return response.data;
+  };
+
+  const syncCardToOutlook = async (card) => {
+    if (!card.outlook_sync_enabled) return card;
+    const start = card.start_at || card.due_at;
+    const end = card.end_at || (start ? new Date(new Date(start).getTime() + 60 * 60 * 1000).toISOString() : "");
+    if (!start || !end) {
+      const message = "Defina início e término para sincronizar com o Outlook.";
+      await invoke({ action: "updateCard", card_id: card.id, card: { outlook_sync_status: "error", outlook_sync_error: message } });
+      throw new Error(message);
+    }
+    try {
+      await invoke({ action: "updateCard", card_id: card.id, card: { outlook_sync_status: "pending", outlook_sync_error: "" } });
+      const response = await base44.functions.invoke("outlookCalendar", {
+        action: card.outlook_event_id ? "updateEvent" : "createEvent",
+        event_id: card.outlook_event_id,
+        event: { subject: card.title, body: card.description || "", start, end, location: card.location || "", reminder_minutes: card.reminder_minutes ?? 15 },
+      });
+      if (response.data?.error) throw new Error(response.data.error);
+      const event = response.data.event;
+      const result = await invoke({ action: "updateCard", card_id: card.id, card: { outlook_sync_status: "synced", outlook_event_id: event?.id || card.outlook_event_id, outlook_web_link: event?.web_link || card.outlook_web_link, outlook_last_sync_at: new Date().toISOString(), outlook_sync_error: "" } });
+      await invoke({ action: "logOutlookSync", card_id: card.id, description: `Cartão “${card.title}” sincronizado com o Outlook.` });
+      return result.card;
+    } catch (error) {
+      await invoke({ action: "updateCard", card_id: card.id, card: { outlook_sync_status: "error", outlook_sync_error: error.message } }).catch(() => {});
+      throw error;
+    }
+  };
+
+  const saveCard = async (form) => {
+    setSaving(true);
+    try {
+      const data = modal?.card
+        ? await invoke({ action: "updateCard", card_id: modal.card.id, card: form })
+        : await invoke({ action: "createCard", card: form });
+      let saved = data.card;
+      if (saved.outlook_sync_enabled) saved = await syncCardToOutlook(saved);
+      setModal(null);
+      await loadData({ quiet: true });
+      toast({ title: modal?.card ? "Cartão atualizado" : "Cartão criado", description: saved.outlook_sync_enabled ? "Dados salvos e sincronizados com o Outlook." : "Dados salvos na agenda administrativa." });
+    } catch (error) {
+      toast({ title: "Não foi possível salvar", description: error.message, variant: "destructive" });
+      await loadData({ quiet: true });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const archiveCard = async (card) => {
+    if (!window.confirm(`Arquivar o cartão “${card.title}”?`)) return;
+    setSaving(true);
+    try {
+      if (card.outlook_event_id && window.confirm("Remover também o compromisso correspondente do Outlook?")) {
+        const response = await base44.functions.invoke("outlookCalendar", { action: "deleteEvent", event_id: card.outlook_event_id });
+        if (response.data?.error) throw new Error(response.data.error);
+      }
+      await invoke({ action: "updateCard", card_id: card.id, card: { status: "archived", outlook_sync_enabled: false } });
+      setModal(null);
+      await loadData({ quiet: true });
+      toast({ title: "Cartão arquivado" });
+    } catch (error) {
+      toast({ title: "Erro ao arquivar", description: error.message, variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const createBoard = async () => {
+    const name = newBoardName.trim();
+    if (!name) return;
+    setSaving(true);
+    try {
+      const data = await invoke({ action: "createBoard", name });
+      setNewBoardName(""); setShowNewBoard(false); setBoardId(data.board.id);
+      await loadData({ quiet: true });
+      toast({ title: "Quadro criado" });
+    } catch (error) {
+      toast({ title: "Erro ao criar quadro", description: error.message, variant: "destructive" });
+    } finally { setSaving(false); }
+  };
+
+  const createColumn = async () => {
+    const name = newColumnName.trim();
+    if (!name || !boardId) return;
+    setSaving(true);
+    try {
+      await invoke({ action: "createColumn", board_id: boardId, name });
+      setNewColumnName(""); setShowNewColumn(false); await loadData({ quiet: true });
+    } catch (error) {
+      toast({ title: "Erro ao criar coluna", description: error.message, variant: "destructive" });
+    } finally { setSaving(false); }
+  };
+
+  const editColumn = async (column) => {
+    const name = window.prompt("Nome da coluna", column.name)?.trim();
+    if (!name || name === column.name) return;
+    try { await invoke({ action: "updateColumn", column_id: column.id, column: { name } }); await loadData({ quiet: true }); }
+    catch (error) { toast({ title: "Erro ao renomear coluna", description: error.message, variant: "destructive" }); }
+  };
+
+  const handleDragEnd = async (result) => {
+    if (!result.destination || isFiltering) return;
+    if (result.type === "COLUMN") {
+      if (result.source.index === result.destination.index) return;
+      const before = columns;
+      const reordered = [...boardColumns];
+      const [moved] = reordered.splice(result.source.index, 1);
+      reordered.splice(result.destination.index, 0, moved);
+      const positioned = reordered.map((column, index) => ({ ...column, position: index }));
+      setColumns((current) => [...current.filter((column) => column.board_id !== boardId), ...positioned]);
+      try { await invoke({ action: "reorderColumns", updates: positioned.map(({ id, position }) => ({ id, position })) }); }
+      catch (error) { setColumns(before); toast({ title: "Erro ao mover coluna", description: error.message, variant: "destructive" }); }
+      return;
+    }
+
+    const sourceColumnId = result.source.droppableId.replace("column:", "");
+    const destinationColumnId = result.destination.droppableId.replace("column:", "");
+    const sourceCards = activeCards.filter((card) => card.column_id === sourceColumnId);
+    const destinationCards = sourceColumnId === destinationColumnId ? sourceCards : activeCards.filter((card) => card.column_id === destinationColumnId);
+    const movedCard = sourceCards[result.source.index];
+    if (!movedCard) return;
+    const nextSource = [...sourceCards];
+    nextSource.splice(result.source.index, 1);
+    const nextDestination = sourceColumnId === destinationColumnId ? nextSource : [...destinationCards];
+    nextDestination.splice(result.destination.index, 0, { ...movedCard, column_id: destinationColumnId });
+    const destinationColumn = boardColumns.find((column) => column.id === destinationColumnId);
+    const nextStatus = destinationColumn?.is_done ? "completed" : "active";
+    const affected = new Map();
+    nextSource.forEach((card, position) => affected.set(card.id, { ...card, position }));
+    nextDestination.forEach((card, position) => affected.set(card.id, { ...card, position, column_id: destinationColumnId, ...(card.id === movedCard.id ? { status: nextStatus } : {}) }));
+    const previous = cards;
+    setCards((current) => current.map((card) => affected.get(card.id) || card));
+    try {
+      await invoke({ action: "reorder", board_id: boardId, moved_card_id: movedCard.id, description: `Cartão “${movedCard.title}” movido para “${destinationColumn?.name || "outra coluna"}”.`, updates: [...affected.values()].map((card) => ({ id: card.id, column_id: card.column_id, position: card.position, ...(card.id === movedCard.id ? { status: nextStatus } : {}) })) });
+    } catch (error) {
+      setCards(previous);
+      toast({ title: "Erro ao mover cartão", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const completeCard = async (card) => {
+    const doneColumn = boardColumns.find((column) => column.is_done);
+    try {
+      await invoke({ action: "updateCard", card_id: card.id, card: { status: card.status === "completed" ? "active" : "completed", ...(doneColumn && card.status !== "completed" ? { column_id: doneColumn.id } : {}) } });
+      await loadData({ quiet: true });
+    } catch (error) { toast({ title: "Erro ao atualizar cartão", description: error.message, variant: "destructive" }); }
+  };
+
+  if (loading) return <div className="flex justify-center py-24"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>;
+
+  const board = boards.find((item) => item.id === boardId);
+  const rangeStart = startOfWeek(startOfMonth(calendarMonth), { weekStartsOn: 0 });
+  const rangeEnd = endOfWeek(endOfMonth(calendarMonth), { weekStartsOn: 0 });
+  const calendarDays = eachDayOfInterval({ start: rangeStart, end: rangeEnd });
+  const selectedCards = filteredCards.filter((card) => card.start_at && isSameDay(new Date(card.start_at), selectedDay) || !card.start_at && card.due_at && isSameDay(new Date(card.due_at), selectedDay));
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-border bg-card p-3">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <select value={boardId} onChange={(event) => setBoardId(event.target.value)} className="min-w-[210px] rounded-md border border-input bg-background px-3 py-2 text-sm font-semibold text-foreground outline-none focus:border-primary">
+              {boards.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+            <button type="button" onClick={() => setShowNewBoard((current) => !current)} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm text-foreground/65 hover:border-primary hover:text-primary"><Plus className="h-4 w-4" />Quadro</button>
+            {showNewBoard && <div className="flex gap-1"><input value={newBoardName} onChange={(event) => setNewBoardName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && createBoard()} placeholder="Nome do novo quadro" className="w-48 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary" /><button type="button" onClick={createBoard} disabled={saving} className="rounded-md bg-primary px-3 text-white"><Check className="h-4 w-4" /></button></div>}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <div className="relative min-w-[210px] flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/35" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar cartões..." className="w-full rounded-md border border-input bg-background py-2 pl-9 pr-3 text-sm outline-none focus:border-primary" /></div>
+            <select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)} className="rounded-md border border-input bg-background px-3 py-2 text-sm"><option value="all">Prioridades</option>{Object.keys(PRIORITY).map((item) => <option key={item}>{item}</option>)}</select>
+            <select value={clientFilter} onChange={(event) => setClientFilter(event.target.value)} className="max-w-[190px] rounded-md border border-input bg-background px-3 py-2 text-sm"><option value="all">Empresas</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name || client.company}</option>)}</select>
+            <select value={assigneeFilter} onChange={(event) => setAssigneeFilter(event.target.value)} className="max-w-[190px] rounded-md border border-input bg-background px-3 py-2 text-sm"><option value="all">Responsáveis</option>{admins.map((admin) => <option key={admin.id || admin.email} value={admin.email}>{admin.full_name || admin.email}</option>)}</select>
+            <button type="button" onClick={() => setModal({ card: null })} disabled={!boardColumns.length} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-50"><Plus className="h-4 w-4" />Novo cartão</button>
+          </div>
+        </div>
+        {isFiltering && <div className="mt-2 flex items-center gap-1.5 text-[11px] text-amber-600"><Filter className="h-3.5 w-3.5" />Arrastar cartões fica desativado enquanto houver filtros ativos.</div>}
+      </div>
+
+      {view === "board" && (
+        <DragDropContext onDragEnd={handleDragEnd}>
+          <Droppable droppableId={`board:${boardId}`} direction="horizontal" type="COLUMN">
+            {(provided) => (
+              <div ref={provided.innerRef} {...provided.droppableProps} className="flex min-h-[560px] gap-4 overflow-x-auto pb-4">
+                {boardColumns.map((column, columnIndex) => {
+                  const columnCards = filteredCards.filter((card) => card.column_id === column.id);
+                  return (
+                    <Draggable key={column.id} draggableId={`agenda-column:${column.id}`} index={columnIndex} isDragDisabled={isFiltering}>
+                      {(columnProvided, columnSnapshot) => (
+                        <section ref={columnProvided.innerRef} {...columnProvided.draggableProps} className={`w-[300px] shrink-0 rounded-xl border border-border bg-secondary/30 ${columnSnapshot.isDragging ? "shadow-xl ring-2 ring-primary/30" : ""}`}>
+                          <div className="flex items-center gap-2 border-b border-border px-3 py-3" style={{ borderTop: `3px solid ${column.color || "#64748b"}` }}>
+                            <button type="button" {...columnProvided.dragHandleProps} disabled={isFiltering} className="cursor-grab text-foreground/30"><GripVertical className="h-4 w-4" /></button>
+                            <h3 className="min-w-0 flex-1 truncate text-sm font-bold text-foreground">{column.name}</h3>
+                            <span className="rounded-full bg-background px-2 py-0.5 text-[10px] font-bold text-foreground/50">{columnCards.length}</span>
+                            <button type="button" onClick={() => editColumn(column)} className="rounded p-1 text-foreground/35 hover:bg-background hover:text-primary" title="Renomear coluna"><MoreHorizontal className="h-4 w-4" /></button>
+                          </div>
+                          <Droppable droppableId={`column:${column.id}`} type="CARD">
+                            {(cardProvided, cardSnapshot) => (
+                              <div ref={cardProvided.innerRef} {...cardProvided.droppableProps} className={`min-h-[470px] space-y-2 p-2 ${cardSnapshot.isDraggingOver ? "bg-primary/5" : ""}`}>
+                                {columnCards.map((card, cardIndex) => <Draggable key={card.id} draggableId={`agenda-card:${card.id}`} index={cardIndex} isDragDisabled={isFiltering}>{(cardDragProvided, cardDragSnapshot) => <div ref={cardDragProvided.innerRef} {...cardDragProvided.draggableProps} className={cardDragSnapshot.isDragging ? "rotate-1" : ""} style={cardDragProvided.draggableProps.style}><CardPreview card={card} clients={clients} assets={assets} onOpen={(item) => setModal({ card: item })} dragHandleProps={cardDragProvided.dragHandleProps} /></div>}</Draggable>)}
+                                {cardProvided.placeholder}
+                                <button type="button" onClick={() => setModal({ card: null, columnId: column.id })} className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border py-2 text-xs text-foreground/45 hover:border-primary/40 hover:text-primary"><Plus className="h-3.5 w-3.5" />Adicionar cartão</button>
+                              </div>
+                            )}
+                          </Droppable>
+                        </section>
+                      )}
+                    </Draggable>
+                  );
+                })}
+                {provided.placeholder}
+                <div className="w-[280px] shrink-0">{showNewColumn ? <div className="rounded-xl border border-border bg-card p-3"><input autoFocus value={newColumnName} onChange={(event) => setNewColumnName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && createColumn()} placeholder="Nome da coluna" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary" /><div className="mt-2 flex gap-2"><button type="button" onClick={createColumn} className="rounded-md bg-primary px-3 py-1.5 text-xs font-bold text-white">Adicionar</button><button type="button" onClick={() => setShowNewColumn(false)} className="rounded-md px-3 py-1.5 text-xs text-foreground/55">Cancelar</button></div></div> : <button type="button" onClick={() => setShowNewColumn(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card/60 py-3 text-sm text-foreground/55 hover:border-primary hover:text-primary"><Plus className="h-4 w-4" />Adicionar coluna</button>}</div>
+              </div>
+            )}
+          </Droppable>
+        </DragDropContext>
+      )}
+
+      {view === "list" && (
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="overflow-x-auto"><table className="w-full min-w-[980px] text-left"><thead className="border-b border-border bg-secondary/30 text-[11px] uppercase tracking-wide text-foreground/45"><tr><th className="px-4 py-3">Cartão</th><th className="px-4 py-3">Coluna</th><th className="px-4 py-3">Empresa</th><th className="px-4 py-3">Responsável</th><th className="px-4 py-3">Prioridade</th><th className="px-4 py-3">Prazo</th><th className="px-4 py-3">Status</th></tr></thead><tbody className="divide-y divide-border">{filteredCards.map((card) => { const column = boardColumns.find((item) => item.id === card.column_id); return <tr key={card.id} onClick={() => setModal({ card })} className="cursor-pointer text-sm hover:bg-secondary/20"><td className="max-w-[320px] px-4 py-3"><div className="truncate font-semibold text-foreground">{card.title}</div><div className="mt-0.5 truncate text-xs text-foreground/40">{card.description || "Sem descrição"}</div></td><td className="px-4 py-3"><span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: column?.color }} />{column?.name || "—"}</span></td><td className="px-4 py-3">{relationName(clients, card.client_id, ["name", "company"]) || "—"}</td><td className="px-4 py-3">{card.assigned_to?.[0] || "—"}</td><td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${PRIORITY[card.priority] || PRIORITY.Média}`}>{card.priority || "Média"}</span></td><td className={`px-4 py-3 ${dueState(card) === "overdue" ? "font-semibold text-red-600" : ""}`}>{card.due_at ? format(new Date(card.due_at), "dd/MM/yyyy HH:mm") : "—"}</td><td className="px-4 py-3"><button type="button" onClick={(event) => { event.stopPropagation(); completeCard(card); }} className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold ${card.status === "completed" ? "bg-emerald-500/10 text-emerald-600" : "bg-secondary text-foreground/55"}`}>{card.status === "completed" ? <CheckCircle2 className="h-3 w-3" /> : <Circle className="h-3 w-3" />}{card.status === "completed" ? "Concluído" : "Ativo"}</button></td></tr>; })}</tbody></table></div>
+          {filteredCards.length === 0 && <div className="py-16 text-center text-sm text-foreground/45">Nenhum cartão encontrado.</div>}
+        </div>
+      )}
+
+      {view === "calendar" && (
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            <div className="flex items-center justify-between border-b border-border p-4"><button type="button" onClick={() => setCalendarMonth(subMonths(calendarMonth, 1))} className="rounded-md p-2 hover:bg-secondary"><ChevronLeft className="h-5 w-5" /></button><button type="button" onClick={() => { setCalendarMonth(new Date()); setSelectedDay(new Date()); }} className="font-heading text-lg font-bold capitalize text-foreground">{format(calendarMonth, "MMMM 'de' yyyy", { locale: ptBR })}</button><button type="button" onClick={() => setCalendarMonth(addMonths(calendarMonth, 1))} className="rounded-md p-2 hover:bg-secondary"><ChevronRight className="h-5 w-5" /></button></div>
+            <div className="grid grid-cols-7 border-b border-border bg-secondary/20">{WEEK_DAYS.map((day) => <div key={day} className="py-2 text-center text-[11px] font-semibold text-foreground/45">{day}</div>)}</div>
+            <div className="grid grid-cols-7">{calendarDays.map((day) => { const dayCards = filteredCards.filter((card) => card.start_at && isSameDay(new Date(card.start_at), day) || !card.start_at && card.due_at && isSameDay(new Date(card.due_at), day)); return <button type="button" key={day.toISOString()} onClick={() => setSelectedDay(day)} onDoubleClick={() => setModal({ card: null, day })} className={`min-h-[104px] border-b border-r border-border p-1.5 text-left hover:bg-secondary/25 ${isSameDay(day, selectedDay) ? "bg-primary/5 ring-1 ring-inset ring-primary/25" : ""}`}><span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${isSameDay(day, new Date()) ? "bg-primary text-white" : isSameMonth(day, calendarMonth) ? "text-foreground" : "text-foreground/25"}`}>{format(day, "d")}</span><div className="mt-1 space-y-1">{dayCards.slice(0, 3).map((card) => <div key={card.id} className="truncate rounded px-1.5 py-0.5 text-[10px] font-semibold text-white" style={{ background: boardColumns.find((column) => column.id === card.column_id)?.color || "#2563eb" }}>{card.start_at ? format(new Date(card.start_at), "HH:mm") : "Prazo"} {card.title}</div>)}{dayCards.length > 3 && <div className="px-1 text-[10px] text-foreground/40">+{dayCards.length - 3} cartões</div>}</div></button>; })}</div>
+          </div>
+          <aside className="rounded-xl border border-border bg-card p-4"><div className="mb-4 flex items-center justify-between"><div><div className="text-xs text-foreground/40">Planejamento de</div><h3 className="font-heading font-bold capitalize text-foreground">{format(selectedDay, "dd 'de' MMMM", { locale: ptBR })}</h3></div><button type="button" onClick={() => setModal({ card: null, day: selectedDay })} className="rounded-md p-2 text-primary hover:bg-primary/10"><Plus className="h-5 w-5" /></button></div>{selectedCards.length === 0 ? <div className="py-12 text-center"><CalendarDays className="mx-auto mb-2 h-8 w-8 text-foreground/20" /><p className="text-sm text-foreground/40">Nenhum cartão nesta data.</p></div> : <div className="space-y-2">{selectedCards.map((card) => <button type="button" key={card.id} onClick={() => setModal({ card })} className="w-full rounded-lg border border-border p-3 text-left hover:border-primary/40"><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold text-foreground">{card.title}</span><span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${PRIORITY[card.priority] || PRIORITY.Média}`}>{card.priority}</span></div>{card.start_at && <div className="mt-1 flex items-center gap-1 text-xs text-primary"><Clock3 className="h-3 w-3" />{format(new Date(card.start_at), "HH:mm")}{card.end_at ? ` – ${format(new Date(card.end_at), "HH:mm")}` : ""}</div>}{card.location && <div className="mt-1 flex items-center gap-1 text-xs text-foreground/40"><MapPin className="h-3 w-3" />{card.location}</div>}</button>)}</div>}</aside>
+        </div>
+      )}
+
+      {modal && <CardModal key={modal.card?.id || `new-${modal.columnId || ""}-${modal.day || ""}`} card={modal.card} boardId={boardId} defaultColumnId={modal.columnId} defaultDay={modal.day} columns={boardColumns} clients={clients} assets={assets} tickets={tickets} admins={admins} saving={saving} onSave={saveCard} onArchive={archiveCard} onClose={() => !saving && setModal(null)} />}
+      {!board && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-700"><AlertTriangle className="mr-2 inline h-4 w-4" />Nenhum quadro disponível.</div>}
+    </div>
+  );
+}

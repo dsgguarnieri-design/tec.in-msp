@@ -58,39 +58,21 @@
       }
     },
     "read": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "data.connected_by": "{{user.email}}"
-        }
+      "$and": [
+        { "user_condition": { "role": "admin" } },
+        { "data.connected_by": "{{user.email}}" }
       ]
     },
     "update": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "data.connected_by": "{{user.email}}"
-        }
+      "$and": [
+        { "user_condition": { "role": "admin" } },
+        { "data.connected_by": "{{user.email}}" }
       ]
     },
     "delete": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "data.connected_by": "{{user.email}}"
-        }
+      "$and": [
+        { "user_condition": { "role": "admin" } },
+        { "data.connected_by": "{{user.email}}" }
       ]
     }
   }

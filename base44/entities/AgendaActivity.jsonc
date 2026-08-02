@@ -1,0 +1,22 @@
+{
+  "name": "AgendaActivity",
+  "type": "object",
+  "properties": {
+    "board_id": { "type": "string" },
+    "card_id": { "type": "string" },
+    "action": {
+      "type": "string",
+      "enum": ["created", "updated", "moved", "completed", "archived", "comment", "outlook_sync"]
+    },
+    "description": { "type": "string" },
+    "user_email": { "type": "string" },
+    "metadata": { "type": "object", "properties": {} }
+  },
+  "required": ["board_id", "action", "description", "user_email"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

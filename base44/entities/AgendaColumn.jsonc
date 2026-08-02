@@ -1,0 +1,20 @@
+{
+  "name": "AgendaColumn",
+  "type": "object",
+  "properties": {
+    "board_id": { "type": "string" },
+    "name": { "type": "string" },
+    "color": { "type": "string", "default": "#64748b" },
+    "position": { "type": "number", "default": 0 },
+    "is_done": { "type": "boolean", "default": false },
+    "is_archived": { "type": "boolean", "default": false },
+    "wip_limit": { "type": "number" }
+  },
+  "required": ["board_id", "name"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

@@ -1,0 +1,235 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+
+const DEFAULT_COLUMNS = [
+  { name: 'Caixa de entrada', color: '#64748b', position: 0, is_done: false },
+  { name: 'Planejado', color: '#2563eb', position: 1, is_done: false },
+  { name: 'Em andamento', color: '#f59e0b', position: 2, is_done: false },
+  { name: 'Aguardando', color: '#8b5cf6', position: 3, is_done: false },
+  { name: 'Concluído', color: '#16a34a', position: 4, is_done: true },
+];
+
+const CARD_FIELDS = [
+  'column_id', 'title', 'description', 'priority', 'position', 'status', 'start_at', 'end_at',
+  'due_at', 'completed_at', 'location', 'assigned_to', 'labels', 'checklist', 'links', 'client_id',
+  'asset_id', 'support_ticket_id', 'reminder_minutes', 'last_reminder_at', 'recurrence',
+  'recurrence_generated_at', 'recurrence_source_card_id',
+  'outlook_sync_enabled', 'outlook_event_id', 'outlook_web_link', 'outlook_sync_status',
+  'outlook_last_sync_at', 'outlook_sync_error',
+];
+
+function error(message: string, status = 400) {
+  return Response.json({ success: false, error: message }, { status });
+}
+
+function pick(source: Record<string, unknown>, fields: string[]) {
+  const result: Record<string, unknown> = {};
+  for (const field of fields) {
+    if (source[field] !== undefined) result[field] = source[field];
+  }
+  return result;
+}
+
+function cleanText(value: unknown, limit = 5000) {
+  return String(value || '').trim().slice(0, limit);
+}
+
+async function activity(base44: any, user: any, data: Record<string, unknown>) {
+  return base44.asServiceRole.entities.AgendaActivity.create({
+    board_id: data.board_id,
+    card_id: data.card_id || '',
+    action: data.action,
+    description: cleanText(data.description, 4000),
+    user_email: user.email,
+    metadata: data.metadata || {},
+  });
+}
+
+async function createDefaultBoard(base44: any, user: any, name = 'Agenda Administrativa') {
+  const existing = await base44.asServiceRole.entities.AgendaBoard.list('position', 200);
+  const board = await base44.asServiceRole.entities.AgendaBoard.create({
+    name: cleanText(name, 120) || 'Agenda Administrativa',
+    description: 'Planejamento e acompanhamento interno dos administradores.',
+    color: '#2563eb',
+    position: existing.length,
+    visibility: 'admin_shared',
+    owner_email: user.email,
+    is_archived: false,
+  });
+  const columns = [];
+  for (const column of DEFAULT_COLUMNS) {
+    columns.push(await base44.asServiceRole.entities.AgendaColumn.create({ board_id: board.id, ...column, is_archived: false }));
+  }
+  await activity(base44, user, {
+    board_id: board.id,
+    action: 'created',
+    description: `Quadro “${board.name}” criado.`,
+  });
+  return { board, columns };
+}
+
+Deno.serve(async (req) => {
+  try {
+    if (req.method !== 'POST') return error('Método não permitido.', 405);
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch(() => null);
+    if (!user) return error('Não autorizado.', 401);
+    if (user.role !== 'admin') return error('Agenda restrita aos administradores.', 403);
+
+    const body = await req.json().catch(() => ({}));
+    const action = body.action;
+
+    if (action === 'bootstrap') {
+      const boards = await base44.asServiceRole.entities.AgendaBoard.list('position', 200);
+      const activeBoards = boards.filter((board: any) => !board.is_archived);
+      if (activeBoards.length > 0) return Response.json({ success: true, created: false });
+      const created = await createDefaultBoard(base44, user);
+      return Response.json({ success: true, created: true, ...created });
+    }
+
+    if (action === 'createBoard') {
+      const created = await createDefaultBoard(base44, user, body.name);
+      return Response.json({ success: true, ...created });
+    }
+
+    if (action === 'updateBoard') {
+      if (!body.board_id) return error('board_id é obrigatório.');
+      const board = await base44.asServiceRole.entities.AgendaBoard.get(body.board_id).catch(() => null);
+      if (!board) return error('Quadro não encontrado.', 404);
+      const updates = pick(body.board || {}, ['name', 'description', 'color', 'position', 'is_archived']);
+      if (updates.name !== undefined) updates.name = cleanText(updates.name, 120);
+      const updated = await base44.asServiceRole.entities.AgendaBoard.update(board.id, updates);
+      return Response.json({ success: true, board: updated });
+    }
+
+    if (action === 'createColumn') {
+      if (!body.board_id) return error('board_id é obrigatório.');
+      const columns = await base44.asServiceRole.entities.AgendaColumn.filter({ board_id: body.board_id }, 'position', 100);
+      const column = await base44.asServiceRole.entities.AgendaColumn.create({
+        board_id: body.board_id,
+        name: cleanText(body.name, 80) || 'Nova coluna',
+        color: body.color || '#64748b',
+        position: columns.length,
+        is_done: Boolean(body.is_done),
+        is_archived: false,
+      });
+      return Response.json({ success: true, column });
+    }
+
+    if (action === 'updateColumn') {
+      if (!body.column_id) return error('column_id é obrigatório.');
+      const column = await base44.asServiceRole.entities.AgendaColumn.get(body.column_id).catch(() => null);
+      if (!column) return error('Coluna não encontrada.', 404);
+      const updates = pick(body.column || {}, ['name', 'color', 'position', 'is_done', 'is_archived', 'wip_limit']);
+      if (updates.name !== undefined) updates.name = cleanText(updates.name, 80);
+      const updated = await base44.asServiceRole.entities.AgendaColumn.update(column.id, updates);
+      return Response.json({ success: true, column: updated });
+    }
+
+    if (action === 'createCard') {
+      const source = body.card || {};
+      if (!source.board_id || !source.column_id) return error('Quadro e coluna são obrigatórios.');
+      const title = cleanText(source.title, 220);
+      if (!title) return error('O título do cartão é obrigatório.');
+      const existing = await base44.asServiceRole.entities.AgendaCard.filter({ column_id: source.column_id, status: 'active' }, 'position', 500);
+      const payload = pick(source, CARD_FIELDS);
+      payload.board_id = source.board_id;
+      payload.column_id = source.column_id;
+      payload.title = title;
+      payload.description = cleanText(source.description, 12000);
+      payload.position = Number.isFinite(Number(source.position)) ? Number(source.position) : existing.length;
+      payload.status = source.status || 'active';
+      payload.created_by_email = user.email;
+      const card = await base44.asServiceRole.entities.AgendaCard.create(payload);
+      await activity(base44, user, {
+        board_id: card.board_id,
+        card_id: card.id,
+        action: 'created',
+        description: `Cartão “${card.title}” criado.`,
+      });
+      return Response.json({ success: true, card });
+    }
+
+    if (action === 'updateCard') {
+      if (!body.card_id) return error('card_id é obrigatório.');
+      const current = await base44.asServiceRole.entities.AgendaCard.get(body.card_id).catch(() => null);
+      if (!current) return error('Cartão não encontrado.', 404);
+      const updates = pick(body.card || {}, CARD_FIELDS);
+      if (updates.title !== undefined) {
+        updates.title = cleanText(updates.title, 220);
+        if (!updates.title) return error('O título do cartão é obrigatório.');
+      }
+      if (updates.description !== undefined) updates.description = cleanText(updates.description, 12000);
+      if (updates.status === 'completed' && !current.completed_at) updates.completed_at = new Date().toISOString();
+      if (updates.status === 'active') updates.completed_at = '';
+      const card = await base44.asServiceRole.entities.AgendaCard.update(current.id, updates);
+      const actionName = updates.status === 'completed' ? 'completed' : updates.status === 'archived' ? 'archived' : 'updated';
+      await activity(base44, user, {
+        board_id: card.board_id,
+        card_id: card.id,
+        action: actionName,
+        description: actionName === 'completed' ? `Cartão “${card.title}” concluído.` : actionName === 'archived' ? `Cartão “${card.title}” arquivado.` : `Cartão “${card.title}” atualizado.`,
+      });
+      return Response.json({ success: true, card });
+    }
+
+    if (action === 'reorder') {
+      const updates = Array.isArray(body.updates) ? body.updates.slice(0, 250) : [];
+      if (!updates.length) return error('Nenhuma movimentação informada.');
+      for (const item of updates) {
+        if (!item?.id) continue;
+        await base44.asServiceRole.entities.AgendaCard.update(item.id, {
+          column_id: item.column_id,
+          position: Number(item.position) || 0,
+          ...(item.status ? { status: item.status, completed_at: item.status === 'completed' ? new Date().toISOString() : '' } : {}),
+        });
+      }
+      if (body.moved_card_id && body.board_id) {
+        await activity(base44, user, {
+          board_id: body.board_id,
+          card_id: body.moved_card_id,
+          action: 'moved',
+          description: cleanText(body.description, 500) || 'Cartão movimentado no quadro.',
+        });
+      }
+      return Response.json({ success: true, updated: updates.length });
+    }
+
+    if (action === 'reorderColumns') {
+      const updates = Array.isArray(body.updates) ? body.updates.slice(0, 50) : [];
+      for (const item of updates) {
+        if (item?.id) await base44.asServiceRole.entities.AgendaColumn.update(item.id, { position: Number(item.position) || 0 });
+      }
+      return Response.json({ success: true, updated: updates.length });
+    }
+
+    if (action === 'comment') {
+      const card = await base44.asServiceRole.entities.AgendaCard.get(body.card_id).catch(() => null);
+      if (!card) return error('Cartão não encontrado.', 404);
+      const content = cleanText(body.content, 4000);
+      if (!content) return error('Digite um comentário.');
+      const item = await activity(base44, user, {
+        board_id: card.board_id,
+        card_id: card.id,
+        action: 'comment',
+        description: content,
+      });
+      return Response.json({ success: true, activity: item });
+    }
+
+    if (action === 'logOutlookSync') {
+      const card = await base44.asServiceRole.entities.AgendaCard.get(body.card_id).catch(() => null);
+      if (!card) return error('Cartão não encontrado.', 404);
+      await activity(base44, user, {
+        board_id: card.board_id,
+        card_id: card.id,
+        action: 'outlook_sync',
+        description: cleanText(body.description, 500) || 'Cartão sincronizado com o Outlook.',
+      });
+      return Response.json({ success: true });
+    }
+
+    return error('Ação inválida.');
+  } catch (cause) {
+    return Response.json({ success: false, error: cause?.message || 'Falha ao processar a agenda.' }, { status: 500 });
+  }
+});
