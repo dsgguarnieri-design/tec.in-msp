@@ -9,9 +9,10 @@ export default function OAuthCallback() {
     const code = params.get("code");
     const state = params.get("state");
     const error = params.get("error");
+    const isCalendarHub = state?.startsWith("calendar:");
     const isOutlookCalendar = state?.startsWith("outlook-calendar:");
-    const callbackType = isOutlookCalendar ? "outlook_calendar_oauth_callback" : "onedrive_oauth_callback";
-    const errorType = isOutlookCalendar ? "outlook_calendar_oauth_error" : "onedrive_oauth_error";
+    const callbackType = isCalendarHub ? "calendar_hub_oauth_callback" : isOutlookCalendar ? "outlook_calendar_oauth_callback" : "onedrive_oauth_callback";
+    const errorType = isCalendarHub ? "calendar_hub_oauth_error" : isOutlookCalendar ? "outlook_calendar_oauth_error" : "onedrive_oauth_error";
     const targetOrigin = window.location.origin;
 
     if (error) {

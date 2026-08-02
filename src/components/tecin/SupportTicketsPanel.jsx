@@ -68,6 +68,16 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
   }, [client.id, refreshTrigger]);
 
   useEffect(() => {
+    const pendingTicketId = window.localStorage.getItem("sentix-open-ticket");
+    if (!pendingTicketId || !tickets.length) return;
+    const pendingTicket = tickets.find((ticket) => ticket.id === pendingTicketId);
+    if (!pendingTicket) return;
+    setSelectedTicket(pendingTicket);
+    setActiveTab(["resolved", "closed"].includes(pendingTicket.status) ? "resolved" : "open");
+    window.localStorage.removeItem("sentix-open-ticket");
+  }, [tickets]);
+
+  useEffect(() => {
     const unsubscribe = base44.entities.SupportTicket.subscribe(() => {
       loadTickets();
     });

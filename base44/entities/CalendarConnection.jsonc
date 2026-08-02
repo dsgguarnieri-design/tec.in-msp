@@ -5,8 +5,19 @@
     "provider": {
       "type": "string",
       "enum": [
-        "outlook"
+        "outlook",
+        "google"
       ]
+    },
+    "connection_label": {
+      "type": "string"
+    },
+    "color": {
+      "type": "string"
+    },
+    "is_enabled": {
+      "type": "boolean",
+      "default": true
     },
     "account_email": {
       "type": "string"

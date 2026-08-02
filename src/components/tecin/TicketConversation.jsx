@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
-import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, FileText, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon, AlertCircle, StickyNote, MessageSquareText, ChevronDown } from "lucide-react";
+import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, FileText, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon, AlertCircle, StickyNote, MessageSquareText, ChevronDown, Columns3 } from "lucide-react";
 import TicketRatingModal from "@/components/tecin/TicketRatingModal";
 import TicketHistoryPanel from "@/components/tecin/TicketHistoryPanel";
 import { formatDateTime } from "@/utils/formatDate";
@@ -64,6 +64,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
   const [isDragging, setIsDragging] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [deletingMsgId, setDeletingMsgId] = useState(null);
+  const [agendaCardLoading, setAgendaCardLoading] = useState(false);
   const messagesEndRef = useRef(null);
   const msgFileInputRef = useRef(null);
 
@@ -367,6 +368,28 @@ export default function TicketConversation({ ticket, client, onClose }) {
     }
   };
 
+  const handleAgendaCard = async () => {
+    setAgendaCardLoading(true);
+    try {
+      let cardId = currentTicket.agenda_card_id;
+      if (!cardId) {
+        const response = await base44.functions.invoke("agendaBoard", { action: "createCardFromTicket", ticket_id: currentTicket.id });
+        if (response.data?.error) throw new Error(response.data.error);
+        cardId = response.data?.card?.id;
+        setCurrentTicket((current) => ({ ...current, agenda_card_id: cardId }));
+        toast({ title: "Cartão criado", description: "O chamado foi vinculado à Agenda Sentix." });
+      }
+      if (cardId) {
+        window.localStorage.setItem("sentix-agenda-open-card", cardId);
+        window.location.assign(window.location.pathname.startsWith("/m") ? "/m/agenda" : "/intranet/agenda");
+      }
+    } catch (error) {
+      toast({ title: "Erro ao criar cartão", description: error.message || "Tente novamente.", variant: "destructive" });
+    } finally {
+      setAgendaCardLoading(false);
+    }
+  };
+
   return (
     <>
     <div
@@ -452,6 +475,10 @@ export default function TicketConversation({ ticket, client, onClose }) {
             {!currentTicket.service_type && (
               <span className="text-xs text-foreground/40 ml-auto">Não definido</span>
             )}
+            <button onClick={handleAgendaCard} disabled={agendaCardLoading} className="ml-auto inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-primary/30 text-primary hover:bg-primary/5 transition-colors disabled:opacity-50">
+              {agendaCardLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Columns3 className="w-3 h-3" />}
+              {currentTicket.agenda_card_id ? "Abrir cartão" : "Transformar em cartão"}
+            </button>
           </div>
         )}
 

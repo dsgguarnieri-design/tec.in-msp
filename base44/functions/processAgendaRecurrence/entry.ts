@@ -3,7 +3,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 const COPY_FIELDS = [
   'description', 'priority', 'location', 'assigned_to', 'labels', 'checklist', 'links',
   'client_id', 'asset_id', 'support_ticket_id', 'reminder_minutes', 'recurrence',
-  'outlook_sync_enabled',
+  'calendar_connection_id', 'calendar_provider', 'outlook_sync_enabled',
 ];
 
 function shiftDate(value: unknown, recurrence: string) {
@@ -48,6 +48,9 @@ Deno.serve(async (req) => {
           due_at: shiftDate(card.due_at, card.recurrence),
           created_by_email: card.created_by_email || 'automacao@sentix.local',
           recurrence_source_card_id: card.id,
+          external_event_id: '',
+          external_web_link: '',
+          external_sync_status: card.calendar_connection_id ? 'pending' : 'not_synced',
           outlook_event_id: '',
           outlook_web_link: '',
           outlook_sync_status: card.outlook_sync_enabled ? 'pending' : 'not_synced',

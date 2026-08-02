@@ -102,6 +102,15 @@ export default function ServiceQueuePanel() {
     return unsub;
   }, [loadAll, loadRatings]);
 
+  useEffect(() => {
+    const pendingTicketId = window.localStorage.getItem("sentix-open-ticket");
+    if (!pendingTicketId || !tickets.length) return;
+    const pendingTicket = tickets.find((item) => item.id === pendingTicketId);
+    if (!pendingTicket) return;
+    window.localStorage.removeItem("sentix-open-ticket");
+    setSelectedTicket(pendingTicket);
+  }, [tickets]);
+
   const clientMap = useMemo(() => {
     const map = {};
     clients.forEach(c => { map[c.id] = c; });

@@ -68,6 +68,20 @@
     },
     "recurrence_generated_at": { "type": "string", "format": "date-time" },
     "recurrence_source_card_id": { "type": "string" },
+    "calendar_connection_id": { "type": "string" },
+    "calendar_provider": {
+      "type": "string",
+      "enum": ["outlook", "google"]
+    },
+    "external_event_id": { "type": "string" },
+    "external_web_link": { "type": "string" },
+    "external_sync_status": {
+      "type": "string",
+      "enum": ["not_synced", "pending", "synced", "error"],
+      "default": "not_synced"
+    },
+    "external_last_sync_at": { "type": "string", "format": "date-time" },
+    "external_sync_error": { "type": "string" },
     "outlook_sync_enabled": { "type": "boolean", "default": false },
     "outlook_event_id": { "type": "string" },
     "outlook_web_link": { "type": "string" },

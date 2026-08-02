@@ -5,7 +5,7 @@ import { ptBR } from "date-fns/locale";
 import {
   AlertTriangle, Archive, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight,
   Circle, Clock3, ExternalLink, Filter, GripVertical, Link2, ListChecks, Loader2, MapPin,
-  MessageSquare, MoreHorizontal, Plus, RefreshCw, Search, Tag, Trash2, User, X,
+  LifeBuoy, MessageSquare, MoreHorizontal, Plus, RefreshCw, Search, Tag, Trash2, User, X,
 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
@@ -96,13 +96,13 @@ function CardPreview({ card, clients, assets, onOpen, dragHandleProps }) {
         )}
         {checklist.length > 0 && <span className="inline-flex items-center gap-1"><ListChecks className="h-3 w-3" /> {completed}/{checklist.length}</span>}
         {(card.assigned_to || []).length > 0 && <span className="inline-flex items-center gap-1"><User className="h-3 w-3" /> {card.assigned_to.length}</span>}
-        {card.outlook_sync_status === "synced" && <span className="ml-auto inline-flex items-center gap-1 text-blue-600"><RefreshCw className="h-3 w-3" /> Outlook</span>}
+        {(card.external_sync_status === "synced" || card.outlook_sync_status === "synced") && <span className="ml-auto inline-flex items-center gap-1" style={{ color: card.calendar_provider === "google" ? "#16a34a" : "#2563eb" }}><RefreshCw className="h-3 w-3" />{card.calendar_provider === "google" ? "Google" : "Outlook"}</span>}
       </button>
     </div>
   );
 }
 
-function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, clients, assets, tickets, admins, outlookConnected, saving, onSave, onArchive, onClose }) {
+function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, clients, assets, tickets, admins, calendarConnections, saving, onSave, onArchive, onCreateTicket, onOpenTicket, onClose }) {
   const { user } = useAuth();
   const firstColumn = defaultColumnId || columns[0]?.id || "";
   const defaultStart = defaultDay ? new Date(defaultDay) : null;
@@ -126,7 +126,7 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
     support_ticket_id: card?.support_ticket_id || "",
     reminder_minutes: card?.reminder_minutes ?? 1440,
     recurrence: card?.recurrence || "none",
-    outlook_sync_enabled: Boolean(card?.outlook_sync_enabled),
+    calendar_connection_id: card?.calendar_connection_id || (card?.outlook_sync_enabled ? calendarConnections.find((item) => item.provider === "outlook")?.id || "" : ""),
   }));
   const [labelText, setLabelText] = useState((card?.labels || []).map((label) => label.name).join(", "));
   const [checkText, setCheckText] = useState("");
@@ -151,6 +151,8 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
   const submit = (event) => {
     event.preventDefault();
     const labels = labelText.split(",").map((name) => name.trim()).filter(Boolean).slice(0, 12).map((name, index) => ({ id: form.labels[index]?.id || uid(), name, color: form.labels[index]?.color || LABEL_COLORS[index % LABEL_COLORS.length] }));
+    const selectedConnection = calendarConnections.find((item) => item.id === form.calendar_connection_id);
+    const connectionChanged = Boolean(card?.calendar_connection_id && card.calendar_connection_id !== form.calendar_connection_id);
     onSave({
       ...form,
       board_id: boardId,
@@ -159,6 +161,9 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
       start_at: iso(form.start_at),
       end_at: iso(form.end_at),
       due_at: iso(form.due_at),
+      calendar_provider: selectedConnection?.provider || card?.calendar_provider || undefined,
+      outlook_sync_enabled: selectedConnection?.provider === "outlook",
+      ...(connectionChanged ? { external_event_id: "", external_web_link: "", external_sync_status: "not_synced", outlook_event_id: "", outlook_web_link: "", outlook_sync_status: "not_synced" } : {}),
     });
   };
 
@@ -232,7 +237,7 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
             <div className="grid gap-4 sm:grid-cols-2">
               <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Empresa relacionada</label><select value={form.client_id} onChange={(event) => setForm((current) => ({ ...current, client_id: event.target.value, asset_id: "", support_ticket_id: "" }))} className={fieldClass}><option value="">Nenhuma</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name || client.company}</option>)}</select></div>
               <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Ativo relacionado</label><select value={form.asset_id} onChange={(event) => setForm((current) => ({ ...current, asset_id: event.target.value }))} className={fieldClass}><option value="">Nenhum</option>{availableAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.hostname}</option>)}</select></div>
-              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Chamado relacionado</label><select value={form.support_ticket_id} onChange={(event) => setForm((current) => ({ ...current, support_ticket_id: event.target.value }))} className={fieldClass}><option value="">Nenhum</option>{availableTickets.map((ticket) => <option key={ticket.id} value={ticket.id}>{ticket.ticket_number || ticket.id} — {ticket.subject}</option>)}</select></div>
+              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Chamado relacionado</label><select value={form.support_ticket_id} onChange={(event) => setForm((current) => ({ ...current, support_ticket_id: event.target.value }))} className={fieldClass}><option value="">Nenhum</option>{availableTickets.map((ticket) => <option key={ticket.id} value={ticket.id}>{ticket.ticket_number || ticket.id} — {ticket.subject}</option>)}</select>{card && form.support_ticket_id ? <button type="button" onClick={() => onOpenTicket(form.support_ticket_id)} className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"><LifeBuoy className="h-3.5 w-3.5" />Abrir chamado vinculado</button> : card ? <button type="button" onClick={() => onCreateTicket(card)} disabled={saving || !card.client_id} className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline disabled:cursor-not-allowed disabled:opacity-40" title={!card.client_id ? "Selecione uma empresa e salve o cartão primeiro" : "Transformar em chamado"}><LifeBuoy className="h-3.5 w-3.5" />Transformar cartão em chamado</button> : <p className="mt-1 text-[10px] text-foreground/40">Salve o cartão para poder transformá-lo em chamado.</p>}</div>
               <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Local</label><input value={form.location} onChange={(event) => setForm((current) => ({ ...current, location: event.target.value }))} className={fieldClass} /></div>
             </div>
 
@@ -265,12 +270,14 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
 
           <aside className="space-y-5 border-t border-border bg-secondary/10 p-5 lg:overflow-y-auto lg:border-l lg:border-t-0">
             <section className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4">
-              <label className={`flex items-start gap-3 ${outlookConnected ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}>
-                <input type="checkbox" checked={form.outlook_sync_enabled} disabled={!outlookConnected} onChange={(event) => setForm((current) => ({ ...current, outlook_sync_enabled: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-blue-600" />
-                <span><span className="block text-sm font-bold text-foreground">Sincronizar com Outlook</span><span className="mt-1 block text-xs leading-relaxed text-foreground/50">{outlookConnected ? "Cria ou atualiza um compromisso usando as datas de início e término." : "Conecte o Outlook em Sincronização para ativar esta opção."}</span></span>
-              </label>
-              {card?.outlook_web_link && <a href={card.outlook_web_link} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"><ExternalLink className="h-3.5 w-3.5" />Abrir no Outlook</a>}
-              {card?.outlook_sync_status === "error" && <p className="mt-2 text-xs text-destructive">{card.outlook_sync_error || "Falha na sincronização."}</p>}
+              <label className="mb-1 block text-xs font-semibold text-foreground/65">Sincronizar com agenda externa</label>
+              <select value={form.calendar_connection_id} onChange={(event) => setForm((current) => ({ ...current, calendar_connection_id: event.target.value }))} className={fieldClass}>
+                <option value="">Somente Agenda Sentix</option>
+                {calendarConnections.map((connection) => <option key={connection.id} value={connection.id}>{connection.connection_label || connection.account_name || connection.account_email} · {connection.provider === "google" ? "Google" : "Outlook"}</option>)}
+              </select>
+              <p className="mt-2 text-xs leading-relaxed text-foreground/50">Cria ou atualiza o compromisso na conta selecionada usando as datas de início e término.</p>
+              {(card?.external_web_link || card?.outlook_web_link) && <a href={card.external_web_link || card.outlook_web_link} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"><ExternalLink className="h-3.5 w-3.5" />Abrir na agenda externa</a>}
+              {(card?.external_sync_status === "error" || card?.outlook_sync_status === "error") && <p className="mt-2 text-xs text-destructive">{card.external_sync_error || card.outlook_sync_error || "Falha na sincronização."}</p>}
             </section>
 
             <div className="grid grid-cols-2 gap-3">
@@ -305,7 +312,7 @@ export default function AgendaWorkspace({
   onCalendarMonthChange,
   externalEvents = [],
   externalLoading = false,
-  outlookConnected = false,
+  calendarConnections = [],
   onExternalEventOpen,
 }) {
   const [boards, setBoards] = useState([]);
@@ -386,6 +393,15 @@ export default function AgendaWorkspace({
     const unsubscribers = [base44.entities.AgendaBoard.subscribe(reload), base44.entities.AgendaColumn.subscribe(reload), base44.entities.AgendaCard.subscribe(reload)];
     return () => { window.clearTimeout(timer); unsubscribers.forEach((unsubscribe) => unsubscribe?.()); };
   }, [loadData]);
+  useEffect(() => {
+    const pendingCardId = window.localStorage.getItem("sentix-agenda-open-card");
+    if (!pendingCardId || !cards.length) return;
+    const pendingCard = cards.find((card) => card.id === pendingCardId);
+    if (!pendingCard) return;
+    window.localStorage.removeItem("sentix-agenda-open-card");
+    setBoardId(pendingCard.board_id);
+    setModal({ card: pendingCard });
+  }, [cards]);
 
   const boardColumns = useMemo(() => columns.filter((column) => column.board_id === boardId).sort((a, b) => (a.position || 0) - (b.position || 0)), [columns, boardId]);
   const activeCards = useMemo(() => cards.filter((card) => card.board_id === boardId && card.status !== "archived").sort((a, b) => (a.position || 0) - (b.position || 0)), [cards, boardId]);
@@ -416,29 +432,44 @@ export default function AgendaWorkspace({
     return response.data;
   };
 
-  const syncCardToOutlook = async (card) => {
-    if (!card.outlook_sync_enabled) return card;
+  const syncCardToCalendar = async (card) => {
+    if (!card.calendar_connection_id) return card;
+    const connection = calendarConnections.find((item) => item.id === card.calendar_connection_id);
+    if (!connection) throw new Error("A agenda selecionada não está mais conectada.");
     const start = card.start_at || card.due_at;
     const end = card.end_at || (start ? new Date(new Date(start).getTime() + 60 * 60 * 1000).toISOString() : "");
     if (!start || !end) {
-      const message = "Defina início e término para sincronizar com o Outlook.";
-      await invoke({ action: "updateCard", card_id: card.id, card: { outlook_sync_status: "error", outlook_sync_error: message } });
+      const message = "Defina início e término para sincronizar com a agenda externa.";
+      await invoke({ action: "updateCard", card_id: card.id, card: { external_sync_status: "error", external_sync_error: message } });
       throw new Error(message);
     }
     try {
-      await invoke({ action: "updateCard", card_id: card.id, card: { outlook_sync_status: "pending", outlook_sync_error: "" } });
-      const response = await base44.functions.invoke("outlookCalendar", {
-        action: card.outlook_event_id ? "updateEvent" : "createEvent",
-        event_id: card.outlook_event_id,
+      await invoke({ action: "updateCard", card_id: card.id, card: { external_sync_status: "pending", external_sync_error: "" } });
+      const eventId = card.external_event_id || (connection.provider === "outlook" ? card.outlook_event_id : "");
+      const response = await base44.functions.invoke("calendarHub", {
+        action: eventId ? "updateEvent" : "createEvent",
+        connection_id: connection.id,
+        event_id: eventId,
         event: { subject: card.title, body: card.description || "", start, end, location: card.location || "", reminder_minutes: card.reminder_minutes ?? 15 },
       });
       if (response.data?.error) throw new Error(response.data.error);
       const event = response.data.event;
-      const result = await invoke({ action: "updateCard", card_id: card.id, card: { outlook_sync_status: "synced", outlook_event_id: event?.id || card.outlook_event_id, outlook_web_link: event?.web_link || card.outlook_web_link, outlook_last_sync_at: new Date().toISOString(), outlook_sync_error: "" } });
-      await invoke({ action: "logOutlookSync", card_id: card.id, description: `Cartão “${card.title}” sincronizado com o Outlook.` });
+      const syncedId = event?.raw_event_id || eventId;
+      const updates = {
+        calendar_provider: connection.provider,
+        external_sync_status: "synced",
+        external_event_id: syncedId,
+        external_web_link: event?.web_link || card.external_web_link || "",
+        external_last_sync_at: new Date().toISOString(),
+        external_sync_error: "",
+        outlook_sync_enabled: connection.provider === "outlook",
+        ...(connection.provider === "outlook" ? { outlook_sync_status: "synced", outlook_event_id: syncedId, outlook_web_link: event?.web_link || card.outlook_web_link || "", outlook_last_sync_at: new Date().toISOString(), outlook_sync_error: "" } : {}),
+      };
+      const result = await invoke({ action: "updateCard", card_id: card.id, card: updates });
+      await invoke({ action: "logOutlookSync", card_id: card.id, description: `Cartão “${card.title}” sincronizado com ${connection.provider === "google" ? "Google Agenda" : "Outlook"}.` });
       return result.card;
     } catch (error) {
-      await invoke({ action: "updateCard", card_id: card.id, card: { outlook_sync_status: "error", outlook_sync_error: error.message } }).catch(() => {});
+      await invoke({ action: "updateCard", card_id: card.id, card: { external_sync_status: "error", external_sync_error: error.message } }).catch(() => {});
       throw error;
     }
   };
@@ -450,10 +481,10 @@ export default function AgendaWorkspace({
         ? await invoke({ action: "updateCard", card_id: modal.card.id, card: form })
         : await invoke({ action: "createCard", card: form });
       let saved = data.card;
-      if (saved.outlook_sync_enabled) saved = await syncCardToOutlook(saved);
+      if (saved.calendar_connection_id) saved = await syncCardToCalendar(saved);
       setModal(null);
       await loadData({ quiet: true });
-      toast({ title: modal?.card ? "Cartão atualizado" : "Cartão criado", description: saved.outlook_sync_enabled ? "Dados salvos e sincronizados com o Outlook." : "Dados salvos na agenda administrativa." });
+      toast({ title: modal?.card ? "Cartão atualizado" : "Cartão criado", description: saved.calendar_connection_id ? "Dados salvos e sincronizados com a agenda externa." : "Dados salvos na agenda administrativa." });
     } catch (error) {
       toast({ title: "Não foi possível salvar", description: error.message, variant: "destructive" });
       await loadData({ quiet: true });
@@ -466,11 +497,13 @@ export default function AgendaWorkspace({
     if (!window.confirm(`Arquivar o cartão “${card.title}”?`)) return;
     setSaving(true);
     try {
-      if (card.outlook_event_id && window.confirm("Remover também o compromisso correspondente do Outlook?")) {
-        const response = await base44.functions.invoke("outlookCalendar", { action: "deleteEvent", event_id: card.outlook_event_id });
+      const externalEventId = card.external_event_id || card.outlook_event_id;
+      const connectionId = card.calendar_connection_id || calendarConnections.find((item) => item.provider === "outlook")?.id;
+      if (externalEventId && connectionId && window.confirm("Remover também o compromisso correspondente da agenda externa?")) {
+        const response = await base44.functions.invoke("calendarHub", { action: "deleteEvent", connection_id: connectionId, event_id: externalEventId });
         if (response.data?.error) throw new Error(response.data.error);
       }
-      await invoke({ action: "updateCard", card_id: card.id, card: { status: "archived", outlook_sync_enabled: false } });
+      await invoke({ action: "updateCard", card_id: card.id, card: { status: "archived", calendar_connection_id: "", outlook_sync_enabled: false } });
       setModal(null);
       await loadData({ quiet: true });
       toast({ title: "Cartão arquivado", description: "Ele está disponível no botão Arquivados e pode ser restaurado." });
@@ -478,6 +511,30 @@ export default function AgendaWorkspace({
       toast({ title: "Erro ao arquivar", description: error.message, variant: "destructive" });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const createTicketFromCard = async (card) => {
+    setSaving(true);
+    try {
+      const response = await invoke({ action: "createTicketFromCard", card_id: card.id });
+      const ticket = response.ticket;
+      setModal(null);
+      await loadData({ quiet: true });
+      toast({ title: response.created ? "Chamado criado" : "Chamado já vinculado", description: `${ticket?.ticket_number || "Chamado"} vinculado ao cartão.` });
+    } catch (error) {
+      toast({ title: "Erro ao transformar em chamado", description: error.message, variant: "destructive" });
+    } finally { setSaving(false); }
+  };
+
+  const openTicket = (ticketId) => {
+    if (!ticketId) return;
+    const ticket = tickets.find((item) => item.id === ticketId);
+    window.localStorage.setItem("sentix-open-ticket", ticketId);
+    if (ticket?.client_id) {
+      window.location.assign(window.location.pathname.startsWith("/m") ? `/m/clientes/${ticket.client_id}` : `/intranet/clientes/${ticket.client_id}`);
+    } else {
+      window.location.assign(window.location.pathname.startsWith("/m") ? "/m" : "/intranet");
     }
   };
 
@@ -511,8 +568,8 @@ export default function AgendaWorkspace({
     const current = boards.find((item) => item.id === boardId);
     if (!current) return;
     const boardCards = cards.filter((card) => card.board_id === current.id);
-    const syncedCount = boardCards.filter((card) => card.outlook_event_id).length;
-    const warning = `Excluir permanentemente o quadro “${current.name}”, suas colunas e ${boardCards.length} cartão(ões)?${syncedCount ? `\n\n${syncedCount} compromisso(s) já sincronizado(s) continuarão existindo no Outlook.` : ""}`;
+    const syncedCount = boardCards.filter((card) => card.external_event_id || card.outlook_event_id).length;
+    const warning = `Excluir permanentemente o quadro “${current.name}”, suas colunas e ${boardCards.length} cartão(ões)?${syncedCount ? `\n\n${syncedCount} compromisso(s) já sincronizado(s) continuarão existindo nas agendas externas.` : ""}`;
     if (!window.confirm(warning)) return;
     setSaving(true);
     try {
@@ -573,8 +630,8 @@ export default function AgendaWorkspace({
   };
 
   const deleteArchivedCard = async (card) => {
-    const outlookWarning = card.outlook_event_id ? " O compromisso correspondente continuará existindo no Outlook." : "";
-    if (!window.confirm(`Excluir definitivamente o cartão “${card.title}”? Esta ação não pode ser desfeita.${outlookWarning}`)) return;
+    const externalWarning = card.external_event_id || card.outlook_event_id ? " O compromisso correspondente continuará existindo na agenda externa." : "";
+    if (!window.confirm(`Excluir definitivamente o cartão “${card.title}”? Esta ação não pode ser desfeita.${externalWarning}`)) return;
     try {
       await invoke({ action: "deleteCard", card_id: card.id });
       await loadData({ quiet: true });
@@ -637,8 +694,9 @@ export default function AgendaWorkspace({
   const rangeEnd = endOfWeek(endOfMonth(calendarMonth), { weekStartsOn: 0 });
   const calendarDays = eachDayOfInterval({ start: rangeStart, end: rangeEnd });
   const selectedCards = filteredCards.filter((card) => card.start_at && isSameDay(new Date(card.start_at), selectedDay) || !card.start_at && card.due_at && isSameDay(new Date(card.due_at), selectedDay));
-  const linkedOutlookIds = new Set(activeCards.map((card) => card.outlook_event_id).filter(Boolean));
-  const visibleExternalEvents = externalEvents.filter((event) => !linkedOutlookIds.has(event.id));
+  const linkedExternalKeys = new Set(activeCards.map((card) => card.external_event_id && card.calendar_connection_id ? `${card.calendar_connection_id}:${card.external_event_id}` : "").filter(Boolean));
+  const linkedLegacyOutlookIds = new Set(activeCards.map((card) => card.outlook_event_id).filter(Boolean));
+  const visibleExternalEvents = externalEvents.filter((event) => !linkedExternalKeys.has(`${event.connection_id}:${event.raw_event_id}`) && !(event.provider === "outlook" && linkedLegacyOutlookIds.has(event.raw_event_id)));
   const selectedExternalEvents = visibleExternalEvents.filter((event) => event.start && isSameDay(new Date(event.start), selectedDay));
 
   return (
@@ -720,7 +778,7 @@ export default function AgendaWorkspace({
             <div className="flex items-center justify-between border-b border-border p-4"><button type="button" onClick={() => setCalendarMonth(subMonths(calendarMonth, 1))} className="rounded-md p-2 hover:bg-secondary"><ChevronLeft className="h-5 w-5" /></button><button type="button" onClick={() => { setCalendarMonth(new Date()); setSelectedDay(new Date()); }} className="font-heading text-lg font-bold capitalize text-foreground">{format(calendarMonth, "MMMM 'de' yyyy", { locale: ptBR })}</button><button type="button" onClick={() => setCalendarMonth(addMonths(calendarMonth, 1))} className="rounded-md p-2 hover:bg-secondary"><ChevronRight className="h-5 w-5" /></button></div>
             <div className="flex flex-wrap items-center gap-4 border-b border-border bg-secondary/10 px-4 py-2 text-[11px] text-foreground/50">
               <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-primary" />Agenda Sentix</span>
-              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-blue-600" />Outlook sincronizado</span>
+              {calendarConnections.map((connection) => <span key={connection.id} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: connection.color || (connection.provider === "google" ? "#16a34a" : "#2563eb") }} />{connection.connection_label || connection.account_name || connection.account_email}</span>)}
               {externalLoading && <span className="ml-auto inline-flex items-center gap-1.5 text-blue-600"><Loader2 className="h-3.5 w-3.5 animate-spin" />Sincronizando...</span>}
             </div>
             <div className="grid grid-cols-7 border-b border-border bg-secondary/20">{WEEK_DAYS.map((day) => <div key={day} className="py-2 text-center text-[11px] font-semibold text-foreground/45">{day}</div>)}</div>
@@ -730,15 +788,15 @@ export default function AgendaWorkspace({
                 const dayExternalEvents = visibleExternalEvents.filter((event) => event.start && isSameDay(new Date(event.start), day));
                 const visibleItems = [
                   ...dayCards.map((card) => ({ kind: "card", item: card, time: card.start_at || card.due_at })),
-                  ...dayExternalEvents.map((event) => ({ kind: "outlook", item: event, time: event.start })),
+                  ...dayExternalEvents.map((event) => ({ kind: "external", item: event, time: event.start })),
                 ].sort((a, b) => new Date(a.time || 0) - new Date(b.time || 0));
                 return (
                   <button type="button" key={day.toISOString()} onClick={() => setSelectedDay(day)} onDoubleClick={() => setModal({ card: null, day })} className={`min-h-[112px] border-b border-r border-border p-1.5 text-left hover:bg-secondary/25 ${isSameDay(day, selectedDay) ? "bg-primary/5 ring-1 ring-inset ring-primary/25" : ""}`}>
                     <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${isSameDay(day, new Date()) ? "bg-primary text-white" : isSameMonth(day, calendarMonth) ? "text-foreground" : "text-foreground/25"}`}>{format(day, "d")}</span>
                     <div className="mt-1 space-y-1">
                       {visibleItems.slice(0, 3).map(({ kind, item, time }) => (
-                        <div key={`${kind}:${item.id}`} className={`truncate rounded px-1.5 py-0.5 text-[10px] font-semibold ${kind === "outlook" ? "border border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-300" : "text-white"}`} style={kind === "card" ? { background: boardColumns.find((column) => column.id === item.column_id)?.color || "#2563eb" } : undefined}>
-                          {time ? format(new Date(time), "HH:mm") : "Prazo"} {kind === "outlook" ? "↻ " : ""}{item.title || item.subject}
+                        <div key={`${kind}:${item.id}`} className={`truncate rounded px-1.5 py-0.5 text-[10px] font-semibold text-white`} style={{ background: kind === "card" ? boardColumns.find((column) => column.id === item.column_id)?.color || "#2563eb" : item.source_color || "#2563eb" }}>
+                          {time ? format(new Date(time), "HH:mm") : "Prazo"} {kind === "external" ? "↻ " : ""}{item.title || item.subject}
                         </div>
                       ))}
                       {visibleItems.length > 3 && <div className="px-1 text-[10px] text-foreground/40">+{visibleItems.length - 3} item(ns)</div>}
@@ -758,7 +816,7 @@ export default function AgendaWorkspace({
             ) : (
               <div className="space-y-2">
                 {selectedCards.map((card) => <button type="button" key={card.id} onClick={() => setModal({ card })} className="w-full rounded-lg border border-border p-3 text-left hover:border-primary/40"><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold text-foreground">{card.title}</span><span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${PRIORITY[card.priority] || PRIORITY.Média}`}>{card.priority}</span></div>{card.start_at && <div className="mt-1 flex items-center gap-1 text-xs text-primary"><Clock3 className="h-3 w-3" />{format(new Date(card.start_at), "HH:mm")}{card.end_at ? ` – ${format(new Date(card.end_at), "HH:mm")}` : ""}</div>}{card.location && <div className="mt-1 flex items-center gap-1 text-xs text-foreground/40"><MapPin className="h-3 w-3" />{card.location}</div>}</button>)}
-                {selectedExternalEvents.map((event) => <button type="button" key={event.id} onClick={() => onExternalEventOpen?.(event)} className="w-full rounded-lg border border-blue-500/25 bg-blue-500/5 p-3 text-left hover:border-blue-500/50"><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold text-foreground">{event.subject}</span><span className="rounded-full bg-blue-500/10 px-2 py-0.5 text-[9px] font-bold text-blue-700 dark:text-blue-300">Outlook</span></div><div className="mt-1 flex items-center gap-1 text-xs text-blue-600"><Clock3 className="h-3 w-3" />{format(new Date(event.start), "HH:mm")}{event.end ? ` – ${format(new Date(event.end), "HH:mm")}` : ""}</div>{event.location && <div className="mt-1 flex items-center gap-1 text-xs text-foreground/40"><MapPin className="h-3 w-3" />{event.location}</div>}</button>)}
+                {selectedExternalEvents.map((event) => <button type="button" key={event.id} onClick={() => onExternalEventOpen?.(event)} className="w-full rounded-lg border bg-card p-3 text-left hover:shadow-sm" style={{ borderColor: `${event.source_color || "#2563eb"}66` }}><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold text-foreground">{event.subject}</span><span className="rounded-full px-2 py-0.5 text-[9px] font-bold text-white" style={{ backgroundColor: event.source_color || "#2563eb" }}>{event.source_name || (event.provider === "google" ? "Google" : "Outlook")}</span></div><div className="mt-1 flex items-center gap-1 text-xs" style={{ color: event.source_color || "#2563eb" }}><Clock3 className="h-3 w-3" />{format(new Date(event.start), "HH:mm")}{event.end ? ` – ${format(new Date(event.end), "HH:mm")}` : ""}</div>{event.location && <div className="mt-1 flex items-center gap-1 text-xs text-foreground/40"><MapPin className="h-3 w-3" />{event.location}</div>}</button>)}
               </div>
             )}
           </aside>
@@ -784,7 +842,7 @@ export default function AgendaWorkspace({
                     const column = boardColumns.find((item) => item.id === card.column_id);
                     return (
                       <div key={card.id} className="flex flex-col gap-3 rounded-xl border border-border p-4 sm:flex-row sm:items-center">
-                        <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold text-foreground">{card.title}</div><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-foreground/45"><span>{column?.name || "Coluna removida"}</span>{card.updated_date && <span>Arquivado em {format(new Date(card.updated_date), "dd/MM/yyyy HH:mm")}</span>}{card.outlook_event_id && <span className="text-blue-600">Vinculado ao Outlook</span>}</div></div>
+                        <div className="min-w-0 flex-1"><div className="truncate text-sm font-bold text-foreground">{card.title}</div><div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-foreground/45"><span>{column?.name || "Coluna removida"}</span>{card.updated_date && <span>Arquivado em {format(new Date(card.updated_date), "dd/MM/yyyy HH:mm")}</span>}{(card.external_event_id || card.outlook_event_id) && <span className="text-blue-600">Vinculado à agenda externa</span>}</div></div>
                         <div className="flex shrink-0 gap-2"><button type="button" onClick={() => restoreCard(card)} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-semibold text-primary hover:border-primary"><RefreshCw className="h-3.5 w-3.5" />Restaurar</button><button type="button" onClick={() => deleteArchivedCard(card)} className="inline-flex items-center gap-1.5 rounded-md border border-destructive/25 px-3 py-2 text-xs font-semibold text-destructive hover:bg-destructive/5"><Trash2 className="h-3.5 w-3.5" />Excluir</button></div>
                       </div>
                     );
@@ -796,7 +854,7 @@ export default function AgendaWorkspace({
         </div>
       )}
 
-      {modal && <CardModal key={modal.card?.id || `new-${modal.columnId || ""}-${modal.day || ""}`} card={modal.card} boardId={boardId} defaultColumnId={modal.columnId} defaultDay={modal.day} columns={boardColumns} clients={clients} assets={assets} tickets={tickets} admins={admins} outlookConnected={outlookConnected} saving={saving} onSave={saveCard} onArchive={archiveCard} onClose={() => !saving && setModal(null)} />}
+      {modal && <CardModal key={modal.card?.id || `new-${modal.columnId || ""}-${modal.day || ""}`} card={modal.card} boardId={boardId} defaultColumnId={modal.columnId} defaultDay={modal.day} columns={boardColumns} clients={clients} assets={assets} tickets={tickets} admins={admins} calendarConnections={calendarConnections} saving={saving} onSave={saveCard} onArchive={archiveCard} onCreateTicket={createTicketFromCard} onOpenTicket={openTicket} onClose={() => !saving && setModal(null)} />}
       {!board && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-700"><AlertTriangle className="mr-2 inline h-4 w-4" />Nenhum quadro disponível.</div>}
     </div>
   );

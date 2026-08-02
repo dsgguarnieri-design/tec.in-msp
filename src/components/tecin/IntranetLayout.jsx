@@ -63,8 +63,8 @@ export default function IntranetLayout() {
     try {
       const start = new Date();
       const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-      const [statusResponse, agendaCards] = await Promise.all([
-        base44.functions.invoke("outlookCalendar", { action: "status" }).catch(() => ({ data: { connected: false } })),
+      const [connectionsResponse, agendaCards] = await Promise.all([
+        base44.functions.invoke("calendarHub", { action: "listConnections" }).catch(() => ({ data: { connections: [] } })),
         base44.entities.AgendaCard.list("due_at", 200).catch(() => []),
       ]);
       const upcomingCards = agendaCards
@@ -75,8 +75,8 @@ export default function IntranetLayout() {
           return Number.isFinite(eventStart) && eventStart >= start.getTime() && eventStart <= end.getTime();
         });
       let upcomingEvents = [];
-      if (statusResponse.data?.connected) {
-        const eventsResponse = await base44.functions.invoke("outlookCalendar", {
+      if ((connectionsResponse.data?.connections || []).some(connection => connection.status === "connected" && connection.is_enabled !== false)) {
+        const eventsResponse = await base44.functions.invoke("calendarHub", {
           action: "listEvents",
           start: start.toISOString(),
           end: end.toISOString(),

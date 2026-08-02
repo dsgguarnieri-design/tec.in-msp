@@ -13,6 +13,8 @@ const CARD_FIELDS = [
   'due_at', 'completed_at', 'location', 'assigned_to', 'labels', 'checklist', 'links', 'client_id',
   'asset_id', 'support_ticket_id', 'reminder_minutes', 'last_reminder_at', 'recurrence',
   'recurrence_generated_at', 'recurrence_source_card_id',
+  'calendar_connection_id', 'calendar_provider', 'external_event_id', 'external_web_link',
+  'external_sync_status', 'external_last_sync_at', 'external_sync_error',
   'outlook_sync_enabled', 'outlook_event_id', 'outlook_web_link', 'outlook_sync_status',
   'outlook_last_sync_at', 'outlook_sync_error',
 ];
@@ -31,6 +33,12 @@ function pick(source: Record<string, unknown>, fields: string[]) {
 
 function cleanText(value: unknown, limit = 5000) {
   return String(value || '').trim().slice(0, limit);
+}
+
+function createTicketNumber() {
+  const year = new Date().toLocaleDateString('en-US', { timeZone: 'America/Sao_Paulo', year: 'numeric' });
+  const suffix = crypto.randomUUID().replace(/-/g, '').slice(-6).toUpperCase();
+  return `#${year}-${suffix}`;
 }
 
 async function activity(base44: any, user: any, data: Record<string, unknown>) {
@@ -114,7 +122,10 @@ Deno.serve(async (req) => {
         base44.asServiceRole.entities.AgendaActivity.filter({ board_id: board.id }, '-created_date', 2000),
       ]);
       for (const item of activities || []) await base44.asServiceRole.entities.AgendaActivity.delete(item.id);
-      for (const item of cards || []) await base44.asServiceRole.entities.AgendaCard.delete(item.id);
+      for (const item of cards || []) {
+        if (item.support_ticket_id) await base44.asServiceRole.entities.SupportTicket.update(item.support_ticket_id, { agenda_card_id: '' }).catch(() => null);
+        await base44.asServiceRole.entities.AgendaCard.delete(item.id);
+      }
       for (const item of columns || []) await base44.asServiceRole.entities.AgendaColumn.delete(item.id);
       await base44.asServiceRole.entities.AgendaBoard.delete(board.id);
       return Response.json({ success: true, deleted: { board: 1, columns: columns.length, cards: cards.length } });
@@ -194,6 +205,9 @@ Deno.serve(async (req) => {
       payload.status = source.status || 'active';
       payload.created_by_email = user.email;
       const card = await base44.asServiceRole.entities.AgendaCard.create(payload);
+      if (card.support_ticket_id) {
+        await base44.asServiceRole.entities.SupportTicket.update(card.support_ticket_id, { agenda_card_id: card.id }).catch(() => null);
+      }
       await activity(base44, user, {
         board_id: card.board_id,
         card_id: card.id,
@@ -201,6 +215,56 @@ Deno.serve(async (req) => {
         description: `Cartão “${card.title}” criado.`,
       });
       return Response.json({ success: true, card });
+    }
+
+    if (action === 'createCardFromTicket') {
+      if (!body.ticket_id) return error('ticket_id é obrigatório.');
+      const ticket = await base44.asServiceRole.entities.SupportTicket.get(body.ticket_id).catch(() => null);
+      if (!ticket) return error('Chamado não encontrado.', 404);
+      if (ticket.agenda_card_id) {
+        const linked = await base44.asServiceRole.entities.AgendaCard.get(ticket.agenda_card_id).catch(() => null);
+        if (linked) return Response.json({ success: true, created: false, card: linked });
+      }
+      const duplicates = await base44.asServiceRole.entities.AgendaCard.filter({ support_ticket_id: ticket.id }, '-created_date', 10);
+      if (duplicates?.[0]) {
+        await base44.asServiceRole.entities.SupportTicket.update(ticket.id, { agenda_card_id: duplicates[0].id });
+        return Response.json({ success: true, created: false, card: duplicates[0] });
+      }
+
+      let boards = (await base44.asServiceRole.entities.AgendaBoard.list('position', 200)).filter((item: any) => !item.is_archived);
+      if (!boards.length) {
+        const created = await createDefaultBoard(base44, user);
+        boards = [created.board];
+      }
+      const board = body.board_id ? boards.find((item: any) => item.id === body.board_id) || boards[0] : boards[0];
+      const columns = (await base44.asServiceRole.entities.AgendaColumn.filter({ board_id: board.id }, 'position', 200)).filter((item: any) => !item.is_archived);
+      const column = columns.find((item: any) => !item.is_done) || columns[0];
+      if (!column) return error('O quadro não possui coluna disponível.');
+      const existing = await base44.asServiceRole.entities.AgendaCard.filter({ column_id: column.id, status: 'active' }, 'position', 500);
+      const isClosed = ['resolved', 'closed'].includes(ticket.status);
+      const card = await base44.asServiceRole.entities.AgendaCard.create({
+        board_id: board.id,
+        column_id: column.id,
+        title: `${ticket.ticket_number || 'Chamado'} — ${ticket.subject || 'Sem assunto'}`,
+        description: ticket.description || '',
+        priority: ticket.priority || 'Média',
+        position: existing.length,
+        status: isClosed ? 'completed' : 'active',
+        completed_at: isClosed ? new Date().toISOString() : '',
+        client_id: ticket.client_id,
+        asset_id: ticket.asset_id || '',
+        support_ticket_id: ticket.id,
+        assigned_to: ticket.assigned_technician ? [ticket.assigned_technician] : [],
+        labels: [{ id: crypto.randomUUID(), name: 'Chamado', color: '#ef4444' }],
+        checklist: [],
+        links: [],
+        recurrence: 'none',
+        outlook_sync_enabled: false,
+        created_by_email: user.email,
+      });
+      await base44.asServiceRole.entities.SupportTicket.update(ticket.id, { agenda_card_id: card.id });
+      await activity(base44, user, { board_id: board.id, card_id: card.id, action: 'created', description: `Cartão criado a partir do chamado ${ticket.ticket_number || ticket.id}.` });
+      return Response.json({ success: true, created: true, card });
     }
 
     if (action === 'updateCard') {
@@ -216,6 +280,13 @@ Deno.serve(async (req) => {
       if (updates.status === 'completed' && !current.completed_at) updates.completed_at = new Date().toISOString();
       if (updates.status === 'active') updates.completed_at = '';
       const card = await base44.asServiceRole.entities.AgendaCard.update(current.id, updates);
+      if (updates.support_ticket_id !== undefined && updates.support_ticket_id !== current.support_ticket_id) {
+        if (current.support_ticket_id) {
+          const oldTicket = await base44.asServiceRole.entities.SupportTicket.get(current.support_ticket_id).catch(() => null);
+          if (oldTicket?.agenda_card_id === current.id) await base44.asServiceRole.entities.SupportTicket.update(oldTicket.id, { agenda_card_id: '' });
+        }
+        if (updates.support_ticket_id) await base44.asServiceRole.entities.SupportTicket.update(updates.support_ticket_id, { agenda_card_id: current.id }).catch(() => null);
+      }
       const actionName = updates.status === 'completed' ? 'completed' : updates.status === 'archived' ? 'archived' : 'updated';
       await activity(base44, user, {
         board_id: card.board_id,
@@ -226,12 +297,63 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, card });
     }
 
+    if (action === 'createTicketFromCard') {
+      if (!body.card_id) return error('card_id é obrigatório.');
+      const card = await base44.asServiceRole.entities.AgendaCard.get(body.card_id).catch(() => null);
+      if (!card) return error('Cartão não encontrado.', 404);
+      if (card.support_ticket_id) {
+        const linked = await base44.asServiceRole.entities.SupportTicket.get(card.support_ticket_id).catch(() => null);
+        if (linked) return Response.json({ success: true, created: false, ticket: linked });
+      }
+      if (!card.client_id) return error('Selecione uma empresa no cartão antes de transformá-lo em chamado.');
+      const client = await base44.asServiceRole.entities.Client.get(card.client_id).catch(() => null);
+      if (!client) return error('Empresa do cartão não encontrada.', 404);
+      const requesterEmail = cleanText(body.requester_email || client.email || client.shared_with?.[0] || user.email, 320).toLowerCase();
+      const sharedWith = Array.from(new Set([...(client.shared_with || []), client.email, requesterEmail].filter(Boolean)));
+      const queue = await base44.asServiceRole.entities.SupportTicket.filter({ status: 'open' }, 'queue_order', 1000);
+      const ticket = await base44.asServiceRole.entities.SupportTicket.create({
+        client_id: card.client_id,
+        asset_id: card.asset_id || '',
+        agenda_card_id: card.id,
+        ticket_number: createTicketNumber(),
+        category: cleanText(body.category, 120) || 'Suporte em Geral',
+        priority: card.priority || 'Média',
+        subject: card.title,
+        description: card.description || `Chamado criado a partir do cartão “${card.title}”.`,
+        status: 'open',
+        source: 'admin',
+        opened_by_name: requesterEmail.split('@')[0] || user.full_name || 'Administrador',
+        opened_by_email: requesterEmail,
+        shared_with: sharedWith,
+        queue_order: queue.length,
+        timer_status: 'idle',
+        unread_count_admin: 0,
+        unread_count_gestor: 0,
+        unread_count_client: 0,
+      });
+      await base44.asServiceRole.entities.AgendaCard.update(card.id, { support_ticket_id: ticket.id });
+      await base44.asServiceRole.entities.TicketHistory.create({
+        ticket_id: ticket.id,
+        ticket_number: ticket.ticket_number,
+        action: 'created',
+        description: `Chamado criado a partir do cartão “${card.title}”.`,
+        user_name: user.full_name || user.email,
+        user_email: user.email,
+        requester_email: requesterEmail,
+        user_role: 'admin',
+        shared_with: sharedWith,
+      });
+      await activity(base44, user, { board_id: card.board_id, card_id: card.id, action: 'updated', description: `Cartão convertido no chamado ${ticket.ticket_number}.` });
+      return Response.json({ success: true, created: true, ticket });
+    }
+
     if (action === 'deleteCard') {
       if (!body.card_id) return error('card_id é obrigatório.');
       const card = await base44.asServiceRole.entities.AgendaCard.get(body.card_id).catch(() => null);
       if (!card) return error('Cartão não encontrado.', 404);
       const activities = await base44.asServiceRole.entities.AgendaActivity.filter({ card_id: card.id }, '-created_date', 1000);
       for (const item of activities || []) await base44.asServiceRole.entities.AgendaActivity.delete(item.id);
+      if (card.support_ticket_id) await base44.asServiceRole.entities.SupportTicket.update(card.support_ticket_id, { agenda_card_id: '' }).catch(() => null);
       await base44.asServiceRole.entities.AgendaCard.delete(card.id);
       return Response.json({ success: true });
     }
