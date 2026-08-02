@@ -4,6 +4,7 @@ import {
   Activity,
   ArrowRight,
   BellRing,
+  Bot,
   CheckCircle2,
   Cpu,
   KeyRound,
