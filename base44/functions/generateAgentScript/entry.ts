@@ -1613,7 +1613,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('# ============================================================');
   L.push('function Register-AllTasks {');
   L.push('    if (-not (Test-Path $INSTALL_DIR)) { New-Item -ItemType Directory -Path $INSTALL_DIR -Force | Out-Null }');
-  L.push('    Add-DefenderExclusion');
+  L.push('    # O agente nao cria exclusoes automaticas no antivirus. Binarios de producao devem ser assinados.');
   L.push('    Register-UninstallEntry');
   L.push('    # Matar processos antigos dos monitores para que os novos scripts entrem em vigor (excluir o proprio PID)');
   L.push('    try {');
@@ -2082,7 +2082,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    } else {');
   L.push('        Write-Host "   Aviso: nao foi possivel enviar agora (tentara novamente)." -ForegroundColor Yellow');
   L.push('    }');
-  L.push('    Add-DefenderExclusion');
+  L.push('    # A exclusao automatica do Defender foi desativada. Os binarios de producao devem ser assinados.');
   L.push('    Register-UninstallEntry');
   L.push('    Register-AllTasks');
   L.push('    Write-Host ""');

@@ -294,8 +294,49 @@
     },
     "agent_update_status": {
       "type": "string",
-      "enum": ["pending", "installing", "succeeded", "failed"],
+      "enum": ["idle", "pending", "queued", "downloading", "verifying", "staged", "installing", "validating", "succeeded", "failed", "rolling_back", "rolled_back", "paused"],
       "description": "Estado da tentativa mais recente de atualizacao do agente"
+    },
+    "agent_v5_enrolled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Indica que o ativo utiliza credencial individual e o atualizador independente"
+    },
+    "agent_updater_version": {
+      "type": "string",
+      "description": "Versao instalada do Sentix Updater"
+    },
+    "agent_update_channel": {
+      "type": "string",
+      "enum": ["internal", "pilot", "stable"],
+      "default": "stable"
+    },
+    "agent_update_desired_version": {
+      "type": "string",
+      "description": "Versao fixada manualmente pelo administrador; vazio usa o canal"
+    },
+    "agent_update_previous_version": {
+      "type": "string",
+      "description": "Versao anterior preservada para rollback"
+    },
+    "agent_update_progress": {
+      "type": "number",
+      "default": 0
+    },
+    "agent_update_next_retry_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "agent_update_last_event_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "agent_update_error_code": {
+      "type": "string"
+    },
+    "agent_update_rollback_count": {
+      "type": "number",
+      "default": 0
     },
     "agent_update_attempts": {
       "type": "number",

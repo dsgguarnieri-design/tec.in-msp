@@ -1,0 +1,30 @@
+{
+  "name": "AgentUpdateEvent",
+  "type": "object",
+  "properties": {
+    "event_id": { "type": "string" },
+    "device_id": { "type": "string" },
+    "asset_id": { "type": "string" },
+    "client_id": { "type": "string" },
+    "hostname": { "type": "string" },
+    "from_version": { "type": "string" },
+    "target_version": { "type": "string" },
+    "updater_version": { "type": "string" },
+    "status": {
+      "type": "string",
+      "enum": ["queued", "downloading", "verifying", "staged", "installing", "validating", "succeeded", "failed", "rolling_back", "rolled_back"]
+    },
+    "progress": { "type": "number" },
+    "error_code": { "type": "string" },
+    "error_message": { "type": "string" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "details": { "type": "object", "additionalProperties": true }
+  },
+  "required": ["event_id", "device_id", "asset_id", "status", "occurred_at"],
+  "rls": {
+    "create": { "user_condition": { "role": "__service_role_only__" } },
+    "read": { "user_condition": { "role": "__service_role_only__" } },
+    "update": { "user_condition": { "role": "__service_role_only__" } },
+    "delete": { "user_condition": { "role": "__service_role_only__" } }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "name": "AgentRelease",
+  "type": "object",
+  "properties": {
+    "version": { "type": "string", "description": "Versao SemVer do pacote do agente" },
+    "channel": {
+      "type": "string",
+      "enum": ["internal", "pilot", "stable"],
+      "default": "internal"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "published", "paused", "retired"],
+      "default": "draft"
+    },
+    "artifact_url": { "type": "string", "description": "URL HTTPS imutavel do pacote ZIP" },
+    "sha256": { "type": "string", "description": "SHA-256 do pacote publicado" },
+    "file_size": { "type": "number", "description": "Tamanho esperado do pacote em bytes" },
+    "entry_point": { "type": "string", "default": "SentixAgent.exe" },
+    "service_name": { "type": "string", "default": "SentixAgent" },
+    "health_timeout_seconds": { "type": "number", "default": 120 },
+    "publisher": { "type": "string", "default": "TEC.IN MSP" },
+    "publisher_thumbprint": { "type": "string", "description": "Thumbprint do certificado Authenticode esperado" },
+    "min_updater_version": { "type": "string", "default": "1.0.0" },
+    "rollout_percentage": { "type": "number", "default": 0 },
+    "failure_threshold_percentage": { "type": "number", "default": 2 },
+    "mandatory": { "type": "boolean", "default": false },
+    "release_notes": { "type": "string" },
+    "success_count": { "type": "number", "default": 0 },
+    "failure_count": { "type": "number", "default": 0 },
+    "rollback_count": { "type": "number", "default": 0 },
+    "last_failure_at": { "type": "string", "format": "date-time" },
+    "published_at": { "type": "string", "format": "date-time" },
+    "paused_at": { "type": "string", "format": "date-time" },
+    "created_by": { "type": "string" }
+  },
+  "required": ["version", "channel", "status", "artifact_url", "sha256"],
+  "rls": {
+    "create": { "user_condition": { "role": "__service_role_only__" } },
+    "read": { "user_condition": { "role": "__service_role_only__" } },
+    "update": { "user_condition": { "role": "__service_role_only__" } },
+    "delete": { "user_condition": { "role": "__service_role_only__" } }
+  }
+}

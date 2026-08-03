@@ -1,0 +1,29 @@
+{
+  "name": "AgentDevice",
+  "type": "object",
+  "properties": {
+    "device_id": { "type": "string" },
+    "asset_id": { "type": "string" },
+    "client_id": { "type": "string" },
+    "hostname": { "type": "string" },
+    "token_hash": { "type": "string", "description": "Somente o hash SHA-256 da credencial e armazenado" },
+    "channel": {
+      "type": "string",
+      "enum": ["internal", "pilot", "stable"],
+      "default": "stable"
+    },
+    "enabled": { "type": "boolean", "default": true },
+    "updater_version": { "type": "string" },
+    "agent_version": { "type": "string" },
+    "enrolled_at": { "type": "string", "format": "date-time" },
+    "last_authenticated_at": { "type": "string", "format": "date-time" },
+    "last_ip": { "type": "string" }
+  },
+  "required": ["device_id", "asset_id", "client_id", "hostname", "token_hash"],
+  "rls": {
+    "create": { "user_condition": { "role": "__service_role_only__" } },
+    "read": { "user_condition": { "role": "__service_role_only__" } },
+    "update": { "user_condition": { "role": "__service_role_only__" } },
+    "delete": { "user_condition": { "role": "__service_role_only__" } }
+  }
+}

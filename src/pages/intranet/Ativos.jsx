@@ -7,13 +7,14 @@ import {
   Plus, Loader2, Server, Monitor, Laptop, Network, Wifi, Shield,
   HardDrive, Printer, Box, Search, Download, Cpu, AlertTriangle,
   CheckCircle2, Bot, Filter, ChevronLeft, ChevronRight, FileText, Layers, Tag,
-  ArrowUp, ArrowDown, ArrowUpDown, CalendarClock
+  ArrowUp, ArrowDown, ArrowUpDown, CalendarClock, RefreshCw
 } from "lucide-react";
 import AssetForm from "@/components/tecin/AssetForm";
 import AssetMaintenanceForm from "@/components/tecin/AssetMaintenanceForm";
 import AssetDetailPanel from "@/components/tecin/AssetDetailPanel";
 import AssetReportModal from "@/components/tecin/AssetReportModal";
 import PatchPolicyManager from "@/components/tecin/PatchPolicyManager";
+import AgentUpdateManager from "@/components/tecin/AgentUpdateManager";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { exportToCSV } from "@/utils/exportCSV";
 import { getEffectiveAssetStatus } from "@/utils/assetStatus";
@@ -83,6 +84,7 @@ export default function Ativos() {
   const [showMaintenance, setShowMaintenance] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [showPatchPolicies, setShowPatchPolicies] = useState(false);
+  const [showAgentUpdates, setShowAgentUpdates] = useState(false);
   const [generatingAgent, setGeneratingAgent] = useState(false);
   const [generatingKaspersky, setGeneratingKaspersky] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -289,6 +291,14 @@ export default function Ativos() {
         <div className="flex items-center gap-2">
           {isAdmin && (
             <button
+              onClick={() => setShowAgentUpdates(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors"
+            >
+              <RefreshCw className="w-4 h-4" /> Atualizações do agente
+            </button>
+          )}
+          {isAdmin && (
+            <button
               onClick={() => setShowPatchPolicies(true)}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors"
             >
@@ -413,10 +423,10 @@ export default function Ativos() {
               onClick={() => handleGenerateAgent(filters.client_id, selectedClient?.name)}
               disabled={generatingAgent}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-foreground text-background text-sm font-semibold hover:bg-foreground/90 transition-colors disabled:opacity-50 shrink-0"
-              title={selectedClient ? `Gerar agente para ${selectedClient.name}` : "Selecione uma empresa primeiro"}
+              title={selectedClient ? `Gerar agente legado para migração de ${selectedClient.name}` : "Selecione uma empresa primeiro"}
             >
               {generatingAgent ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-              Gerar Agente
+              Agente legado
             </button>
           )}
           {isAdmin && (
@@ -585,6 +595,13 @@ export default function Ativos() {
           assets={assets}
           clients={clients}
           onClose={() => setShowPatchPolicies(false)}
+        />
+      )}
+
+      {showAgentUpdates && isAdmin && (
+        <AgentUpdateManager
+          clients={clients}
+          onClose={() => setShowAgentUpdates(false)}
         />
       )}
 
