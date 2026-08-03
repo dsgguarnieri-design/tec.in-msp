@@ -4,8 +4,8 @@ import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay,
 import { ptBR } from "date-fns/locale";
 import {
   AlertTriangle, Archive, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, Flag,
-  Circle, Clock3, ExternalLink, Filter, GripVertical, Link2, ListChecks, Loader2, MapPin,
-  LifeBuoy, MessageSquare, MoreHorizontal, Plus, RefreshCw, Search, Tag, Trash2, User, X,
+  Circle, Clock3, ExternalLink, FileText, Filter, GripVertical, Image as ImageIcon, Link2, ListChecks, Loader2, MapPin,
+  LifeBuoy, MessageSquare, MoreHorizontal, Paperclip, Plus, RefreshCw, Search, Tag, Trash2, Upload, User, Video, X,
 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
@@ -55,6 +55,13 @@ function relationName(list, id, fields = ["name"]) {
   return fields.map((field) => item[field]).find(Boolean) || "";
 }
 
+function formatFileSize(value) {
+  const bytes = Number(value) || 0;
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 function CardPreview({ card, clients, assets, onOpen, dragHandleProps }) {
   const checklist = card.checklist || [];
   const completed = checklist.filter((item) => item.completed).length;
@@ -96,6 +103,7 @@ function CardPreview({ card, clients, assets, onOpen, dragHandleProps }) {
           </span>
         )}
         {checklist.length > 0 && <span className="inline-flex items-center gap-1"><ListChecks className="h-3 w-3" /> {completed}/{checklist.length}</span>}
+        {(card.attachments || []).length > 0 && <span className="inline-flex items-center gap-1"><Paperclip className="h-3 w-3" /> {card.attachments.length}</span>}
         {(card.assigned_to || []).length > 0 && <span className="inline-flex items-center gap-1"><User className="h-3 w-3" /> {card.assigned_to.length}</span>}
         {(card.external_sync_status === "synced" || card.outlook_sync_status === "synced") && <span className="ml-auto inline-flex items-center gap-1" style={{ color: card.calendar_provider === "google" ? "#16a34a" : "#2563eb" }}><RefreshCw className="h-3 w-3" />{card.calendar_provider === "google" ? "Google" : "Outlook"}</span>}
       </button>
@@ -103,13 +111,15 @@ function CardPreview({ card, clients, assets, onOpen, dragHandleProps }) {
   );
 }
 
-function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, clients, assets, tickets, admins, calendarConnections, holidays, saving, onSave, onArchive, onCreateTicket, onOpenTicket, onClose }) {
+function CardModal({ card, boardId, defaultColumnId, defaultDay, boards, columns, clients, assets, tickets, admins, calendarConnections, holidays, saving, onSave, onAttachmentsChange, onArchive, onCreateTicket, onOpenTicket, onClose }) {
   const { user } = useAuth();
-  const firstColumn = defaultColumnId || columns[0]?.id || "";
+  const initialBoardId = card?.board_id || boardId;
+  const firstColumn = defaultColumnId || columns.find((column) => column.board_id === initialBoardId)?.id || "";
   const defaultStart = defaultDay ? new Date(defaultDay) : null;
   if (defaultStart) defaultStart.setHours(9, 0, 0, 0);
   const defaultEnd = defaultStart ? new Date(defaultStart.getTime() + 60 * 60 * 1000) : null;
   const [form, setForm] = useState(() => ({
+    board_id: initialBoardId,
     column_id: card?.column_id || firstColumn,
     title: card?.title || "",
     description: card?.description || "",
@@ -122,6 +132,7 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
     labels: card?.labels || [],
     checklist: card?.checklist || [],
     links: card?.links || [],
+    attachments: card?.attachments || [],
     client_id: card?.client_id || "",
     asset_id: card?.asset_id || "",
     support_ticket_id: card?.support_ticket_id || "",
@@ -137,6 +148,7 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
   const [activities, setActivities] = useState([]);
   const [comment, setComment] = useState("");
   const [commenting, setCommenting] = useState(false);
+  const [uploadingAttachments, setUploadingAttachments] = useState(false);
 
   const loadActivities = useCallback(async () => {
     if (!card?.id) return;
@@ -148,6 +160,7 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
 
   const availableAssets = form.client_id ? assets.filter((asset) => asset.client_id === form.client_id) : assets;
   const availableTickets = form.client_id ? tickets.filter((ticket) => ticket.client_id === form.client_id) : tickets;
+  const availableColumns = columns.filter((column) => column.board_id === form.board_id);
   const fieldClass = "w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
 
   const submit = (event) => {
@@ -157,7 +170,7 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
     const connectionChanged = Boolean(card?.calendar_connection_id && card.calendar_connection_id !== form.calendar_connection_id);
     onSave({
       ...form,
-      board_id: boardId,
+      board_id: form.board_id,
       title: form.title.trim(),
       labels,
       start_at: iso(form.start_at),
@@ -187,6 +200,54 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
     setLinkUrl("");
   };
 
+  const uploadAttachments = async (event) => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = "";
+    if (!card || !files.length) return;
+    const remaining = 20 - (form.attachments || []).length;
+    if (remaining <= 0) return toast({ title: "Limite de anexos atingido", description: "Cada cartão pode armazenar até 20 anexos.", variant: "destructive" });
+    const blocked = /\.(exe|msi|bat|cmd|com|scr|ps1|vbs|js|dll)$/i;
+    const accepted = files.slice(0, remaining).filter((file) => {
+      if (blocked.test(file.name)) {
+        toast({ title: "Arquivo não permitido", description: `${file.name}: arquivos executáveis ou scripts não podem ser anexados.`, variant: "destructive" });
+        return false;
+      }
+      if (file.size > 50 * 1024 * 1024) {
+        toast({ title: "Arquivo muito grande", description: `${file.name}: o limite é 50 MB por arquivo.`, variant: "destructive" });
+        return false;
+      }
+      return true;
+    });
+    if (!accepted.length) return;
+    setUploadingAttachments(true);
+    try {
+      const uploaded = [];
+      for (const file of accepted) {
+        const result = await base44.integrations.Core.UploadFile({ file });
+        if (!result?.file_url) throw new Error(`O Base44 não retornou a URL de ${file.name}.`);
+        uploaded.push({ id: uid(), file_url: result.file_url, file_name: file.name, file_type: file.type || "application/octet-stream", file_size: file.size, uploaded_at: new Date().toISOString(), uploaded_by: user?.email || "" });
+      }
+      const next = [...(form.attachments || []), ...uploaded];
+      await onAttachmentsChange(card, next);
+      setForm((current) => ({ ...current, attachments: next }));
+      toast({ title: uploaded.length === 1 ? "Anexo adicionado" : `${uploaded.length} anexos adicionados`, description: "Os arquivos já foram vinculados ao cartão." });
+    } catch (error) {
+      toast({ title: "Erro ao enviar anexo", description: error.message, variant: "destructive" });
+    } finally { setUploadingAttachments(false); }
+  };
+
+  const removeAttachment = async (attachment) => {
+    if (!card || !window.confirm(`Remover o anexo “${attachment.file_name}” deste cartão?`)) return;
+    const next = (form.attachments || []).filter((item) => item.id !== attachment.id);
+    setUploadingAttachments(true);
+    try {
+      await onAttachmentsChange(card, next);
+      setForm((current) => ({ ...current, attachments: next }));
+      toast({ title: "Anexo removido do cartão" });
+    } catch (error) { toast({ title: "Erro ao remover anexo", description: error.message, variant: "destructive" }); }
+    finally { setUploadingAttachments(false); }
+  };
+
   const sendComment = async () => {
     if (!card?.id || !comment.trim()) return;
     setCommenting(true);
@@ -203,14 +264,14 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/45 p-2 backdrop-blur-sm sm:p-5" onClick={() => !saving && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/45 p-2 backdrop-blur-sm sm:p-5" onClick={() => !saving && !uploadingAttachments && onClose()}>
       <div className="flex max-h-[96vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div className="min-w-0">
             <div className="text-xs font-semibold uppercase tracking-widest text-primary">{card ? "Cartão" : "Novo cartão"}</div>
             <h2 className="truncate font-heading text-lg font-bold text-foreground">{card?.title || "Planejar atividade"}</h2>
           </div>
-          <button type="button" onClick={onClose} disabled={saving} className="rounded-md p-2 hover:bg-secondary"><X className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} disabled={saving || uploadingAttachments} className="rounded-md p-2 hover:bg-secondary disabled:opacity-40"><X className="h-5 w-5" /></button>
         </div>
 
         <form onSubmit={submit} className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_320px] lg:overflow-hidden">
@@ -224,8 +285,9 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
               <textarea value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} rows={5} className={`${fieldClass} resize-y`} disabled={saving} />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Coluna</label><select value={form.column_id} onChange={(event) => setForm((current) => ({ ...current, column_id: event.target.value }))} className={fieldClass}>{columns.map((column) => <option key={column.id} value={column.id}>{column.name}</option>)}</select></div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Quadro</label><select value={form.board_id} onChange={(event) => { const nextBoardId = event.target.value; const nextColumn = columns.find((column) => column.board_id === nextBoardId); setForm((current) => ({ ...current, board_id: nextBoardId, column_id: nextColumn?.id || "" })); }} className={fieldClass}>{boards.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Coluna</label><select value={form.column_id} onChange={(event) => setForm((current) => ({ ...current, column_id: event.target.value }))} className={fieldClass}>{availableColumns.map((column) => <option key={column.id} value={column.id}>{column.name}</option>)}</select></div>
               <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Prioridade</label><select value={form.priority} onChange={(event) => setForm((current) => ({ ...current, priority: event.target.value }))} className={fieldClass}>{Object.keys(PRIORITY).map((item) => <option key={item}>{item}</option>)}</select></div>
               <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Responsável</label><select value={form.assigned_to[0] || ""} onChange={(event) => setForm((current) => ({ ...current, assigned_to: event.target.value ? [event.target.value] : [] }))} className={fieldClass}><option value="">Não atribuído</option>{admins.map((admin) => <option key={admin.id || admin.email} value={admin.email}>{admin.full_name || admin.display_name || admin.email}</option>)}</select></div>
             </div>
@@ -264,6 +326,15 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
             </section>
 
             <section className="rounded-xl border border-border p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h3 className="flex items-center gap-2 text-sm font-bold text-foreground"><Paperclip className="h-4 w-4 text-primary" />Anexos <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] text-foreground/50">{(form.attachments || []).length}/20</span></h3><p className="mt-1 text-[11px] text-foreground/45">Imagens, vídeos e documentos de até 50 MB por arquivo.</p></div>{card ? <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-semibold text-primary hover:border-primary ${uploadingAttachments ? "pointer-events-none opacity-50" : ""}`}><input type="file" multiple className="hidden" onChange={uploadAttachments} disabled={uploadingAttachments || (form.attachments || []).length >= 20} />{uploadingAttachments ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Adicionar arquivos</label> : null}</div>
+              {!card ? <div className="rounded-lg border border-dashed border-border py-7 text-center text-xs text-foreground/45">Salve o cartão primeiro para poder adicionar anexos.</div> : (form.attachments || []).length === 0 ? <div className="rounded-lg border border-dashed border-border py-7 text-center text-xs text-foreground/45">Nenhum anexo neste cartão.</div> : <div className="grid gap-3 sm:grid-cols-2">{form.attachments.map((attachment) => {
+                const isImage = String(attachment.file_type || "").startsWith("image/");
+                const isVideo = String(attachment.file_type || "").startsWith("video/");
+                return <div key={attachment.id} className="group overflow-hidden rounded-lg border border-border bg-secondary/15">{isImage ? <a href={attachment.file_url} target="_blank" rel="noopener noreferrer"><img src={attachment.file_url} alt={attachment.file_name} className="h-32 w-full bg-secondary/30 object-cover" /></a> : isVideo ? <video src={attachment.file_url} controls preload="metadata" className="h-32 w-full bg-black object-contain" /> : <a href={attachment.file_url} target="_blank" rel="noopener noreferrer" className="flex h-24 items-center justify-center bg-secondary/30 text-primary"><FileText className="h-10 w-10" /></a>}<div className="flex items-center gap-2 p-2.5"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-background text-foreground/45">{isImage ? <ImageIcon className="h-4 w-4" /> : isVideo ? <Video className="h-4 w-4" /> : <FileText className="h-4 w-4" />}</span><a href={attachment.file_url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1"><div className="truncate text-xs font-semibold text-foreground hover:text-primary">{attachment.file_name}</div><div className="text-[10px] text-foreground/40">{formatFileSize(attachment.file_size)}</div></a><button type="button" onClick={() => removeAttachment(attachment)} disabled={uploadingAttachments} className="rounded p-1.5 text-foreground/35 hover:bg-destructive/10 hover:text-destructive" title="Remover anexo"><Trash2 className="h-3.5 w-3.5" /></button></div></div>;
+              })}</div>}
+            </section>
+
+            <section className="rounded-xl border border-border p-4">
               <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-foreground"><Link2 className="h-4 w-4 text-primary" />Links e anexos externos</h3>
               <div className="space-y-2">{form.links.map((link) => <div key={link.id} className="flex items-center gap-2 rounded-md bg-secondary/40 px-3 py-2"><a href={link.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate text-sm text-primary hover:underline">{link.title}</a><button type="button" onClick={() => setForm((current) => ({ ...current, links: current.links.filter((entry) => entry.id !== link.id) }))} className="text-foreground/35 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button></div>)}</div>
               <div className="mt-3 grid gap-2 sm:grid-cols-[0.8fr_1.2fr_auto]"><input value={linkTitle} onChange={(event) => setLinkTitle(event.target.value)} placeholder="Nome" className={fieldClass} /><input value={linkUrl} onChange={(event) => setLinkUrl(event.target.value)} placeholder="https://..." className={fieldClass} /><button type="button" onClick={addLink} className="rounded-md border border-border px-3 text-primary hover:bg-primary/5"><Plus className="h-4 w-4" /></button></div>
@@ -299,8 +370,8 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
           </aside>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-card px-5 py-4 lg:col-span-2">
-            <div>{card && <button type="button" onClick={() => onArchive(card)} disabled={saving} className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/5"><Archive className="h-4 w-4" />Arquivar</button>}</div>
-            <div className="flex gap-2"><button type="button" onClick={onClose} disabled={saving} className="rounded-md border border-border px-4 py-2 text-sm text-foreground/65 hover:bg-secondary">Cancelar</button><button type="submit" disabled={saving || !form.title.trim()} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-50">{saving && <Loader2 className="h-4 w-4 animate-spin" />}Salvar cartão</button></div>
+            <div>{card && <button type="button" onClick={() => onArchive(card)} disabled={saving || uploadingAttachments} className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm text-destructive hover:bg-destructive/5 disabled:opacity-40"><Archive className="h-4 w-4" />Arquivar</button>}</div>
+            <div className="flex gap-2"><button type="button" onClick={onClose} disabled={saving || uploadingAttachments} className="rounded-md border border-border px-4 py-2 text-sm text-foreground/65 hover:bg-secondary disabled:opacity-40">Cancelar</button><button type="submit" disabled={saving || uploadingAttachments || !form.title.trim() || !form.board_id || !form.column_id} className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-50">{(saving || uploadingAttachments) && <Loader2 className="h-4 w-4 animate-spin" />}Salvar cartão</button></div>
           </div>
         </form>
       </div>
@@ -491,6 +562,7 @@ export default function AgendaWorkspace({
         : await invoke({ action: "createCard", card: form });
       let saved = data.card;
       if (saved.calendar_connection_id) saved = await syncCardToCalendar(saved);
+      if (saved.board_id && saved.board_id !== boardId) setBoardId(saved.board_id);
       setModal(null);
       await loadData({ quiet: true });
       toast({ title: modal?.card ? "Cartão atualizado" : "Cartão criado", description: saved.calendar_connection_id ? "Dados salvos e sincronizados com a agenda externa." : "Dados salvos na agenda administrativa." });
@@ -500,6 +572,13 @@ export default function AgendaWorkspace({
     } finally {
       setSaving(false);
     }
+  };
+
+  const updateCardAttachments = async (card, attachments) => {
+    const data = await invoke({ action: "updateCard", card_id: card.id, card: { attachments } });
+    setCards((current) => current.map((item) => item.id === card.id ? data.card : item));
+    setModal((current) => current?.card?.id === card.id ? { ...current, card: data.card } : current);
+    return data.card;
   };
 
   const archiveCard = async (card) => {
@@ -875,7 +954,7 @@ export default function AgendaWorkspace({
         </div>
       )}
 
-      {modal && <CardModal key={modal.card?.id || `new-${modal.columnId || ""}-${modal.day || ""}`} card={modal.card} boardId={boardId} defaultColumnId={modal.columnId} defaultDay={modal.day} columns={boardColumns} clients={clients} assets={assets} tickets={tickets} admins={admins} calendarConnections={calendarConnections} holidays={holidays} saving={saving} onSave={saveCard} onArchive={archiveCard} onCreateTicket={createTicketFromCard} onOpenTicket={openTicket} onClose={() => !saving && setModal(null)} />}
+      {modal && <CardModal key={modal.card?.id || `new-${modal.columnId || ""}-${modal.day || ""}`} card={modal.card} boardId={boardId} defaultColumnId={modal.columnId} defaultDay={modal.day} boards={boards} columns={columns} clients={clients} assets={assets} tickets={tickets} admins={admins} calendarConnections={calendarConnections} holidays={holidays} saving={saving} onSave={saveCard} onAttachmentsChange={updateCardAttachments} onArchive={archiveCard} onCreateTicket={createTicketFromCard} onOpenTicket={openTicket} onClose={() => !saving && setModal(null)} />}
       {!board && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-700"><AlertTriangle className="mr-2 inline h-4 w-4" />Nenhum quadro disponível.</div>}
     </div>
   );

@@ -9,8 +9,9 @@ const DEFAULT_COLUMNS = [
 ];
 
 const CARD_FIELDS = [
-  'column_id', 'title', 'description', 'priority', 'position', 'status', 'start_at', 'end_at',
+  'board_id', 'column_id', 'title', 'description', 'priority', 'position', 'status', 'start_at', 'end_at',
   'due_at', 'completed_at', 'location', 'assigned_to', 'labels', 'checklist', 'links', 'client_id',
+  'attachments',
   'asset_id', 'support_ticket_id', 'reminder_minutes', 'last_reminder_at', 'recurrence',
   'recurrence_generated_at', 'recurrence_source_card_id',
   'calendar_connection_id', 'calendar_provider', 'external_event_id', 'external_web_link',
@@ -33,6 +34,19 @@ function pick(source: Record<string, unknown>, fields: string[]) {
 
 function cleanText(value: unknown, limit = 5000) {
   return String(value || '').trim().slice(0, limit);
+}
+
+function cleanAttachments(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 20).map((item: any) => ({
+    id: cleanText(item?.id, 100) || crypto.randomUUID(),
+    file_url: cleanText(item?.file_url, 2000),
+    file_name: cleanText(item?.file_name, 260),
+    file_type: cleanText(item?.file_type, 160),
+    file_size: Math.max(0, Number(item?.file_size) || 0),
+    uploaded_at: cleanText(item?.uploaded_at, 80) || new Date().toISOString(),
+    uploaded_by: cleanText(item?.uploaded_by, 320),
+  })).filter((item: any) => /^https?:\/\//i.test(item.file_url) && item.file_name);
 }
 
 function createTicketNumber() {
@@ -201,6 +215,7 @@ Deno.serve(async (req) => {
       payload.column_id = source.column_id;
       payload.title = title;
       payload.description = cleanText(source.description, 12000);
+      if (source.attachments !== undefined) payload.attachments = cleanAttachments(source.attachments);
       payload.position = Number.isFinite(Number(source.position)) ? Number(source.position) : existing.length;
       payload.status = source.status || 'active';
       payload.created_by_email = user.email;
@@ -258,6 +273,7 @@ Deno.serve(async (req) => {
         labels: [{ id: crypto.randomUUID(), name: 'Chamado', color: '#ef4444' }],
         checklist: [],
         links: [],
+        attachments: cleanAttachments(ticket.attachments),
         recurrence: 'none',
         outlook_sync_enabled: false,
         created_by_email: user.email,
@@ -277,6 +293,25 @@ Deno.serve(async (req) => {
         if (!updates.title) return error('O título do cartão é obrigatório.');
       }
       if (updates.description !== undefined) updates.description = cleanText(updates.description, 12000);
+      if (updates.attachments !== undefined) updates.attachments = cleanAttachments(updates.attachments);
+      const destinationBoardId = cleanText(updates.board_id || current.board_id, 200);
+      const destinationColumnId = cleanText(updates.column_id || current.column_id, 200);
+      if (destinationBoardId !== current.board_id || destinationColumnId !== current.column_id) {
+        const [destinationBoard, destinationColumn] = await Promise.all([
+          base44.asServiceRole.entities.AgendaBoard.get(destinationBoardId).catch(() => null),
+          base44.asServiceRole.entities.AgendaColumn.get(destinationColumnId).catch(() => null),
+        ]);
+        if (!destinationBoard || destinationBoard.is_archived) return error('O quadro de destino não está disponível.');
+        if (!destinationColumn || destinationColumn.is_archived || destinationColumn.board_id !== destinationBoard.id) return error('A coluna de destino não pertence ao quadro selecionado.');
+        const destinationCards = await base44.asServiceRole.entities.AgendaCard.filter({ column_id: destinationColumn.id }, 'position', 2000);
+        updates.board_id = destinationBoard.id;
+        updates.column_id = destinationColumn.id;
+        updates.position = destinationCards.filter((item: any) => item.id !== current.id).length;
+        if (current.status !== 'archived') {
+          updates.status = destinationColumn.is_done ? 'completed' : current.status === 'completed' ? 'active' : current.status;
+          updates.completed_at = destinationColumn.is_done ? current.completed_at || new Date().toISOString() : '';
+        }
+      }
       if (updates.status === 'completed' && !current.completed_at) updates.completed_at = new Date().toISOString();
       if (updates.status === 'active') updates.completed_at = '';
       const card = await base44.asServiceRole.entities.AgendaCard.update(current.id, updates);
@@ -287,12 +322,13 @@ Deno.serve(async (req) => {
         }
         if (updates.support_ticket_id) await base44.asServiceRole.entities.SupportTicket.update(updates.support_ticket_id, { agenda_card_id: current.id }).catch(() => null);
       }
-      const actionName = updates.status === 'completed' ? 'completed' : updates.status === 'archived' ? 'archived' : 'updated';
+      const movedToAnotherBoard = card.board_id !== current.board_id;
+      const actionName = movedToAnotherBoard ? 'moved' : updates.status === 'completed' ? 'completed' : updates.status === 'archived' ? 'archived' : 'updated';
       await activity(base44, user, {
         board_id: card.board_id,
         card_id: card.id,
         action: actionName,
-        description: actionName === 'completed' ? `Cartão “${card.title}” concluído.` : actionName === 'archived' ? `Cartão “${card.title}” arquivado.` : `Cartão “${card.title}” atualizado.`,
+        description: movedToAnotherBoard ? `Cartão “${card.title}” movido para outro quadro.` : actionName === 'completed' ? `Cartão “${card.title}” concluído.` : actionName === 'archived' ? `Cartão “${card.title}” arquivado.` : `Cartão “${card.title}” atualizado.`,
       });
       return Response.json({ success: true, card });
     }
@@ -320,6 +356,7 @@ Deno.serve(async (req) => {
         priority: card.priority || 'Média',
         subject: card.title,
         description: card.description || `Chamado criado a partir do cartão “${card.title}”.`,
+        attachments: (card.attachments || []).map((item: any) => ({ file_url: item.file_url, file_name: item.file_name, file_type: item.file_type })),
         status: 'open',
         source: 'admin',
         opened_by_name: requesterEmail.split('@')[0] || user.full_name || 'Administrador',

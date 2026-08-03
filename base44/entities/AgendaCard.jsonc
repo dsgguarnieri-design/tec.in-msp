@@ -56,6 +56,22 @@
         }
       }
     },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "file_url": { "type": "string" },
+          "file_name": { "type": "string" },
+          "file_type": { "type": "string" },
+          "file_size": { "type": "number" },
+          "uploaded_at": { "type": "string", "format": "date-time" },
+          "uploaded_by": { "type": "string" }
+        },
+        "required": ["id", "file_url", "file_name"]
+      }
+    },
     "client_id": { "type": "string" },
     "asset_id": { "type": "string" },
     "support_ticket_id": { "type": "string" },
