@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Activity,
+  AlertTriangle,
   ArrowRight,
   BarChart3,
   BellRing,
@@ -29,7 +30,6 @@ import {
   UserRound,
   Users,
   Wrench,
-  Zap,
 } from "lucide-react";
 import Navbar from "@/components/tecin/Navbar";
 import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
