@@ -6,6 +6,7 @@ import { useIdleTimeout } from "@/hooks/useIdleTimeout";
 import { isMobileDevice } from "@/utils/isMobile";
 import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound, Settings, ChevronDown, User as UserIcon, Activity, ShieldCheck, Shield, Moon, Sun, Mail, Building2, MessageSquare, CalendarDays } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
 import NotificationCenter from "@/components/tecin/NotificationCenter";
 import ChangePasswordModal from "@/components/tecin/ChangePasswordModal";
@@ -15,6 +16,17 @@ import { useSessionTimeoutChecker } from "@/hooks/useSessionTimeoutChecker";
 import { useTheme } from "@/hooks/useTheme";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/f2f12c298_generated_image.png";
+
+function reminderDateLabel(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "Horário não informado";
+  const now = new Date();
+  const sameDay = date.toDateString() === now.toDateString();
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  const dayLabel = sameDay ? "Hoje" : date.toDateString() === tomorrow.toDateString() ? "Amanhã" : date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  return `${dayLabel}, ${date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+}
 
 export default function IntranetLayout() {
   const { user } = useAuth();
@@ -69,7 +81,7 @@ export default function IntranetLayout() {
       ]);
       const upcomingCards = agendaCards
         .filter(card => !["completed", "archived"].includes(card.status))
-        .map(card => ({ id: `card:${card.id}`, subject: card.title, start: card.due_at || card.end_at, source: "sentix" }))
+        .map(card => ({ id: `card:${card.id}`, subject: card.title, start: card.due_at || card.end_at, source: "sentix", source_name: "Agenda Sentix", source_color: "#ef4b3f" }))
         .filter(event => {
           const eventStart = new Date(event.start).getTime();
           return Number.isFinite(eventStart) && eventStart >= start.getTime() && eventStart <= end.getTime();
@@ -84,7 +96,7 @@ export default function IntranetLayout() {
         upcomingEvents = eventsResponse.data?.events || [];
       }
       const unique = new Map();
-      [...upcomingCards, ...upcomingEvents].forEach(event => unique.set(`${event.subject}:${event.start}`, event));
+      [...upcomingCards, ...upcomingEvents].forEach(event => unique.set(event.id || `${event.subject}:${event.start}:${event.source_name || event.source}`, event));
       setCalendarReminders([...unique.values()].sort((a, b) => new Date(a.start) - new Date(b.start)));
     } catch {
       setCalendarReminders([]);
@@ -106,8 +118,8 @@ export default function IntranetLayout() {
   const reminderCount = calendarReminders.length;
   const nextReminder = calendarReminders[0];
   const agendaLabel = reminderCount > 0
-    ? `${reminderCount} compromisso${reminderCount > 1 ? "s" : ""} nas prÃ³ximas 24 horas. PrÃ³ximo: ${nextReminder.subject || "Compromisso"}, ${new Date(nextReminder.start).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
-    : "Agenda sem compromissos nas prÃ³ximas 24 horas";
+    ? `${reminderCount} compromisso${reminderCount > 1 ? "s" : ""} nas próximas 24 horas. Próximo: ${nextReminder.subject || "Compromisso"}, ${new Date(nextReminder.start).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`
+    : "Agenda sem compromissos nas próximas 24 horas";
 
   return (
     <div className="min-h-screen bg-secondary/20">
@@ -197,19 +209,43 @@ export default function IntranetLayout() {
               </DropdownMenu>
             )}
             {isAdmin && (
-              <Link
-                to="/intranet/agenda"
-                aria-label={agendaLabel}
-                title={agendaLabel}
-                className={`relative inline-flex items-center justify-center p-2 rounded-md hover:text-primary hover:bg-secondary transition-colors ${reminderCount > 0 ? "text-primary" : "text-foreground/70"}`}
-              >
-                <CalendarDays className="w-4 h-4" />
-                {reminderCount > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold leading-none text-white ring-2 ring-background">
-                    {reminderCount > 9 ? "9+" : reminderCount}
-                  </span>
-                )}
-              </Link>
+              <HoverCard openDelay={180} closeDelay={120}>
+                <HoverCardTrigger asChild>
+                  <Link
+                    to="/intranet/agenda"
+                    aria-label={agendaLabel}
+                    className={`relative inline-flex items-center justify-center p-2 rounded-md hover:text-primary hover:bg-secondary transition-colors ${reminderCount > 0 ? "text-primary" : "text-foreground/70"}`}
+                  >
+                    <CalendarDays className="w-4 h-4" />
+                    {reminderCount > 0 && (
+                      <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold leading-none text-white ring-2 ring-background">
+                        {reminderCount > 9 ? "9+" : reminderCount}
+                      </span>
+                    )}
+                  </Link>
+                </HoverCardTrigger>
+                <HoverCardContent align="end" sideOffset={8} className="w-[360px] overflow-hidden p-0">
+                  <div className="border-b border-border px-4 py-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div><p className="text-sm font-bold text-foreground">Próximas 24 horas</p><p className="mt-0.5 text-xs text-foreground/45">Agenda Sentix e calendários sincronizados</p></div>
+                      <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">{reminderCount}</span>
+                    </div>
+                  </div>
+                  {reminderCount === 0 ? (
+                    <div className="px-4 py-7 text-center"><CalendarDays className="mx-auto mb-2 h-7 w-7 text-foreground/20" /><p className="text-sm text-foreground/45">Nenhum compromisso nas próximas 24 horas.</p></div>
+                  ) : (
+                    <div className="max-h-[320px] divide-y divide-border overflow-y-auto">
+                      {calendarReminders.map((reminder) => (
+                        <div key={reminder.id || `${reminder.subject}:${reminder.start}`} className="flex gap-3 px-4 py-3">
+                          <span className="mt-1 h-9 w-1 shrink-0 rounded-full" style={{ backgroundColor: reminder.source_color || "#2563eb" }} />
+                          <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-foreground">{reminder.subject || "Compromisso"}</p><div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-foreground/45"><span className="font-semibold" style={{ color: reminder.source_color || "#2563eb" }}>{reminderDateLabel(reminder.start)}</span><span>•</span><span className="truncate">{reminder.source_name || (reminder.provider === "google" ? "Google Agenda" : reminder.provider === "outlook" ? "Outlook" : "Agenda Sentix")}</span></div></div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <Link to="/intranet/agenda" className="block border-t border-border px-4 py-2.5 text-center text-xs font-semibold text-primary hover:bg-primary/5">Abrir agenda completa</Link>
+                </HoverCardContent>
+              </HoverCard>
             )}
             <NotificationCenter />
             <DropdownMenu>
