@@ -3,13 +3,14 @@ import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
 import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, startOfMonth, startOfWeek, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
-  AlertTriangle, Archive, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight,
+  AlertTriangle, Archive, CalendarDays, Check, CheckCircle2, ChevronLeft, ChevronRight, Flag,
   Circle, Clock3, ExternalLink, Filter, GripVertical, Link2, ListChecks, Loader2, MapPin,
   LifeBuoy, MessageSquare, MoreHorizontal, Plus, RefreshCw, Search, Tag, Trash2, User, X,
 } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
+import { holidayScopeLabel, holidaysForDate } from "@/utils/agendaHolidays";
 
 const PRIORITY = {
   Baixa: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
@@ -102,7 +103,7 @@ function CardPreview({ card, clients, assets, onOpen, dragHandleProps }) {
   );
 }
 
-function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, clients, assets, tickets, admins, calendarConnections, saving, onSave, onArchive, onCreateTicket, onOpenTicket, onClose }) {
+function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, clients, assets, tickets, admins, calendarConnections, holidays, saving, onSave, onArchive, onCreateTicket, onOpenTicket, onClose }) {
   const { user } = useAuth();
   const firstColumn = defaultColumnId || columns[0]?.id || "";
   const defaultStart = defaultDay ? new Date(defaultDay) : null;
@@ -128,6 +129,7 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
     recurrence: card?.recurrence || "none",
     calendar_connection_id: card?.calendar_connection_id || (card?.outlook_sync_enabled ? calendarConnections.find((item) => item.provider === "outlook")?.id || "" : ""),
   }));
+  const holidayWarnings = holidaysForDate(holidays, form.start_at || form.due_at);
   const [labelText, setLabelText] = useState((card?.labels || []).map((label) => label.name).join(", "));
   const [checkText, setCheckText] = useState("");
   const [linkTitle, setLinkTitle] = useState("");
@@ -227,12 +229,12 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, columns, client
               <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Prioridade</label><select value={form.priority} onChange={(event) => setForm((current) => ({ ...current, priority: event.target.value }))} className={fieldClass}>{Object.keys(PRIORITY).map((item) => <option key={item}>{item}</option>)}</select></div>
               <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Responsável</label><select value={form.assigned_to[0] || ""} onChange={(event) => setForm((current) => ({ ...current, assigned_to: event.target.value ? [event.target.value] : [] }))} className={fieldClass}><option value="">Não atribuído</option>{admins.map((admin) => <option key={admin.id || admin.email} value={admin.email}>{admin.full_name || admin.display_name || admin.email}</option>)}</select></div>
             </div>
-
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Início</label><input type="datetime-local" value={form.start_at} onChange={(event) => setForm((current) => ({ ...current, start_at: event.target.value }))} className={fieldClass} /></div>
               <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Término</label><input type="datetime-local" value={form.end_at} onChange={(event) => setForm((current) => ({ ...current, end_at: event.target.value }))} className={fieldClass} /></div>
               <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Prazo</label><input type="datetime-local" value={form.due_at} onChange={(event) => setForm((current) => ({ ...current, due_at: event.target.value }))} className={fieldClass} /></div>
             </div>
+            {holidayWarnings.length > 0 && <div className="flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><div><div className="font-semibold">A data deste cartão coincide com feriado.</div>{holidayWarnings.map((holiday) => <div key={holiday.id} className="mt-0.5 text-xs">{holiday.name} · {holidayScopeLabel(holiday)}</div>)}</div></div>}
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Empresa relacionada</label><select value={form.client_id} onChange={(event) => setForm((current) => ({ ...current, client_id: event.target.value, asset_id: "", support_ticket_id: "" }))} className={fieldClass}><option value="">Nenhuma</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name || client.company}</option>)}</select></div>
@@ -313,6 +315,7 @@ export default function AgendaWorkspace({
   externalEvents = [],
   externalLoading = false,
   calendarConnections = [],
+  holidays = [],
   onExternalEventOpen,
 }) {
   const [boards, setBoards] = useState([]);
@@ -330,6 +333,7 @@ export default function AgendaWorkspace({
   const [priorityFilter, setPriorityFilter] = useState("all");
   const [clientFilter, setClientFilter] = useState("all");
   const [assigneeFilter, setAssigneeFilter] = useState("all");
+  const [sourceFilters, setSourceFilters] = useState({ sentix: true, outlook: true, google: true, holidays: true });
   const [newBoardName, setNewBoardName] = useState("");
   const [showNewBoard, setShowNewBoard] = useState(false);
   const [showNewColumn, setShowNewColumn] = useState(false);
@@ -405,25 +409,28 @@ export default function AgendaWorkspace({
 
   const boardColumns = useMemo(() => columns.filter((column) => column.board_id === boardId).sort((a, b) => (a.position || 0) - (b.position || 0)), [columns, boardId]);
   const activeCards = useMemo(() => cards.filter((card) => card.board_id === boardId && card.status !== "archived").sort((a, b) => (a.position || 0) - (b.position || 0)), [cards, boardId]);
-  const archivedCards = useMemo(() => cards.filter((card) => card.board_id === boardId && card.status === "archived").sort((a, b) => new Date(b.updated_date || b.created_date || 0) - new Date(a.updated_date || a.created_date || 0)), [cards, boardId]);
+  const archivedCards = useMemo(() => cards.filter((card) => card.board_id === boardId && card.status === "archived").sort((a, b) => new Date(b.updated_date || b.created_date || 0).getTime() - new Date(a.updated_date || a.created_date || 0).getTime()), [cards, boardId]);
   const visibleArchivedCards = useMemo(() => {
     const query = archiveSearch.trim().toLowerCase();
     return query ? archivedCards.filter((card) => [card.title, card.description].some((value) => String(value || "").toLowerCase().includes(query))) : archivedCards;
   }, [archiveSearch, archivedCards]);
   const filteredCards = useMemo(() => {
+    if (view === "calendar" && !sourceFilters.sentix) return [];
     const query = search.trim().toLowerCase();
     return activeCards.filter((card) => {
       const clientName = relationName(clients, card.client_id, ["name", "company"]).toLowerCase();
       const matchesQuery = !query || [card.title, card.description, clientName, ...(card.labels || []).map((label) => label.name)].some((value) => String(value || "").toLowerCase().includes(query));
       return matchesQuery && (priorityFilter === "all" || card.priority === priorityFilter) && (clientFilter === "all" || card.client_id === clientFilter) && (assigneeFilter === "all" || (card.assigned_to || []).includes(assigneeFilter));
     });
-  }, [activeCards, assigneeFilter, clientFilter, clients, priorityFilter, search]);
-  const isFiltering = Boolean(search.trim() || priorityFilter !== "all" || clientFilter !== "all" || assigneeFilter !== "all");
+  }, [activeCards, assigneeFilter, clientFilter, clients, priorityFilter, search, sourceFilters.sentix, view]);
+  const sourceFiltering = view === "calendar" && Object.values(sourceFilters).some((enabled) => !enabled);
+  const isFiltering = Boolean(search.trim() || priorityFilter !== "all" || clientFilter !== "all" || assigneeFilter !== "all" || sourceFiltering);
   const clearFilters = () => {
     setSearch("");
     setPriorityFilter("all");
     setClientFilter("all");
     setAssigneeFilter("all");
+    setSourceFilters({ sentix: true, outlook: true, google: true, holidays: true });
   };
 
   const invoke = async (payload) => {
@@ -475,6 +482,8 @@ export default function AgendaWorkspace({
   };
 
   const saveCard = async (form) => {
+    const conflicts = holidaysForDate(holidays, form.start_at || form.due_at);
+    if (conflicts.length > 0 && !window.confirm(`A data selecionada coincide com ${conflicts.map((holiday) => holiday.name).join(", ")}. Deseja salvar mesmo assim?`)) return;
     setSaving(true);
     try {
       const data = modal?.card
@@ -694,10 +703,12 @@ export default function AgendaWorkspace({
   const rangeEnd = endOfWeek(endOfMonth(calendarMonth), { weekStartsOn: 0 });
   const calendarDays = eachDayOfInterval({ start: rangeStart, end: rangeEnd });
   const selectedCards = filteredCards.filter((card) => card.start_at && isSameDay(new Date(card.start_at), selectedDay) || !card.start_at && card.due_at && isSameDay(new Date(card.due_at), selectedDay));
-  const linkedExternalKeys = new Set(activeCards.map((card) => card.external_event_id && card.calendar_connection_id ? `${card.calendar_connection_id}:${card.external_event_id}` : "").filter(Boolean));
-  const linkedLegacyOutlookIds = new Set(activeCards.map((card) => card.outlook_event_id).filter(Boolean));
-  const visibleExternalEvents = externalEvents.filter((event) => !linkedExternalKeys.has(`${event.connection_id}:${event.raw_event_id}`) && !(event.provider === "outlook" && linkedLegacyOutlookIds.has(event.raw_event_id)));
+  const linkedExternalKeys = new Set((sourceFilters.sentix ? activeCards : []).map((card) => card.external_event_id && card.calendar_connection_id ? `${card.calendar_connection_id}:${card.external_event_id}` : "").filter(Boolean));
+  const linkedLegacyOutlookIds = new Set((sourceFilters.sentix ? activeCards : []).map((card) => card.outlook_event_id).filter(Boolean));
+  const visibleExternalEvents = externalEvents.filter((event) => sourceFilters[event.provider] !== false && !linkedExternalKeys.has(`${event.connection_id}:${event.raw_event_id}`) && !(event.provider === "outlook" && linkedLegacyOutlookIds.has(event.raw_event_id)));
   const selectedExternalEvents = visibleExternalEvents.filter((event) => event.start && isSameDay(new Date(event.start), selectedDay));
+  const visibleHolidays = sourceFilters.holidays ? holidays : [];
+  const selectedHolidays = visibleHolidays.filter((holiday) => holidaysForDate([holiday], selectedDay).length > 0);
 
   return (
     <div className="space-y-4">
@@ -715,13 +726,19 @@ export default function AgendaWorkspace({
           <div className="flex flex-wrap gap-2">
             <div className="relative min-w-[210px] flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/35" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar cartões..." className="w-full rounded-md border border-input bg-background py-2 pl-9 pr-3 text-sm outline-none focus:border-primary" /></div>
             <select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)} className="rounded-md border border-input bg-background px-3 py-2 text-sm"><option value="all">Prioridades</option>{Object.keys(PRIORITY).map((item) => <option key={item}>{item}</option>)}</select>
-            <select value={clientFilter} onChange={(event) => setClientFilter(event.target.value)} className="max-w-[190px] rounded-md border border-input bg-background px-3 py-2 text-sm"><option value="all">Empresas</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name || client.company}</option>)}</select>
-            <select value={assigneeFilter} onChange={(event) => setAssigneeFilter(event.target.value)} className="max-w-[190px] rounded-md border border-input bg-background px-3 py-2 text-sm"><option value="all">Responsáveis</option>{admins.map((admin) => <option key={admin.id || admin.email} value={admin.email}>{admin.full_name || admin.email}</option>)}</select>
+            <select value={clientFilter} onChange={(event) => setClientFilter(event.target.value)} className="max-w-[190px] rounded-md border border-input bg-background px-3 py-2 text-sm"><option value="all">Todos os clientes</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name || client.company}</option>)}</select>
+            <select value={assigneeFilter} onChange={(event) => setAssigneeFilter(event.target.value)} className="max-w-[190px] rounded-md border border-input bg-background px-3 py-2 text-sm"><option value="all">Todos os técnicos</option>{admins.map((admin) => <option key={admin.id || admin.email} value={admin.email}>{admin.full_name || admin.display_name || admin.email}</option>)}</select>
             {isFiltering && <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-semibold text-foreground/55 hover:border-primary hover:text-primary"><X className="h-4 w-4" />Limpar</button>}
             <button type="button" onClick={() => setShowArchived(true)} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-semibold text-foreground/55 hover:border-primary hover:text-primary"><Archive className="h-4 w-4" />Arquivados <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px]">{archivedCards.length}</span></button>
             <button type="button" onClick={() => setModal({ card: null })} disabled={!boardColumns.length} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-50"><Plus className="h-4 w-4" />Novo cartão</button>
           </div>
         </div>
+        {view === "calendar" && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3"><span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-foreground/40">Exibir</span>{[
+          { id: "sentix", label: "Sentix", color: "#f04b36" },
+          { id: "outlook", label: "Outlook", color: "#2563eb" },
+          { id: "google", label: "Google", color: "#16a34a" },
+          { id: "holidays", label: "Feriados", color: "#d97706" },
+        ].map((source) => <button key={source.id} type="button" onClick={() => setSourceFilters((current) => ({ ...current, [source.id]: !current[source.id] }))} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${sourceFilters[source.id] ? "border-foreground/15 bg-secondary/50 text-foreground/75" : "border-border bg-background text-foreground/30 line-through"}`} aria-pressed={sourceFilters[source.id]}><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: sourceFilters[source.id] ? source.color : "#94a3b8" }} />{source.label}</button>)}</div>}
         {isFiltering && <div className="mt-2 flex items-center gap-1.5 text-[11px] text-amber-600"><Filter className="h-3.5 w-3.5" />Arrastar cartões fica desativado enquanto houver filtros ativos.</div>}
       </div>
 
@@ -777,8 +794,9 @@ export default function AgendaWorkspace({
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="flex items-center justify-between border-b border-border p-4"><button type="button" onClick={() => setCalendarMonth(subMonths(calendarMonth, 1))} className="rounded-md p-2 hover:bg-secondary"><ChevronLeft className="h-5 w-5" /></button><button type="button" onClick={() => { setCalendarMonth(new Date()); setSelectedDay(new Date()); }} className="font-heading text-lg font-bold capitalize text-foreground">{format(calendarMonth, "MMMM 'de' yyyy", { locale: ptBR })}</button><button type="button" onClick={() => setCalendarMonth(addMonths(calendarMonth, 1))} className="rounded-md p-2 hover:bg-secondary"><ChevronRight className="h-5 w-5" /></button></div>
             <div className="flex flex-wrap items-center gap-4 border-b border-border bg-secondary/10 px-4 py-2 text-[11px] text-foreground/50">
-              <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-primary" />Agenda Sentix</span>
-              {calendarConnections.map((connection) => <span key={connection.id} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: connection.color || (connection.provider === "google" ? "#16a34a" : "#2563eb") }} />{connection.connection_label || connection.account_name || connection.account_email}</span>)}
+              {sourceFilters.sentix && <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-primary" />Agenda Sentix</span>}
+              {calendarConnections.filter((connection) => sourceFilters[connection.provider] !== false).map((connection) => <span key={connection.id} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: connection.color || (connection.provider === "google" ? "#16a34a" : "#2563eb") }} />{connection.connection_label || connection.account_name || connection.account_email}</span>)}
+              {sourceFilters.holidays && <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-amber-600" />Feriados</span>}
               {externalLoading && <span className="ml-auto inline-flex items-center gap-1.5 text-blue-600"><Loader2 className="h-3.5 w-3.5 animate-spin" />Sincronizando...</span>}
             </div>
             <div className="grid grid-cols-7 border-b border-border bg-secondary/20">{WEEK_DAYS.map((day) => <div key={day} className="py-2 text-center text-[11px] font-semibold text-foreground/45">{day}</div>)}</div>
@@ -786,17 +804,19 @@ export default function AgendaWorkspace({
               {calendarDays.map((day) => {
                 const dayCards = filteredCards.filter((card) => card.start_at && isSameDay(new Date(card.start_at), day) || !card.start_at && card.due_at && isSameDay(new Date(card.due_at), day));
                 const dayExternalEvents = visibleExternalEvents.filter((event) => event.start && isSameDay(new Date(event.start), day));
+                const dayHolidays = visibleHolidays.filter((holiday) => holidaysForDate([holiday], day).length > 0);
                 const visibleItems = [
                   ...dayCards.map((card) => ({ kind: "card", item: card, time: card.start_at || card.due_at })),
                   ...dayExternalEvents.map((event) => ({ kind: "external", item: event, time: event.start })),
-                ].sort((a, b) => new Date(a.time || 0) - new Date(b.time || 0));
+                  ...dayHolidays.map((holiday) => ({ kind: "holiday", item: holiday, time: `${holiday.date}T00:00:00` })),
+                ].sort((a, b) => new Date(a.time || 0).getTime() - new Date(b.time || 0).getTime());
                 return (
                   <button type="button" key={day.toISOString()} onClick={() => setSelectedDay(day)} onDoubleClick={() => setModal({ card: null, day })} className={`min-h-[112px] border-b border-r border-border p-1.5 text-left hover:bg-secondary/25 ${isSameDay(day, selectedDay) ? "bg-primary/5 ring-1 ring-inset ring-primary/25" : ""}`}>
                     <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${isSameDay(day, new Date()) ? "bg-primary text-white" : isSameMonth(day, calendarMonth) ? "text-foreground" : "text-foreground/25"}`}>{format(day, "d")}</span>
                     <div className="mt-1 space-y-1">
                       {visibleItems.slice(0, 3).map(({ kind, item, time }) => (
-                        <div key={`${kind}:${item.id}`} className={`truncate rounded px-1.5 py-0.5 text-[10px] font-semibold text-white`} style={{ background: kind === "card" ? boardColumns.find((column) => column.id === item.column_id)?.color || "#2563eb" : item.source_color || "#2563eb" }}>
-                          {time ? format(new Date(time), "HH:mm") : "Prazo"} {kind === "external" ? "↻ " : ""}{item.title || item.subject}
+                        <div key={`${kind}:${item.id}`} className="truncate rounded px-1.5 py-0.5 text-[10px] font-semibold text-white" style={{ background: kind === "card" ? boardColumns.find((column) => column.id === item.column_id)?.color || "#2563eb" : kind === "holiday" ? item.color || "#d97706" : item.source_color || "#2563eb" }}>
+                          {kind === "holiday" ? "Feriado" : time ? format(new Date(time), "HH:mm") : "Prazo"} {kind === "external" ? "↻ " : kind === "holiday" ? "◆ " : ""}{item.title || item.subject || item.name}
                         </div>
                       ))}
                       {visibleItems.length > 3 && <div className="px-1 text-[10px] text-foreground/40">+{visibleItems.length - 3} item(ns)</div>}
@@ -811,12 +831,13 @@ export default function AgendaWorkspace({
               <div><div className="text-xs text-foreground/40">Agenda de</div><h3 className="font-heading font-bold capitalize text-foreground">{format(selectedDay, "dd 'de' MMMM", { locale: ptBR })}</h3></div>
               <button type="button" onClick={() => setModal({ card: null, day: selectedDay })} className="rounded-md p-2 text-primary hover:bg-primary/10" title="Novo cartão Sentix"><Plus className="h-5 w-5" /></button>
             </div>
-            {selectedCards.length === 0 && selectedExternalEvents.length === 0 ? (
+            {selectedCards.length === 0 && selectedExternalEvents.length === 0 && selectedHolidays.length === 0 ? (
               <div className="py-12 text-center"><CalendarDays className="mx-auto mb-2 h-8 w-8 text-foreground/20" /><p className="text-sm text-foreground/40">Nenhuma atividade nesta data.</p></div>
             ) : (
               <div className="space-y-2">
                 {selectedCards.map((card) => <button type="button" key={card.id} onClick={() => setModal({ card })} className="w-full rounded-lg border border-border p-3 text-left hover:border-primary/40"><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold text-foreground">{card.title}</span><span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${PRIORITY[card.priority] || PRIORITY.Média}`}>{card.priority}</span></div>{card.start_at && <div className="mt-1 flex items-center gap-1 text-xs text-primary"><Clock3 className="h-3 w-3" />{format(new Date(card.start_at), "HH:mm")}{card.end_at ? ` – ${format(new Date(card.end_at), "HH:mm")}` : ""}</div>}{card.location && <div className="mt-1 flex items-center gap-1 text-xs text-foreground/40"><MapPin className="h-3 w-3" />{card.location}</div>}</button>)}
                 {selectedExternalEvents.map((event) => <button type="button" key={event.id} onClick={() => onExternalEventOpen?.(event)} className="w-full rounded-lg border bg-card p-3 text-left hover:shadow-sm" style={{ borderColor: `${event.source_color || "#2563eb"}66` }}><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold text-foreground">{event.subject}</span><span className="rounded-full px-2 py-0.5 text-[9px] font-bold text-white" style={{ backgroundColor: event.source_color || "#2563eb" }}>{event.source_name || (event.provider === "google" ? "Google" : "Outlook")}</span></div><div className="mt-1 flex items-center gap-1 text-xs" style={{ color: event.source_color || "#2563eb" }}><Clock3 className="h-3 w-3" />{format(new Date(event.start), "HH:mm")}{event.end ? ` – ${format(new Date(event.end), "HH:mm")}` : ""}</div>{event.location && <div className="mt-1 flex items-center gap-1 text-xs text-foreground/40"><MapPin className="h-3 w-3" />{event.location}</div>}</button>)}
+                {selectedHolidays.map((holiday) => <div key={holiday.id} className="w-full rounded-lg border border-amber-500/30 bg-amber-500/5 p-3"><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold text-foreground">{holiday.name}</span><span className="rounded-full bg-amber-600 px-2 py-0.5 text-[9px] font-bold text-white">Feriado</span></div><div className="mt-1 flex items-center gap-1 text-xs text-amber-700"><Flag className="h-3 w-3" />{holidayScopeLabel(holiday)}</div></div>)}
               </div>
             )}
           </aside>
@@ -854,7 +875,7 @@ export default function AgendaWorkspace({
         </div>
       )}
 
-      {modal && <CardModal key={modal.card?.id || `new-${modal.columnId || ""}-${modal.day || ""}`} card={modal.card} boardId={boardId} defaultColumnId={modal.columnId} defaultDay={modal.day} columns={boardColumns} clients={clients} assets={assets} tickets={tickets} admins={admins} calendarConnections={calendarConnections} saving={saving} onSave={saveCard} onArchive={archiveCard} onCreateTicket={createTicketFromCard} onOpenTicket={openTicket} onClose={() => !saving && setModal(null)} />}
+      {modal && <CardModal key={modal.card?.id || `new-${modal.columnId || ""}-${modal.day || ""}`} card={modal.card} boardId={boardId} defaultColumnId={modal.columnId} defaultDay={modal.day} columns={boardColumns} clients={clients} assets={assets} tickets={tickets} admins={admins} calendarConnections={calendarConnections} holidays={holidays} saving={saving} onSave={saveCard} onArchive={archiveCard} onCreateTicket={createTicketFromCard} onOpenTicket={openTicket} onClose={() => !saving && setModal(null)} />}
       {!board && <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-700"><AlertTriangle className="mr-2 inline h-4 w-4" />Nenhum quadro disponível.</div>}
     </div>
   );

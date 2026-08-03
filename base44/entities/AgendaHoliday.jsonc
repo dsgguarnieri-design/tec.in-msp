@@ -1,0 +1,25 @@
+{
+  "name": "AgendaHoliday",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string", "maxLength": 160 },
+    "date": { "type": "string", "format": "date" },
+    "holiday_type": {
+      "type": "string",
+      "enum": ["state", "municipal"]
+    },
+    "state_code": { "type": "string", "maxLength": 2 },
+    "city": { "type": "string", "maxLength": 120 },
+    "recurs_annually": { "type": "boolean", "default": true },
+    "color": { "type": "string", "default": "#7c3aed" },
+    "notes": { "type": "string", "maxLength": 500 },
+    "created_by_email": { "type": "string" }
+  },
+  "required": ["name", "date", "holiday_type", "state_code"],
+  "rls": {
+    "create": { "user_condition": { "role": "admin" } },
+    "read": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

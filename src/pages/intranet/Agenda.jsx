@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { endOfMonth, endOfWeek, startOfMonth, startOfWeek } from "date-fns";
-import { CalendarDays, Columns3, ExternalLink, List, Loader2, Pencil, Plus, RefreshCw, Trash2, Unplug, X } from "lucide-react";
+import { AlertTriangle, CalendarDays, Columns3, ExternalLink, Flag, List, Loader2, Pencil, Plus, RefreshCw, Trash2, Unplug, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import AgendaWorkspace from "@/components/tecin/agenda/AgendaWorkspace";
+import HolidayManager from "@/components/tecin/agenda/HolidayManager";
+import { buildAgendaHolidays, holidayScopeLabel, holidaysForDate } from "@/utils/agendaHolidays";
 
 const PROVIDERS = {
   outlook: { label: "Outlook", company: "Microsoft 365", color: "#2563eb" },
@@ -26,7 +28,7 @@ function defaultEventForm(day = new Date(), connectionId = "") {
   return { subject: "", start: toInputDate(start), end: toInputDate(end), location: "", body: "", reminder_minutes: 15, calendar_connection_id: connectionId };
 }
 
-function EventModal({ event, day, connections, saving, onSave, onDelete, onConvert, onClose }) {
+function EventModal({ event, day, connections, holidays, saving, onSave, onDelete, onConvert, onClose }) {
   const [form, setForm] = useState(() => event ? {
     subject: event.subject || "",
     start: toInputDate(event.start),
@@ -37,6 +39,7 @@ function EventModal({ event, day, connections, saving, onSave, onDelete, onConve
     calendar_connection_id: event.connection_id || "",
   } : defaultEventForm(day, connections[0]?.id || ""));
   const selected = connections.find((item) => item.id === form.calendar_connection_id);
+  const holidayWarnings = holidaysForDate(holidays, form.start);
   const fieldClass = "w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary";
 
   return (
@@ -55,6 +58,7 @@ function EventModal({ event, day, connections, saving, onSave, onDelete, onConve
             <div><label className="mb-1 block text-xs font-semibold text-foreground/70">Início *</label><input type="datetime-local" value={form.start} onChange={(change) => setForm((current) => ({ ...current, start: change.target.value }))} className={fieldClass} disabled={saving} /></div>
             <div><label className="mb-1 block text-xs font-semibold text-foreground/70">Término *</label><input type="datetime-local" value={form.end} onChange={(change) => setForm((current) => ({ ...current, end: change.target.value }))} className={fieldClass} disabled={saving} /></div>
           </div>
+          {holidayWarnings.length > 0 && <div className="flex gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><div><div className="font-semibold">Este compromisso cai em feriado.</div>{holidayWarnings.map((holiday) => <div key={holiday.id} className="mt-0.5 text-xs">{holiday.name} · {holidayScopeLabel(holiday)}</div>)}</div></div>}
           <div><label className="mb-1 block text-xs font-semibold text-foreground/70">Local</label><input value={form.location} onChange={(change) => setForm((current) => ({ ...current, location: change.target.value }))} className={fieldClass} disabled={saving} /></div>
           <div><label className="mb-1 block text-xs font-semibold text-foreground/70">Descrição</label><textarea value={form.body} onChange={(change) => setForm((current) => ({ ...current, body: change.target.value }))} rows={4} className={`${fieldClass} resize-none`} disabled={saving} /></div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
@@ -83,9 +87,23 @@ export default function Agenda() {
   const [saving, setSaving] = useState(false);
   const [modal, setModal] = useState(null);
   const [view, setView] = useState("board");
+  const [manualHolidays, setManualHolidays] = useState([]);
+  const [holidaysLoading, setHolidaysLoading] = useState(true);
+  const [showHolidayManager, setShowHolidayManager] = useState(false);
 
   const activeConnections = useMemo(() => connections.filter((item) => item.status === "connected" && item.is_enabled !== false), [connections]);
   const range = useMemo(() => ({ start: startOfWeek(startOfMonth(month), { weekStartsOn: 0 }), end: endOfWeek(endOfMonth(month), { weekStartsOn: 0 }) }), [month]);
+  const holidays = useMemo(() => buildAgendaHolidays(manualHolidays, new Date(month.getFullYear() - 1, 0, 1), new Date(month.getFullYear() + 1, 11, 31)), [manualHolidays, month]);
+
+  const loadHolidays = useCallback(async () => {
+    if (!isAdmin) return;
+    setHolidaysLoading(true);
+    try {
+      setManualHolidays(await base44.entities.AgendaHoliday.list("date", 500));
+    } catch (cause) {
+      toast({ title: "Erro ao carregar feriados locais", description: cause.message, variant: "destructive" });
+    } finally { setHolidaysLoading(false); }
+  }, [isAdmin]);
 
   const loadConnections = useCallback(async () => {
     if (!isAdmin) return;
@@ -113,6 +131,7 @@ export default function Agenda() {
 
   useEffect(() => { loadConnections(); }, [loadConnections]);
   useEffect(() => { loadEvents(); }, [loadEvents]);
+  useEffect(() => { loadHolidays(); }, [loadHolidays]);
 
   useEffect(() => {
     const handleOAuth = async (event) => {
@@ -151,6 +170,8 @@ export default function Agenda() {
   };
 
   const saveEvent = async (form) => {
+    const conflicts = holidaysForDate(holidays, form.start);
+    if (conflicts.length > 0 && !window.confirm(`A data selecionada coincide com ${conflicts.map((holiday) => holiday.name).join(", ")}. Deseja salvar mesmo assim?`)) return;
     setSaving(true);
     try {
       const connectionId = modal?.event?.connection_id || form.calendar_connection_id;
@@ -222,12 +243,13 @@ export default function Agenda() {
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-lg border border-border bg-card p-1">{[{ id: "board", label: "Quadro", icon: Columns3 }, { id: "calendar", label: "Calendário", icon: CalendarDays }, { id: "list", label: "Lista", icon: List }].map((item) => { const Icon = item.icon; return <button key={item.id} type="button" onClick={() => setView(item.id)} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${view === item.id ? "bg-primary text-white shadow-sm" : "text-foreground/55 hover:bg-secondary hover:text-foreground"}`}><Icon className="h-3.5 w-3.5" /><span className="hidden sm:inline">{item.label}</span></button>; })}</div>
           {activeConnections.length > 0 && <button type="button" onClick={() => setModal({ day: new Date() })} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-semibold text-foreground/65 hover:border-primary hover:text-primary"><Plus className="h-4 w-4" />Compromisso</button>}
+          <button type="button" onClick={() => setShowHolidayManager(true)} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-semibold text-foreground/65 hover:border-amber-500 hover:text-amber-600"><Flag className="h-4 w-4" />Feriados</button>
           <button type="button" onClick={() => setView("sync")} className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-semibold transition-colors ${view === "sync" ? "border-primary bg-primary/10 text-primary" : "border-border text-foreground/65 hover:border-primary hover:text-primary"}`}><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Sincronização<span className={`h-2 w-2 rounded-full ${activeConnections.length ? "bg-emerald-500" : "bg-foreground/25"}`} /></button>
         </div>
       </div>
 
       {view !== "sync" ? (
-        <AgendaWorkspace view={view} calendarMonth={month} onCalendarMonthChange={setMonth} externalEvents={events} externalLoading={loading} calendarConnections={activeConnections} onExternalEventOpen={(event) => setModal({ event })} />
+        <AgendaWorkspace view={view} calendarMonth={month} onCalendarMonthChange={setMonth} externalEvents={events} externalLoading={loading} calendarConnections={activeConnections} holidays={holidays} onExternalEventOpen={(event) => setModal({ event })} />
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4"><div><h2 className="font-heading text-base font-bold text-foreground">Agendas conectadas</h2><p className="text-xs text-foreground/50">Conecte quantas contas precisar. Cores e nomes identificam cada origem no calendário.</p></div><div className="flex flex-wrap gap-2"><button onClick={() => connectCalendar("outlook")} disabled={Boolean(connecting)} className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{connecting === "outlook" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}Outlook</button><button onClick={() => connectCalendar("google")} disabled={Boolean(connecting)} className="inline-flex items-center gap-2 rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{connecting === "google" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}Google Agenda</button></div></div>
@@ -235,7 +257,8 @@ export default function Agenda() {
         </div>
       )}
 
-      {modal && <EventModal event={modal.event} day={modal.day} connections={activeConnections} saving={saving} onSave={saveEvent} onDelete={deleteEvent} onConvert={convertEventToCard} onClose={() => !saving && setModal(null)} />}
+      {modal && <EventModal event={modal.event} day={modal.day} connections={activeConnections} holidays={holidays} saving={saving} onSave={saveEvent} onDelete={deleteEvent} onConvert={convertEventToCard} onClose={() => !saving && setModal(null)} />}
+      {showHolidayManager && <HolidayManager manualHolidays={manualHolidays} loading={holidaysLoading} onRefresh={loadHolidays} onClose={() => setShowHolidayManager(false)} />}
     </div>
   );
 }
