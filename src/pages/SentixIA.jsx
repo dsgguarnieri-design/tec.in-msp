@@ -24,7 +24,6 @@ import {
   RefreshCcw,
   Shield,
   ShieldCheck,
-  Smartphone,
   Sparkles,
   TicketCheck,
   UserRound,
@@ -134,6 +133,21 @@ const PRODUCT_TABS = [
     ],
   },
   {
+    id: "agenda",
+    label: "Agenda",
+    icon: CalendarClock,
+    eyebrow: "Planejamento integrado",
+    title: "Quadros, cartões e compromissos em um único calendário.",
+    description: "Organize a rotina administrativa em quadros visuais e reúna compromissos do SENTIX, Microsoft Outlook e Google Agenda na mesma visão.",
+    bullets: ["Quadros, colunas, cartões e anexos", "Calendário unificado com identificação por origem", "Sincronização com múltiplas contas Outlook e Google", "Recorrências, lembretes e avisos de feriados"],
+    stats: [["Quadros", "4"], ["Agendas", "3"], ["Próximas 24h", "6"]],
+    rows: [
+      { name: "Reunião de alinhamento", detail: "Outlook · Hoje, 14:00", status: "Sincronizado", tone: "blue" },
+      { name: "Visita técnica", detail: "SENTIX · Cliente Delta", status: "Planejado", tone: "amber" },
+      { name: "Renovação de contrato", detail: "Google Agenda · Recorrência anual", status: "Confirmado", tone: "green" },
+    ],
+  },
+  {
     id: "cofre",
     label: "Cofre",
     icon: KeyRound,
@@ -155,6 +169,7 @@ const MODULES = [
   { icon: Activity, title: "Monitoramento proativo", text: "Telemetria, regras configuráveis e indicadores que ajudam a agir antes que o problema cause uma parada." },
   { icon: RefreshCcw, title: "Automação de patches", text: "Políticas por empresa, janelas de manutenção, pilotos e histórico de implantação." },
   { icon: TicketCheck, title: "Chamados e SLA", text: "Fila priorizada, atendimento remoto ou local, cronômetro, anexos e notificações." },
+  { icon: CalendarClock, title: "Agenda e calendário", text: "Quadros, cartões, anexos, recorrências e compromissos do SENTIX, Outlook e Google em uma visão unificada." },
   { icon: Wrench, title: "Operações remotas", text: "Diagnósticos e ações administrativas controladas, com contexto do equipamento." },
   { icon: KeyRound, title: "Cofre de acessos", text: "Credenciais organizadas por usuário e empresa, com controle e rastreabilidade." },
   { icon: FileBarChart, title: "Relatórios gerenciais", text: "Exportações e visões consolidadas para apoiar planejamento e tomada de decisão." },
@@ -210,6 +225,10 @@ const FAQS = [
   {
     question: "O SENTIX IA pode abrir chamados automaticamente?",
     answer: "Sim. Regras configuráveis podem acompanhar condições como uso elevado de CPU ou memória, pouco espaço em disco, agente offline, falhas de backup e riscos de proteção. Quando a condição permanece ativa pelo período definido, o sistema pode notificar a equipe administrativa e abrir um chamado sem duplicar ocorrências do mesmo ativo.",
+  },
+  {
+    question: "A agenda sincroniza com Outlook e Google Agenda?",
+    answer: "Sim. Administradores podem conectar contas Microsoft 365 e Google Agenda autorizadas. Os compromissos externos e as atividades do SENTIX aparecem no mesmo calendário, identificados pela origem. A disponibilidade da sincronização depende da autorização e configuração das contas conectadas.",
   },
   {
     question: "O painel funciona no celular?",
@@ -301,8 +320,8 @@ export default function SentixIA() {
 
   useEffect(() => {
     const previousTitle = document.title;
-    const description = "SENTIX IA: gestão de ativos, monitoramento proativo, chamados automáticos, automação de patches e operações de TI com controle por empresa.";
-    document.title = "SENTIX IA | Gestão inteligente de ativos e operações de TI";
+    const description = "SENTIX IA: gestão de ativos, monitoramento proativo, chamados automáticos, agenda integrada, calendário e sincronização com Outlook e Google Agenda.";
+    document.title = "SENTIX IA | Gestão de TI, agenda e calendário integrado";
 
     let metaDescription = document.querySelector('meta[name="description"]');
     const createdMetaDescription = !metaDescription;
@@ -331,6 +350,8 @@ export default function SentixIA() {
         "Alertas proativos e abertura automática de chamados",
         "Automação de patches",
         "Central de chamados",
+        "Agenda administrativa com quadros e cartões",
+        "Calendário unificado do SENTIX, Microsoft Outlook e Google Agenda",
         "Operações remotas",
         "Relatórios gerenciais",
       ],
@@ -371,7 +392,7 @@ export default function SentixIA() {
                 </h1>
 
                 <p className="mt-6 max-w-2xl text-base leading-relaxed text-foreground/60 sm:text-lg">
-                  O SENTIX IA reúne gestão de ativos, monitoramento proativo, chamados automáticos, patches e operações remotas em uma plataforma com controle por empresa e perfil.
+                  O SENTIX IA reúne gestão de ativos, monitoramento proativo, chamados automáticos, patches, agenda integrada e operações remotas em uma plataforma com controle por empresa e perfil.
                 </p>
 
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -395,7 +416,7 @@ export default function SentixIA() {
                   {[
                     [RefreshCcw, "Inventário contínuo"],
                     [LockKeyhole, "Acesso por perfil"],
-                    [Smartphone, "Web e mobile"],
+                    [CalendarClock, "Agenda sincronizada"],
                   ].map(([Icon, label]) => (
                     <div key={label} className="flex items-center gap-2 text-xs font-medium text-foreground/55">
                       <Icon className="h-4 w-4 text-primary" />
@@ -548,6 +569,94 @@ export default function SentixIA() {
                     <p className="mt-2 text-sm leading-relaxed text-foreground/55">{module.text}</p>
                   </article>
                 ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="agenda-integrada" className="relative overflow-hidden bg-secondary/25 py-20 sm:py-24">
+          <div className="absolute inset-0 grid-bg-light opacity-30" />
+          <div className="absolute -left-24 top-16 h-72 w-72 rounded-full bg-blue-500/10 blur-3xl" />
+          <div className="absolute -right-20 bottom-0 h-80 w-80 rounded-full bg-primary/10 blur-3xl" />
+
+          <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-12 px-5 sm:px-6 lg:grid-cols-[0.92fr_1.08fr] lg:gap-16">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5">
+                <CalendarClock className="h-3.5 w-3.5 text-primary" />
+                <span className="font-mono-tech text-[11px] font-semibold tracking-[0.18em] text-primary">AGENDA INTEGRADA</span>
+              </div>
+              <h2 className="mt-5 font-heading text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+                Planejamento do SENTIX, Outlook e Google <span className="text-primary">no mesmo calendário.</span>
+              </h2>
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-foreground/60 sm:text-lg">
+                A área administrativa combina quadros visuais, cartões e compromissos sincronizados. Cada item mantém sua origem identificada para sua equipe planejar atividades sem alternar entre várias agendas.
+              </p>
+
+              <div className="mt-8 grid gap-3 sm:grid-cols-2">
+                {[
+                  [CalendarClock, "Quadros e cartões", "Organize atividades em colunas, mova cartões e acompanhe prazos."],
+                  [RefreshCcw, "Sincronização", "Conecte contas autorizadas do Microsoft 365 e Google Agenda."],
+                  [BellRing, "Lembretes inteligentes", "Visualize os próximos compromissos e receba avisos antecipados."],
+                  [Building2, "Contexto operacional", "Relacione atividades a clientes, técnicos e chamados quando necessário."],
+                ].map(([Icon, title, text]) => (
+                  <div key={title} className="rounded-2xl border border-border bg-card p-4">
+                    <Icon className="h-5 w-5 text-primary" />
+                    <h3 className="mt-3 text-sm font-bold text-foreground">{title}</h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-foreground/50">{text}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-2xl shadow-foreground/10">
+              <div className="flex flex-col gap-4 border-b border-border bg-secondary/35 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                    <CalendarClock className="h-5 w-5 text-primary" />
+                  </span>
+                  <div>
+                    <div className="text-sm font-bold text-foreground">Calendário unificado</div>
+                    <div className="text-[10px] text-foreground/40">Visão administrativa ilustrativa</div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5 text-[9px] font-semibold">
+                  <span className="rounded-full bg-primary/10 px-2 py-1 text-primary">SENTIX</span>
+                  <span className="rounded-full bg-blue-500/10 px-2 py-1 text-blue-700 dark:text-blue-300">OUTLOOK</span>
+                  <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-emerald-700 dark:text-emerald-300">GOOGLE</span>
+                </div>
+              </div>
+
+              <div className="p-5 sm:p-6">
+                <div className="grid grid-cols-7 gap-1.5 text-center text-[9px] font-semibold text-foreground/35 sm:gap-2">
+                  {['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'].map((day) => (
+                    <div key={day} className="rounded-lg border border-border bg-background py-2">{day}</div>
+                  ))}
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  {[
+                    ["08 AGO", "Reunião de alinhamento", "Outlook · 14:00", "border-blue-500/30 bg-blue-500/5", "text-blue-700 dark:text-blue-300"],
+                    ["09 AGO", "Visita técnica — Cliente Delta", "SENTIX · 09:30", "border-primary/30 bg-primary/5", "text-primary"],
+                    ["12 AGO", "Revisão mensal de indicadores", "Google Agenda · 16:00", "border-emerald-500/30 bg-emerald-500/5", "text-emerald-700 dark:text-emerald-300"],
+                  ].map(([date, title, source, boxTone, textTone]) => (
+                    <div key={title} className={`flex items-center gap-3 rounded-xl border p-3.5 ${boxTone}`}>
+                      <span className="w-12 shrink-0 font-mono-tech text-[10px] font-bold text-foreground/45">{date}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-bold text-foreground sm:text-sm">{title}</div>
+                        <div className={`mt-0.5 text-[10px] font-semibold ${textTone}`}>{source}</div>
+                      </div>
+                      <CheckCircle2 className={`h-4 w-4 shrink-0 ${textTone}`} />
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4 grid gap-2 border-t border-border pt-4 sm:grid-cols-3">
+                  {["Múltiplas contas", "Recorrência anual", "Avisos de feriados"].map((label) => (
+                    <div key={label} className="flex items-center gap-1.5 text-[10px] font-semibold text-foreground/50">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-primary" /> {label}
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
@@ -893,7 +1002,7 @@ export default function SentixIA() {
                 <img src={TECIN_LOGO} alt="TEC.IN MSP" className="h-14 w-auto" />
               </div>
               <p className="mt-4 max-w-md text-sm leading-relaxed text-foreground/55">
-                Tecnologia desenvolvida pela TEC.IN MSP para transformar inventário, monitoramento e atendimento em uma operação de TI mais organizada.
+                Tecnologia desenvolvida pela TEC.IN MSP para transformar inventário, monitoramento, atendimento e planejamento em uma operação de TI mais organizada.
               </p>
             </div>
             <div>
@@ -901,6 +1010,7 @@ export default function SentixIA() {
               <div className="mt-4 space-y-2.5 text-sm text-foreground/55">
                 <a href="#visao-da-plataforma" className="block hover:text-primary">Visão geral</a>
                 <a href="#modulos" className="block hover:text-primary">Módulos</a>
+                <a href="#agenda-integrada" className="block hover:text-primary">Agenda integrada</a>
                 <a href="#privacidade" className="block hover:text-primary">Controle e privacidade</a>
               </div>
             </div>
