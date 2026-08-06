@@ -77,6 +77,7 @@ export default function EditUserDialog({ user, open, onOpenChange, onUserUpdated
             >
               <option value="user">Usuário</option>
               <option value="gestor">Gestor</option>
+              <option value="tecnico">Técnico</option>
               <option value="admin">Administrador</option>
             </select>
           </div>

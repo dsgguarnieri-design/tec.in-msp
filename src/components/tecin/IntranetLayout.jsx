@@ -31,7 +31,7 @@ function reminderDateLabel(value) {
 export default function IntranetLayout() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const isGestor = user?.role === "gestor";
+  const isGestor = user?.role === "gestor" || user?.role === "tecnico";
   const canViewMonitoring = isAdmin || isGestor;
   const [showWarning, setShowWarning] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);

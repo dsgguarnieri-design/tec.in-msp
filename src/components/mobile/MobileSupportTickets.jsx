@@ -31,8 +31,8 @@ const SERVICE_TYPE_CONFIG = {
 
 export default function MobileSupportTickets({ client, refreshTrigger, onOpenNewTicket }) {
   const { user } = useAuth();
-  const isStaff = user?.role === "admin" || user?.role === "gestor";
-  const unreadField = user?.role === "admin" ? "unread_count_admin" : user?.role === "gestor" ? "unread_count_gestor" : "unread_count_client";
+  const isStaff = user?.role === "admin" || user?.role === "gestor" || user?.role === "tecnico";
+  const unreadField = user?.role === "admin" ? "unread_count_admin" : (user?.role === "gestor" || user?.role === "tecnico") ? "unread_count_gestor" : "unread_count_client";
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("open");

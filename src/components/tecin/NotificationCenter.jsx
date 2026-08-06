@@ -146,7 +146,8 @@ export default function NotificationCenter() {
           if ((registeredUser.email || "").toLowerCase() === currentEmail) continue;
           const roleLabel = registeredUser.role === "admin"
             ? "Administrador"
-            : registeredUser.role === "gestor" ? "Gestor" : "Usuário";
+            : registeredUser.role === "gestor" ? "Gestor"
+            : registeredUser.role === "tecnico" ? "Técnico" : "Usuário";
           const displayName = registeredUser.display_name || registeredUser.full_name || registeredUser.email || "Novo usuário";
           items.push({
             id: `user-registration:${registeredUser.id}`,

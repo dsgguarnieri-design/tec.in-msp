@@ -15,7 +15,7 @@ const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f4
 export default function MobileLayout() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const isGestor = user?.role === "gestor";
+  const isGestor = user?.role === "gestor" || user?.role === "tecnico";
   const canManageQueue = isAdmin;
   const canViewMonitoring = isAdmin || isGestor;
   const [showMenu, setShowMenu] = useState(false);
