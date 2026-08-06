@@ -13,6 +13,7 @@ function shiftDate(value: unknown, recurrence: string) {
   if (recurrence === 'daily') date.setDate(date.getDate() + 1);
   if (recurrence === 'weekly') date.setDate(date.getDate() + 7);
   if (recurrence === 'monthly') date.setMonth(date.getMonth() + 1);
+  if (recurrence === 'yearly') date.setFullYear(date.getFullYear() + 1);
   return date.toISOString();
 }
 
@@ -26,7 +27,7 @@ Deno.serve(async (req) => {
     const errors: Array<{ card_id: string; error: string }> = [];
 
     for (const card of cards || []) {
-      if (!['daily', 'weekly', 'monthly'].includes(card.recurrence) || card.recurrence_generated_at) {
+      if (!['daily', 'weekly', 'monthly', 'yearly'].includes(card.recurrence) || card.recurrence_generated_at) {
         skipped += 1;
         continue;
       }

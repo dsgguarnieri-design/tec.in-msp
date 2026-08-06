@@ -1,8 +1,10 @@
+export const DEFAULT_SLA_MS = 24 * 3600000;
+
 export const SLA_THRESHOLDS = {
-  "Crítica": 1 * 3600000,
-  "Alta": 4 * 3600000,
-  "Média": 24 * 3600000,
-  "Baixa": Infinity,
+  "Crítica": DEFAULT_SLA_MS,
+  "Alta": DEFAULT_SLA_MS,
+  "Média": DEFAULT_SLA_MS,
+  "Baixa": DEFAULT_SLA_MS,
 };
 
 export function isAutomaticTicket(ticket) {
@@ -25,7 +27,7 @@ export function isTicketIncludedInSla(ticket) {
 export function isTicketOverSla(ticket, now = Date.now()) {
   if (!isTicketIncludedInSla(ticket)) return false;
 
-  const threshold = SLA_THRESHOLDS[ticket.priority] || Infinity;
+  const threshold = SLA_THRESHOLDS[ticket.priority] || DEFAULT_SLA_MS;
   const createdAt = new Date(ticket.created_date).getTime();
   if (!Number.isFinite(createdAt)) return false;
 

@@ -36,13 +36,13 @@ const RULE_META = {
   agent_outdated: { threshold: "Versões abaixo", duration: "Persistência (min)" },
 };
 
-export default function AlertAutomationPanel({ compact = false }) {
+export default function AlertAutomationPanel() {
   const [rules, setRules] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
-  const [expanded, setExpanded] = useState(!compact);
+  const [expanded, setExpanded] = useState(false);
 
   const loadData = useCallback(async () => {
     try {

@@ -99,7 +99,7 @@ function CardPreview({ card, clients, assets, onOpen, dragHandleProps }) {
       <button type="button" onClick={() => onOpen(card)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-left text-[10px] text-foreground/45">
         {(card.due_at || card.end_at) && (
           <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 ${due === "overdue" ? "bg-red-500/10 text-red-600" : due === "soon" ? "bg-amber-500/10 text-amber-600" : "bg-secondary"}`}>
-            <Clock3 className="h-3 w-3" /> {format(new Date(card.due_at || card.end_at), "dd/MM HH:mm")}
+            <Clock3 className="h-3 w-3" /> {format(new Date(card.due_at || card.end_at), "dd/MM/yyyy HH:mm")}
           </span>
         )}
         {checklist.length > 0 && <span className="inline-flex items-center gap-1"><ListChecks className="h-3 w-3" /> {completed}/{checklist.length}</span>}
@@ -203,7 +203,7 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, boards, columns
   const uploadAttachments = async (event) => {
     const files = Array.from(event.target.files || []);
     event.target.value = "";
-    if (!card || !files.length) return;
+    if (!files.length) return;
     const remaining = 20 - (form.attachments || []).length;
     if (remaining <= 0) return toast({ title: "Limite de anexos atingido", description: "Cada cartão pode armazenar até 20 anexos.", variant: "destructive" });
     const blocked = /\.(exe|msi|bat|cmd|com|scr|ps1|vbs|js|dll)$/i;
@@ -228,17 +228,24 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, boards, columns
         uploaded.push({ id: uid(), file_url: result.file_url, file_name: file.name, file_type: file.type || "application/octet-stream", file_size: file.size, uploaded_at: new Date().toISOString(), uploaded_by: user?.email || "" });
       }
       const next = [...(form.attachments || []), ...uploaded];
-      await onAttachmentsChange(card, next);
+      if (card) await onAttachmentsChange(card, next);
       setForm((current) => ({ ...current, attachments: next }));
-      toast({ title: uploaded.length === 1 ? "Anexo adicionado" : `${uploaded.length} anexos adicionados`, description: "Os arquivos já foram vinculados ao cartão." });
+      toast({
+        title: uploaded.length === 1 ? "Anexo adicionado" : `${uploaded.length} anexos adicionados`,
+        description: card ? "Os arquivos já foram vinculados ao cartão." : "Os arquivos serão vinculados ao salvar o cartão.",
+      });
     } catch (error) {
       toast({ title: "Erro ao enviar anexo", description: error.message, variant: "destructive" });
     } finally { setUploadingAttachments(false); }
   };
 
   const removeAttachment = async (attachment) => {
-    if (!card || !window.confirm(`Remover o anexo “${attachment.file_name}” deste cartão?`)) return;
+    if (!window.confirm(`Remover o anexo “${attachment.file_name}” deste cartão?`)) return;
     const next = (form.attachments || []).filter((item) => item.id !== attachment.id);
+    if (!card) {
+      setForm((current) => ({ ...current, attachments: next }));
+      return;
+    }
     setUploadingAttachments(true);
     try {
       await onAttachmentsChange(card, next);
@@ -326,8 +333,8 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, boards, columns
             </section>
 
             <section className="rounded-xl border border-border p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h3 className="flex items-center gap-2 text-sm font-bold text-foreground"><Paperclip className="h-4 w-4 text-primary" />Anexos <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] text-foreground/50">{(form.attachments || []).length}/20</span></h3><p className="mt-1 text-[11px] text-foreground/45">Imagens, vídeos e documentos de até 50 MB por arquivo.</p></div>{card ? <label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-semibold text-primary hover:border-primary ${uploadingAttachments ? "pointer-events-none opacity-50" : ""}`}><input type="file" multiple className="hidden" onChange={uploadAttachments} disabled={uploadingAttachments || (form.attachments || []).length >= 20} />{uploadingAttachments ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Adicionar arquivos</label> : null}</div>
-              {!card ? <div className="rounded-lg border border-dashed border-border py-7 text-center text-xs text-foreground/45">Salve o cartão primeiro para poder adicionar anexos.</div> : (form.attachments || []).length === 0 ? <div className="rounded-lg border border-dashed border-border py-7 text-center text-xs text-foreground/45">Nenhum anexo neste cartão.</div> : <div className="grid gap-3 sm:grid-cols-2">{form.attachments.map((attachment) => {
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h3 className="flex items-center gap-2 text-sm font-bold text-foreground"><Paperclip className="h-4 w-4 text-primary" />Anexos <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] text-foreground/50">{(form.attachments || []).length}/20</span></h3><p className="mt-1 text-[11px] text-foreground/45">Imagens, vídeos e documentos de até 50 MB por arquivo.</p></div><label className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-3 py-2 text-xs font-semibold text-primary hover:border-primary ${uploadingAttachments ? "pointer-events-none opacity-50" : ""}`}><input type="file" multiple className="hidden" onChange={uploadAttachments} disabled={uploadingAttachments || (form.attachments || []).length >= 20} />{uploadingAttachments ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Adicionar arquivos</label></div>
+              {(form.attachments || []).length === 0 ? <div className="rounded-lg border border-dashed border-border py-7 text-center text-xs text-foreground/45">Nenhum anexo selecionado.</div> : <div className="grid gap-3 sm:grid-cols-2">{form.attachments.map((attachment) => {
                 const isImage = String(attachment.file_type || "").startsWith("image/");
                 const isVideo = String(attachment.file_type || "").startsWith("video/");
                 return <div key={attachment.id} className="group overflow-hidden rounded-lg border border-border bg-secondary/15">{isImage ? <a href={attachment.file_url} target="_blank" rel="noopener noreferrer"><img src={attachment.file_url} alt={attachment.file_name} className="h-32 w-full bg-secondary/30 object-cover" /></a> : isVideo ? <video src={attachment.file_url} controls preload="metadata" className="h-32 w-full bg-black object-contain" /> : <a href={attachment.file_url} target="_blank" rel="noopener noreferrer" className="flex h-24 items-center justify-center bg-secondary/30 text-primary"><FileText className="h-10 w-10" /></a>}<div className="flex items-center gap-2 p-2.5"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-background text-foreground/45">{isImage ? <ImageIcon className="h-4 w-4" /> : isVideo ? <Video className="h-4 w-4" /> : <FileText className="h-4 w-4" />}</span><a href={attachment.file_url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1"><div className="truncate text-xs font-semibold text-foreground hover:text-primary">{attachment.file_name}</div><div className="text-[10px] text-foreground/40">{formatFileSize(attachment.file_size)}</div></a><button type="button" onClick={() => removeAttachment(attachment)} disabled={uploadingAttachments} className="rounded p-1.5 text-foreground/35 hover:bg-destructive/10 hover:text-destructive" title="Remover anexo"><Trash2 className="h-3.5 w-3.5" /></button></div></div>;
@@ -355,7 +362,7 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, boards, columns
 
             <div className="grid grid-cols-2 gap-3">
               <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Lembrete</label><select value={form.reminder_minutes} onChange={(event) => setForm((current) => ({ ...current, reminder_minutes: Number(event.target.value) }))} className={fieldClass}><option value={15}>15 minutos</option><option value={60}>1 hora</option><option value={1440}>24 horas</option><option value={2880}>48 horas</option></select></div>
-              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Recorrência</label><select value={form.recurrence} onChange={(event) => setForm((current) => ({ ...current, recurrence: event.target.value }))} className={fieldClass}><option value="none">Não repetir</option><option value="daily">Diária</option><option value="weekly">Semanal</option><option value="monthly">Mensal</option></select></div>
+              <div><label className="mb-1 block text-xs font-semibold text-foreground/65">Recorrência</label><select value={form.recurrence} onChange={(event) => setForm((current) => ({ ...current, recurrence: event.target.value }))} className={fieldClass}><option value="none">Não repetir</option><option value="daily">Diária</option><option value="weekly">Semanal</option><option value="monthly">Mensal</option><option value="yearly">Anual</option></select></div>
             </div>
 
             {card && (

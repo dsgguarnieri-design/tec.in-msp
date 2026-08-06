@@ -79,7 +79,7 @@
     "last_reminder_at": { "type": "string", "format": "date-time" },
     "recurrence": {
       "type": "string",
-      "enum": ["none", "daily", "weekly", "monthly"],
+      "enum": ["none", "daily", "weekly", "monthly", "yearly"],
       "default": "none"
     },
     "recurrence_generated_at": { "type": "string", "format": "date-time" },
