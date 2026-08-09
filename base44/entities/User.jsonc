@@ -18,6 +18,13 @@
       "type": "boolean",
       "default": false,
       "description": "Impede o usuario de acessar o painel e a intranet"
+    },
+    "permissions": {
+      "type": "object",
+      "description": "Overrides de permiss\u00f5es por usu\u00e1rio (chave -> true/false). Aus\u00eancia da chave = usa o padr\u00e3o do perfil. Admin \u00e9 sempre master e ignora estes overrides.",
+      "additionalProperties": {
+        "type": "boolean"
+      }
     }
   },
   "required": [

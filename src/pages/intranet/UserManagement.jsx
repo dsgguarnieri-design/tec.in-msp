@@ -5,9 +5,10 @@ import { toast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { UserPlus, Users, Loader2, Trash2, Shield, User as UserIcon, Briefcase, Pencil, Building2, LockKeyhole, LockKeyholeOpen, Search, FilterX, Wrench } from "lucide-react";
+import { UserPlus, Users, Loader2, Trash2, Shield, User as UserIcon, Briefcase, Pencil, Building2, LockKeyhole, LockKeyholeOpen, Search, FilterX, Wrench, KeyRound } from "lucide-react";
 import BulkInvite from "@/components/tecin/BulkInvite";
 import EditUserDialog from "@/components/tecin/EditUserDialog";
+import PermissionsModal from "@/components/tecin/PermissionsModal";
 
 export default function UserManagement() {
   const { user: currentUser } = useAuth();
@@ -22,6 +23,7 @@ export default function UserManagement() {
   const [success, setSuccess] = useState("");
   const [editingUser, setEditingUser] = useState(null);
   const [editOpen, setEditOpen] = useState(false);
+  const [permissionsUser, setPermissionsUser] = useState(null);
   const [changingStatusId, setChangingStatusId] = useState(null);
   const [userSearch, setUserSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
@@ -341,6 +343,13 @@ export default function UserManagement() {
                     <Pencil className="w-4 h-4 text-foreground/50" />
                   </button>
                   <button
+                    onClick={() => setPermissionsUser(u)}
+                    className="p-2 rounded-md hover:bg-primary/10 transition-colors"
+                    title="Autorizações de acesso"
+                  >
+                    <KeyRound className="w-4 h-4 text-primary" />
+                  </button>
+                  <button
                     onClick={() => handleDelete(u.id, u.email)}
                     className="p-2 rounded-md hover:bg-destructive/10 transition-colors"
                     title="Excluir"
@@ -359,6 +368,12 @@ export default function UserManagement() {
         open={editOpen}
         onOpenChange={setEditOpen}
         onUserUpdated={loadUsers}
+      />
+
+      <PermissionsModal
+        user={permissionsUser}
+        onClose={() => setPermissionsUser(null)}
+        onSaved={loadUsers}
       />
     </div>
   );

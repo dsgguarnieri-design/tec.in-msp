@@ -28,6 +28,7 @@ Deno.serve(async (req) => {
       role: u.role,
       full_name: u.full_name,
       display_name: u.display_name,
+      permissions: u.permissions || {},
       disabled: accessByUserId.get(u.id) === 'user_access_blocked',
       created_date: u.created_date
     })) });
