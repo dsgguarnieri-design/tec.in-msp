@@ -254,7 +254,9 @@
             "type": "boolean"
           }
         },
-        "required": ["account"]
+        "required": [
+          "account"
+        ]
       }
     },
     "linked_user_email": {
@@ -294,7 +296,21 @@
     },
     "agent_update_status": {
       "type": "string",
-      "enum": ["idle", "pending", "queued", "downloading", "verifying", "staged", "installing", "validating", "succeeded", "failed", "rolling_back", "rolled_back", "paused"],
+      "enum": [
+        "idle",
+        "pending",
+        "queued",
+        "downloading",
+        "verifying",
+        "staged",
+        "installing",
+        "validating",
+        "succeeded",
+        "failed",
+        "rolling_back",
+        "rolled_back",
+        "paused"
+      ],
       "description": "Estado da tentativa mais recente de atualizacao do agente"
     },
     "agent_v5_enrolled": {
@@ -308,7 +324,11 @@
     },
     "agent_update_channel": {
       "type": "string",
-      "enum": ["internal", "pilot", "stable"],
+      "enum": [
+        "internal",
+        "pilot",
+        "stable"
+      ],
       "default": "stable"
     },
     "agent_update_desired_version": {
@@ -513,7 +533,15 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+              "enum": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday",
+                "sunday"
+              ]
             },
             "description": "Dias da semana para bloquear"
           },
@@ -528,7 +556,12 @@
             "description": "Hora de fim do bloqueio (HH:mm)"
           }
         },
-        "required": ["user_email", "days", "start_time", "end_time"]
+        "required": [
+          "user_email",
+          "days",
+          "start_time",
+          "end_time"
+        ]
       },
       "description": "Agendamento de bloqueio de usuario por dia e horario"
     }
@@ -555,6 +588,18 @@
             {
               "user_condition": {
                 "role": "gestor"
+              }
+            },
+            {
+              "data.shared_with": "{{user.email}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "tecnico"
               }
             },
             {
