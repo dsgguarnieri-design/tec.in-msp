@@ -69,6 +69,11 @@
           "user_condition": {
             "role": "gestor"
           }
+        },
+        {
+          "user_condition": {
+            "role": "tecnico"
+          }
         }
       ]
     },
