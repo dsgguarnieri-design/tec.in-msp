@@ -20,7 +20,10 @@
     },
     "deployment_ring": {
       "type": "string",
-      "enum": ["pilot", "full"],
+      "enum": [
+        "pilot",
+        "full"
+      ],
       "description": "Anel de implantacao da tarefa"
     },
     "task_type": {
@@ -196,7 +199,15 @@
               "type": "array",
               "items": {
                 "type": "string",
-                "enum": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+                "enum": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday",
+                  "saturday",
+                  "sunday"
+                ]
               }
             },
             "start_time": {
@@ -307,14 +318,30 @@
           "items": {
             "type": "object",
             "properties": {
-              "id": { "type": "string" },
-              "title": { "type": "string" },
-              "name": { "type": "string" },
-              "version": { "type": "string" },
-              "available_version": { "type": "string" },
-              "kb_articles": { "type": "string" },
-              "severity": { "type": "string" },
-              "status": { "type": "string" }
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "available_version": {
+                "type": "string"
+              },
+              "kb_articles": {
+                "type": "string"
+              },
+              "severity": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
             }
           }
         },
@@ -376,6 +403,11 @@
         {
           "user_condition": {
             "role": "gestor"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "tecnico"
           }
         }
       ]
