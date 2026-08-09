@@ -438,7 +438,7 @@ export default function AgendaWorkspace({
         base44.entities.Client.list("name", 500).catch(() => []),
         base44.entities.Asset.list("hostname", 1000).catch(() => []),
         base44.entities.SupportTicket.list("-updated_date", 500).catch(() => []),
-        base44.entities.User.list("full_name", 200).catch(() => []),
+        base44.functions.invoke("listUsers", {}).then((res) => res.data?.users || []).catch(() => []),
       ]);
       boardRows = boardRows.filter((board) => !board.is_archived);
       if (!boardRows.length && !bootstrapped.current) {
