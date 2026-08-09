@@ -291,6 +291,18 @@
               "data.shared_with": "{{user.email}}"
             }
           ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "tecnico"
+              }
+            },
+            {
+              "data.shared_with": "{{user.email}}"
+            }
+          ]
         }
       ]
     },
@@ -312,6 +324,18 @@
             {
               "user_condition": {
                 "role": "gestor"
+              }
+            },
+            {
+              "data.shared_with": "{{user.email}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "tecnico"
               }
             },
             {
