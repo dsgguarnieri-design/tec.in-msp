@@ -36,8 +36,10 @@ export default function DashboardSlaWidget() {
         });
 
         setData({ total: tickets.length, overSLA: overSLACount, compliance, byPriority });
-      } catch (err) { console.error(err); }
-      finally { setLoading(false); }
+      } catch (err) {
+        console.error(err);
+        setData({ total: 0, overSLA: 0, compliance: 100, byPriority: {} });
+      } finally { setLoading(false); }
     };
     load();
     // No realtime subscription — ServiceQueuePanel already subscribes to
@@ -52,6 +54,8 @@ export default function DashboardSlaWidget() {
       </div>
       {loading ? (
         <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-foreground/30" /></div>
+      ) : !data ? (
+        <div className="text-center py-6 text-sm text-foreground/50">Não foi possível carregar o SLA.</div>
       ) : (
         <>
           <div className="flex items-baseline gap-2 mb-3">
