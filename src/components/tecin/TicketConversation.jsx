@@ -134,9 +134,10 @@ export default function TicketConversation({ ticket, client, onClose }) {
 
   useEffect(() => {
     if (!isAdmin) return;
-    base44.entities.User.list()
-      .then((allUsers) => {
-        const staff = allUsers.filter((u) => ["tecnico", "gestor", "admin"].includes(u.role));
+    base44.functions.invoke("listUsers", {})
+      .then((res) => {
+        const allUsers = res.data?.users || [];
+        const staff = allUsers.filter((u) => ["admin", "tecnico"].includes(u.role));
         setTechnicians(staff);
       })
       .catch(() => setTechnicians([]));
