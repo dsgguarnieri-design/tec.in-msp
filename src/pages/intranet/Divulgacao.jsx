@@ -4,10 +4,12 @@ import { useAuth } from "@/lib/AuthContext";
 import { Mail, Send, Loader2, Eye, Building2, Users, User } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
+import { usePermission } from "@/hooks/usePermission";
 
 export default function Divulgacao() {
   const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
+  const { can } = usePermission();
+  const canDivulgacaoWrite = can("divulgacao.write");
 
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -20,7 +22,7 @@ export default function Divulgacao() {
   const appUrl = 'https://tecinmsp.com.br';
 
   useEffect(() => {
-    if (!isAdmin) { setLoading(false); return; }
+    if (!canDivulgacaoWrite) { setLoading(false); return; }
     const load = async () => {
       try {
         const data = await base44.entities.Client.list("-created_date", 500);
@@ -29,7 +31,7 @@ export default function Divulgacao() {
       finally { setLoading(false); }
     };
     load();
-  }, [isAdmin]);
+  }, [canDivulgacaoWrite]);
 
   const handleClientSelect = (e) => {
     const clientId = e.target.value;
@@ -71,7 +73,7 @@ export default function Divulgacao() {
     }
   };
 
-  if (!isAdmin) return <UnderConstruction />;
+  if (!canDivulgacaoWrite) return <UnderConstruction />;
   if (loading) return <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
 
   const isGestor = activeTab === "gestor";

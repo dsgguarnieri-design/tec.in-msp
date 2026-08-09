@@ -9,9 +9,12 @@ import { UserPlus, Users, Loader2, Trash2, Shield, User as UserIcon, Briefcase, 
 import BulkInvite from "@/components/tecin/BulkInvite";
 import EditUserDialog from "@/components/tecin/EditUserDialog";
 import PermissionsModal from "@/components/tecin/PermissionsModal";
+import { usePermission } from "@/hooks/usePermission";
 
 export default function UserManagement() {
   const { user: currentUser } = useAuth();
+  const { can } = usePermission();
+  const canUsersWrite = can("users.write");
   const [users, setUsers] = useState([]);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -166,6 +169,7 @@ export default function UserManagement() {
       </div>
 
       {/* Invite form */}
+      {canUsersWrite && (
       <div className="bg-card rounded-xl border border-border p-6 mb-6">
         <div className="flex items-center gap-2 mb-4">
           <UserPlus className="w-5 h-5 text-primary" />
@@ -227,9 +231,10 @@ export default function UserManagement() {
           </div>
         )}
       </div>
+      )}
 
       {/* Bulk invite */}
-      <BulkInvite onDone={loadUsers} />
+      {canUsersWrite && <BulkInvite onDone={loadUsers} />}
 
       {/* User list */}
       <div className="bg-card rounded-xl border border-border p-6">
@@ -322,6 +327,7 @@ export default function UserManagement() {
                     )}
                   </div>
                 </div>
+                {canUsersWrite && (
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => handleToggleBlocked(u)}
@@ -357,6 +363,7 @@ export default function UserManagement() {
                     <Trash2 className="w-4 h-4 text-destructive" />
                   </button>
                 </div>
+                )}
               </div>
             ))}
           </div>

@@ -9,6 +9,7 @@ import NotificationCenter from "@/components/tecin/NotificationCenter";
 import UserVaultModal from "@/components/tecin/UserVaultModal";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
 import { useTheme } from "@/hooks/useTheme";
+import { hasPermission } from "@/utils/permissions";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
@@ -18,6 +19,16 @@ export default function MobileLayout() {
   const isGestor = user?.role === "gestor" || user?.role === "tecnico";
   const canManageQueue = isAdmin;
   const canViewMonitoring = isAdmin || isGestor;
+  const can = (k) => hasPermission(user, k);
+  const canAssets = can("assets.read");
+  const canMonitoring = can("monitoring.read");
+  const canBackup = can("backup.read");
+  const canVault = can("vault.read");
+  const canSecurity = can("security.read");
+  const canShare = can("clients.write") || can("users.write");
+  const canUsers = can("users.read");
+  const canAgent = can("agent.use");
+  const canAgenda = can("agenda.read");
   const [showMenu, setShowMenu] = useState(false);
   const [showWarning, setShowWarning] = useState(false);
   const [vaultOpen, setVaultOpen] = useState(false);
@@ -46,7 +57,7 @@ export default function MobileLayout() {
   const bottomTabs = [
     { to: "/m", label: "Início", icon: Home, show: true, exact: true },
     { to: "/m/fila", label: "Fila", icon: ListOrdered, show: canManageQueue },
-    { to: "/m/assistente", label: "Assistente", icon: Bot, show: canManageQueue },
+    { to: "/m/assistente", label: "Assistente", icon: Bot, show: canAgent },
   ].filter(t => t.show);
 
   const isActive = (tab) => tab.exact ? location.pathname === tab.to : location.pathname.startsWith(tab.to);
@@ -133,19 +144,19 @@ export default function MobileLayout() {
                   <span className="text-sm text-foreground">Fila de Atendimentos</span>
                 </Link>
               )}
-              {canManageQueue && (
+              {canAgent && (
                 <Link to="/m/assistente" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <Bot className="w-4 h-4 text-foreground/60" />
                   <span className="text-sm text-foreground">Assistente</span>
                 </Link>
               )}
-              {isAdmin && (
+              {canAgenda && (
                 <Link to="/m/agenda" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <CalendarDays className="w-4 h-4 text-foreground/60" />
                   <span className="text-sm text-foreground">Agenda</span>
                 </Link>
               )}
-              {isAdmin ? (
+              {canVault && (isAdmin ? (
                 <Link to="/m/cofre" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <KeyRound className="w-4 h-4 text-foreground/60" />
                   <span className="text-sm text-foreground">Cofre</span>
@@ -158,38 +169,38 @@ export default function MobileLayout() {
                   <KeyRound className="w-4 h-4 text-foreground/60" />
                   <span className="text-sm text-foreground">Meu Cofre</span>
                 </button>
-              )}
-              {canViewMonitoring && (
+              ))}
+              {canAssets && (
                 <Link to="/m/ativos" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <Cpu className="w-4 h-4 text-foreground/60" />
                   <span className="text-sm text-foreground">Ativos</span>
                 </Link>
               )}
-              {canViewMonitoring && (
+              {canMonitoring && (
                 <Link to="/m/monitoramento" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <Activity className="w-4 h-4 text-foreground/60" />
                   <span className="text-sm text-foreground">Monitoramento</span>
                 </Link>
               )}
-              {canViewMonitoring && (
+              {canBackup && (
                 <Link to="/m/backup" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <ShieldCheck className="w-4 h-4 text-foreground/60" />
                   <span className="text-sm text-foreground">Backup</span>
                 </Link>
               )}
-              {isAdmin && (
+              {canSecurity && (
                 <Link to="/m/seguranca" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <Shield className="w-4 h-4 text-foreground/60" />
                   <span className="text-sm text-foreground">Segurança</span>
                 </Link>
               )}
-              {isAdmin && (
+              {canShare && (
                 <Link to="/m/compartilhar" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <Share2 className="w-4 h-4 text-foreground/60" />
                   <span className="text-sm text-foreground">Compartilhar</span>
                 </Link>
               )}
-              {isAdmin && (
+              {canUsers && (
                 <Link to="/m/usuarios" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <Users className="w-4 h-4 text-foreground/60" />
                   <span className="text-sm text-foreground">Usuários</span>

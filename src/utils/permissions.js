@@ -1,6 +1,8 @@
 // Catálogo central de permissões do Sentix IA.
 // Fonte da verdade usada pelo front-end, back-end e (futuramente) RLS.
 // Cada chave é leitura (.read) ou escrita/ação (.write / .assign / .use).
+// Os ROLE_DEFAULTS abaixo refletem o comportamento atual por perfil —
+// o admin pode customizar via modal de Autorizações sem mudar o padrão.
 
 export const PERMISSION_CATALOG = [
   {
@@ -113,63 +115,53 @@ export const PERMISSION_KEYS = PERMISSION_CATALOG.flatMap((g) =>
 );
 
 const ALL_TRUE = Object.fromEntries(PERMISSION_KEYS.map((k) => [k, true]));
+const ALL_FALSE = Object.fromEntries(PERMISSION_KEYS.map((k) => [k, false]));
 
-// Padrão de permissões por perfil. Admin é sempre master (imune a overrides).
+function pick(keys) {
+  const obj = { ...ALL_FALSE };
+  for (const k of keys) obj[k] = true;
+  return obj;
+}
+
+// Padrão de permissões por perfil — reflete o acesso atual da plataforma.
+// Admin é sempre master (imune a overrides).
 export const ROLE_DEFAULTS = {
   admin: { ...ALL_TRUE },
-  gestor: {
-    "dashboard.read": true,
-    "assets.read": true,
-    "monitoring.read": true,
-    "backup.read": true,
-    "security.read": true,
-    "clients.read": true,
-    "tickets.read": true,
-    "tickets.write": true,
-    "agenda.read": true,
-    "agenda.write": true,
-    "vault.read": true,
-    "vault.write": true,
-    "documents.read": true,
-    "documents.write": true,
-    "users.read": true,
-    "divulgacao.read": true,
-  },
-  tecnico: {
-    "dashboard.read": true,
-    "assets.read": true,
-    "assets.write": true,
-    "monitoring.read": true,
-    "backup.read": true,
-    "security.read": true,
-    "security.write": true,
-    "clients.read": true,
-    "tickets.read": true,
-    "tickets.write": true,
-    "tickets.assign": true,
-    "agenda.read": true,
-    "agenda.write": true,
-    "agenda.assign": true,
-    "agent.use": true,
-    "documents.read": true,
-    "vault.read": true,
-    "vault.write": true,
-  },
-  user: {
-    "dashboard.read": true,
-    "assets.read": true,
-    "tickets.read": true,
-    "tickets.write": true,
-    "vault.read": true,
-    "vault.write": true,
-    "documents.read": true,
-    "agenda.read": true,
-  },
+  gestor: pick([
+    "dashboard.read",
+    "assets.read",
+    "monitoring.read",
+    "security.read",
+    "tickets.read",
+    "tickets.write",
+    "vault.read",
+    "vault.write",
+    "documents.read",
+  ]),
+  tecnico: pick([
+    "dashboard.read",
+    "assets.read",
+    "monitoring.read",
+    "security.read",
+    "tickets.read",
+    "tickets.write",
+    "vault.read",
+    "vault.write",
+    "documents.read",
+  ]),
+  user: pick([
+    "dashboard.read",
+    "tickets.read",
+    "tickets.write",
+    "vault.read",
+    "vault.write",
+    "documents.read",
+  ]),
 };
 
 // Mescla defaults do perfil com overrides explícitos do usuário.
 export function getEffectivePermissions(user) {
-  if (!user) return {};
+  if (!user) return { ...ALL_FALSE };
   if (user.role === "admin") return { ...ALL_TRUE };
   const defaults = { ...(ROLE_DEFAULTS[user.role] || ROLE_DEFAULTS.user) };
   const overrides = user.permissions || {};

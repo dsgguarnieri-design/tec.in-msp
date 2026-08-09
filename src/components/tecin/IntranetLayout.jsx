@@ -14,6 +14,7 @@ import UserVaultModal from "@/components/tecin/UserVaultModal";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
 import { useSessionTimeoutChecker } from "@/hooks/useSessionTimeoutChecker";
 import { useTheme } from "@/hooks/useTheme";
+import { hasPermission } from "@/utils/permissions";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/f2f12c298_generated_image.png";
 
@@ -33,6 +34,19 @@ export default function IntranetLayout() {
   const isAdmin = user?.role === "admin";
   const isGestor = user?.role === "gestor" || user?.role === "tecnico";
   const canViewMonitoring = isAdmin || isGestor;
+  const can = (k) => hasPermission(user, k);
+  const canAssets = can("assets.read");
+  const canMonitoring = can("monitoring.read");
+  const canBackup = can("backup.read");
+  const canVault = can("vault.read");
+  const canSecurity = can("security.read");
+  const canClients = can("clients.read");
+  const canShare = can("clients.write") || can("users.write");
+  const canUsers = can("users.read");
+  const canAgent = can("agent.use");
+  const canDivulgacao = can("divulgacao.write");
+  const canAgenda = can("agenda.read");
+  const canGerenciar = canClients || canShare || canAgent || canDivulgacao || canUsers;
   const [showWarning, setShowWarning] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -135,25 +149,25 @@ export default function IntranetLayout() {
               <LayoutDashboard className="w-4 h-4" />
               <span className="hidden md:inline">Painel</span>
             </Link>
-            {canViewMonitoring && (
+            {canAssets && (
               <Link to="/intranet/ativos" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Cpu className="w-4 h-4" />
                 <span className="hidden md:inline">Ativos</span>
               </Link>
             )}
-            {canViewMonitoring && (
+            {canMonitoring && (
               <Link to="/intranet/monitoramento" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Activity className="w-4 h-4" />
                 <span className="hidden md:inline">Monitoramento</span>
               </Link>
             )}
-            {isAdmin && (
+            {canBackup && (
               <Link to="/intranet/backup" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <ShieldCheck className="w-4 h-4" />
                 <span className="hidden md:inline">Backup</span>
               </Link>
             )}
-            {isAdmin ? (
+            {canVault && (isAdmin ? (
               <Link to="/intranet/cofre" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <KeyRound className="w-4 h-4" />
                 <span className="hidden md:inline">Cofre</span>
@@ -163,14 +177,14 @@ export default function IntranetLayout() {
                 <KeyRound className="w-4 h-4" />
                 <span className="hidden md:inline">Meu Cofre</span>
               </button>
-            )}
-            {(isAdmin || isGestor) && (
+            ))}
+            {canSecurity && (
               <Link to="/intranet/seguranca" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Shield className="w-4 h-4" />
                 <span className="hidden md:inline">Segurança</span>
               </Link>
             )}
-            {isAdmin && (
+            {canGerenciar && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
@@ -180,35 +194,45 @@ export default function IntranetLayout() {
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuItem asChild>
-                    <Link to="/intranet/empresas" className="cursor-pointer">
-                      <Building2 className="w-4 h-4 mr-2" /> Empresas
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/intranet/compartilhar" className="cursor-pointer">
-                      <Share2 className="w-4 h-4 mr-2" /> Compartilhar
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/intranet/assistente" className="cursor-pointer">
-                      <Bot className="w-4 h-4 mr-2" /> Assistente
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/intranet/divulgacao" className="cursor-pointer">
-                      <Mail className="w-4 h-4 mr-2" /> Divulgação
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/intranet/usuarios" className="cursor-pointer">
-                      <Users className="w-4 h-4 mr-2" /> Usuários
-                    </Link>
-                  </DropdownMenuItem>
+                  {canClients && (
+                    <DropdownMenuItem asChild>
+                      <Link to="/intranet/empresas" className="cursor-pointer">
+                        <Building2 className="w-4 h-4 mr-2" /> Empresas
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  {canShare && (
+                    <DropdownMenuItem asChild>
+                      <Link to="/intranet/compartilhar" className="cursor-pointer">
+                        <Share2 className="w-4 h-4 mr-2" /> Compartilhar
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  {canAgent && (
+                    <DropdownMenuItem asChild>
+                      <Link to="/intranet/assistente" className="cursor-pointer">
+                        <Bot className="w-4 h-4 mr-2" /> Assistente
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  {canDivulgacao && (
+                    <DropdownMenuItem asChild>
+                      <Link to="/intranet/divulgacao" className="cursor-pointer">
+                        <Mail className="w-4 h-4 mr-2" /> Divulgação
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  {canUsers && (
+                    <DropdownMenuItem asChild>
+                      <Link to="/intranet/usuarios" className="cursor-pointer">
+                        <Users className="w-4 h-4 mr-2" /> Usuários
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            {isAdmin && (
+            {canAgenda && (
               <HoverCard openDelay={180} closeDelay={120}>
                 <HoverCardTrigger asChild>
                   <Link

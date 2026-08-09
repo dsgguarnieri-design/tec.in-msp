@@ -4,11 +4,12 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { Plus, Search, Pencil, Trash2, ArrowRight, Users, ChevronLeft, ChevronRight } from "lucide-react";
 import ClientForm from "@/components/tecin/ClientForm";
+import { usePermission } from "@/hooks/usePermission";
 
 export default function DashboardClientsManager() {
   const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
-  const canEditCompany = isAdmin;
+  const { can } = usePermission();
+  const canEditCompany = can("clients.write");
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -68,7 +69,7 @@ export default function DashboardClientsManager() {
           >
             {pageSize === 10 ? "20/página" : "10/página"}
           </button>
-          {isAdmin && (
+          {canEditCompany && (
             <button
               onClick={handleNew}
               className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors"
@@ -134,7 +135,7 @@ export default function DashboardClientsManager() {
                     <Pencil className="w-4 h-4 text-foreground/50" />
                   </button>
                 )}
-                {isAdmin && (
+                {canEditCompany && (
                   <button onClick={() => handleDelete(client.id)} className="p-2 rounded-md hover:bg-destructive/10 transition-colors" title="Excluir">
                     <Trash2 className="w-4 h-4 text-destructive" />
                   </button>
