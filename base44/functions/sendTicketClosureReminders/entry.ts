@@ -42,10 +42,22 @@ async function getServiceCompletedAt(base44: any, ticket: any) {
   return toTimestamp(ticket.updated_date) || toTimestamp(ticket.created_date);
 }
 
+function buildTicketUrl(ticket: any) {
+  const baseUrl = 'https://tecinmsp.com.br';
+  if (ticket?.client_id && ticket?.id) {
+    return `${baseUrl}/intranet/clientes/${ticket.client_id}?ticket=${ticket.id}`;
+  }
+  if (ticket?.client_id) {
+    return `${baseUrl}/intranet/clientes/${ticket.client_id}`;
+  }
+  return baseUrl;
+}
+
 function buildEmail(ticket: any, elapsedMs: number, reminderCount: number) {
   const elapsedHours = Math.max(24, Math.floor(elapsedMs / (60 * 60 * 1000)));
   const ticketNumber = ticket.ticket_number || ticket.id || 'Sem número';
   const requesterName = ticket.opened_by_name || 'Cliente';
+  const ticketUrl = buildTicketUrl(ticket);
 
   return {
     subject: `[${ticketNumber}] Lembrete: confirme o fechamento do chamado`,
@@ -59,6 +71,9 @@ function buildEmail(ticket: any, elapsedMs: number, reminderCount: number) {
       '',
       'Por favor, acesse o painel Sentix IA, revise o atendimento e feche o chamado. A avaliação é opcional.',
       'Se o problema continuar, utilize a opção de reabrir o chamado para que nossa equipe dê continuidade.',
+      '',
+      `Acesse o chamado diretamente pelo link:`,
+      ticketUrl,
       '',
       `Este é o lembrete ${reminderCount}. Enquanto o chamado permanecer pendente, um novo aviso será enviado a cada 12 horas.`,
       '',

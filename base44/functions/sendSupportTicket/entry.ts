@@ -249,6 +249,8 @@ Deno.serve(async (req) => {
       ? `\nANEXOS (${processedAttachments.length}):\n${processedAttachments.map(a => `- ${a.file_name} (${a.file_type})`).join('\n')}\n`
       : '';
 
+    const adminTicketUrl = `https://tecinmsp.com.br/intranet/clientes/${clientId}?ticket=${ticket.id}`;
+
     const body = `Novo chamado de suporte aberto pelo painel do cliente:
 
 TICKET: ${ticketNumber}
@@ -270,7 +272,8 @@ DESCRIÇÃO:
 ${description}
 ${attachmentInfo}
 ---
-Acesse o painel do cliente para responder este chamado.
+Acesse o chamado diretamente pelo link:
+${adminTicketUrl}
 `;
 
     const resendResponse = await fetch('https://api.resend.com/emails', {
@@ -293,6 +296,7 @@ Acesse o painel do cliente para responder este chamado.
     }
 
     // Send confirmation email to the client who opened the ticket
+    const clientTicketUrl = `https://tecinmsp.com.br/intranet/clientes/${clientId}?ticket=${ticket.id}`;
     const clientBody = `Olá${userName ? ', ' + userName : ''},
 
 Seu chamado foi registrado com sucesso no sistema da TEC.IN MSP.
@@ -306,8 +310,10 @@ DESCRICAO:
 ${description}
 
 ---
-Voce recebera atualizacoes por e-mail conforme o status do seu chamado for alterado.
-Acompanhe pelo painel do cliente ou pelo aplicativo mobile da TEC.IN MSP.
+Acompanhe e responda este chamado diretamente pelo link:
+${clientTicketUrl}
+
+Voce também recebera atualizacoes por e-mail conforme o status do seu chamado for alterado.
 `;
 
     try {

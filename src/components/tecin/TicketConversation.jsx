@@ -5,6 +5,7 @@ import { toast } from "@/components/ui/use-toast";
 import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, FileText, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon, AlertCircle, StickyNote, MessageSquareText, ChevronDown, Columns3 } from "lucide-react";
 import TicketRatingModal from "@/components/tecin/TicketRatingModal";
 import TicketHistoryPanel from "@/components/tecin/TicketHistoryPanel";
+import TicketChecklist from "@/components/tecin/TicketChecklist";
 import { formatDateTime } from "@/utils/formatDate";
 import RemoteAccessButton from "@/components/tecin/RemoteAccessButton";
 import { RESPONSE_TEMPLATES } from "@/components/tecin/TicketResponseTemplates";
@@ -546,6 +547,9 @@ export default function TicketConversation({ ticket, client, onClose }) {
             </>
           )}
         </div>
+
+        {/* Checklist */}
+        <TicketChecklist ticket={currentTicket} onUpdate={setCurrentTicket} />
 
         {/* History panel */}
         <TicketHistoryPanel ticket={currentTicket} />

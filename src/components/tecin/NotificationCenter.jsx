@@ -74,6 +74,7 @@ export default function NotificationCenter() {
           description: entry.description,
           date: entry.created_date,
           clientId: ticket?.client_id,
+          ticketId: ticket?.id,
         });
       }
 
@@ -89,6 +90,7 @@ export default function NotificationCenter() {
           description: message.content || "Você recebeu uma nova mensagem.",
           date: message.created_date,
           clientId: ticket?.client_id,
+          ticketId: ticket?.id,
         });
       }
 
@@ -103,6 +105,7 @@ export default function NotificationCenter() {
           description: `${ticket.subject || "Chamado crítico"} · ${STATUS_LABELS[ticket.status] || ticket.status}`,
           date: ticket.updated_date || ticket.created_date,
           clientId: ticket.client_id,
+          ticketId: ticket.id,
         });
       }
 
@@ -121,6 +124,7 @@ export default function NotificationCenter() {
             description: `${card.title}${overdue ? " · prazo vencido" : " · prazo próximo"}`,
             date: card.due_at || card.end_at,
             route: "agenda",
+            cardId: card.id,
           });
         }
 
@@ -263,10 +267,16 @@ export default function NotificationCenter() {
       return;
     }
     if (notification.route === "agenda") {
+      if (notification.cardId) {
+        window.localStorage.setItem("sentix-agenda-open-card", notification.cardId);
+      }
       navigate(location.pathname.startsWith("/m") ? "/m/agenda" : "/intranet/agenda");
       return;
     }
     if (notification.clientId) {
+      if (notification.ticketId) {
+        window.localStorage.setItem("sentix-open-ticket", notification.ticketId);
+      }
       const basePath = location.pathname.startsWith("/m") ? "/m/clientes" : "/intranet/clientes";
       navigate(`${basePath}/${notification.clientId}`);
     }

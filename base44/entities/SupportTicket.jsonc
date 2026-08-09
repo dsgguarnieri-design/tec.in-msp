@@ -134,7 +134,12 @@
     },
     "source": {
       "type": "string",
-      "enum": ["user", "admin", "whatsapp", "agent_alert"],
+      "enum": [
+        "user",
+        "admin",
+        "whatsapp",
+        "agent_alert"
+      ],
       "description": "Origem do chamado"
     },
     "alert_rule_key": {
@@ -172,6 +177,54 @@
         }
       },
       "description": "Anexos do chamado (fotos e v\u00eddeos)"
+    },
+    "checklist": {
+      "type": "array",
+      "description": "Checklist de tarefas internas do chamado",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identificador \u00fanico do item"
+          },
+          "text": {
+            "type": "string",
+            "description": "Texto da tarefa"
+          },
+          "done": {
+            "type": "boolean",
+            "default": false,
+            "description": "Se a tarefa foi conclu\u00edda"
+          },
+          "created_by_name": {
+            "type": "string",
+            "description": "Nome de quem adicionou o item"
+          },
+          "created_by_email": {
+            "type": "string",
+            "description": "E-mail de quem adicionou o item"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Quando o item foi adicionado"
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Quando o item foi marcado como conclu\u00eddo"
+          },
+          "completed_by_email": {
+            "type": "string",
+            "description": "E-mail de quem concluiu o item"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ]
+      }
     },
     "shared_with": {
       "type": "array",
