@@ -458,7 +458,7 @@ export default function AgendaWorkspace({
       setClients(clientRows);
       setAssets(assetRows);
       setTickets(ticketRows);
-      setAdmins(userRows.filter((entry) => ["admin", "gestor", "tecnico"].includes(entry.role)));
+      setAdmins(userRows.filter((entry) => ["admin", "tecnico"].includes(entry.role)));
       setBoardId((current) => boardRows.some((board) => board.id === current) ? current : boardRows[0]?.id || "");
     } catch (error) {
       toast({ title: "Erro ao carregar agenda", description: error.message, variant: "destructive" });
