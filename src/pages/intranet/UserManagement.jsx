@@ -5,7 +5,7 @@ import { toast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { UserPlus, Users, Loader2, Trash2, Shield, User as UserIcon, Briefcase, Pencil, Building2, LockKeyhole, LockKeyholeOpen, Search, FilterX } from "lucide-react";
+import { UserPlus, Users, Loader2, Trash2, Shield, User as UserIcon, Briefcase, Pencil, Building2, LockKeyhole, LockKeyholeOpen, Search, FilterX, Wrench } from "lucide-react";
 import BulkInvite from "@/components/tecin/BulkInvite";
 import EditUserDialog from "@/components/tecin/EditUserDialog";
 
@@ -45,7 +45,7 @@ export default function UserManagement() {
     const normalizedSearch = userSearch.trim().toLowerCase();
     return users.filter((managedUser) => {
       const userCompanies = companiesByEmail.get(managedUser.email?.toLowerCase()) || [];
-      const roleLabel = managedUser.role === "admin" ? "administrador" : managedUser.role === "gestor" ? "gestor" : "usuário";
+      const roleLabel = managedUser.role === "admin" ? "administrador" : managedUser.role === "gestor" ? "gestor" : managedUser.role === "tecnico" ? "técnico" : "usuário";
       const searchableText = [
         managedUser.display_name,
         managedUser.full_name,
@@ -96,7 +96,7 @@ export default function UserManagement() {
     setSuccess("");
     setInviting(true);
     try {
-      const inviteRole = role === "gestor" ? "user" : role;
+      const inviteRole = role === "admin" ? "admin" : "user";
       await base44.users.inviteUser(email.trim(), inviteRole);
       await base44.entities.InvitedEmail.create({ email: email.trim().toLowerCase(), role, client_id: clientId || undefined, used: false });
       const clientName = clients.find(c => c.id === clientId)?.name;
@@ -194,6 +194,7 @@ export default function UserManagement() {
             >
               <option value="user">Usuário</option>
               <option value="gestor">Gestor</option>
+              <option value="tecnico">Técnico</option>
               <option value="admin">Administrador</option>
             </select>
           </div>
@@ -254,6 +255,7 @@ export default function UserManagement() {
             <option value="">Todos os perfis</option>
             <option value="admin">Administrador</option>
             <option value="gestor">Gestor</option>
+            <option value="tecnico">Técnico</option>
             <option value="user">Usuário</option>
           </select>
           <select
@@ -291,12 +293,14 @@ export default function UserManagement() {
             {filteredUsers.map((u) => (
               <div key={u.id} className={`flex items-center justify-between gap-3 rounded-lg border p-3 ${u.disabled ? "border-destructive/30 bg-destructive/5" : "border-border"}`}>
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className={`p-2 rounded-md ${u.role === "admin" ? "bg-primary/10" : u.role === "gestor" ? "bg-blue-50" : "bg-secondary"}`}>
+                  <div className={`p-2 rounded-md ${u.role === "admin" ? "bg-primary/10" : u.role === "gestor" ? "bg-blue-50" : u.role === "tecnico" ? "bg-emerald-50" : "bg-secondary"}`}>
                     {u.role === "admin"
                       ? <Shield className="w-4 h-4 text-primary" />
                       : u.role === "gestor"
                         ? <Briefcase className="w-4 h-4 text-blue-600" />
-                        : <UserIcon className="w-4 h-4 text-foreground/50" />}
+                        : u.role === "tecnico"
+                          ? <Wrench className="w-4 h-4 text-emerald-600" />
+                          : <UserIcon className="w-4 h-4 text-foreground/50" />}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
@@ -308,7 +312,7 @@ export default function UserManagement() {
                       )}
                     </div>
                     <div className="text-xs text-foreground/50 truncate">{u.email}</div>
-                    <div className="text-xs text-foreground/50 capitalize">{u.role === "admin" ? "Administrador" : u.role === "gestor" ? "Gestor" : "Usuário"}</div>
+                    <div className="text-xs text-foreground/50 capitalize">{u.role === "admin" ? "Administrador" : u.role === "gestor" ? "Gestor" : u.role === "tecnico" ? "Técnico" : "Usuário"}</div>
                     {(companiesByEmail.get(u.email?.toLowerCase()) || []).length > 0 && (
                       <div className="text-xs text-foreground/40 truncate">
                         {(companiesByEmail.get(u.email.toLowerCase()) || []).map((company) => company.name).join(", ")}

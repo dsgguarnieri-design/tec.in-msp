@@ -157,13 +157,18 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
-    const { ticketId, status, service_type, satisfaction_rating, resolution_feedback } = body;
+    const { ticketId, status, service_type, satisfaction_rating, resolution_feedback, assigned_technician } = body;
 
     if (!ticketId) {
       return Response.json({ error: 'ticketId é obrigatório' }, { status: 400 });
     }
-    if (!status && !service_type) {
-      return Response.json({ error: 'status ou service_type são obrigatórios' }, { status: 400 });
+    if (status === undefined && !service_type && assigned_technician === undefined && satisfaction_rating === undefined) {
+      return Response.json({ error: 'Informe ao menos um campo para atualizar' }, { status: 400 });
+    }
+
+    // assigned_technician can only be set by admin
+    if (assigned_technician !== undefined && user.role !== 'admin') {
+      return Response.json({ error: 'Apenas administradores podem atribuir técnico' }, { status: 403 });
     }
 
     if (status) {
@@ -226,6 +231,7 @@ Deno.serve(async (req) => {
       }
     }
     if (service_type) updateData.service_type = service_type;
+    if (assigned_technician !== undefined) updateData.assigned_technician = assigned_technician || null;
     if (satisfaction_rating !== undefined && satisfaction_rating !== null) {
       const r = Number(satisfaction_rating);
       if (isNaN(r) || r < 1 || r > 5) {
@@ -293,6 +299,24 @@ Deno.serve(async (req) => {
         old_value: ticket.satisfaction_rating ? String(ticket.satisfaction_rating) : '',
         new_value: String(satisfaction_rating),
         description: `Avaliação de satisfação: ${satisfaction_rating} estrela(s)`,
+        user_name: user.full_name || user.email || 'Sistema',
+        user_email: user.email || '',
+        requester_email: (ticket.opened_by_email || '').toLowerCase().trim(),
+        user_role: user.role || 'system',
+        shared_with: historyAudience,
+      });
+    }
+    if (assigned_technician !== undefined) {
+      historyEntries.push({
+        ticket_id: ticketId,
+        ticket_number: ticket.ticket_number || '',
+        action: 'status_changed',
+        field: 'assigned_technician',
+        old_value: ticket.assigned_technician || '',
+        new_value: assigned_technician || '',
+        description: assigned_technician
+          ? `Técnico atribuído: ${assigned_technician}`
+          : 'Técnico removido do chamado',
         user_name: user.full_name || user.email || 'Sistema',
         user_email: user.email || '',
         requester_email: (ticket.opened_by_email || '').toLowerCase().trim(),

@@ -66,6 +66,8 @@ export default function TicketConversation({ ticket, client, onClose }) {
   const [now, setNow] = useState(Date.now());
   const [deletingMsgId, setDeletingMsgId] = useState(null);
   const [agendaCardLoading, setAgendaCardLoading] = useState(false);
+  const [technicians, setTechnicians] = useState([]);
+  const [assigningTech, setAssigningTech] = useState(false);
   const messagesEndRef = useRef(null);
   const msgFileInputRef = useRef(null);
 
@@ -129,6 +131,33 @@ export default function TicketConversation({ ticket, client, onClose }) {
     const interval = setInterval(() => setNow(Date.now()), 15000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    base44.entities.User.list()
+      .then((allUsers) => {
+        const staff = allUsers.filter((u) => ["tecnico", "gestor", "admin"].includes(u.role));
+        setTechnicians(staff);
+      })
+      .catch(() => setTechnicians([]));
+  }, [isAdmin]);
+
+  const handleAssignTechnician = async (techEmail) => {
+    setAssigningTech(true);
+    try {
+      const res = await base44.functions.invoke("updateTicketStatus", {
+        ticketId: ticket.id,
+        assigned_technician: techEmail || null,
+      });
+      if (res.data?.error) throw new Error(res.data.error);
+      setCurrentTicket((prev) => ({ ...prev, assigned_technician: techEmail || null }));
+      toast({ title: "Técnico atribuído", description: techEmail ? "Técnico designado para o chamado." : "Técnico removido do chamado." });
+    } catch (err) {
+      toast({ title: "Erro ao atribuir técnico", description: err.message || "Tente novamente.", variant: "destructive" });
+    } finally {
+      setAssigningTech(false);
+    }
+  };
 
   const isLocked = currentTicket.status === "resolved" || currentTicket.status === "closed";
   const isServiceCompleted = currentTicket.status === "service_completed";
@@ -476,7 +505,20 @@ export default function TicketConversation({ ticket, client, onClose }) {
             {!currentTicket.service_type && (
               <span className="text-xs text-foreground/40 ml-auto">Não definido</span>
             )}
-            <button onClick={handleAgendaCard} disabled={agendaCardLoading} className="ml-auto inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-primary/30 text-primary hover:bg-primary/5 transition-colors disabled:opacity-50">
+            <select
+              value={currentTicket.assigned_technician || ""}
+              onChange={(e) => handleAssignTechnician(e.target.value)}
+              disabled={assigningTech}
+              className="ml-auto text-xs px-2.5 py-1 rounded-md border border-border bg-background text-foreground/70 hover:border-primary focus:outline-none focus:border-primary disabled:opacity-50"
+              title="Atribuir técnico ao chamado"
+            >
+              <option value="">Técnico: não atribuído</option>
+              {technicians.map((tech) => (
+                <option key={tech.id} value={tech.email}>{tech.full_name || tech.display_name || tech.email}</option>
+              ))}
+            </select>
+            {assigningTech && <Loader2 className="w-3 h-3 animate-spin text-foreground/40" />}
+            <button onClick={handleAgendaCard} disabled={agendaCardLoading} className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-primary/30 text-primary hover:bg-primary/5 transition-colors disabled:opacity-50">
               {agendaCardLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Columns3 className="w-3 h-3" />}
               {currentTicket.agenda_card_id ? "Abrir cartão" : "Transformar em cartão"}
             </button>
