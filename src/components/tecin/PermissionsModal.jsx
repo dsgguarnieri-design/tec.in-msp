@@ -1,22 +1,19 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/use-toast";
 import { X, Loader2, Save, ShieldCheck, RotateCcw } from "lucide-react";
-import {
-  PERMISSION_CATALOG,
-  ROLE_DEFAULTS,
-} from "@/utils/permissions";
+import { PERMISSION_CATALOG } from "@/utils/permissions";
 
 // Estado tri-estado por permissão:
 // "default" -> segue o padrão do perfil
 // "on"       -> forçado a permitir
 // "off"      -> forçado a bloquear
 
-function TriState({ value, onChange, effectiveOn }) {
+function TriState({ value, onChange }) {
   const options = [
-    { v: "default", label: "Padrão", cls: "text-foreground/60 border-border hover:bg-secondary" },
-    { v: "on", label: "Sim", cls: "text-green-700 border-green-500 bg-green-50" },
-    { v: "off", label: "Não", cls: "text-destructive border-destructive bg-destructive/5" },
+    { v: "default", label: "Padrão" },
+    { v: "on", label: "Sim" },
+    { v: "off", label: "Não" },
   ];
   return (
     <div className="inline-flex rounded-md border border-border overflow-hidden shrink-0">
@@ -26,20 +23,14 @@ function TriState({ value, onChange, effectiveOn }) {
           type="button"
           onClick={() => onChange(opt.v)}
           className={`text-[11px] font-semibold px-2.5 py-1 border-l first:border-l-0 transition-colors ${
-            value === opt.v ? opt.cls : "text-foreground/50 border-transparent hover:bg-secondary"
+            value === opt.v
+              ? "text-green-700 border-green-500 bg-green-50"
+              : "text-foreground/50 border-transparent hover:bg-secondary"
           }`}
         >
           {opt.label}
         </button>
       ))}
-      <span
-        className={`flex items-center px-1.5 text-[10px] font-bold ${
-          effectiveOn ? "text-green-600" : "text-foreground/30"
-        }`}
-        title={effectiveOn ? "Resultado efetivo: permitido" : "Resultado efetivo: bloqueado"}
-      >
-        {effectiveOn ? "●" : "○"}
-      </span>
     </div>
   );
 }
@@ -53,37 +44,24 @@ const LEVEL_LABEL = {
   edit: "Editar",
 };
 
-function LevelSelector({ level, onChange, effRead, effWrite }) {
-  const options = [
-    { v: "default", cls: "text-foreground/60 border-border hover:bg-secondary" },
-    { v: "blocked", cls: "text-destructive border-destructive bg-destructive/5" },
-    { v: "view", cls: "text-blue-700 border-blue-500 bg-blue-50" },
-    { v: "edit", cls: "text-green-700 border-green-500 bg-green-50" },
-  ];
-  const badge = !effRead
-    ? { txt: "Sem acesso", cls: "text-foreground/40" }
-    : effWrite
-      ? { txt: "Leitura + Edição", cls: "text-green-600" }
-      : { txt: "Somente leitura", cls: "text-blue-600" };
+function LevelSelector({ level, onChange }) {
+  const options = ["default", "blocked", "view", "edit"];
   return (
-    <div className="flex items-center justify-end gap-2">
-      <div className="inline-flex rounded-md border border-border overflow-hidden shrink-0">
-        {options.map((opt) => (
-          <button
-            key={opt.v}
-            type="button"
-            onClick={() => onChange(opt.v)}
-            className={`text-[11px] font-semibold px-2.5 py-1 border-l first:border-l-0 transition-colors ${
-              level === opt.v ? opt.cls : "text-foreground/50 border-transparent hover:bg-secondary"
-            }`}
-          >
-            {LEVEL_LABEL[opt.v]}
-          </button>
-        ))}
-      </div>
-      <span className={`text-[10px] font-bold shrink-0 ${badge.cls}`} title="Resultado efetivo">
-        {badge.txt}
-      </span>
+    <div className="inline-flex rounded-md border border-border overflow-hidden shrink-0">
+      {options.map((v) => (
+        <button
+          key={v}
+          type="button"
+          onClick={() => onChange(v)}
+          className={`text-[11px] font-semibold px-2.5 py-1 border-l first:border-l-0 transition-colors ${
+            level === v
+              ? "text-green-700 border-green-500 bg-green-50"
+              : "text-foreground/50 border-transparent hover:bg-secondary"
+          }`}
+        >
+          {LEVEL_LABEL[v]}
+        </button>
+      ))}
     </div>
   );
 }
@@ -131,10 +109,6 @@ export default function PermissionsModal({ user, onClose, onSaved }) {
   const [saving, setSaving] = useState(false);
 
   const isAdmin = user?.role === "admin";
-  const roleDefaults = useMemo(
-    () => (user ? ROLE_DEFAULTS[user.role] || ROLE_DEFAULTS.user : {}),
-    [user]
-  );
 
   useEffect(() => {
     if (!user) return;
@@ -282,20 +256,11 @@ export default function PermissionsModal({ user, onClose, onSaved }) {
                           <LevelSelector
                             level={getLevel(states, pair)}
                             onChange={(lvl) => handleLevelChange(pair, lvl)}
-                            effRead={
-                              states[pair.read.key] === "on" ||
-                              (states[pair.read.key] === "default" && roleDefaults[pair.read.key])
-                            }
-                            effWrite={
-                              states[pair.write.key] === "on" ||
-                              (states[pair.write.key] === "default" && roleDefaults[pair.write.key])
-                            }
                           />
                         </div>
                       )}
                       {others.map((perm) => {
                         const v = states[perm.key] || "default";
-                        const effectiveOn = v === "on" || (v === "default" && roleDefaults[perm.key]);
                         return (
                           <div key={perm.key} className="flex items-center justify-between gap-3 px-4 py-2.5">
                             <div className="min-w-0">
@@ -307,8 +272,7 @@ export default function PermissionsModal({ user, onClose, onSaved }) {
                             <TriState
                               value={v}
                               onChange={(nv) => handleChange(perm.key, nv)}
-                              effectiveOn={effectiveOn}
-                            />
+                              />
                           </div>
                         );
                       })}
