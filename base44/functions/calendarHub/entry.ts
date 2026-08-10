@@ -338,7 +338,11 @@ Deno.serve(async (req) => {
           await base44.asServiceRole.entities.CalendarConnection.update(connection.id, { last_error: message }).catch(() => {});
         }
       }
-      events.sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+      const safeTime = (value: any) => {
+        const time = value ? new Date(value).getTime() : NaN;
+        return Number.isFinite(time) ? time : 0;
+      };
+      events.sort((a, b) => safeTime(a.start) - safeTime(b.start));
       return Response.json({ success: true, events, errors });
     }
 
