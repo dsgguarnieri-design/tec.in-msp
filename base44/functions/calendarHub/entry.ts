@@ -326,31 +326,27 @@ Deno.serve(async (req) => {
     if (action === 'listEvents') {
       if (!body.start || !body.end) return error('Periodo da agenda e obrigatorio.');
       const rows = (await connectionsFor(base44, user.email)).filter((item: any) => item.status === 'connected' && item.is_enabled !== false);
-      const syncOne = async (connection: any) => {
+      const events: any[] = [];
+      const errors: any[] = [];
+      for (const connection of rows) {
         try {
           const credential = await activeCredential(base44, connection);
           let result: any;
           if (connection.provider === 'google') {
             const params = new URLSearchParams({ timeMin: body.start, timeMax: body.end, singleEvents: 'true', orderBy: 'startTime', maxResults: '250' });
             result = await apiRequest(connection, credential, `/calendars/primary/events?${params}`);
-            return (result.items || []).filter((item: any) => item.status !== 'cancelled').map((item: any) => normalizeEvent(connection, item));
+            events.push(...(result.items || []).filter((item: any) => item.status !== 'cancelled').map((item: any) => normalizeEvent(connection, item)));
+          } else {
+            const params = new URLSearchParams({ startDateTime: body.start, endDateTime: body.end, '$orderby': 'start/dateTime', '$top': '250', '$select': 'id,subject,body,bodyPreview,start,end,isAllDay,location,webLink' });
+            result = await apiRequest(connection, credential, `/me/calendarView?${params}`);
+            events.push(...(result.value || []).map((item: any) => normalizeEvent(connection, item)));
           }
-          const params = new URLSearchParams({ startDateTime: body.start, endDateTime: body.end, '$orderby': 'start/dateTime', '$top': '250', '$select': 'id,subject,body,bodyPreview,start,end,isAllDay,location,webLink' });
-          result = await apiRequest(connection, credential, `/me/calendarView?${params}`);
           await base44.asServiceRole.entities.CalendarConnection.update(connection.id, { last_sync_at: new Date().toISOString(), last_error: '' });
-          return (result.value || []).map((item: any) => normalizeEvent(connection, item));
         } catch (cause) {
           const message = cause?.message || 'Falha ao sincronizar.';
+          errors.push({ connection_id: connection.id, message });
           await base44.asServiceRole.entities.CalendarConnection.update(connection.id, { last_error: message }).catch(() => {});
-          return { error: { connection_id: connection.id, message } };
         }
-      };
-      const outcomes = await Promise.all(rows.map(syncOne));
-      const events: any[] = [];
-      const errors: any[] = [];
-      for (const outcome of outcomes) {
-        if (outcome && (outcome as any).error) errors.push((outcome as any).error);
-        else events.push(...(outcome as any[]));
       }
       const safeTime = (value: any) => {
         const time = value ? new Date(value).getTime() : NaN;
