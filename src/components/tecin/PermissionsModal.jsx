@@ -11,11 +11,6 @@ import {
 // "default" -> segue o padrão do perfil
 // "on"       -> forçado a permitir
 // "off"      -> forçado a bloquear
-const STATE_LABEL = {
-  default: "Padrão",
-  on: "Permitir",
-  off: "Bloquear",
-};
 
 function TriState({ value, onChange, effectiveOn }) {
   const options = [
@@ -49,6 +44,88 @@ function TriState({ value, onChange, effectiveOn }) {
   );
 }
 
+// Seletor de nível de acesso para módulos com leitura + escrita.
+// Levels: default | blocked | view | edit
+const LEVEL_LABEL = {
+  default: "Padrão",
+  blocked: "Bloquear",
+  view: "Visualizar",
+  edit: "Editar",
+};
+
+function LevelSelector({ level, onChange, effRead, effWrite }) {
+  const options = [
+    { v: "default", cls: "text-foreground/60 border-border hover:bg-secondary" },
+    { v: "blocked", cls: "text-destructive border-destructive bg-destructive/5" },
+    { v: "view", cls: "text-blue-700 border-blue-500 bg-blue-50" },
+    { v: "edit", cls: "text-green-700 border-green-500 bg-green-50" },
+  ];
+  const badge = !effRead
+    ? { txt: "Sem acesso", cls: "text-foreground/40" }
+    : effWrite
+      ? { txt: "Leitura + Edição", cls: "text-green-600" }
+      : { txt: "Somente leitura", cls: "text-blue-600" };
+  return (
+    <div className="flex items-center justify-end gap-2">
+      <div className="inline-flex rounded-md border border-border overflow-hidden shrink-0">
+        {options.map((opt) => (
+          <button
+            key={opt.v}
+            type="button"
+            onClick={() => onChange(opt.v)}
+            className={`text-[11px] font-semibold px-2.5 py-1 border-l first:border-l-0 transition-colors ${
+              level === opt.v ? opt.cls : "text-foreground/50 border-transparent hover:bg-secondary"
+            }`}
+          >
+            {LEVEL_LABEL[opt.v]}
+          </button>
+        ))}
+      </div>
+      <span className={`text-[10px] font-bold shrink-0 ${badge.cls}`} title="Resultado efetivo">
+        {badge.txt}
+      </span>
+    </div>
+  );
+}
+
+// Agrupa as permissões de um módulo em: par (read+write) e demais.
+function splitGroup(group) {
+  const read = group.permissions.find((p) => p.key === `${group.module}.read`);
+  const write = group.permissions.find((p) => p.key === `${group.module}.write`);
+  const pair = read && write ? { read, write } : null;
+  const others = group.permissions.filter(
+    (p) => !pair || (p.key !== pair.read.key && p.key !== pair.write.key)
+  );
+  return { pair, others };
+}
+
+function getLevel(states, pair) {
+  const rs = states[pair.read.key];
+  const ws = states[pair.write.key];
+  if (rs === "off") return "blocked";
+  if (ws === "on") return "edit";
+  if (rs === "on") return "view";
+  return "default";
+}
+
+function setLevel(states, pair, level) {
+  const next = { ...states };
+  if (level === "default") {
+    next[pair.read.key] = "default";
+    next[pair.write.key] = "default";
+  } else if (level === "blocked") {
+    next[pair.read.key] = "off";
+    next[pair.write.key] = "off";
+  } else if (level === "view") {
+    next[pair.read.key] = "on";
+    next[pair.write.key] = "off";
+  } else if (level === "edit") {
+    next[pair.read.key] = "on";
+    next[pair.write.key] = "on";
+  }
+  return next;
+}
+
 export default function PermissionsModal({ user, onClose, onSaved }) {
   const [states, setStates] = useState({});
   const [saving, setSaving] = useState(false);
@@ -79,6 +156,10 @@ export default function PermissionsModal({ user, onClose, onSaved }) {
 
   const handleChange = (key, v) => {
     setStates((prev) => ({ ...prev, [key]: v }));
+  };
+
+  const handleLevelChange = (pair, level) => {
+    setStates((prev) => setLevel(prev, pair, level));
   };
 
   const handleResetAll = () => {
@@ -165,8 +246,8 @@ export default function PermissionsModal({ user, onClose, onSaved }) {
             <>
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs text-foreground/60">
-                  Marque cada permissão como <strong>Padrão</strong> (segue o perfil),{" "}
-                  <strong>Sim</strong> (permitir) ou <strong>Não</strong> (bloquear).
+                  Defina o nível de cada recurso: <strong>Visualizar</strong> (só vê),{" "}
+                  <strong>Editar</strong> (vê e edita) ou <strong>Bloquear</strong>.
                 </p>
                 {hasOverrides && (
                   <button
@@ -180,36 +261,61 @@ export default function PermissionsModal({ user, onClose, onSaved }) {
                 )}
               </div>
 
-              {PERMISSION_CATALOG.map((group) => (
-                <div key={group.module} className="rounded-lg border border-border overflow-hidden">
-                  <div className="px-4 py-2 bg-secondary/40 border-b border-border">
-                    <h4 className="text-xs font-heading font-bold text-foreground/70 uppercase tracking-wide">
-                      {group.label}
-                    </h4>
-                  </div>
-                  <div className="divide-y divide-border">
-                    {group.permissions.map((perm) => {
-                      const v = states[perm.key] || "default";
-                      const effectiveOn = v === "on" || (v === "default" && roleDefaults[perm.key]);
-                      return (
-                        <div key={perm.key} className="flex items-center justify-between gap-3 px-4 py-2.5">
+              {PERMISSION_CATALOG.map((group) => {
+                const { pair, others } = splitGroup(group);
+                return (
+                  <div key={group.module} className="rounded-lg border border-border overflow-hidden">
+                    <div className="px-4 py-2 bg-secondary/40 border-b border-border">
+                      <h4 className="text-xs font-heading font-bold text-foreground/70 uppercase tracking-wide">
+                        {group.label}
+                      </h4>
+                    </div>
+                    <div className="divide-y divide-border">
+                      {pair && (
+                        <div className="flex items-center justify-between gap-3 px-4 py-2.5">
                           <div className="min-w-0">
-                            <div className="text-sm font-medium text-foreground">{perm.label}</div>
-                            {perm.desc && (
-                              <div className="text-[11px] text-foreground/50 truncate">{perm.desc}</div>
-                            )}
+                            <div className="text-sm font-medium text-foreground">Nível de acesso</div>
+                            <div className="text-[11px] text-foreground/50 truncate">
+                              Visualizar, editar ou bloquear este recurso
+                            </div>
                           </div>
-                          <TriState
-                            value={v}
-                            onChange={(nv) => handleChange(perm.key, nv)}
-                            effectiveOn={effectiveOn}
+                          <LevelSelector
+                            level={getLevel(states, pair)}
+                            onChange={(lvl) => handleLevelChange(pair, lvl)}
+                            effRead={
+                              states[pair.read.key] === "on" ||
+                              (states[pair.read.key] === "default" && roleDefaults[pair.read.key])
+                            }
+                            effWrite={
+                              states[pair.write.key] === "on" ||
+                              (states[pair.write.key] === "default" && roleDefaults[pair.write.key])
+                            }
                           />
                         </div>
-                      );
-                    })}
+                      )}
+                      {others.map((perm) => {
+                        const v = states[perm.key] || "default";
+                        const effectiveOn = v === "on" || (v === "default" && roleDefaults[perm.key]);
+                        return (
+                          <div key={perm.key} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                            <div className="min-w-0">
+                              <div className="text-sm font-medium text-foreground">{perm.label}</div>
+                              {perm.desc && (
+                                <div className="text-[11px] text-foreground/50 truncate">{perm.desc}</div>
+                              )}
+                            </div>
+                            <TriState
+                              value={v}
+                              onChange={(nv) => handleChange(perm.key, nv)}
+                              effectiveOn={effectiveOn}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </>
           )}
         </div>
