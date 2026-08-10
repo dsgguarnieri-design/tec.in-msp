@@ -1,5 +1,14 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 Deno.serve(async (req) => {
   try {
     const url = new URL(req.url);
@@ -14,7 +23,7 @@ Deno.serve(async (req) => {
       if (error) {
         const html = `<html><body style="font-family:sans-serif;text-align:center;padding:40px">
           <h2 style="color:#e64729">Consentimento negado</h2>
-          <p>${errorDesc || error}</p>
+          <p>${escapeHtml(errorDesc || error)}</p>
           <p style="color:#666">Voce pode fechar esta aba.</p>
           <script>setTimeout(()=>window.close(),5000)</script>
         </body></html>`;
@@ -24,7 +33,7 @@ Deno.serve(async (req) => {
       if (adminConsent === 'True' && tenant) {
         const html = `<html><body style="font-family:sans-serif;text-align:center;padding:40px">
           <h2 style="color:#16a34a">Consentimento concedido!</h2>
-          <p>Tenant ID: <strong>${tenant}</strong></p>
+          <p>Tenant ID: <strong>${escapeHtml(tenant)}</strong></p>
           <p>O backup SaaS ja pode ser executado para este tenant.</p>
           <p style="color:#666">Voce pode fechar esta aba.</p>
           <script>setTimeout(()=>window.close(),5000)</script>

@@ -64,8 +64,12 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, account_email: accountEmail, account_name: accountName }, { status: 200 });
     }
 
-    // Refresh token — can be called from other backend functions (service role)
+    // Refresh token — requires authenticated admin (service-role storage access is privileged)
     if (body.action === 'refreshToken' && body.storage_id) {
+      const refreshUser = await base44.auth.me().catch(() => null);
+      if (!refreshUser || refreshUser.role !== 'admin') {
+        return Response.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+      }
       const storage = await base44.asServiceRole.entities.StorageConnection
         .get(body.storage_id).catch(() => null);
       if (!storage || !storage.cloud_refresh_token) {
