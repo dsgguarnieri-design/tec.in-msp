@@ -15,6 +15,7 @@ import { passwordStrength } from "@/utils/passwordSecurity";
 import { encryptExport, generateStrongPassword } from "@/utils/vaultCrypto";
 import { toast } from "@/components/ui/use-toast";
 import { useIsDemoMode, useDemoFilter } from "@/contexts/DemoModeContext";
+import { buildDemoUsersFromClients } from "@/utils/demoUsers";
 
 const CATEGORY_OPTIONS = [
   { value: "email", label: "E-mail" },
@@ -106,12 +107,20 @@ export default function MeuCofre() {
 
   const loadUsers = useCallback(async () => {
     try {
+      if (isDemoMode) {
+        const demoClients = await base44.entities.Client.filter(demoFilter, "name", 500);
+        const demoUsers = buildDemoUsersFromClients(demoClients);
+        const map = {};
+        demoUsers.forEach((u) => { map[u.email.toLowerCase()] = u; });
+        setUserMap(map);
+        return;
+      }
       const res = await base44.functions.invoke("listUsers");
       const map = {};
       (res.data?.users || []).forEach((u) => { map[u.email.toLowerCase()] = u; });
       setUserMap(map);
     } catch (err) { console.error(err); }
-  }, []);
+  }, [isDemoMode, JSON.stringify(demoFilter)]);
 
   const selectClient = (client) => {
     setSelectedClient(client);

@@ -17,7 +17,7 @@ const CARD_FIELDS = [
   'calendar_connection_id', 'calendar_provider', 'external_event_id', 'external_web_link',
   'external_sync_status', 'external_last_sync_at', 'external_sync_error',
   'outlook_sync_enabled', 'outlook_event_id', 'outlook_web_link', 'outlook_sync_status',
-  'outlook_last_sync_at', 'outlook_sync_error',
+  'outlook_last_sync_at', 'outlook_sync_error', 'is_demo',
 ];
 
 function error(message: string, status = 400) {
@@ -66,7 +66,7 @@ async function activity(base44: any, user: any, data: Record<string, unknown>) {
   });
 }
 
-async function createDefaultBoard(base44: any, user: any, name = 'Agenda Administrativa') {
+async function createDefaultBoard(base44: any, user: any, name = 'Agenda Administrativa', isDemo = false) {
   const existing = await base44.asServiceRole.entities.AgendaBoard.list('position', 200);
   const board = await base44.asServiceRole.entities.AgendaBoard.create({
     name: cleanText(name, 120) || 'Agenda Administrativa',
@@ -76,6 +76,7 @@ async function createDefaultBoard(base44: any, user: any, name = 'Agenda Adminis
     visibility: 'admin_shared',
     owner_email: user.email,
     is_archived: false,
+    is_demo: Boolean(isDemo),
   });
   const columns = [];
   for (const column of DEFAULT_COLUMNS) {
@@ -101,15 +102,16 @@ Deno.serve(async (req) => {
     const action = body.action;
 
     if (action === 'bootstrap') {
+      const isDemo = Boolean(body.is_demo);
       const boards = await base44.asServiceRole.entities.AgendaBoard.list('position', 200);
-      const activeBoards = boards.filter((board: any) => !board.is_archived);
+      const activeBoards = boards.filter((board: any) => !board.is_archived && Boolean(board.is_demo) === isDemo);
       if (activeBoards.length > 0) return Response.json({ success: true, created: false });
-      const created = await createDefaultBoard(base44, user);
+      const created = await createDefaultBoard(base44, user, body.name, isDemo);
       return Response.json({ success: true, created: true, ...created });
     }
 
     if (action === 'createBoard') {
-      const created = await createDefaultBoard(base44, user, body.name);
+      const created = await createDefaultBoard(base44, user, body.name, Boolean(body.is_demo));
       return Response.json({ success: true, ...created });
     }
 

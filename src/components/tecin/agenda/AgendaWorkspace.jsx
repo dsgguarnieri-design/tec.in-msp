@@ -446,9 +446,9 @@ export default function AgendaWorkspace({
       const demoBoardIds = new Set(boardRows.map((board) => board.id));
       columnRows = columnRows.filter((column) => demoBoardIds.has(column.board_id));
       boardRows = boardRows.filter((board) => !board.is_archived);
-      if (!boardRows.length && !bootstrapped.current && !isDemoMode) {
+      if (!boardRows.length && !bootstrapped.current) {
         bootstrapped.current = true;
-        const response = await base44.functions.invoke("agendaBoard", { action: "bootstrap" });
+        const response = await base44.functions.invoke("agendaBoard", { action: "bootstrap", is_demo: isDemoMode });
         if (response.data?.error) throw new Error(response.data.error);
         [boardRows, columnRows, cardRows] = await Promise.all([
           base44.entities.AgendaBoard.filter(demoFilter, "position", 200),
@@ -571,7 +571,7 @@ export default function AgendaWorkspace({
     try {
       const data = modal?.card
         ? await invoke({ action: "updateCard", card_id: modal.card.id, card: form })
-        : await invoke({ action: "createCard", card: form });
+        : await invoke({ action: "createCard", card: { ...form, is_demo: isDemoMode } });
       let saved = data.card;
       if (saved.calendar_connection_id) saved = await syncCardToCalendar(saved);
       if (saved.board_id && saved.board_id !== boardId) setBoardId(saved.board_id);
@@ -643,7 +643,7 @@ export default function AgendaWorkspace({
     if (!name) return;
     setSaving(true);
     try {
-      const data = await invoke({ action: "createBoard", name });
+      const data = await invoke({ action: "createBoard", name, is_demo: isDemoMode });
       setNewBoardName(""); setShowNewBoard(false); setBoardId(data.board.id);
       await loadData({ quiet: true });
       toast({ title: "Quadro criado" });

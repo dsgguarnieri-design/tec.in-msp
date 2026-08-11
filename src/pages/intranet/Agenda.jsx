@@ -109,7 +109,15 @@ export default function Agenda() {
   }, [isAdmin]);
 
   const loadConnections = useCallback(async () => {
-    if (!isAdmin || isDemoMode) return;
+    if (!isAdmin) return;
+    if (isDemoMode) {
+      setConnections([
+        { id: "demo-outlook", provider: "outlook", status: "connected", account_email: "agenda@empresa.exemplo", connection_label: "Outlook Corporativo", account_name: "Outlook Corporativo", color: "#2563eb", is_enabled: true, last_error: "" },
+        { id: "demo-google", provider: "google", status: "connected", account_email: "comercial@empresa.exemplo", connection_label: "Google Agenda Comercial", account_name: "Google Agenda Comercial", color: "#16a34a", is_enabled: true, last_error: "" },
+      ]);
+      setConnectionsLoading(false);
+      return;
+    }
     try {
       const response = await base44.functions.invoke("calendarHub", { action: "listConnections" });
       if (response.data?.error) throw new Error(response.data.error);
@@ -121,6 +129,7 @@ export default function Agenda() {
 
   const loadingEventsRef = React.useRef(false);
   const loadEvents = useCallback(async () => {
+    if (isDemoMode) { setEvents([]); return; }
     if (!activeConnections.length) { setEvents([]); return; }
     if (loadingEventsRef.current) return;
     loadingEventsRef.current = true;
@@ -133,7 +142,7 @@ export default function Agenda() {
     } catch (cause) {
       toast({ title: "Erro ao sincronizar agendas", description: cause.message, variant: "destructive" });
     } finally { setLoading(false); loadingEventsRef.current = false; }
-  }, [activeConnections.length, range.end, range.start]);
+  }, [activeConnections.length, range.end, range.start, isDemoMode]);
 
   useEffect(() => { loadConnections(); }, [loadConnections]);
   useEffect(() => { loadEvents(); }, [loadEvents]);
