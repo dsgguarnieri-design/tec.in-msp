@@ -6,6 +6,7 @@ import { Bell, BellRing, CalendarClock, CheckCheck, AlertTriangle, MessageSquare
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDateTime } from "@/utils/formatDate";
 import { filterVisibleTickets } from "@/utils/ticketAccess";
+import { useDemoFilter, useIsDemoMode } from "@/contexts/DemoModeContext";
 
 const STATUS_LABELS = {
   open: "Aberto",
@@ -26,6 +27,8 @@ export default function NotificationCenter() {
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const storageKey = `sentix_notifications_read_${user?.email || "anonymous"}`;
+  const demoFilter = useDemoFilter();
+  const isDemoMode = useIsDemoMode();
 
   useEffect(() => {
     try {
@@ -40,15 +43,15 @@ export default function NotificationCenter() {
     if (!user?.email) return;
     try {
       const [tickets, history, messages, clients, patchPolicies, patchTasks, registeredUsers, monitoringAlerts, agendaCards] = await Promise.all([
-        base44.entities.SupportTicket.list("-updated_date", 100).catch(() => []),
+        base44.entities.SupportTicket.filter(demoFilter, "-updated_date", 100).catch(() => []),
         base44.entities.TicketHistory.list("-created_date", 100).catch(() => []),
         base44.entities.TicketMessage.list("-created_date", 100).catch(() => []),
-        base44.entities.Client.list("-updated_date", 500).catch(() => []),
-        isAdmin ? base44.entities.PatchPolicy.list("-updated_date", 100).catch(() => []) : Promise.resolve([]),
-        isAdmin ? base44.entities.AssetTask.list("-created_date", 200).catch(() => []) : Promise.resolve([]),
-        isAdmin ? base44.entities.User.list("-created_date", 50).catch(() => []) : Promise.resolve([]),
-        isAdmin ? base44.entities.MonitoringAlert.list("-updated_date", 100).catch(() => []) : Promise.resolve([]),
-        isAdmin ? base44.entities.AgendaCard.list("due_at", 200).catch(() => []) : Promise.resolve([]),
+        base44.entities.Client.filter(demoFilter, "-updated_date", 500).catch(() => []),
+        isAdmin && !isDemoMode ? base44.entities.PatchPolicy.list("-updated_date", 100).catch(() => []) : Promise.resolve([]),
+        isAdmin && !isDemoMode ? base44.entities.AssetTask.list("-created_date", 200).catch(() => []) : Promise.resolve([]),
+        isAdmin && !isDemoMode ? base44.entities.User.list("-created_date", 50).catch(() => []) : Promise.resolve([]),
+        isAdmin && !isDemoMode ? base44.entities.MonitoringAlert.list("-updated_date", 100).catch(() => []) : Promise.resolve([]),
+        isAdmin && !isDemoMode ? base44.entities.AgendaCard.list("due_at", 200).catch(() => []) : Promise.resolve([]),
       ]);
       const allowedClientIds = new Set(clients.map((client) => client.id));
       const visibleTickets = filterVisibleTickets(tickets, user, allowedClientIds);
@@ -199,7 +202,7 @@ export default function NotificationCenter() {
     } finally {
       setLoading(false);
     }
-  }, [user?.email, user?.id, user?.role, isAdmin]);
+  }, [user?.email, user?.id, user?.role, isAdmin, JSON.stringify(demoFilter), isDemoMode]);
 
   useEffect(() => {
     if (!isAdmin) return;

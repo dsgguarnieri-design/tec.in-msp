@@ -7,6 +7,7 @@ import { toast } from "@/components/ui/use-toast";
 import AgendaWorkspace from "@/components/tecin/agenda/AgendaWorkspace";
 import HolidayManager from "@/components/tecin/agenda/HolidayManager";
 import { buildAgendaHolidays, holidayScopeLabel, holidaysForDate } from "@/utils/agendaHolidays";
+import { useIsDemoMode } from "@/contexts/DemoModeContext";
 
 const PROVIDERS = {
   outlook: { label: "Outlook", company: "Microsoft 365", color: "#2563eb" },
@@ -91,6 +92,7 @@ export default function Agenda() {
   const [holidaysLoading, setHolidaysLoading] = useState(true);
   const [showHolidayManager, setShowHolidayManager] = useState(false);
   const processedStatesRef = React.useRef(new Set());
+  const isDemoMode = useIsDemoMode();
 
   const activeConnections = useMemo(() => connections.filter((item) => item.status === "connected" && item.is_enabled !== false), [connections]);
   const range = useMemo(() => ({ start: startOfWeek(startOfMonth(month), { weekStartsOn: 0 }), end: endOfWeek(endOfMonth(month), { weekStartsOn: 0 }) }), [month]);
@@ -107,7 +109,7 @@ export default function Agenda() {
   }, [isAdmin]);
 
   const loadConnections = useCallback(async () => {
-    if (!isAdmin) return;
+    if (!isAdmin || isDemoMode) return;
     try {
       const response = await base44.functions.invoke("calendarHub", { action: "listConnections" });
       if (response.data?.error) throw new Error(response.data.error);
@@ -115,7 +117,7 @@ export default function Agenda() {
     } catch (cause) {
       toast({ title: "Erro ao carregar agendas", description: cause.message, variant: "destructive" });
     } finally { setConnectionsLoading(false); }
-  }, [isAdmin]);
+  }, [isAdmin, isDemoMode]);
 
   const loadingEventsRef = React.useRef(false);
   const loadEvents = useCallback(async () => {

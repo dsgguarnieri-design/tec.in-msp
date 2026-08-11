@@ -11,6 +11,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { holidayScopeLabel, holidaysForDate } from "@/utils/agendaHolidays";
+import { useDemoFilter, useIsDemoMode } from "@/contexts/DemoModeContext";
 
 const PRIORITY = {
   Baixa: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
@@ -421,6 +422,8 @@ export default function AgendaWorkspace({
   const [localCalendarMonth, setLocalCalendarMonth] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState(new Date());
   const bootstrapped = useRef(false);
+  const demoFilter = useDemoFilter();
+  const isDemoMode = useIsDemoMode();
   const calendarMonth = controlledCalendarMonth || localCalendarMonth;
   const setCalendarMonth = (value) => {
     const next = typeof value === "function" ? value(calendarMonth) : value;
@@ -434,11 +437,11 @@ export default function AgendaWorkspace({
       let [boardRows, columnRows, cardRows, clientRows, assetRows, ticketRows, userRows] = await Promise.all([
         base44.entities.AgendaBoard.list("position", 200).catch(() => []),
         base44.entities.AgendaColumn.list("position", 500).catch(() => []),
-        base44.entities.AgendaCard.list("position", 1000).catch(() => []),
-        base44.entities.Client.list("name", 500).catch(() => []),
-        base44.entities.Asset.list("hostname", 1000).catch(() => []),
-        base44.entities.SupportTicket.list("-updated_date", 500).catch(() => []),
-        base44.functions.invoke("listUsers", {}).then((res) => res.data?.users || []).catch(() => []),
+        isDemoMode ? Promise.resolve([]) : base44.entities.AgendaCard.list("position", 1000).catch(() => []),
+        base44.entities.Client.filter(demoFilter, "name", 500).catch(() => []),
+        base44.entities.Asset.filter(demoFilter, "hostname", 1000).catch(() => []),
+        base44.entities.SupportTicket.filter(demoFilter, "-updated_date", 500).catch(() => []),
+        isDemoMode ? Promise.resolve([]) : base44.functions.invoke("listUsers", {}).then((res) => res.data?.users || []).catch(() => []),
       ]);
       boardRows = boardRows.filter((board) => !board.is_archived);
       if (!boardRows.length && !bootstrapped.current) {
@@ -465,7 +468,7 @@ export default function AgendaWorkspace({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [JSON.stringify(demoFilter), isDemoMode]);
 
   useEffect(() => { loadData(); }, [loadData]);
   useEffect(() => { if (boardId) window.localStorage.setItem("sentix-agenda-board", boardId); }, [boardId]);
