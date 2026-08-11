@@ -328,7 +328,14 @@ Deno.serve(async (req) => {
       const rows = (await connectionsFor(base44, user.email)).filter((item: any) => item.status === 'connected' && item.is_enabled !== false);
       const events: any[] = [];
       const errors: any[] = [];
+      const nowMs = Date.now();
       for (const connection of rows) {
+        const lastSyncMs = connection.last_sync_at ? new Date(connection.last_sync_at).getTime() : 0;
+        const rateLimited = /rate limit|too many|429/i.test(connection.last_error || '') && (nowMs - lastSyncMs) < 10 * 60 * 1000;
+        if (rateLimited) {
+          errors.push({ connection_id: connection.id, message: 'Limite de taxa aguardando reset do provedor. Tente novamente em alguns minutos.' });
+          continue;
+        }
         try {
           const credential = await activeCredential(base44, connection);
           let result: any;

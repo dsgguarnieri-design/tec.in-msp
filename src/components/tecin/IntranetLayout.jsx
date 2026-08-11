@@ -120,10 +120,8 @@ export default function IntranetLayout() {
   useEffect(() => {
     loadCalendarReminders();
     const refreshInterval = window.setInterval(loadCalendarReminders, 10 * 60 * 1000);
-    window.addEventListener("focus", loadCalendarReminders);
     return () => {
       window.clearInterval(refreshInterval);
-      window.removeEventListener("focus", loadCalendarReminders);
     };
   }, [isAdmin, loadCalendarReminders]);
 
