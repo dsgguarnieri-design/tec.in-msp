@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Cpu, MemoryStick, HardDrive, HeartPulse, ChevronRight } from "lucide-react";
+import { Cpu, MemoryStick, HardDrive, Activity, ChevronRight } from "lucide-react";
 import { formatDateTime } from "@/utils/formatDate";
 
 export default function AssetHealthPanel({ assets }) {
@@ -35,7 +35,7 @@ export default function AssetHealthPanel({ assets }) {
   return (
     <div className="bg-card rounded-xl border border-border p-4 flex flex-col">
       <div className="flex items-center gap-2 mb-4 shrink-0">
-        <HeartPulse className="w-4 h-4 text-red-600" />
+        <Activity className="w-4 h-4 text-red-600" />
         <h3 className="text-sm font-heading font-bold text-foreground/60 uppercase tracking-wider">Saúde dos Ativos</h3>
         {criticalAssets.length > 0 && (
           <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 font-medium">

@@ -1,5 +1,5 @@
 import React from "react";
-import { Clock, Activity, Timer, UserCheck, Wifi, WifiOff, AlertTriangle, Bot, ListChecks, CircleAlert, BellRing, Cpu } from "lucide-react";
+import { Clock, Activity, Timer, UserCheck, Wifi, WifiOff, AlertTriangle, Bot, ListChecks, CircleAlert, Bell, Cpu } from "lucide-react";
 
 export default function MonitoringSummaryCards({
   activeSessions,
@@ -24,7 +24,7 @@ export default function MonitoringSummaryCards({
     { label: "Atenção", value: warningAssets, icon: AlertTriangle, color: warningAssets > 0 ? "bg-amber-100 text-amber-700" : "bg-secondary text-foreground/60" },
     { label: "Recém Offline", value: recentlyOffline, icon: WifiOff, color: recentlyOffline > 0 ? "bg-amber-100 text-amber-700" : "bg-secondary text-foreground/60" },
     { label: "Ativos Críticos", value: criticalAssets, icon: Cpu, color: criticalAssets > 0 ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700" },
-    { label: "Alertas Ativos", value: activeAlerts, icon: BellRing, color: activeAlerts > 0 ? "bg-red-100 text-red-700" : "bg-secondary text-foreground/60" },
+    { label: "Alertas Ativos", value: activeAlerts, icon: Bell, color: activeAlerts > 0 ? "bg-red-100 text-red-700" : "bg-secondary text-foreground/60" },
     { label: "Agentes desatualizados", value: outdatedAgents, icon: Bot, color: outdatedAgents > 0 ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700" },
     { label: "Tarefas pendentes", value: pendingTasks, icon: ListChecks, color: pendingTasks > 0 ? "bg-amber-100 text-amber-700" : "bg-secondary text-foreground/60" },
     { label: "Falhas remotas", value: failedTasks, icon: CircleAlert, color: failedTasks > 0 ? "bg-red-100 text-red-700" : "bg-secondary text-foreground/60" },
