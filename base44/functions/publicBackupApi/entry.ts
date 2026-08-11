@@ -1,7 +1,32 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
+// Rate limiting simples em memória (por IP): 30 req/min
+const rateLimitMap = new Map<string, number[]>();
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_MAX = 30;
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const timestamps = (rateLimitMap.get(ip) || []).filter((ts) => now - ts < RATE_LIMIT_WINDOW_MS);
+  if (timestamps.length >= RATE_LIMIT_MAX) {
+    rateLimitMap.set(ip, timestamps);
+    return true;
+  }
+  timestamps.push(now);
+  rateLimitMap.set(ip, timestamps);
+  return false;
+}
+
+function clientIp(req: Request): string {
+  return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || 'unknown';
+}
+
 Deno.serve(async (req) => {
   try {
+    if (isRateLimited(clientIp(req))) {
+      return Response.json({ success: false, error: 'Limite de requisições excedido. Tente novamente em instantes.' }, { status: 200 });
+    }
+
     // API key auth via header or query param
     const apiKey = req.headers.get('x-api-key') || new URL(req.url).searchParams.get('api_key');
     const expectedKey = Deno.env.get('BACKUP_API_KEY');

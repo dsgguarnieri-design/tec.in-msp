@@ -12,6 +12,10 @@ function error(message: string, status = 400) {
   return Response.json({ success: false, error: message }, { status });
 }
 
+// Cache em memória de eventos por janela (reduz chamadas externas)
+const eventCache = new Map<string, { events: any[]; errors: any[]; expiresAt: number }>();
+const EVENT_CACHE_TTL_MS = 5 * 60 * 1000;
+
 async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 10000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -325,6 +329,11 @@ Deno.serve(async (req) => {
 
     if (action === 'listEvents') {
       if (!body.start || !body.end) return error('Periodo da agenda e obrigatorio.');
+      const cacheKey = `${user.email}:${body.start}:${body.end}`;
+      const cached = eventCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        return Response.json({ success: true, events: cached.events, errors: cached.errors, cached: true });
+      }
       const rows = (await connectionsFor(base44, user.email)).filter((item: any) => item.status === 'connected' && item.is_enabled !== false);
       const events: any[] = [];
       const errors: any[] = [];
@@ -360,6 +369,8 @@ Deno.serve(async (req) => {
         return Number.isFinite(time) ? time : 0;
       };
       events.sort((a, b) => safeTime(a.start) - safeTime(b.start));
+      if (eventCache.size > 50) eventCache.clear();
+      eventCache.set(cacheKey, { events, errors, expiresAt: Date.now() + EVENT_CACHE_TTL_MS });
       return Response.json({ success: true, events, errors });
     }
 

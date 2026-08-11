@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
@@ -218,31 +218,41 @@ export default function NotificationCenter() {
       });
   }, [isAdmin, loadNotifications]);
 
+  const reloadTimer = useRef(null);
+  const debouncedReload = useCallback(() => {
+    if (reloadTimer.current) window.clearTimeout(reloadTimer.current);
+    reloadTimer.current = window.setTimeout(() => {
+      reloadTimer.current = null;
+      loadNotifications();
+    }, 600);
+  }, [loadNotifications]);
+
   useEffect(() => {
     loadNotifications();
-    const intervalId = window.setInterval(loadNotifications, 30000);
+    const intervalId = window.setInterval(loadNotifications, 60000);
     const unsubscribers = [
-      base44.entities.SupportTicket.subscribe(loadNotifications),
-      base44.entities.TicketHistory.subscribe(loadNotifications),
-      base44.entities.TicketMessage.subscribe(loadNotifications),
+      base44.entities.SupportTicket.subscribe(debouncedReload),
+      base44.entities.TicketHistory.subscribe(debouncedReload),
+      base44.entities.TicketMessage.subscribe(debouncedReload),
     ];
     if (isAdmin) {
-      unsubscribers.push(base44.entities.PatchPolicy.subscribe(loadNotifications));
-      unsubscribers.push(base44.entities.AssetTask.subscribe(loadNotifications));
-      unsubscribers.push(base44.entities.MonitoringAlert.subscribe(loadNotifications));
-      unsubscribers.push(base44.entities.AgendaCard.subscribe(loadNotifications));
+      unsubscribers.push(base44.entities.PatchPolicy.subscribe(debouncedReload));
+      unsubscribers.push(base44.entities.AssetTask.subscribe(debouncedReload));
+      unsubscribers.push(base44.entities.MonitoringAlert.subscribe(debouncedReload));
+      unsubscribers.push(base44.entities.AgendaCard.subscribe(debouncedReload));
       try {
-        const unsubscribeUsers = base44.entities.User.subscribe(loadNotifications);
+        const unsubscribeUsers = base44.entities.User.subscribe(debouncedReload);
         if (unsubscribeUsers) unsubscribers.push(unsubscribeUsers);
       } catch {
-        // A lista continua sendo verificada pelo polling de 30 segundos.
+        // A lista continua sendo verificada pelo polling de 60 segundos.
       }
     }
     return () => {
       window.clearInterval(intervalId);
+      if (reloadTimer.current) window.clearTimeout(reloadTimer.current);
       unsubscribers.forEach((unsubscribe) => unsubscribe());
     };
-  }, [loadNotifications]);
+  }, [loadNotifications, debouncedReload]);
 
   const saveReadIds = (next) => {
     setReadIds(next);
