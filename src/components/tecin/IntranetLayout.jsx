@@ -259,12 +259,20 @@ export default function IntranetLayout() {
                     <div className="px-4 py-7 text-center"><CalendarDays className="mx-auto mb-2 h-7 w-7 text-foreground/20" /><p className="text-sm text-foreground/45">Nenhum compromisso nas próximas 24 horas.</p></div>
                   ) : (
                     <div className="max-h-[320px] divide-y divide-border overflow-y-auto">
-                      {calendarReminders.map((reminder) => (
-                        <div key={reminder.id || `${reminder.subject}:${reminder.start}`} className="flex gap-3 px-4 py-3">
-                          <span className="mt-1 h-9 w-1 shrink-0 rounded-full" style={{ backgroundColor: reminder.source_color || "#2563eb" }} />
-                          <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-foreground">{reminder.subject || "Compromisso"}</p><div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-foreground/45"><span className="font-semibold" style={{ color: reminder.source_color || "#2563eb" }}>{reminderDateLabel(reminder.start)}</span><span>•</span><span className="truncate">{reminder.source_name || (reminder.provider === "google" ? "Google Agenda" : reminder.provider === "outlook" ? "Outlook" : "Agenda Sentix")}</span></div></div>
-                        </div>
-                      ))}
+                      {calendarReminders.map((reminder) => {
+                        const isSentixCard = reminder.source === "sentix" && String(reminder.id || "").startsWith("card:");
+                        const cardId = isSentixCard ? String(reminder.id).replace(/^card:/, "") : "";
+                        const handleOpen = () => {
+                          if (isSentixCard) window.localStorage.setItem("sentix-agenda-open-card", cardId);
+                          navigate("/intranet/agenda");
+                        };
+                        return (
+                          <button type="button" key={reminder.id || `${reminder.subject}:${reminder.start}`} onClick={handleOpen} className="flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-secondary/60 focus:bg-secondary/60 focus:outline-none">
+                            <span className="mt-1 h-9 w-1 shrink-0 rounded-full" style={{ backgroundColor: reminder.source_color || "#2563eb" }} />
+                            <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-foreground">{reminder.subject || "Compromisso"}</p><div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-foreground/45"><span className="font-semibold" style={{ color: reminder.source_color || "#2563eb" }}>{reminderDateLabel(reminder.start)}</span><span>•</span><span className="truncate">{reminder.source_name || (reminder.provider === "google" ? "Google Agenda" : reminder.provider === "outlook" ? "Outlook" : "Agenda Sentix")}</span></div></div>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                   <Link to="/intranet/agenda" className="block border-t border-border px-4 py-2.5 text-center text-xs font-semibold text-primary hover:bg-primary/5">Abrir agenda completa</Link>
