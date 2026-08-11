@@ -14,7 +14,6 @@ import AssetMaintenanceForm from "@/components/tecin/AssetMaintenanceForm";
 import AssetDetailPanel from "@/components/tecin/AssetDetailPanel";
 import AssetReportModal from "@/components/tecin/AssetReportModal";
 import PatchPolicyManager from "@/components/tecin/PatchPolicyManager";
-import AgentUpdateManager from "@/components/tecin/AgentUpdateManager";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { exportToCSV } from "@/utils/exportCSV";
 import { getEffectiveAssetStatus } from "@/utils/assetStatus";
@@ -84,7 +83,6 @@ export default function Ativos() {
   const [showMaintenance, setShowMaintenance] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [showPatchPolicies, setShowPatchPolicies] = useState(false);
-  const [showAgentUpdates, setShowAgentUpdates] = useState(false);
   const [generatingAgent, setGeneratingAgent] = useState(false);
   const [generatingKaspersky, setGeneratingKaspersky] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -289,14 +287,6 @@ export default function Ativos() {
           <h1 className="text-2xl font-heading font-bold text-foreground">Gestão de Ativos</h1>
         </div>
         <div className="flex items-center gap-2">
-          {isAdmin && (
-            <button
-              onClick={() => setShowAgentUpdates(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors"
-            >
-              <RefreshCw className="w-4 h-4" /> Atualizações do agente
-            </button>
-          )}
           {isAdmin && (
             <button
               onClick={() => setShowPatchPolicies(true)}
@@ -595,13 +585,6 @@ export default function Ativos() {
           assets={assets}
           clients={clients}
           onClose={() => setShowPatchPolicies(false)}
-        />
-      )}
-
-      {showAgentUpdates && isAdmin && (
-        <AgentUpdateManager
-          clients={clients}
-          onClose={() => setShowAgentUpdates(false)}
         />
       )}
 
