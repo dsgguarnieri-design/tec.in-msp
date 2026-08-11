@@ -243,26 +243,6 @@ export default function IncidentsPanel() {
         <div>
         <div className="space-y-2">
           {filtered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE).map((inc, idx) => {
-
-      {/* Incidents list */}
-      {loading ? (
-        <div className="text-center py-8 text-sm text-foreground/50">Carregando incidentes...</div>
-      ) : filtered.length === 0 ? (
-        <div className="text-center py-8">
-          <ShieldAlert className="w-10 h-10 text-green-500 mx-auto mb-2" />
-          <p className="text-sm text-foreground/50">Nenhum incidente encontrado com os filtros selecionados.</p>
-          {(statusFilter || severityFilter || searchTerm) && (
-            <button
-              onClick={() => { setStatusFilter(""); setSeverityFilter(""); setSearchTerm(""); }}
-              className="text-xs text-primary hover:underline mt-2"
-            >
-              Limpar filtros
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {filtered.map((inc, idx) => {
             const sevKey = getSeverity(inc.severityScore || 0);
             const sev = SEVERITY_CONFIG[sevKey];
             const SevIcon = sev.icon;
