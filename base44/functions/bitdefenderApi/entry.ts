@@ -267,10 +267,14 @@ Deno.serve(async (req) => {
             }
           }
 
-          // Clear scan-in-progress flag if a new scan result arrived after the scan started
+          // Clear scan-in-progress flag if:
+          // 1. A new scan result arrived after the scan started, OR
+          // 2. The scan started more than 1 hour ago (stuck state — scans don't take that long)
           const scanStartedAt = asset.av_scan_started_at ? new Date(asset.av_scan_started_at) : null;
           const lastScanDate = endpointLastScan ? new Date(endpointLastScan) : null;
           const scanCompleted = scanStartedAt && lastScanDate && lastScanDate > scanStartedAt;
+          const scanStale = scanStartedAt && (Date.now() - scanStartedAt.getTime()) > 60 * 60 * 1000;
+          const shouldClearScan = scanCompleted || scanStale;
 
           await base44.asServiceRole.entities.Asset.update(asset.id, {
             av_endpoint_id: ep.id,
@@ -280,7 +284,7 @@ Deno.serve(async (req) => {
             av_last_scan: endpointLastScan,
             av_last_sync: new Date().toISOString(),
             av_is_isolated: details?.isIsolated === true,
-            ...(scanCompleted ? { av_scan_in_progress: false, av_scan_started_at: null } : {})
+            ...(shouldClearScan ? { av_scan_in_progress: false, av_scan_started_at: null } : {})
           });
           updated++;
         }
