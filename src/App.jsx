@@ -7,6 +7,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import RequirePermission from '@/components/tecin/RequirePermission';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
+import { DemoModeProvider } from '@/contexts/DemoModeContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import BlockedAccountError from '@/components/BlockedAccountError';
 import ScrollToTop from './components/ScrollToTop';
@@ -144,13 +145,15 @@ function App() {
 
   return (
     <AuthProvider>
-      <QueryClientProvider client={queryClientInstance}>
-        <Router>
-          <ScrollToTop />
-          <AuthenticatedApp />
-        </Router>
-        <Toaster />
-      </QueryClientProvider>
+      <DemoModeProvider>
+        <QueryClientProvider client={queryClientInstance}>
+          <Router>
+            <ScrollToTop />
+            <AuthenticatedApp />
+          </Router>
+          <Toaster />
+        </QueryClientProvider>
+      </DemoModeProvider>
     </AuthProvider>
   )
 }

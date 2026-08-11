@@ -3,24 +3,19 @@
   "type": "object",
   "properties": {
     "backup_job_id": {
-      "type": "string",
-      "description": "ID do job de backup"
+      "type": "string"
     },
     "client_id": {
-      "type": "string",
-      "description": "ID do cliente"
+      "type": "string"
     },
     "asset_id": {
-      "type": "string",
-      "description": "ID do ativo (se aplicavel)"
+      "type": "string"
     },
     "hostname": {
-      "type": "string",
-      "description": "Hostname da maquina"
+      "type": "string"
     },
     "storage_connection_id": {
-      "type": "string",
-      "description": "ID da conexao de storage utilizada"
+      "type": "string"
     },
     "run_type": {
       "type": "string",
@@ -30,8 +25,7 @@
         "manual",
         "restore"
       ],
-      "default": "incremental",
-      "description": "Tipo de execucao"
+      "default": "incremental"
     },
     "status": {
       "type": "string",
@@ -41,41 +35,38 @@
         "running",
         "partial"
       ],
-      "default": "running",
-      "description": "Status da execucao"
+      "default": "running"
     },
     "started_at": {
       "type": "string",
-      "format": "date-time",
-      "description": "Inicio da execucao"
+      "format": "date-time"
     },
     "completed_at": {
       "type": "string",
-      "format": "date-time",
-      "description": "Fim da execucao"
+      "format": "date-time"
     },
     "duration_ms": {
       "type": "number",
-      "default": 0,
-      "description": "Duracao em milissegundos"
+      "default": 0
     },
     "files_backed_up": {
       "type": "number",
-      "default": 0,
-      "description": "Numero de arquivos copiados"
+      "default": 0
     },
     "size_mb": {
       "type": "number",
-      "default": 0,
-      "description": "Tamanho do backup em MB"
+      "default": 0
     },
     "error_message": {
-      "type": "string",
-      "description": "Mensagem de erro (se houver)"
+      "type": "string"
     },
     "backup_file_path": {
-      "type": "string",
-      "description": "Caminho do arquivo no storage"
+      "type": "string"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "default": false,
+      "description": "Marca registros de demonstra\u00e7\u00e3o isolados da produ\u00e7\u00e3o"
     }
   },
   "required": [

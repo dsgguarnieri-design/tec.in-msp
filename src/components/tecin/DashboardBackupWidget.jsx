@@ -1,17 +1,19 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Database, CheckCircle, XCircle, Loader2, HardDrive } from "lucide-react";
+import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 export default function DashboardBackupWidget() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const demoFilter = useDemoFilter();
 
   useEffect(() => {
     const load = async () => {
       try {
         const [history, jobs] = await Promise.all([
-          base44.entities.BackupHistory.list("-started_at", 20),
-          base44.entities.BackupJob.list("-created_date", 50),
+          base44.entities.BackupHistory.filter(demoFilter, "-started_at", 20),
+          base44.entities.BackupJob.filter(demoFilter, "-created_date", 50),
         ]);
 
         const success = history.filter(h => h.status === "success").length;
@@ -35,7 +37,7 @@ export default function DashboardBackupWidget() {
     load();
     const unsub = base44.entities.BackupHistory.subscribe(load);
     return unsub;
-  }, []);
+  }, [JSON.stringify(demoFilter)]);
 
   return (
     <div className="bg-card rounded-xl border border-border p-5">

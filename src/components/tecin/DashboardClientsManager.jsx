@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { Plus, Search, Pencil, Trash2, ArrowRight, Users, ChevronLeft, ChevronRight } from "lucide-react";
 import ClientForm from "@/components/tecin/ClientForm";
 import { usePermission } from "@/hooks/usePermission";
+import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 export default function DashboardClientsManager() {
   const { user } = useAuth();
@@ -17,11 +18,12 @@ export default function DashboardClientsManager() {
   const [editClient, setEditClient] = useState(null);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(0);
+  const demoFilter = useDemoFilter();
 
   const loadClients = async () => {
     setLoading(true);
     try {
-      const data = await base44.entities.Client.list("-updated_date", 200);
+      const data = await base44.entities.Client.filter(demoFilter, "-updated_date", 200);
       setClients(data);
     } catch (err) {
       console.error(err);
@@ -30,7 +32,7 @@ export default function DashboardClientsManager() {
     }
   };
 
-  useEffect(() => { loadClients(); }, []);
+  useEffect(() => { loadClients(); }, [JSON.stringify(demoFilter)]);
 
   const filtered = clients.filter(c =>
     c.name?.toLowerCase().includes(search.toLowerCase()) ||

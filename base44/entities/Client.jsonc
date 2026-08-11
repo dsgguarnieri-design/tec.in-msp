@@ -41,14 +41,19 @@
         "ambos"
       ],
       "default": "avulsa",
-      "description": "Tipo de contrata\u00e7\u00e3o: contrato recorrente, avulsa (por demanda) ou ambos"
+      "description": "Tipo de contrata\u00e7\u00e3o"
     },
     "shared_with": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Lista de e-mails de usu\u00e1rios que podem visualizar este cliente"
+      "description": "E-mails de usu\u00e1rios que podem visualizar este cliente"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "default": false,
+      "description": "Marca registros de demonstra\u00e7\u00e3o isolados da produ\u00e7\u00e3o"
     }
   },
   "required": [

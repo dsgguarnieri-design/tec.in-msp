@@ -7,7 +7,7 @@
     },
     "ticket_number": {
       "type": "string",
-      "description": "N\u00famero identificador \u00fanico do chamado (ex: TEC-2026-001234)"
+      "description": "N\u00famero identificador \u00fanico do chamado"
     },
     "category": {
       "type": "string"
@@ -42,34 +42,28 @@
     },
     "service_completed_at": {
       "type": "string",
-      "format": "date-time",
-      "description": "Momento em que o atendimento entrou em Servico Concluido"
+      "format": "date-time"
     },
     "closure_reminder_last_sent_at": {
       "type": "string",
-      "format": "date-time",
-      "description": "Momento do ultimo lembrete de fechamento enviado ao solicitante"
+      "format": "date-time"
     },
     "closure_reminder_count": {
       "type": "number",
-      "default": 0,
-      "description": "Quantidade de lembretes de fechamento enviados ao solicitante"
+      "default": 0
     },
     "service_type": {
       "type": "string",
       "enum": [
         "local",
         "remoto"
-      ],
-      "description": "Tipo de atendimento definido pelo administrador ap\u00f3s abertura"
+      ]
     },
     "assigned_technician": {
-      "type": "string",
-      "description": "E-mail do t\u00e9cnico designado para o atendimento"
+      "type": "string"
     },
     "queue_order": {
-      "type": "number",
-      "description": "Ordem manual na fila de atendimentos (definida pelo administrador)"
+      "type": "number"
     },
     "timer_status": {
       "type": "string",
@@ -79,58 +73,46 @@
         "paused",
         "completed"
       ],
-      "default": "idle",
-      "description": "Estado do cron\u00f4metro de atendimento"
+      "default": "idle"
     },
     "timer_started_at": {
       "type": "string",
-      "format": "date-time",
-      "description": "Momento em que a sess\u00e3o atual do cron\u00f4metro foi iniciada"
+      "format": "date-time"
     },
     "timer_accumulated_ms": {
       "type": "number",
-      "default": 0,
-      "description": "Milissegundos acumulados de sess\u00f5es anteriores \u00e0 pausa/conclus\u00e3o"
+      "default": 0
     },
     "service_total_time_ms": {
       "type": "number",
-      "default": 0,
-      "description": "Tempo total de atendimento registrado ao concluir o cron\u00f4metro"
+      "default": 0
     },
     "billable_time_ms": {
       "type": "number",
-      "default": 0,
-      "description": "Tempo fatur\u00e1vel: at\u00e9 60min = 1h; acima arredonda para cima em blocos de 30min"
+      "default": 0
     },
     "satisfaction_rating": {
       "type": "number",
       "minimum": 1,
-      "maximum": 5,
-      "description": "Avalia\u00e7\u00e3o de satisfa\u00e7\u00e3o do cliente (1=p\u00e9ssimo, 2=ruim, 3=bom, 4=\u00f3timo, 5=excelente)"
+      "maximum": 5
     },
     "resolution_feedback": {
-      "type": "string",
-      "description": "Feedback opcional do cliente sobre a resolu\u00e7\u00e3o do chamado"
+      "type": "string"
     },
     "opened_by_name": {
-      "type": "string",
-      "description": "Nome de quem abriu o chamado"
+      "type": "string"
     },
     "opened_by_email": {
-      "type": "string",
-      "description": "E-mail de quem abriu o chamado"
+      "type": "string"
     },
     "opened_by_phone": {
-      "type": "string",
-      "description": "Telefone de quem abriu o chamado"
+      "type": "string"
     },
     "asset_id": {
-      "type": "string",
-      "description": "ID do ativo (m\u00e1quina) vinculado ao chamado"
+      "type": "string"
     },
     "agenda_card_id": {
-      "type": "string",
-      "description": "Cartao da agenda administrativa vinculado ao chamado"
+      "type": "string"
     },
     "source": {
       "type": "string",
@@ -139,26 +121,21 @@
         "admin",
         "whatsapp",
         "agent_alert"
-      ],
-      "description": "Origem do chamado"
+      ]
     },
     "alert_rule_key": {
-      "type": "string",
-      "description": "Regra automatica que originou o chamado"
+      "type": "string"
     },
     "alert_fingerprint": {
-      "type": "string",
-      "description": "Chave antirrepeticao do alerta automatico"
+      "type": "string"
     },
     "notification_admin_only": {
       "type": "boolean",
-      "default": false,
-      "description": "Quando verdadeiro, somente administradores recebem notificacoes deste chamado"
+      "default": false
     },
     "auto_resolve_enabled": {
       "type": "boolean",
-      "default": false,
-      "description": "Permite resolver o chamado quando o alerta normalizar"
+      "default": false
     },
     "attachments": {
       "type": "array",
@@ -175,49 +152,39 @@
             "type": "string"
           }
         }
-      },
-      "description": "Anexos do chamado (fotos e v\u00eddeos)"
+      }
     },
     "checklist": {
       "type": "array",
-      "description": "Checklist de tarefas internas do chamado",
       "items": {
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
-            "description": "Identificador \u00fanico do item"
+            "type": "string"
           },
           "text": {
-            "type": "string",
-            "description": "Texto da tarefa"
+            "type": "string"
           },
           "done": {
             "type": "boolean",
-            "default": false,
-            "description": "Se a tarefa foi conclu\u00edda"
+            "default": false
           },
           "created_by_name": {
-            "type": "string",
-            "description": "Nome de quem adicionou o item"
+            "type": "string"
           },
           "created_by_email": {
-            "type": "string",
-            "description": "E-mail de quem adicionou o item"
+            "type": "string"
           },
           "created_at": {
             "type": "string",
-            "format": "date-time",
-            "description": "Quando o item foi adicionado"
+            "format": "date-time"
           },
           "completed_at": {
             "type": "string",
-            "format": "date-time",
-            "description": "Quando o item foi marcado como conclu\u00eddo"
+            "format": "date-time"
           },
           "completed_by_email": {
-            "type": "string",
-            "description": "E-mail de quem concluiu o item"
+            "type": "string"
           }
         },
         "required": [
@@ -230,23 +197,24 @@
       "type": "array",
       "items": {
         "type": "string"
-      },
-      "description": "Lista de e-mails de usu\u00e1rios que podem visualizar este chamado"
+      }
     },
     "unread_count_admin": {
       "type": "number",
-      "default": 0,
-      "description": "N\u00famero de mensagens n\u00e3o visualizadas pelo admin"
+      "default": 0
     },
     "unread_count_gestor": {
       "type": "number",
-      "default": 0,
-      "description": "N\u00famero de mensagens n\u00e3o visualizadas pelo gestor"
+      "default": 0
     },
     "unread_count_client": {
       "type": "number",
-      "default": 0,
-      "description": "N\u00famero de mensagens n\u00e3o visualizadas pelo cliente"
+      "default": 0
+    },
+    "is_demo": {
+      "type": "boolean",
+      "default": false,
+      "description": "Marca registros de demonstra\u00e7\u00e3o isolados da produ\u00e7\u00e3o"
     }
   },
   "required": [

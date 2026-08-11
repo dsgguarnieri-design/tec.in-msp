@@ -5,6 +5,7 @@ import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History
 import TicketTimer from "@/components/tecin/TicketTimer";
 import { toUTCTime } from "@/utils/formatDate";
 import { isTicketOverSla } from "@/utils/ticketSla";
+import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 const AdminCreateTicketForm = lazy(() => import("@/components/tecin/AdminCreateTicketForm"));
 const TicketConversation = lazy(() => import("@/components/tecin/TicketConversation"));
@@ -57,14 +58,15 @@ export default function ServiceQueuePanel() {
   const [avgRating, setAvgRating] = useState(null);
   const [totalRatings, setTotalRatings] = useState(0);
   const [showCreateTicket, setShowCreateTicket] = useState(false);
+  const demoFilter = useDemoFilter();
 
   const loadAll = useCallback(async () => {
     try {
       const [openTix, inProgressTix, reopenedTix, clientList] = await Promise.all([
-        base44.entities.SupportTicket.filter({ status: "open" }, "-created_date", 100),
-        base44.entities.SupportTicket.filter({ status: "in_progress" }, "-created_date", 100),
-        base44.entities.SupportTicket.filter({ status: "reopened" }, "-created_date", 100),
-        base44.entities.Client.list("-updated_date", 100),
+        base44.entities.SupportTicket.filter({ ...demoFilter, status: "open" }, "-created_date", 100),
+        base44.entities.SupportTicket.filter({ ...demoFilter, status: "in_progress" }, "-created_date", 100),
+        base44.entities.SupportTicket.filter({ ...demoFilter, status: "reopened" }, "-created_date", 100),
+        base44.entities.Client.filter(demoFilter, "-updated_date", 100),
       ]);
       setTickets([...openTix, ...inProgressTix, ...reopenedTix]);
       setClients(clientList);
@@ -73,13 +75,13 @@ export default function ServiceQueuePanel() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [JSON.stringify(demoFilter)]);
 
   const loadRatings = useCallback(async () => {
     try {
       const [resolved, closed] = await Promise.all([
-        base44.entities.SupportTicket.filter({ status: "resolved" }, "-updated_date", 100),
-        base44.entities.SupportTicket.filter({ status: "closed" }, "-updated_date", 100),
+        base44.entities.SupportTicket.filter({ ...demoFilter, status: "resolved" }, "-updated_date", 100),
+        base44.entities.SupportTicket.filter({ ...demoFilter, status: "closed" }, "-updated_date", 100),
       ]);
       const rated = [...resolved, ...closed].filter(t => t.satisfaction_rating != null);
       if (rated.length > 0) {
@@ -93,7 +95,7 @@ export default function ServiceQueuePanel() {
     } catch (err) {
       console.error(err);
     }
-  }, []);
+  }, [JSON.stringify(demoFilter)]);
 
   useEffect(() => { loadAll(); loadRatings(); }, [loadAll, loadRatings]);
 

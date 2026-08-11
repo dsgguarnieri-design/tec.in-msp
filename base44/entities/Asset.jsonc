@@ -89,7 +89,7 @@
     },
     "ram_modules": {
       "type": "array",
-      "description": "Modulos de RAM detectados pelo agente com modelo, frequencia e capacidade",
+      "description": "Modulos de RAM detectados pelo agente",
       "items": {
         "type": "object",
         "properties": {
@@ -126,7 +126,7 @@
     },
     "disks": {
       "type": "array",
-      "description": "Discos detectados pelo agente com tipo e uso",
+      "description": "Discos detectados pelo agente",
       "items": {
         "type": "object",
         "properties": {
@@ -227,13 +227,12 @@
     },
     "local_users": {
       "type": "array",
-      "description": "Contas Windows e perfis registrados no equipamento, coletados pelo agente",
+      "description": "Contas Windows e perfis registrados no equipamento",
       "items": {
         "type": "object",
         "properties": {
           "account": {
-            "type": "string",
-            "description": "Conta no formato DOMINIO\\usuario ou MAQUINA\\usuario"
+            "type": "string"
           },
           "name": {
             "type": "string"
@@ -268,7 +267,7 @@
       "items": {
         "type": "string"
       },
-      "description": "Lista de e-mails de usuarios que podem visualizar este ativo (espelha o shared_with da empresa)"
+      "description": "Lista de e-mails de usuarios que podem visualizar este ativo"
     },
     "refresh_requested": {
       "type": "boolean",
@@ -283,7 +282,7 @@
     "force_agent_update": {
       "type": "boolean",
       "default": false,
-      "description": "Sinaliza que o admin solicitou atualizacao forcada do agente (ignora throttle de 5 min)"
+      "description": "Sinaliza que o admin solicitou atualizacao forcada do agente"
     },
     "agent_update_target_version": {
       "type": "string",
@@ -291,8 +290,7 @@
     },
     "agent_update_lease_until": {
       "type": "string",
-      "format": "date-time",
-      "description": "Impede disparos concorrentes do instalador ate o fim desta janela"
+      "format": "date-time"
     },
     "agent_update_status": {
       "type": "string",
@@ -315,12 +313,10 @@
     },
     "agent_v5_enrolled": {
       "type": "boolean",
-      "default": false,
-      "description": "Indica que o ativo utiliza credencial individual e o atualizador independente"
+      "default": false
     },
     "agent_updater_version": {
-      "type": "string",
-      "description": "Versao instalada do Sentix Updater"
+      "type": "string"
     },
     "agent_update_channel": {
       "type": "string",
@@ -332,12 +328,10 @@
       "default": "stable"
     },
     "agent_update_desired_version": {
-      "type": "string",
-      "description": "Versao fixada manualmente pelo administrador; vazio usa o canal"
+      "type": "string"
     },
     "agent_update_previous_version": {
-      "type": "string",
-      "description": "Versao anterior preservada para rollback"
+      "type": "string"
     },
     "agent_update_progress": {
       "type": "number",
@@ -360,22 +354,18 @@
     },
     "agent_update_attempts": {
       "type": "number",
-      "default": 0,
-      "description": "Quantidade de tentativas enviadas para a versao alvo atual"
+      "default": 0
     },
     "agent_update_last_requested_at": {
       "type": "string",
-      "format": "date-time",
-      "description": "Quando a atualizacao foi solicitada pela ultima vez"
+      "format": "date-time"
     },
     "agent_update_completed_at": {
       "type": "string",
-      "format": "date-time",
-      "description": "Quando o agente confirmou a nova versao pelo inventario"
+      "format": "date-time"
     },
     "agent_update_last_error": {
-      "type": "string",
-      "description": "Ultima falha ou ausencia de confirmacao da atualizacao"
+      "type": "string"
     },
     "pending_uninstalls": {
       "type": "array",
@@ -395,70 +385,58 @@
     },
     "anydesk_id": {
       "type": "string",
-      "description": "ID do AnyDesk para acesso remoto (coletado pelo agente)"
+      "description": "ID do AnyDesk para acesso remoto"
     },
     "anydesk_password": {
       "type": "string",
-      "description": "Senha permanente do AnyDesk para acesso remoto nao assistido"
+      "description": "Senha permanente do AnyDesk"
     },
     "public_ip": {
       "type": "string",
-      "description": "Endereco IP publico (coletado pelo agente para geolocalizacao)"
+      "description": "Endereco IP publico"
     },
     "geo_city": {
-      "type": "string",
-      "description": "Cidade aproximada baseada no IP publico"
+      "type": "string"
     },
     "geo_region": {
-      "type": "string",
-      "description": "Estado/regiao aproximada baseada no IP publico"
+      "type": "string"
     },
     "geo_country": {
-      "type": "string",
-      "description": "Pais baseado no IP publico"
+      "type": "string"
     },
     "geo_lat": {
-      "type": "number",
-      "description": "Latitude aproximada"
+      "type": "number"
     },
     "geo_lng": {
-      "type": "number",
-      "description": "Longitude aproximada"
+      "type": "number"
     },
     "screenshot_requested": {
       "type": "boolean",
-      "default": false,
-      "description": "Sinaliza que o admin solicitou uma captura de tela"
+      "default": false
     },
     "screenshot_requested_by": {
-      "type": "string",
-      "description": "E-mail do admin que solicitou a captura de tela"
+      "type": "string"
     },
     "screenshot_requested_at": {
       "type": "string",
-      "format": "date-time",
-      "description": "Quando a captura de tela foi solicitada"
+      "format": "date-time"
     },
     "activity_monitoring_enabled": {
       "type": "boolean",
-      "default": true,
-      "description": "Se o monitoramento de atividade (apps/sites) esta ativo neste ativo"
+      "default": true
     },
     "is_virtual_machine": {
       "type": "boolean",
-      "default": false,
-      "description": "Se o ativo e uma maquina virtual (detectado pelo agente)"
+      "default": false
     },
     "vm_hypervisor": {
-      "type": "string",
-      "description": "Hipervisor detectado se a maquina for VM (VMware, VirtualBox, Hyper-V, KVM/QEMU, Xen, etc.)"
+      "type": "string"
     },
     "virtualization_software": {
       "type": "array",
       "items": {
         "type": "string"
-      },
-      "description": "Software de virtualizacao instalado no ativo (VMware Workstation, VirtualBox, Hyper-V, etc.)"
+      }
     },
     "av_endpoint_id": {
       "type": "string",
@@ -471,17 +449,15 @@
         "at_risk",
         "unprotected"
       ],
-      "description": "Status de protecao do Bitdefender: protected (protegido), at_risk (em risco), unprotected (desprotegido)"
+      "description": "Status de protecao do Bitdefender"
     },
     "av_last_scan": {
       "type": "string",
-      "format": "date-time",
-      "description": "Data do ultimo scan do Bitdefender"
+      "format": "date-time"
     },
     "av_threats_count": {
       "type": "number",
-      "default": 0,
-      "description": "Numero de ameacas ativas detectadas pelo Bitdefender"
+      "default": 0
     },
     "av_license_status": {
       "type": "string",
@@ -489,28 +465,23 @@
         "active",
         "expired",
         "inactive"
-      ],
-      "description": "Status da licenca do Bitdefender no endpoint"
+      ]
     },
     "av_last_sync": {
       "type": "string",
-      "format": "date-time",
-      "description": "Ultima sincronizacao de status AV com o GravityZone"
+      "format": "date-time"
     },
     "av_is_isolated": {
       "type": "boolean",
-      "default": false,
-      "description": "Se o endpoint esta isolado da rede pelo Bitdefender (EDR isolation)"
+      "default": false
     },
     "av_scan_in_progress": {
       "type": "boolean",
-      "default": false,
-      "description": "Se ha um scan do Bitdefender em andamento neste endpoint"
+      "default": false
     },
     "av_scan_started_at": {
       "type": "string",
-      "format": "date-time",
-      "description": "Quando o scan em andamento foi iniciado"
+      "format": "date-time"
     },
     "block_schedule": {
       "type": "array",
@@ -518,16 +489,13 @@
         "type": "object",
         "properties": {
           "windows_account": {
-            "type": "string",
-            "description": "Conta Windows selecionada para bloqueio"
+            "type": "string"
           },
           "user_display_name": {
-            "type": "string",
-            "description": "Nome de exibicao da conta Windows"
+            "type": "string"
           },
           "user_email": {
-            "type": "string",
-            "description": "Campo legado; nos novos registros replica a conta Windows"
+            "type": "string"
           },
           "days": {
             "type": "array",
@@ -542,18 +510,15 @@
                 "saturday",
                 "sunday"
               ]
-            },
-            "description": "Dias da semana para bloquear"
+            }
           },
           "start_time": {
             "type": "string",
-            "format": "time",
-            "description": "Hora de inicio do bloqueio (HH:mm)"
+            "format": "time"
           },
           "end_time": {
             "type": "string",
-            "format": "time",
-            "description": "Hora de fim do bloqueio (HH:mm)"
+            "format": "time"
           }
         },
         "required": [
@@ -564,6 +529,11 @@
         ]
       },
       "description": "Agendamento de bloqueio de usuario por dia e horario"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "default": false,
+      "description": "Marca registros de demonstra\u00e7\u00e3o isolados da produ\u00e7\u00e3o"
     }
   },
   "required": [

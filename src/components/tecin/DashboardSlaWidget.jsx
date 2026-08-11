@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { AlertTriangle, CheckCircle, Clock, Loader2 } from "lucide-react";
 import { isTicketIncludedInSla, isTicketOverSla } from "@/utils/ticketSla";
+import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 const PRIORITY_CONFIG = {
   "Baixa": "bg-slate-100 text-slate-600",
@@ -13,14 +14,15 @@ const PRIORITY_CONFIG = {
 export default function DashboardSlaWidget() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const demoFilter = useDemoFilter();
 
   useEffect(() => {
     const load = async () => {
       try {
         const [openTix, inProgressTix, reopenedTix] = await Promise.all([
-          base44.entities.SupportTicket.filter({ status: "open" }, "-created_date", 100),
-          base44.entities.SupportTicket.filter({ status: "in_progress" }, "-created_date", 100),
-          base44.entities.SupportTicket.filter({ status: "reopened" }, "-created_date", 100),
+          base44.entities.SupportTicket.filter({ ...demoFilter, status: "open" }, "-created_date", 100),
+          base44.entities.SupportTicket.filter({ ...demoFilter, status: "in_progress" }, "-created_date", 100),
+          base44.entities.SupportTicket.filter({ ...demoFilter, status: "reopened" }, "-created_date", 100),
         ]);
         const tickets = [...openTix, ...inProgressTix, ...reopenedTix]
           .filter(isTicketIncludedInSla);
@@ -44,7 +46,7 @@ export default function DashboardSlaWidget() {
     load();
     // No realtime subscription — ServiceQueuePanel already subscribes to
     // SupportTicket changes; duplicating triggers cascading API reloads.
-  }, []);
+  }, [JSON.stringify(demoFilter)]);
 
   return (
     <div className="bg-card rounded-xl border border-border p-5">

@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
 import { isMobileDevice } from "@/utils/isMobile";
-import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound, Settings, ChevronDown, User as UserIcon, Activity, ShieldCheck, Shield, Moon, Sun, Mail, Building2, MessageSquare, CalendarDays } from "lucide-react";
+import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound, Settings, ChevronDown, User as UserIcon, Activity, ShieldCheck, Shield, Moon, Sun, Mail, Building2, MessageSquare, CalendarDays, FlaskConical } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
@@ -15,6 +15,9 @@ import { useTicketNotifications } from "@/hooks/useTicketNotifications";
 import { useSessionTimeoutChecker } from "@/hooks/useSessionTimeoutChecker";
 import { useTheme } from "@/hooks/useTheme";
 import { hasPermission } from "@/utils/permissions";
+import { useDemoMode } from "@/contexts/DemoModeContext";
+import DemoBanner from "@/components/tecin/DemoBanner";
+import DemoControlPanel from "@/components/tecin/DemoControlPanel";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/f2f12c298_generated_image.png";
 
@@ -54,6 +57,7 @@ export default function IntranetLayout() {
   const [calendarReminders, setCalendarReminders] = useState([]);
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
+  const { demoMode, toggle: toggleDemo, setDemoPanelOpen, demoPanelOpen } = useDemoMode();
 
   useEffect(() => {
     if (isMobileDevice()) {
@@ -133,6 +137,7 @@ export default function IntranetLayout() {
 
   return (
     <div className="min-h-screen bg-secondary/20">
+      <DemoBanner />
       <header className="sticky top-0 z-40 bg-background border-b border-border shadow-sm">
         <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -275,6 +280,15 @@ export default function IntranetLayout() {
                 </HoverCardContent>
               </HoverCard>
             )}
+            {isAdmin && (
+              <button
+                onClick={() => setDemoPanelOpen(true)}
+                className={`relative inline-flex items-center justify-center p-2 rounded-md transition-colors ${demoMode ? "text-amber-500 bg-amber-500/10" : "text-foreground/70 hover:text-primary hover:bg-secondary"}`}
+                title={demoMode ? "Modo demonstração ativo" : "Modo demonstração"}
+              >
+                <FlaskConical className="w-4 h-4" />
+              </button>
+            )}
             <NotificationCenter />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -322,6 +336,7 @@ export default function IntranetLayout() {
         <Outlet />
       </main>
       <ChangePasswordModal open={showChangePassword} onOpenChange={setShowChangePassword} />
+      <DemoControlPanel open={demoPanelOpen} onOpenChange={setDemoPanelOpen} />
       <FeedbackButton open={feedbackOpen} onOpenChange={setFeedbackOpen} hideTrigger />
 
       {!isAdmin && (
