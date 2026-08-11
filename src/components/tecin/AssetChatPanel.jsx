@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
-import { Send, MessageSquare, Loader2, Check, CheckCheck, Monitor, ChevronDown, ChevronRight } from "lucide-react";
+import { Send, MessageSquare, Loader2, Check, CheckCheck, Monitor, ChevronDown, ChevronRight, Trash2 } from "lucide-react";
 
 export default function AssetChatPanel({ asset, isAdmin }) {
   const { user } = useAuth();
@@ -72,6 +72,19 @@ export default function AssetChatPanel({ asset, isAdmin }) {
   const pendingCount = messages.filter((m) => m.sender_role === "admin" && !m.delivered_to_agent).length;
   const lastMessage = messages[messages.length - 1];
 
+  const handleClearPending = async () => {
+    try {
+      const pending = messages.filter((m) => m.sender_role === "admin" && !m.delivered_to_agent);
+      if (pending.length === 0) return;
+      await base44.entities.AssetChatMessage.bulkUpdate(
+        pending.map((m) => ({ id: m.id, delivered_to_agent: true }))
+      );
+      toast({ title: "Mensagens limpas", description: `${pending.length} mensagem(s) marcada(s) como entregue.` });
+    } catch (err) {
+      toast({ title: "Erro ao limpar", description: err.message, variant: "destructive" });
+    }
+  };
+
   return (
     <div>
       <button
@@ -82,9 +95,20 @@ export default function AssetChatPanel({ asset, isAdmin }) {
           <MessageSquare className="w-3.5 h-3.5" />
           Chat com a Máquina
           {pendingCount > 0 && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">
-              {pendingCount} pendente{pendingCount > 1 ? "s" : ""}
-            </span>
+            <>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">
+                {pendingCount} pendente{pendingCount > 1 ? "s" : ""}
+              </span>
+              {isAdmin && (
+                <button
+                  onClick={handleClearPending}
+                  className="text-[10px] text-foreground/40 hover:text-primary flex items-center gap-0.5 ml-1"
+                  title="Marcar todas as pendentes como entregue"
+                >
+                  <Trash2 className="w-3 h-3" /> limpar
+                </button>
+              )}
+            </>
           )}
         </h4>
         {expanded ? <ChevronDown className="w-4 h-4 text-foreground/40" /> : <ChevronRight className="w-4 h-4 text-foreground/40" />}

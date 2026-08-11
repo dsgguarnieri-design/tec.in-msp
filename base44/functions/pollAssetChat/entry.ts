@@ -59,8 +59,18 @@ Deno.serve(async (req) => {
     }
     await base44.asServiceRole.entities.Asset.bulkUpdate([bulkRecord]);
 
-    // NAO marcar como entregue aqui - o agente confirma apos exibir o popup (confirmChatDelivery)
-    // Isso evita que mensagens fiquem "Entregue" se o monitor rodar como SYSTEM (sem GUI)
+    // Marcar como entregue imediatamente apos o agente receber via poll.
+    // Antes dependiamos do confirmChatDelivery (chamado pelo popup), mas quando
+    // o agente roda como SYSTEM (sem GUI) o popup nunca aparece e a mensagem
+    // ficava presa em "Pendente" para sempre. O agente ja recebeu a mensagem no
+    // poll — o popup e uma camada de exibicao interna, nao precisa bloquear a confirmacao.
+    if (undelivered && undelivered.length > 0) {
+      try {
+        await base44.asServiceRole.entities.AssetChatMessage.bulkUpdate(
+          undelivered.map((m) => ({ id: m.id, delivered_to_agent: true }))
+        );
+      } catch (e) { /* nao bloquear o poll por erro de marcacao */ }
+    }
 
     return Response.json({
       messages: (undelivered || []).map((m) => ({
