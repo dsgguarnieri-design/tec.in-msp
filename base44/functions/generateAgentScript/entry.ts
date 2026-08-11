@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.9.9.1";
+const AGENT_VERSION = "4.9.9.2";
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -1548,7 +1548,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        }');
   L.push('        New-Item -Path $updateMarker -ItemType File -Force | Out-Null');
   L.push('        $updateBody = @{ client_id = $CLIENT_ID } | ConvertTo-Json');
-  L.push(`        $updateResp = Invoke-RestMethod -Uri $URL_UPDATE -Method POST -ContentType "application/json" -Body $updateBody -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 60`);
+  L.push('        $updateBodyBytes = [System.Text.Encoding]::UTF8.GetBytes($updateBody)');
+  L.push(`        $updateResp = Invoke-RestMethod -Uri $URL_UPDATE -Method POST -ContentType "application/json; charset=utf-8" -Body $updateBodyBytes -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 60`);
   L.push('        if (-not $updateResp.success) { Write-UpdateLog "Resposta de atualizacao invalida."; return $false }');
   L.push('        $ps1Content = [string]$updateResp.payload');
   L.push('        if ([string]::IsNullOrWhiteSpace($ps1Content) -and $updateResp.script) {');
@@ -1741,8 +1742,9 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    }');
   L.push('    # Backup auto-update: verificar versao mesmo no modo Silent (caso o heartbeat tenha caido)');
   L.push('    $checkBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
+  L.push('    $checkBodyBytes = [System.Text.Encoding]::UTF8.GetBytes($checkBody)');
   L.push('    try {');
-  L.push(`        $checkResp = Invoke-RestMethod -Uri $URL_CHECK -Method POST -ContentType "application/json" -Body $checkBody -TimeoutSec 15`);
+  L.push(`        $checkResp = Invoke-RestMethod -Uri $URL_CHECK -Method POST -ContentType "application/json; charset=utf-8" -Body $checkBodyBytes -TimeoutSec 15`);
   L.push('        if ($checkResp.force_update -eq $true) {');
   L.push('            $updateStarted = Do-AutoUpdate -Force');
   L.push('            if ($updateStarted) { exit }');
@@ -1787,8 +1789,9 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        } catch { }');
   L.push('    }');
   L.push('    $checkBody = $checkPayload | ConvertTo-Json');
+  L.push('    $checkBodyBytes = [System.Text.Encoding]::UTF8.GetBytes($checkBody)');
   L.push('    try {');
-  L.push(`        $response = Invoke-RestMethod -Uri $URL_CHECK -Method POST -ContentType "application/json" -Body $checkBody -TimeoutSec 15`);
+  L.push(`        $response = Invoke-RestMethod -Uri $URL_CHECK -Method POST -ContentType "application/json; charset=utf-8" -Body $checkBodyBytes -TimeoutSec 15`);
   L.push('    } catch {');
   L.push('        $response = $null');
   L.push('    }');
@@ -1798,7 +1801,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
     L.push('        foreach ($currentUser in $interactiveUsers) {');
     L.push('            try {');
     L.push('                $blockBody = @{ asset_id = $null; hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; windows_account = $currentUser; local_day = (Get-Date).DayOfWeek.ToString().ToLower(); local_time = (Get-Date).ToString("HH:mm") } | ConvertTo-Json');
-    L.push('                $blockResp = Invoke-RestMethod -Uri $URL_CHECK_BLOCK -Method POST -ContentType "application/json" -Body $blockBody -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 10');
+    L.push('                $blockBodyBytes = [System.Text.Encoding]::UTF8.GetBytes($blockBody)');
+    L.push('                $blockResp = Invoke-RestMethod -Uri $URL_CHECK_BLOCK -Method POST -ContentType "application/json; charset=utf-8" -Body $blockBodyBytes -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 10');
     L.push('                if ($blockResp.success -and $blockResp.should_block) {');
     L.push('                    $disconnected = Disconnect-InteractiveAccount -Account $currentUser');
     L.push('                    if ($disconnected) {');
@@ -1832,7 +1836,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        # Remocao');
   L.push('        if ($response.removal -eq $true) {');
   L.push('            $removeBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
-  L.push(`            try { Invoke-RestMethod -Uri $URL_CONFIRM_REMOVAL -Method POST -ContentType "application/json" -Body $removeBody -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 15 } catch { }`);
+  L.push('            $removeBodyBytes = [System.Text.Encoding]::UTF8.GetBytes($removeBody)');
+  L.push(`            try { Invoke-RestMethod -Uri $URL_CONFIRM_REMOVAL -Method POST -ContentType "application/json; charset=utf-8" -Body $removeBodyBytes -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 15 } catch { }`);
   L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Agente_Inventario" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');
@@ -1861,7 +1866,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    # Executar tarefas remotas');
   L.push('    try {');
   L.push('        $taskBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
-  L.push(`        $taskResp = Invoke-RestMethod -Uri $URL_TASK_POLL -Method POST -ContentType "application/json" -Body $taskBody -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 15`);
+  L.push('        $taskBodyBytes = [System.Text.Encoding]::UTF8.GetBytes($taskBody)');
+  L.push(`        $taskResp = Invoke-RestMethod -Uri $URL_TASK_POLL -Method POST -ContentType "application/json; charset=utf-8" -Body $taskBodyBytes -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 15`);
   L.push('        if ($taskResp.tasks -and $taskResp.tasks.Count -gt 0) {');
   L.push('            foreach ($task in $taskResp.tasks) {');
   L.push('                $taskResult = @{ success = $false; output = ""; message = "" }');
@@ -1988,7 +1994,13 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('                        $cmd = $task.parameters.command');
   L.push('                        if ($cmd) {');
   L.push('                            try {');
+  L.push('                                $prevOutEnc = [Console]::OutputEncoding');
+  L.push('                                try {');
+  L.push('                                    $oemCP = [int](Get-ItemProperty "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Nls\\CodePage" -ErrorAction SilentlyContinue).OEMCodePage');
+  L.push('                                    if ($oemCP -gt 0) { [Console]::OutputEncoding = [System.Text.Encoding]::GetEncoding($oemCP) }');
+  L.push('                                } catch { }');
   L.push('                                $out = cmd.exe /d /s /c "$cmd 2>&1"');
+  L.push('                                [Console]::OutputEncoding = $prevOutEnc');
   L.push('                                $exitCode = $LASTEXITCODE');
   L.push('                                $taskResult = @{ success = ($exitCode -eq 0); output = ($out | Out-String); message = $(if ($exitCode -eq 0) { "Comando executado" } else { "Comando retornou codigo $exitCode" }) }');
   L.push('                            } catch {');
@@ -2015,7 +2027,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('                }');
   L.push('                try {');
   L.push('                    $submitBody = @{ task_id = $task.id; result = $taskResult } | ConvertTo-Json -Depth 6');
-  L.push(`                    Invoke-RestMethod -Uri $URL_TASK_SUBMIT -Method POST -ContentType "application/json" -Body $submitBody -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 30 | Out-Null`);
+  L.push('                    $submitBodyBytes = [System.Text.Encoding]::UTF8.GetBytes($submitBody)');
+  L.push(`                    Invoke-RestMethod -Uri $URL_TASK_SUBMIT -Method POST -ContentType "application/json; charset=utf-8" -Body $submitBodyBytes -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 30 | Out-Null`);
   L.push('                } catch { }');
   L.push('            }');
   L.push('        }');

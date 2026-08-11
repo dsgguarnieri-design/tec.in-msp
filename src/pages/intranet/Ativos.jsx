@@ -39,7 +39,7 @@ const STATUS_CONFIG = {
 
 const ASSET_TYPES = ["Servidor", "Workstation", "Notebook", "Switch", "Roteador", "Firewall", "NAS", "Impressora", "Outro"];
 
-const LATEST_AGENT_VERSION = "4.9.9.1";
+const LATEST_AGENT_VERSION = "4.9.9.2";
 
 function isAgentOutdated(version) {
   const parseVersion = (value) => String(value || "")
