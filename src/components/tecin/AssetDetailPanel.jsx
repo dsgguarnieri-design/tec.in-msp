@@ -5,6 +5,7 @@ import AssetActivityPanel from "@/components/tecin/AssetActivityPanel";
 import AssetTaskManager from "@/components/tecin/AssetTaskManager";
 import RemoteCommandPanel from "@/components/tecin/RemoteCommandPanel";
 import UserBlockSchedulePanel from "@/components/tecin/UserBlockSchedulePanel";
+import AssetChatPanel from "@/components/tecin/AssetChatPanel";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
@@ -274,6 +275,11 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
           {/* User Block Schedule Panel - apenas admin */}
           {asset.registered_by_agent && isAdmin && (
             <UserBlockSchedulePanel asset={asset} isAdmin={isAdmin} />
+          )}
+
+          {/* Chat com a Máquina - apenas admin */}
+          {asset.registered_by_agent && isAdmin && (
+            <AssetChatPanel asset={asset} isAdmin={isAdmin} />
           )}
 
           {/* RAM Modules */}
