@@ -12,7 +12,7 @@ function error(message: string, status = 400) {
   return Response.json({ success: false, error: message }, { status });
 }
 
-async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 20000) {
+async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 10000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {

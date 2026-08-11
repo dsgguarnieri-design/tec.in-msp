@@ -119,12 +119,10 @@ export default function IntranetLayout() {
 
   useEffect(() => {
     loadCalendarReminders();
-    const refreshInterval = window.setInterval(loadCalendarReminders, 5 * 60 * 1000);
-    const unsubscribeAgenda = isAdmin ? base44.entities.AgendaCard.subscribe(loadCalendarReminders) : null;
+    const refreshInterval = window.setInterval(loadCalendarReminders, 10 * 60 * 1000);
     window.addEventListener("focus", loadCalendarReminders);
     return () => {
       window.clearInterval(refreshInterval);
-      unsubscribeAgenda?.();
       window.removeEventListener("focus", loadCalendarReminders);
     };
   }, [isAdmin, loadCalendarReminders]);
