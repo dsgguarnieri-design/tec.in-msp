@@ -15,7 +15,7 @@ import { useTicketNotifications } from "@/hooks/useTicketNotifications";
 import { useSessionTimeoutChecker } from "@/hooks/useSessionTimeoutChecker";
 import { useTheme } from "@/hooks/useTheme";
 import { hasPermission } from "@/utils/permissions";
-import { useDemoMode } from "@/contexts/DemoModeContext";
+import { useDemoMode, useDemoFilter, useIsDemoMode } from "@/contexts/DemoModeContext";
 import DemoBanner from "@/components/tecin/DemoBanner";
 import DemoControlPanel from "@/components/tecin/DemoControlPanel";
 
@@ -58,6 +58,8 @@ export default function IntranetLayout() {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
   const { demoMode, toggle: toggleDemo, setDemoPanelOpen, demoPanelOpen } = useDemoMode();
+  const demoFilter = useDemoFilter();
+  const isDemoMode = useIsDemoMode();
 
   useEffect(() => {
     if (isMobileDevice()) {
@@ -93,19 +95,22 @@ export default function IntranetLayout() {
     try {
       const start = new Date();
       const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-      const [connectionsResponse, agendaCards] = await Promise.all([
+      const [connectionsResponse, agendaCards, demoClients] = await Promise.all([
         base44.functions.invoke("calendarHub", { action: "listConnections" }).catch(() => ({ data: { connections: [] } })),
         base44.entities.AgendaCard.list("due_at", 200).catch(() => []),
+        base44.entities.Client.filter(demoFilter, "-created_date", 500).catch(() => []),
       ]);
+      const allowedClientIds = new Set(demoClients.map(c => c.id));
       const upcomingCards = agendaCards
         .filter(card => !["completed", "archived"].includes(card.status))
+        .filter(card => isDemoMode ? allowedClientIds.has(card.client_id) : !card.client_id || allowedClientIds.has(card.client_id))
         .map(card => ({ id: `card:${card.id}`, subject: card.title, start: card.due_at || card.end_at, source: "sentix", source_name: "Agenda Sentix", source_color: "#ef4b3f" }))
         .filter(event => {
           const eventStart = new Date(event.start).getTime();
           return Number.isFinite(eventStart) && eventStart >= start.getTime() && eventStart <= end.getTime();
         });
       let upcomingEvents = [];
-      if ((connectionsResponse.data?.connections || []).some(connection => connection.status === "connected" && connection.is_enabled !== false)) {
+      if (!isDemoMode && (connectionsResponse.data?.connections || []).some(connection => connection.status === "connected" && connection.is_enabled !== false)) {
         const eventsResponse = await base44.functions.invoke("calendarHub", {
           action: "listEvents",
           start: start.toISOString(),
@@ -119,7 +124,7 @@ export default function IntranetLayout() {
     } catch {
       setCalendarReminders([]);
     }
-  }, [isAdmin]);
+  }, [isAdmin, JSON.stringify(demoFilter), isDemoMode]);
 
   useEffect(() => {
     loadCalendarReminders();

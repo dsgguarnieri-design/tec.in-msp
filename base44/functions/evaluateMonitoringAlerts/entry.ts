@@ -265,8 +265,9 @@ function buildCondition(rule: any, asset: any, context: any) {
     return { ...base, active: isOnline && value >= threshold, value, summary: `Pouco espaço em disco em ${base.hostname}`, details: `Volume ${criticalDisk?.name || 'não identificado'} com ${value}% utilizado (limite: ${threshold}%).` };
   }
   if (rule.rule_key === 'agent_offline') {
-    const value = Math.max(0, Math.round(minutesOffline));
-    return { ...base, active: value >= threshold, value, summary: `Agente offline em ${base.hostname}`, details: `Sem comunicação há aproximadamente ${value} minuto(s) (limite: ${threshold}).` };
+    const neverSeen = !Number.isFinite(lastSeenMs) || lastSeenMs <= 0;
+    const value = neverSeen ? 0 : Math.max(0, Math.round(minutesOffline));
+    return { ...base, active: neverSeen || value >= threshold, value, summary: `Agente offline em ${base.hostname}`, details: neverSeen ? `Sem comunicação registrada (limite: ${threshold} minutos).` : `Sem comunicação há aproximadamente ${value} minuto(s) (limite: ${threshold}).` };
   }
   if (rule.rule_key === 'antivirus_risk') {
     const threats = numberValue(asset.av_threats_count);

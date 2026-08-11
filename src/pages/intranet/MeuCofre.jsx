@@ -13,6 +13,7 @@ import VaultCard from "@/components/tecin/VaultCard";
 import { passwordStrength } from "@/utils/passwordSecurity";
 import { encryptExport, generateStrongPassword } from "@/utils/vaultCrypto";
 import { toast } from "@/components/ui/use-toast";
+import { useIsDemoMode } from "@/contexts/DemoModeContext";
 
 const CATEGORY_OPTIONS = [
   { value: "email", label: "E-mail" },
@@ -54,6 +55,7 @@ export default function MeuCofre() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterCategory, setFilterCategory] = useState("");
   const [generatingExport, setGeneratingExport] = useState(false);
+  const isDemoMode = useIsDemoMode();
   const navigate = useNavigate();
   const location = useLocation();
   const homePath = location.pathname.startsWith("/m") ? "/m" : "/intranet";
@@ -84,6 +86,10 @@ export default function MeuCofre() {
     loadClients();
     loadUsers();
   }, []);
+
+  useEffect(() => {
+    if (isDemoMode) setUnlocked(true);
+  }, [isDemoMode]);
 
   const loadClients = async () => {
     setLoading(true);
@@ -266,14 +272,27 @@ export default function MeuCofre() {
 
   return (
     <div>
+      {isDemoMode && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 mb-4 flex items-start gap-3">
+          <KeyRound className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+          <div className="text-sm">
+            <p className="font-semibold text-amber-700">Modo demonstração — Cofre destravado</p>
+            <p className="text-amber-600/80 mt-0.5">O cofre está aberto automaticamente para demonstração. As credenciais de exemplo não podem ser reveladas, mas você pode navegar pela interface de gerenciamento.</p>
+          </div>
+        </div>
+      )}
       <div className="mb-4 flex justify-end items-center gap-2 flex-wrap">
         <span className="text-xs text-foreground/40 flex items-center gap-1"><Lock className="w-3 h-3" /> Auto-bloqueio: 5 min</span>
-        <Button variant="outline" onClick={() => setUnlocked(false)} size="sm">
-          <Lock className="w-4 h-4 mr-1.5" /> Bloquear agora
-        </Button>
-        <Button variant="outline" onClick={() => setChangePasswordOpen(true)} size="sm">
-          <KeyRound className="w-4 h-4 mr-1.5" /> Alterar senha do cofre
-        </Button>
+        {!isDemoMode && (
+          <Button variant="outline" onClick={() => setUnlocked(false)} size="sm">
+            <Lock className="w-4 h-4 mr-1.5" /> Bloquear agora
+          </Button>
+        )}
+        {!isDemoMode && (
+          <Button variant="outline" onClick={() => setChangePasswordOpen(true)} size="sm">
+            <KeyRound className="w-4 h-4 mr-1.5" /> Alterar senha do cofre
+          </Button>
+        )}
       </div>
       <div className="mb-6">
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// COFRE ADMIN</div>

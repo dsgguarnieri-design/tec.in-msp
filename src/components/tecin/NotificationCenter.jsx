@@ -50,8 +50,8 @@ export default function NotificationCenter() {
         isAdmin && !isDemoMode ? base44.entities.PatchPolicy.list("-updated_date", 100).catch(() => []) : Promise.resolve([]),
         isAdmin && !isDemoMode ? base44.entities.AssetTask.list("-created_date", 200).catch(() => []) : Promise.resolve([]),
         isAdmin && !isDemoMode ? base44.entities.User.list("-created_date", 50).catch(() => []) : Promise.resolve([]),
-        isAdmin && !isDemoMode ? base44.entities.MonitoringAlert.list("-updated_date", 100).catch(() => []) : Promise.resolve([]),
-        isAdmin && !isDemoMode ? base44.entities.AgendaCard.list("due_at", 200).catch(() => []) : Promise.resolve([]),
+        isAdmin ? base44.entities.MonitoringAlert.list("-updated_date", 100).catch(() => []) : Promise.resolve([]),
+        isAdmin ? base44.entities.AgendaCard.list("due_at", 200).catch(() => []) : Promise.resolve([]),
       ]);
       const allowedClientIds = new Set(clients.map((client) => client.id));
       const visibleTickets = filterVisibleTickets(tickets, user, allowedClientIds);
@@ -117,6 +117,7 @@ export default function NotificationCenter() {
         const agendaWindow = agendaNow + (24 * 60 * 60 * 1000);
         for (const card of agendaCards) {
           if (card.status === "completed" || card.status === "archived") continue;
+          if (isDemoMode ? !allowedClientIds.has(card.client_id) : card.client_id && !allowedClientIds.has(card.client_id)) continue;
           const dueAt = new Date(card.due_at || card.end_at || 0).getTime();
           if (!dueAt || dueAt > agendaWindow) continue;
           const overdue = dueAt < agendaNow;
@@ -133,6 +134,7 @@ export default function NotificationCenter() {
 
         for (const alert of monitoringAlerts) {
           if (alert.status !== "triggered") continue;
+          if (isDemoMode ? !allowedClientIds.has(alert.client_id) : alert.client_id && !allowedClientIds.has(alert.client_id)) continue;
           items.push({
             id: `monitoring-alert:${alert.id}:${alert.triggered_at || alert.updated_date}`,
             type: "monitor",
