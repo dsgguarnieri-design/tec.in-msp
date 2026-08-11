@@ -8,8 +8,8 @@ const OUTLOOK_TIMEZONE = 'E. South America Standard Time';
 const GOOGLE_TIMEZONE = 'America/Sao_Paulo';
 const COLORS = ['#2563eb', '#16a34a', '#7c3aed', '#ea580c', '#0891b2', '#db2777', '#4f46e5', '#65a30d'];
 
-function error(message: string, status = 400) {
-  return Response.json({ success: false, error: message }, { status });
+function error(message: string, _status = 400) {
+  return Response.json({ success: false, error: message }, { status: 200 });
 }
 
 // Cache em memória de eventos por janela (reduz chamadas externas)
@@ -397,6 +397,6 @@ Deno.serve(async (req) => {
 
     return error('Acao invalida.');
   } catch (cause) {
-    return Response.json({ success: false, error: cause?.message || 'Falha ao processar a central de agendas.' }, { status: 500 });
+    return Response.json({ success: false, error: cause?.message || 'Falha ao processar a central de agendas.' }, { status: 200 });
   }
 });
