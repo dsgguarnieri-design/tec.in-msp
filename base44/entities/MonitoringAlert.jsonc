@@ -6,39 +6,105 @@
       "type": "string",
       "description": "Chave antirrepeticao formada pela regra, ativo e contexto"
     },
-    "rule_key": { "type": "string" },
-    "rule_name": { "type": "string" },
-    "asset_id": { "type": "string" },
-    "client_id": { "type": "string" },
-    "hostname": { "type": "string" },
+    "rule_key": {
+      "type": "string"
+    },
+    "rule_name": {
+      "type": "string"
+    },
+    "asset_id": {
+      "type": "string"
+    },
+    "client_id": {
+      "type": "string"
+    },
+    "hostname": {
+      "type": "string"
+    },
     "status": {
       "type": "string",
-      "enum": ["observing", "triggered", "resolved"],
+      "enum": [
+        "observing",
+        "triggered",
+        "resolved"
+      ],
       "default": "observing"
     },
     "priority": {
       "type": "string",
-      "enum": ["Baixa", "Média", "Alta", "Crítica"]
+      "enum": [
+        "Baixa",
+        "M\u00e9dia",
+        "Alta",
+        "Cr\u00edtica"
+      ]
     },
-    "summary": { "type": "string" },
-    "details": { "type": "string" },
-    "last_value": { "type": "number" },
-    "first_detected_at": { "type": "string", "format": "date-time" },
-    "last_detected_at": { "type": "string", "format": "date-time" },
-    "triggered_at": { "type": "string", "format": "date-time" },
-    "resolved_at": { "type": "string", "format": "date-time" },
-    "ticket_id": { "type": "string" },
-    "ticket_number": { "type": "string" },
+    "summary": {
+      "type": "string"
+    },
+    "details": {
+      "type": "string"
+    },
+    "last_value": {
+      "type": "number"
+    },
+    "first_detected_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_detected_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "triggered_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "resolved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ticket_id": {
+      "type": "string"
+    },
+    "ticket_number": {
+      "type": "string"
+    },
     "notification_admin_only": {
       "type": "boolean",
       "default": true
+    },
+    "is_demo": {
+      "type": "boolean",
+      "default": false,
+      "description": "Marca registros de demonstra\u00e7\u00e3o isolados da produ\u00e7\u00e3o"
     }
   },
-  "required": ["fingerprint", "rule_key", "status"],
+  "required": [
+    "fingerprint",
+    "rule_key",
+    "status"
+  ],
   "rls": {
-    "create": { "user_condition": { "role": "admin" } },
-    "read": { "user_condition": { "role": "admin" } },
-    "update": { "user_condition": { "role": "admin" } },
-    "delete": { "user_condition": { "role": "admin" } }
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
   }
 }

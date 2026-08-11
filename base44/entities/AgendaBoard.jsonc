@@ -2,23 +2,64 @@
   "name": "AgendaBoard",
   "type": "object",
   "properties": {
-    "name": { "type": "string" },
-    "description": { "type": "string" },
-    "color": { "type": "string", "default": "#2563eb" },
-    "position": { "type": "number", "default": 0 },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "color": {
+      "type": "string",
+      "default": "#2563eb"
+    },
+    "position": {
+      "type": "number",
+      "default": 0
+    },
     "visibility": {
       "type": "string",
-      "enum": ["admin_shared"],
+      "enum": [
+        "admin_shared"
+      ],
       "default": "admin_shared"
     },
-    "owner_email": { "type": "string" },
-    "is_archived": { "type": "boolean", "default": false }
+    "owner_email": {
+      "type": "string"
+    },
+    "is_archived": {
+      "type": "boolean",
+      "default": false
+    },
+    "is_demo": {
+      "type": "boolean",
+      "default": false,
+      "description": "Marca registros de demonstra\u00e7\u00e3o isolados da produ\u00e7\u00e3o"
+    }
   },
-  "required": ["name", "owner_email"],
+  "required": [
+    "name",
+    "owner_email"
+  ],
   "rls": {
-    "create": { "user_condition": { "role": "admin" } },
-    "read": { "user_condition": { "role": "admin" } },
-    "update": { "user_condition": { "role": "admin" } },
-    "delete": { "user_condition": { "role": "admin" } }
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
   }
 }

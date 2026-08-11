@@ -435,23 +435,25 @@ export default function AgendaWorkspace({
     if (!quiet) setLoading(true);
     try {
       let [boardRows, columnRows, cardRows, clientRows, assetRows, ticketRows, userRows] = await Promise.all([
-        base44.entities.AgendaBoard.list("position", 200).catch(() => []),
+        base44.entities.AgendaBoard.filter(demoFilter, "position", 200).catch(() => []),
         base44.entities.AgendaColumn.list("position", 500).catch(() => []),
-        isDemoMode ? Promise.resolve([]) : base44.entities.AgendaCard.list("position", 1000).catch(() => []),
+        base44.entities.AgendaCard.filter(demoFilter, "position", 1000).catch(() => []),
         base44.entities.Client.filter(demoFilter, "name", 500).catch(() => []),
         base44.entities.Asset.filter(demoFilter, "hostname", 1000).catch(() => []),
         base44.entities.SupportTicket.filter(demoFilter, "-updated_date", 500).catch(() => []),
-        isDemoMode ? Promise.resolve([]) : base44.functions.invoke("listUsers", {}).then((res) => res.data?.users || []).catch(() => []),
+        base44.functions.invoke("listUsers", {}).then((res) => res.data?.users || []).catch(() => []),
       ]);
+      const demoBoardIds = new Set(boardRows.map((board) => board.id));
+      columnRows = columnRows.filter((column) => demoBoardIds.has(column.board_id));
       boardRows = boardRows.filter((board) => !board.is_archived);
-      if (!boardRows.length && !bootstrapped.current) {
+      if (!boardRows.length && !bootstrapped.current && !isDemoMode) {
         bootstrapped.current = true;
         const response = await base44.functions.invoke("agendaBoard", { action: "bootstrap" });
         if (response.data?.error) throw new Error(response.data.error);
         [boardRows, columnRows, cardRows] = await Promise.all([
-          base44.entities.AgendaBoard.list("position", 200),
+          base44.entities.AgendaBoard.filter(demoFilter, "position", 200),
           base44.entities.AgendaColumn.list("position", 500),
-          base44.entities.AgendaCard.list("position", 1000),
+          base44.entities.AgendaCard.filter(demoFilter, "position", 1000),
         ]);
         boardRows = boardRows.filter((board) => !board.is_archived);
       }

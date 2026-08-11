@@ -3,7 +3,62 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.41';
 const DEMO_FLAG = { is_demo: true };
 const PROD_FILTER = { is_demo: { $ne: true } };
 
-const ENTITIES = ['Client', 'Asset', 'BackupJob', 'BackupHistory', 'SupportTicket', 'StorageConnection', 'SaaSSource'];
+const ENTITIES = ['Client', 'Asset', 'BackupJob', 'BackupHistory', 'SupportTicket', 'StorageConnection', 'SaaSSource', 'AgendaCard', 'MonitoringAlert'];
+
+function rand(min: number, max: number) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+function pick<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]; }
+function hoursAgo(h: number) { return new Date(Date.now() - h * 3600 * 1000).toISOString(); }
+function minsAgo(m: number) { return new Date(Date.now() - m * 60 * 1000).toISOString(); }
+function daysAhead(d: number, hour = 10) { const dt = new Date(); dt.setDate(dt.getDate() + d); dt.setHours(hour, 0, 0, 0); return dt.toISOString(); }
+
+const FIRST_NAMES = ['João', 'Maria', 'Carlos', 'Ana', 'Pedro', 'Juliana', 'Ricardo', 'Fernanda', 'Bruno', 'Patricia', 'Marcelo', 'Camila', 'Lucas', 'Beatriz', 'Rafael', 'Wagner'];
+const LAST_NAMES = ['Silva', 'Santos', 'Oliveira', 'Souza', 'Costa', 'Pereira', 'Almeida', 'Nunes', 'Ribeiro', 'Carvalho', 'Gomes', 'Martins', 'Massa', 'Ferreira'];
+
+function personName() { return `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`; }
+
+const COMPANY_PREFIXES = ['Tech', 'Nexus', 'Vertex', 'Prime', 'Global', 'Alpha', 'Meta', 'Nova', 'Hyper', 'Core', 'Pro', 'Max'];
+const COMPANY_SUFFIXES = ['Solutions', 'Systems', 'Tech', 'Digital', 'Services', 'Infra', 'Cloud', 'Hub', 'Data', 'Net'];
+const COMPANY_TYPES = ['LTDA', 'SA', 'ME', 'EIRELI'];
+
+function companyName() { return `${pick(COMPANY_PREFIXES)}${pick(COMPANY_SUFFIXES)} ${pick(COMPANY_TYPES)}`; }
+
+const CITIES = [
+  { city: 'São Paulo', region: 'SP', country: 'Brasil' },
+  { city: 'Campinas', region: 'SP', country: 'Brasil' },
+  { city: 'Rio de Janeiro', region: 'RJ', country: 'Brasil' },
+  { city: 'Belo Horizonte', region: 'MG', country: 'Brasil' },
+  { city: 'Curitiba', region: 'PR', country: 'Brasil' },
+];
+
+const ASSET_TYPES = ['Servidor', 'Workstation', 'Notebook', 'NAS', 'Switch', 'Firewall'];
+const OS_OPTIONS = {
+  'Servidor': ['Windows Server 2022', 'Windows Server 2019', 'Ubuntu 22.04 LTS', 'Debian 12'],
+  'Workstation': ['Windows 11 Pro', 'Windows 10 Pro'],
+  'Notebook': ['Windows 11 Pro', 'Windows 10 Pro', 'macOS Sonoma'],
+  'NAS': ['Synology DSM 7', 'TrueNAS Scale'],
+  'Switch': ['Cisco IOS XE', 'Mikrotik RouterOS'],
+  'Firewall': ['FortiOS 7.4', 'pfSense 2.7'],
+};
+const MANUFACTURERS = ['Dell', 'HP', 'Lenovo', 'ASUS', 'Cisco', 'Fortinet', 'Synology'];
+const APP_NAMES = ['Excel', 'Chrome', 'Teams', 'Outlook', 'Word', 'SAP', 'AutoCAD', 'Photoshop', 'VS Code', 'Zoom', 'Slack', 'ERP Corporativo', 'Sistema de Faturamento', 'Banco de Dados SQL', 'PowerBI', 'OneDrive', 'WhatsApp Desktop', 'Spotify', 'YouTube', 'Notepad++'];
+
+const TICKET_SUBJECTS = [
+  'Servidor lento após atualização', 'Backup noturno falhou', 'Não consigo acessar o sistema', 'Notebook não conecta na VPN',
+  'Tela azul ao iniciar', 'Impressora offline', 'E-mail não chega', 'Acesso negado ao compartilhamento',
+  'Endpoint com ameaças detectadas', 'Troca de equipamento', 'Configuração de novo usuário', 'Restauração de arquivo excluído',
+  'Lentidão na rede', 'Disco quase cheio', 'Certificado SSL expirando', 'Atualização de Windows failing',
+];
+
+const TICKET_CATEGORIES = ['Infraestrutura', 'Backup', 'Suporte', 'Segurança', 'Hardware', 'Rede', 'Cloud'];
+const TICKET_PRIORITIES = ['Baixa', 'Média', 'Alta', 'Crítica'];
+const TICKET_STATUSES = ['open', 'in_progress', 'service_completed', 'resolved', 'closed'];
+
+function generateHostname(type: string, idx: number) {
+  if (type === 'Servidor') return `SRV-${String(idx).padStart(2, '0')}`;
+  if (type === 'Notebook') return `NOTE-${String(idx).padStart(2, '0')}`;
+  if (type === 'NAS') return `NAS-${String(idx).padStart(2, '0')}`;
+  return `PC-${String(idx).padStart(3, '0')}`;
+}
 
 Deno.serve(async (req) => {
   try {
@@ -14,7 +69,9 @@ Deno.serve(async (req) => {
 
     const body = await req.json();
     const action = body.action;
+    const config = body.config || {};
 
+    // === STATUS ===
     if (action === 'status') {
       const counts = {};
       for (const entity of ENTITIES) {
@@ -27,122 +84,337 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, counts, has_demo_data: hasDemoData });
     }
 
+    // === RESET ===
     if (action === 'reset') {
-      let deleted = 0;
       for (const entity of ENTITIES) {
-        try {
-          await base44.asServiceRole.entities[entity].deleteMany(DEMO_FLAG);
-        } catch (err) { console.error(`reset ${entity}:`, err.message); }
+        try { await base44.asServiceRole.entities[entity].deleteMany(DEMO_FLAG); }
+        catch (err) { console.error(`reset ${entity}:`, err.message); }
       }
-      // Recount after delete
-      for (const entity of ENTITIES) {
-        try {
-          const remaining = await base44.asServiceRole.entities[entity].filter(DEMO_FLAG, '-created_date', 500);
-          deleted += remaining.length === 0 ? 0 : 0; // deleteMany already removed them
-        } catch {}
-      }
-      // Simpler: just count what we attempted
       return Response.json({ success: true, deleted: 'all demo records removed' });
     }
 
+    // === SEED (configurable) ===
     if (action === 'seed') {
       const now = new Date();
-      const iso = now.toISOString();
-      const created = { total: 0 };
+      const isoNow = now.toISOString();
+      const numClients = Math.max(1, Math.min(20, Number(config.clients) || 5));
+      const numAssetsPerClient = Math.max(0, Math.min(15, Number(config.assetsPerClient) || 2));
+      const numBackupJobs = Math.max(0, Math.min(10, Number(config.backupJobs) || 3));
+      const numTickets = Math.max(0, Math.min(20, Number(config.tickets) || 5));
+      const numStorageConns = Math.max(0, Math.min(6, Number(config.storageConns) || 3));
+      const numAgendaCards = Math.max(0, Math.min(15, Number(config.agendaCards) || 5));
+      const created = { total: 0, clients: 0, assets: 0, storage: 0, jobs: 0, history: 0, tickets: 0, agenda: 0, alerts: 0 };
 
-      // === CLIENTES DEMO ===
-      const demoClients = [
-        { name: 'TechCorp Solutions LTDA', company: 'TechCorp Solutions LTDA', email: 'contato@techcorp.com.br', phone: '(11) 3456-7890', status: 'active', contract_type: 'contrato', description: 'Empresa de tecnologia com 50+ funcionários. Backup completo de servidores e estações.', shared_with: [], is_demo: true },
-        { name: 'Construtora Horizonte', company: 'Construtora Horizonte SA', email: 'ti@horizonte.com.br', phone: '(19) 3521-4400', status: 'active', contract_type: 'contrato', description: 'Construtora com 3 filiais. Monitoramento de ativos e backup SaaS.', shared_with: [], is_demo: true },
-        { name: 'Clínica Vitalidade', company: 'Clínica Vitalidade ME', email: 'admin@vitalidade.com.br', phone: '(11) 2233-4455', status: 'active', contract_type: 'ambos', description: 'Clínica médica. Backup de prontuário + segurança Bitdefender.', shared_with: [], is_demo: true },
-        { name: 'Indústria Metalúrgica Forte', company: 'Forte Indústria LTDA', email: 'ti@forte.com.br', phone: '(11) 4002-8922', status: 'active', contract_type: 'contrato', description: 'Indústria com 80 máquinas. Monitoramento + patches + backup bare metal.', shared_with: [], is_demo: true },
-        { name: 'Escritório Advocacia Silva', company: 'Silva & Associados', email: 'contato@silvaadv.com.br', phone: '(11) 3344-5566', status: 'inactive', contract_type: 'avulsa', description: 'Escritório de advocacia. Backup de documentos sensíveis.', shared_with: [], is_demo: true },
-      ];
-
+      // --- CLIENTES ---
+      const clientList = [];
+      for (let i = 0; i < numClients; i++) {
+        const name = companyName();
+        const city = pick(CITIES);
+        clientList.push({
+          name, company: name, email: `contato@${name.split(' ')[0].toLowerCase()}.com.br`, phone: `(${rand(11, 19)}) ${rand(3000, 3999)}-${rand(1000, 9999)}`,
+          status: i % 7 === 6 ? 'inactive' : 'active', contract_type: pick(['contrato', 'avulsa', 'ambos']),
+          description: `Empresa fictícia de demonstração localizada em ${city.city}/${city.region}.`, shared_with: [], is_demo: true,
+        });
+      }
       const clientIds = [];
-      for (const c of demoClients) {
-        try {
-          const created_client = await base44.asServiceRole.entities.Client.create(c);
-          clientIds.push({ id: created_client.id, name: c.name });
-          created.total++;
-        } catch (err) { console.error('create client:', err.message); }
+      for (const c of clientList) {
+        try { const r = await base44.asServiceRole.entities.Client.create(c); clientIds.push({ id: r.id, name: c.name }); created.total++; created.clients++; }
+        catch (e) { console.error('client:', e.message); }
       }
 
-      // === STORAGE CONNECTIONS DEMO ===
-      const demoStorage = [
-        { client_id: clientIds[0]?.id, display_name: 'Wasabi - TechCorp', storage_type: 's3_compatible', provider_label: 'Wasabi', status: 'connected', endpoint: 's3.wasabisys.com', region: 'sa-east-1', bucket: 'techcorp-backup', storage_used_gb: 120, storage_quota_gb: 500, is_demo: true },
-        { client_id: clientIds[1]?.id, display_name: 'OneDrive - Horizonte', storage_type: 'onedrive', provider_label: 'Microsoft 365', status: 'connected', storage_used_gb: 45, storage_quota_gb: 1024, is_demo: true },
-        { client_id: clientIds[3]?.id, display_name: 'Backblaze - Forte', storage_type: 's3_compatible', provider_label: 'Backblaze B2', status: 'connected', endpoint: 's3.eu-central.backblazeb2.com', bucket: 'forte-bkp', storage_used_gb: 350, storage_quota_gb: 1000, is_demo: true },
-      ];
+      // --- STORAGE CONNECTIONS ---
       const storageIds = [];
-      for (const s of demoStorage) {
+      const storageProviders = [
+        { type: 's3_compatible', label: 'Wasabi', endpoint: 's3.wasabisys.com', region: 'sa-east-1' },
+        { type: 's3_compatible', label: 'Backblaze B2', endpoint: 's3.eu-central.backblazeb2.com', region: 'eu-central' },
+        { type: 'onedrive', label: 'Microsoft 365', endpoint: '', region: '' },
+        { type: 's3_compatible', label: 'AWS S3', endpoint: 's3.amazonaws.com', region: 'sa-east-1' },
+      ];
+      for (let i = 0; i < numStorageConns && clientIds.length; i++) {
+        const client = clientIds[i % clientIds.length];
+        const prov = storageProviders[i % storageProviders.length];
         try {
-          const sc = await base44.asServiceRole.entities.StorageConnection.create(s);
-          storageIds.push(sc.id);
-          created.total++;
-        } catch (err) { console.error('create storage:', err.message); }
+          const r = await base44.asServiceRole.entities.StorageConnection.create({
+            client_id: client.id, display_name: `${prov.label} - ${client.name.split(' ')[0]}`, storage_type: prov.type, provider_label: prov.label,
+            status: pick(['connected', 'connected', 'connected', 'error']), endpoint: prov.endpoint, region: prov.region, bucket: `demo-bucket-${rand(100, 999)}`,
+            storage_used_gb: rand(10, 800), storage_quota_gb: rand(500, 2000), connected_by: user.email, is_demo: true,
+          });
+          storageIds.push(r.id); created.total++; created.storage++;
+        } catch (e) { console.error('storage:', e.message); }
       }
 
-      // === ASSETS DEMO ===
-      const demoAssets = [
-        { hostname: 'SRV-DC01', client_id: clientIds[0]?.id, asset_type: 'Servidor', operating_system: 'Windows Server 2022', ip_local: '192.168.1.10', status: 'online', manufacturer: 'Dell', model: 'PowerEdge R650', cpu: 'Intel Xeon Silver 4310', ram: '64 GB', disk: '2x 480GB SSD + 4x 4TB SAS', location: 'Datacenter SP', agent_version: '4.9.9.2', registered_by_agent: true, av_endpoint_id: 'demo-av-001', av_protection_status: 'protected', av_last_scan: iso, is_demo: true },
-        { hostname: 'SRV-FS01', client_id: clientIds[0]?.id, asset_type: 'Servidor', operating_system: 'Windows Server 2019', ip_local: '192.168.1.11', status: 'online', manufacturer: 'Dell', model: 'PowerEdge R450', cpu: 'Intel Xeon E-2336', ram: '32 GB', disk: '6x 8TB SAS RAID6', location: 'Datacenter SP', agent_version: '4.9.9.2', registered_by_agent: true, av_endpoint_id: 'demo-av-002', av_protection_status: 'protected', av_last_scan: iso, is_demo: true },
-        { hostname: 'PC-CONTABIL-01', client_id: clientIds[0]?.id, asset_type: 'Workstation', operating_system: 'Windows 11 Pro', ip_local: '192.168.1.101', status: 'online', manufacturer: 'Lenovo', model: 'ThinkCentre M90', cpu: 'Intel i5-11400', ram: '16 GB', disk: '512GB SSD', location: 'Escritório', agent_version: '4.9.9.2', registered_by_agent: true, av_endpoint_id: 'demo-av-003', av_protection_status: 'protected', av_last_scan: iso, is_demo: true },
-        { hostname: 'SRV-ERP-HORIZONTE', client_id: clientIds[1]?.id, asset_type: 'Servidor', operating_system: 'Windows Server 2019', ip_local: '10.0.0.5', status: 'warning', manufacturer: 'HP', model: 'ProLiant DL380', cpu: 'Intel Xeon Gold 5218', ram: '128 GB', disk: '8x 2TB SAS', location: 'Filial Campinas', agent_version: '4.9.9.2', registered_by_agent: true, cpu_usage_pct: 87, memory_usage_pct: 91, av_endpoint_id: 'demo-av-004', av_protection_status: 'at_risk', av_last_scan: iso, av_threats_count: 2, is_demo: true },
-        { hostname: 'PC-RECEPCAO', client_id: clientIds[1]?.id, asset_type: 'Workstation', operating_system: 'Windows 10 Pro', ip_local: '10.0.0.20', status: 'offline', manufacturer: 'Dell', model: 'OptiPlex 3080', cpu: 'Intel i3-10100', ram: '8 GB', disk: '256GB SSD', location: 'Recepção', agent_version: '4.9.9.2', registered_by_agent: true, is_demo: true },
-        { hostname: 'NOTE-DR-JOAO', client_id: clientIds[2]?.id, asset_type: 'Notebook', operating_system: 'Windows 11 Pro', ip_local: '192.168.0.50', status: 'online', manufacturer: 'Dell', model: 'Latitude 5420', cpu: 'Intel i7-1165G7', ram: '16 GB', disk: '512GB SSD', agent_version: '4.9.9.2', registered_by_agent: true, av_endpoint_id: 'demo-av-005', av_protection_status: 'protected', av_last_scan: iso, is_demo: true },
-        { hostname: 'SRV-FORTE-DC', client_id: clientIds[3]?.id, asset_type: 'Servidor', operating_system: 'Windows Server 2022', ip_local: '172.16.0.1', status: 'online', manufacturer: 'Dell', model: 'PowerEdge R760', cpu: 'Intel Xeon Gold 6338', ram: '256 GB', disk: '12x 4TB SAS', location: 'Datacenter Industrial', agent_version: '4.9.9.2', registered_by_agent: true, av_endpoint_id: 'demo-av-006', av_protection_status: 'protected', av_last_scan: iso, is_demo: true },
-        { hostname: 'PC-LINHA-PRODUCAO-01', client_id: clientIds[3]?.id, asset_type: 'Workstation', operating_system: 'Windows 10 Pro', ip_local: '172.16.5.10', status: 'warning', manufacturer: 'HP', model: 'EliteDesk 800', cpu: 'Intel i5-8500', ram: '8 GB', disk: '256GB SSD', agent_version: '4.9.9.2', registered_by_agent: true, cpu_usage_pct: 92, is_demo: true },
-        { hostname: 'PC-LINHA-PRODUCAO-02', client_id: clientIds[3]?.id, asset_type: 'Workstation', operating_system: 'Windows 10 Pro', ip_local: '172.16.5.11', status: 'offline', manufacturer: 'HP', model: 'EliteDesk 800', cpu: 'Intel i5-8500', ram: '8 GB', disk: '256GB SSD', agent_version: '4.9.9.1', registered_by_agent: true, is_demo: true },
-      ];
-      for (const a of demoAssets) {
-        try { await base44.asServiceRole.entities.Asset.create(a); created.total++; } catch (err) { console.error('create asset:', err.message); }
+      // --- ASSETS ---
+      const assetList = [];
+      for (const client of clientIds) {
+        for (let i = 0; i < numAssetsPerClient; i++) {
+          const type = pick(ASSET_TYPES);
+          const hostname = generateHostname(type, assetList.length + 1);
+          const status = pick(['online', 'online', 'online', 'warning', 'offline']);
+          const city = pick(CITIES);
+          const cpuPct = status === 'offline' ? undefined : rand(5, status === 'warning' ? 95 : 70);
+          const memPct = status === 'offline' ? undefined : rand(10, status === 'warning' ? 95 : 75);
+          const avStatus = status === 'offline' ? 'unprotected' : pick(['protected', 'protected', 'at_risk']);
+          assetList.push({
+            hostname, client_id: client.id, asset_type: type, operating_system: pick(OS_OPTIONS[type] || ['Windows 10 Pro']),
+            ip_local: `${rand(10, 192)}.${rand(0, 255)}.${rand(0, 255)}.${rand(2, 254)}`, status,
+            manufacturer: pick(MANUFACTURERS), model: `${pick(['OptiPlex', 'PowerEdge', 'ThinkCentre', 'ProLiant', 'Latitude'])} ${rand(3000, 9000)}`,
+            cpu: `${pick(['Intel i5', 'Intel i7', 'Intel Xeon', 'AMD Ryzen 5', 'AMD Ryzen 7'])} ${rand(1000, 9000)}`, ram: pick(['8 GB', '16 GB', '32 GB', '64 GB', '128 GB']),
+            disk: pick(['256GB SSD', '512GB SSD', '1TB SSD', '2x 4TB SAS', '4x 2TB SAS RAID']), location: `${city.city}/${city.region}`,
+            agent_version: '4.9.9.2', registered_by_agent: true, last_seen_at: status === 'offline' ? hoursAgo(rand(2, 48)) : minsAgo(rand(1, 30)),
+            cpu_usage_pct: cpuPct, memory_usage_pct: memPct, performance_collected_at: minsAgo(rand(1, 15)),
+            logged_in_user: status === 'offline' ? undefined : personName(),
+            geo_city: city.city, geo_region: city.region, geo_country: city.country,
+            geo_lat: rand(-30, -10) + Math.random(), geo_lng: rand(-55, -35) + Math.random(),
+            av_endpoint_id: `demo-av-${rand(1000, 9999)}`, av_protection_status: avStatus, av_last_scan: hoursAgo(rand(1, 72)),
+            av_threats_count: avStatus === 'at_risk' ? rand(1, 5) : 0, av_license_status: 'active', av_last_sync: minsAgo(rand(5, 60)),
+            is_demo: true,
+          });
+        }
+      }
+      const assetIds = [];
+      for (const a of assetList) {
+        try { const r = await base44.asServiceRole.entities.Asset.create(a); assetIds.push({ id: r.id, client_id: a.client_id, hostname: a.hostname }); created.total++; created.assets++; }
+        catch (e) { console.error('asset:', e.message); }
       }
 
-      // === BACKUP JOBS DEMO ===
-      const demoJobs = [
-        { client_id: clientIds[0]?.id, hostname: 'SRV-DC01', storage_connection_id: storageIds[0], job_name: 'Backup DC01 - Completo', schedule: 'daily', backup_type: 'full', status: 'active', last_run_at: iso, last_run_status: 'success', last_run_size_mb: 45000, total_backup_size_mb: 120000, created_by: user.email, is_demo: true },
-        { client_id: clientIds[0]?.id, hostname: 'SRV-FS01', storage_connection_id: storageIds[0], job_name: 'Backup FS01 - Incremental', schedule: 'hourly', backup_type: 'incremental', status: 'active', last_run_at: iso, last_run_status: 'success', last_run_size_mb: 2300, total_backup_size_mb: 80000, created_by: user.email, is_demo: true },
-        { client_id: clientIds[1]?.id, hostname: 'SRV-ERP-HORIZONTE', storage_connection_id: storageIds[1], job_name: 'Backup ERP - Diário', schedule: 'daily', backup_type: 'incremental', status: 'error', last_run_at: iso, last_run_status: 'failed', last_run_size_mb: 0, total_backup_size_mb: 45000, created_by: user.email, is_demo: true },
-        { client_id: clientIds[3]?.id, hostname: 'SRV-FORTE-DC', storage_connection_id: storageIds[2], job_name: 'Bare Metal Forte', schedule: 'weekly', backup_type: 'baremetal', status: 'active', last_run_at: iso, last_run_status: 'success', last_run_size_mb: 120000, total_backup_size_mb: 350000, created_by: user.email, is_demo: true },
-      ];
+      // --- BACKUP JOBS ---
       const jobIds = [];
-      for (const j of demoJobs) {
-        try { const job = await base44.asServiceRole.entities.BackupJob.create(j); jobIds.push(job.id); created.total++; } catch (err) { console.error('create job:', err.message); }
+      for (let i = 0; i < numBackupJobs && storageIds.length && clientIds.length; i++) {
+        const client = clientIds[i % clientIds.length];
+        const storageId = storageIds[i % storageIds.length];
+        const matchingAsset = assetIds.find((a) => a.client_id === client.id) || assetIds[0];
+        const lastStatus = pick(['success', 'success', 'success', 'failed', 'running']);
+        const job = {
+          client_id: client.id, hostname: matchingAsset?.hostname || 'SRV-01', asset_id: matchingAsset?.id, storage_connection_id: storageId,
+          job_name: `Backup ${matchingAsset?.hostname || 'Server'} ${pick(['Completo', 'Incremental', 'Diário', 'Bare Metal'])}`,
+          schedule: pick(['hourly', 'daily', 'daily', 'weekly']), backup_type: pick(['full', 'incremental', 'baremetal']),
+          encryption_enabled: true, retention_days: pick([7, 15, 30, 90]), status: lastStatus === 'failed' ? 'error' : 'active',
+          last_run_at: hoursAgo(rand(1, 23)), last_run_status: lastStatus, last_run_size_mb: rand(500, 80000),
+          total_backup_size_mb: rand(10000, 500000), created_by: user.email, is_demo: true,
+        };
+        try { const r = await base44.asServiceRole.entities.BackupJob.create(job); jobIds.push({ id: r.id, ...job }); created.total++; created.jobs++; }
+        catch (e) { console.error('job:', e.message); }
       }
 
-      // === BACKUP HISTORY DEMO ===
-      for (let i = 0; i < jobIds.length; i++) {
+      // --- BACKUP HISTORY (3 entries per job, recent days) ---
+      for (const job of jobIds) {
         for (let d = 0; d < 3; d++) {
-          const startedAt = new Date(now.getTime() - (d + 1) * 24 * 60 * 60 * 1000);
-          const completedAt = new Date(startedAt.getTime() + 30 * 60 * 1000);
-          const status = (i === 2 && d === 0) ? 'failed' : 'success';
+          const startedAt = new Date(Date.now() - (d + 1) * 24 * 3600 * 1000 + rand(-2, 2) * 3600 * 1000);
+          const completedAt = new Date(startedAt.getTime() + rand(15, 120) * 60 * 1000);
+          const status = (job.last_run_status === 'failed' && d === 0) ? 'failed' : d === 2 ? 'partial' : 'success';
           try {
             await base44.asServiceRole.entities.BackupHistory.create({
-              backup_job_id: jobIds[i], client_id: demoJobs[i].client_id, hostname: demoJobs[i].hostname,
-              storage_connection_id: demoJobs[i].storage_connection_id, run_type: 'incremental',
-              status, started_at: startedAt.toISOString(), completed_at: completedAt.toISOString(),
-              duration_ms: 30 * 60 * 1000, files_backed_up: 12500 + Math.floor(Math.random() * 5000),
-              size_mb: 2000 + Math.floor(Math.random() * 5000), is_demo: true,
+              backup_job_id: job.id, client_id: job.client_id, hostname: job.hostname, storage_connection_id: job.storage_connection_id,
+              run_type: job.backup_type === 'full' ? 'full' : 'incremental', status, started_at: startedAt.toISOString(), completed_at: completedAt.toISOString(),
+              duration_ms: completedAt.getTime() - startedAt.getTime(), files_backed_up: rand(500, 30000), size_mb: rand(500, 15000),
+              error_message: status === 'failed' ? 'Falha de conexão com storage remoto (timeout)' : '', is_demo: true,
             });
-            created.total++;
-          } catch (err) { console.error('create history:', err.message); }
+            created.total++; created.history++;
+          } catch (e) { console.error('history:', e.message); }
         }
       }
 
-      // === SUPPORT TICKETS DEMO ===
-      const demoTickets = [
-        { client_id: clientIds[0]?.id, ticket_number: 'TEC-2026-001234', category: 'Infraestrutura', priority: 'Alta', subject: 'Servidor DC01 lento após atualização', description: 'Cliente relata lentidão no acesso ao servidor de domínio após atualização do Windows.', status: 'in_progress', source: 'user', opened_by_name: 'João Silva', opened_by_email: 'joao@techcorp.com.br', opened_by_phone: '(11) 3456-7890', is_demo: true },
-        { client_id: clientIds[1]?.id, ticket_number: 'TEC-2026-001235', category: 'Backup', priority: 'Crítica', subject: 'Backup do ERP falhou', description: 'Backup noturno do servidor ERP não concluiu. Necessário verificar storage.', status: 'open', source: 'agent_alert', is_demo: true },
-        { client_id: clientIds[2]?.id, ticket_number: 'TEC-2026-001236', category: 'Suporte', priority: 'Média', subject: 'Notebook não conecta na rede Wi-Fi', description: 'Dr. João relatou que o notebook não conecta na Wi-Fi da clínica.', status: 'service_completed', source: 'user', opened_by_name: 'Maria Vitalidade', opened_by_email: 'admin@vitalidade.com.br', is_demo: true },
-        { client_id: clientIds[3]?.id, ticket_number: 'TEC-2026-001237', category: 'Segurança', priority: 'Alta', subject: 'Endpoint com ameaças detectadas', description: 'Bitdefender detectou 2 ameaças no servidor ERP. Necessário isolate e scan.', status: 'open', source: 'agent_alert', is_demo: true },
-        { client_id: clientIds[0]?.id, ticket_number: 'TEC-2026-001238', category: 'Hardware', priority: 'Baixa', subject: 'Troca de HD em estação contábil', description: 'HD da estação PC-CONTABIL-01 apresentando setores ruins. Agendar substituição.', status: 'resolved', source: 'admin', is_demo: true },
+      // --- SUPPORT TICKETS ---
+      for (let i = 0; i < numTickets && clientIds.length; i++) {
+        const client = clientIds[i % clientIds.length];
+        const status = pick(TICKET_STATUSES);
+        const ticket = {
+          client_id: client.id, ticket_number: `#2026-${String(rand(100000, 999999))}`, category: pick(TICKET_CATEGORIES),
+          priority: pick(TICKET_PRIORITIES), subject: pick(TICKET_SUBJECTS),
+          description: 'Chamado fictício de demonstração. Este registro não representa um incidente real e foi criado para fins de apresentação.',
+          status, source: pick(['user', 'user', 'admin', 'agent_alert']), opened_by_name: personName(),
+          opened_by_email: `usuario@${client.name.split(' ')[0].toLowerCase()}.com.br`,
+          service_type: pick(['local', 'remoto', 'remoto']), timer_status: status === 'in_progress' ? 'running' : 'idle',
+          is_demo: true,
+        };
+        try { await base44.asServiceRole.entities.SupportTicket.create(ticket); created.total++; created.tickets++; }
+        catch (e) { console.error('ticket:', e.message); }
+      }
+
+      // --- MONITORING ALERTS (some active, some resolved) ---
+      const alertRules = [
+        { rule_key: 'high_cpu', rule_name: 'CPU elevada', summary: 'Uso de CPU acima de 85%', priority: 'Alta' },
+        { rule_key: 'high_memory', rule_name: 'Memória elevada', summary: 'Uso de memória acima de 90%', priority: 'Alta' },
+        { rule_key: 'disk_full', rule_name: 'Disco quase cheio', summary: 'Disco com menos de 10% livre', priority: 'Crítica' },
+        { rule_key: 'agent_offline', rule_name: 'Agente offline', summary: 'Sem comunicação do agente há mais de 1h', priority: 'Média' },
+        { rule_key: 'backup_failed', rule_name: 'Backup falhou', summary: 'Último backup não concluiu com sucesso', priority: 'Crítica' },
       ];
-      for (const t of demoTickets) {
-        try { await base44.asServiceRole.entities.SupportTicket.create(t); created.total++; } catch (err) { console.error('create ticket:', err.message); }
+      const numAlerts = Math.min(alertRules.length, Math.max(2, Math.floor(assetIds.length / 3)));
+      for (let i = 0; i < numAlerts && assetIds.length; i++) {
+        const asset = assetIds[i % assetIds.length];
+        const rule = alertRules[i % alertRules.length];
+        const status = pick(['triggered', 'triggered', 'resolved']);
+        try {
+          await base44.asServiceRole.entities.MonitoringAlert.create({
+            fingerprint: `demo-${rule.rule_key}-${asset.id}`, rule_key: rule.rule_key, rule_name: rule.rule_name,
+            asset_id: asset.id, client_id: asset.client_id, hostname: asset.hostname, status, priority: rule.priority,
+            summary: rule.summary, details: `Alerta fictício de demonstração no ativo ${asset.hostname}.`,
+            last_value: rand(80, 99), first_detected_at: hoursAgo(rand(1, 12)), last_detected_at: minsAgo(rand(5, 50)),
+            triggered_at: status === 'triggered' ? hoursAgo(rand(1, 8)) : undefined,
+            resolved_at: status === 'resolved' ? minsAgo(rand(5, 30)) : undefined, is_demo: true,
+          });
+          created.total++; created.alerts++;
+        } catch (e) { console.error('alert:', e.message); }
+      }
+
+      // --- AGENDA (board + columns + cards) ---
+      if (numAgendaCards > 0) {
+        try {
+          const board = await base44.asServiceRole.entities.AgendaBoard.create({
+            name: 'Agenda Demo', description: 'Quadro fictício de demonstração para apresentações.',
+            color: '#ef4b3f', position: 99, visibility: 'admin_shared', owner_email: user.email, is_archived: false, is_demo: true,
+          });
+          const columnDefs = [
+            { name: 'Caixa de entrada', color: '#64748b', position: 0, is_done: false, board_id: board.id },
+            { name: 'Planejado', color: '#2563eb', position: 1, is_done: false, board_id: board.id },
+            { name: 'Em andamento', color: '#f59e0b', position: 2, is_done: false, board_id: board.id },
+            { name: 'Concluído', color: '#16a34a', position: 3, is_done: true, board_id: board.id },
+          ];
+          const columns = [];
+          for (const col of columnDefs) {
+            try { const r = await base44.asServiceRole.entities.AgendaColumn.create(col); columns.push(r); }
+            catch (e) { console.error('column:', e.message); }
+          }
+          const agendaSubjects = [
+            'Visita técnica preventiva', 'Reunião de alinhamento', 'Instalação de novo ativo', 'Manutenção de servidor',
+            'Configuração de backup', 'Renovação de licenças', 'Treinamento de equipe', 'Auditoria de segurança',
+            'Atualização de patches', 'Restore de arquivo', 'Reunião comercial', 'Onboarding de cliente',
+          ];
+          for (let i = 0; i < numAgendaCards && columns.length; i++) {
+            const colIdx = i < numAgendaCards / 2 ? 1 : (i < numAgendaCards * 0.8 ? 2 : 0); // most in Planejado/Em andamento
+            const card = {
+              board_id: board.id, column_id: columns[colIdx].id, title: pick(agendaSubjects),
+              description: 'Cartão fictício de demonstração para visualização da agenda.',
+              priority: pick(['Baixa', 'Média', 'Alta']), position: i, status: 'active',
+              start_at: daysAhead(i < numAgendaCards / 2 ? 1 : 0, rand(8, 18)), end_at: daysAhead(i < numAgendaCards / 2 ? 1 : 0, rand(10, 19)),
+              due_at: daysAhead(i < numAgendaCards / 2 ? 1 : 0, rand(9, 18)),
+              assigned_to: [user.email], client_id: clientIds[i % clientIds.length]?.id,
+              created_by_email: user.email, is_demo: true,
+            };
+            try { await base44.asServiceRole.entities.AgendaCard.create(card); created.total++; created.agenda++; }
+            catch (e) { console.error('card:', e.message); }
+          }
+        } catch (e) { console.error('agenda board:', e.message); }
       }
 
       return Response.json({ success: true, created });
+    }
+
+    // === SIMULATE (live activity generation) ===
+    if (action === 'simulate') {
+      const result = { updated_assets: 0, new_history: 0, new_alerts: 0, alert_resolved: 0, updated_cards: 0 };
+      const now = new Date();
+
+      // Update demo assets with fresh performance metrics + heartbeat
+      const demoAssets = await base44.asServiceRole.entities.Asset.filter(DEMO_FLAG, '-created_date', 500).catch(() => []);
+      for (const asset of demoAssets) {
+        if (asset.status === 'offline' && Math.random() < 0.3) {
+          // Occasionally bring an offline asset back online
+          try {
+            await base44.asServiceRole.entities.Asset.update(asset.id, {
+              status: 'online', last_seen_at: now.toISOString(), cpu_usage_pct: rand(5, 60), memory_usage_pct: rand(10, 65),
+              performance_collected_at: now.toISOString(), logged_in_user: personName(),
+            });
+            result.updated_assets++;
+          } catch (e) { console.error('sim asset:', e.message); }
+        } else if (asset.status !== 'offline') {
+          const willWarning = Math.random() < 0.15;
+          const newStatus = willWarning ? 'warning' : (Math.random() < 0.05 ? 'offline' : 'online');
+          try {
+            await base44.asServiceRole.entities.Asset.update(asset.id, {
+              status: newStatus,
+              last_seen_at: newStatus === 'offline' ? asset.last_seen_at : now.toISOString(),
+              cpu_usage_pct: newStatus === 'offline' ? asset.cpu_usage_pct : rand(5, willWarning ? 98 : 75),
+              memory_usage_pct: newStatus === 'offline' ? asset.memory_usage_pct : rand(10, willWarning ? 97 : 78),
+              performance_collected_at: now.toISOString(),
+            });
+            result.updated_assets++;
+          } catch (e) { console.error('sim asset:', e.message); }
+        }
+      }
+
+      // Create fresh backup history entries for demo jobs
+      const demoJobs = await base44.asServiceRole.entities.BackupJob.filter(DEMO_FLAG, '-created_date', 100).catch(() => []);
+      for (const job of demoJobs) {
+        if (Math.random() < 0.5) {
+          const startedAt = new Date(now.getTime() - rand(5, 55) * 60 * 1000);
+          const isRunning = Math.random() < 0.2;
+          const completedAt = isRunning ? undefined : new Date(startedAt.getTime() + rand(10, 90) * 60 * 1000);
+          const status = isRunning ? 'running' : (Math.random() < 0.15 ? 'failed' : 'success');
+          try {
+            await base44.asServiceRole.entities.BackupHistory.create({
+              backup_job_id: job.id, client_id: job.client_id, hostname: job.hostname, storage_connection_id: job.storage_connection_id,
+              run_type: 'incremental', status, started_at: startedAt.toISOString(),
+              completed_at: completedAt?.toISOString() || '', duration_ms: completedAt ? completedAt.getTime() - startedAt.getTime() : 0,
+              files_backed_up: rand(500, 25000), size_mb: rand(300, 12000),
+              error_message: status === 'failed' ? 'Timeout de conexão com storage (demo)' : '', is_demo: true,
+            });
+            // Update job last_run_at/status
+            if (!isRunning) {
+              await base44.asServiceRole.entities.BackupJob.update(job.id, {
+                last_run_at: startedAt.toISOString(), last_run_status: status === 'failed' ? 'failed' : 'success',
+                last_run_size_mb: rand(300, 12000), status: status === 'failed' ? 'error' : 'active',
+              });
+            }
+            result.new_history++;
+          } catch (e) { console.error('sim history:', e.message); }
+        }
+      }
+
+      // Resolve some old alerts, create occasional new ones
+      const triggeredAlerts = await base44.asServiceRole.entities.MonitoringAlert.filter({ ...DEMO_FLAG, status: 'triggered' }, '-created_date', 100).catch(() => []);
+      for (const alert of triggeredAlerts) {
+        if (Math.random() < 0.25) {
+          try {
+            await base44.asServiceRole.entities.MonitoringAlert.update(alert.id, {
+              status: 'resolved', resolved_at: now.toISOString(),
+            });
+            result.alert_resolved++;
+          } catch (e) { console.error('sim resolve:', e.message); }
+        }
+      }
+      // Occasionally create a new alert
+      if (demoAssets.length && Math.random() < 0.4) {
+        const asset = pick(demoAssets);
+        const rule = pick([
+          { rule_key: 'high_cpu', rule_name: 'CPU elevada', summary: 'Uso de CPU acima de 85%', priority: 'Alta' },
+          { rule_key: 'high_memory', rule_name: 'Memória elevada', summary: 'Uso de memória acima de 90%', priority: 'Alta' },
+          { rule_key: 'disk_full', rule_name: 'Disco quase cheio', summary: 'Disco com menos de 10% livre', priority: 'Crítica' },
+        ]);
+        try {
+          await base44.asServiceRole.entities.MonitoringAlert.create({
+            fingerprint: `demo-${rule.rule_key}-${asset.id}-${Date.now()}`, rule_key: rule.rule_key, rule_name: rule.rule_name,
+            asset_id: asset.id, client_id: asset.client_id, hostname: asset.hostname, status: 'triggered', priority: rule.priority,
+            summary: rule.summary, details: `Novo alerta fictício detectado em ${asset.hostname}.`, last_value: rand(85, 99),
+            first_detected_at: now.toISOString(), last_detected_at: now.toISOString(), triggered_at: now.toISOString(), is_demo: true,
+          });
+          result.new_alerts++;
+        } catch (e) { console.error('sim alert:', e.message); }
+      }
+
+      // Move some agenda cards forward (advance status)
+      const demoCards = await base44.asServiceRole.entities.AgendaCard.filter({ ...DEMO_FLAG, status: 'active' }, 'position', 200).catch(() => []);
+      const demoColumns = await base44.asServiceRole.entities.AgendaColumn.filter({}, 'position', 500).catch(() => []);
+      const doneColumn = demoColumns.find((c) => c.is_done);
+      for (const card of demoCards) {
+        if (Math.random() < 0.15) {
+          try {
+            if (doneColumn && Math.random() < 0.5) {
+              await base44.asServiceRole.entities.AgendaCard.update(card.id, {
+                status: 'completed', completed_at: now.toISOString(), column_id: doneColumn.id,
+              });
+            } else {
+              // Move due date forward by 1 day to simulate activity
+              const newDue = new Date(now.getTime() + 24 * 3600 * 1000);
+              newDue.setHours(rand(9, 18), 0, 0, 0);
+              await base44.asServiceRole.entities.AgendaCard.update(card.id, { due_at: newDue.toISOString() });
+            }
+            result.updated_cards++;
+          } catch (e) { console.error('sim card:', e.message); }
+        }
+      }
+
+      return Response.json({ success: true, result });
     }
 
     return Response.json({ success: false, error: 'Ação inválida' }, { status: 200 });
