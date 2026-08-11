@@ -90,6 +90,7 @@ export default function Agenda() {
   const [manualHolidays, setManualHolidays] = useState([]);
   const [holidaysLoading, setHolidaysLoading] = useState(true);
   const [showHolidayManager, setShowHolidayManager] = useState(false);
+  const processedStatesRef = React.useRef(new Set());
 
   const activeConnections = useMemo(() => connections.filter((item) => item.status === "connected" && item.is_enabled !== false), [connections]);
   const range = useMemo(() => ({ start: startOfWeek(startOfMonth(month), { weekStartsOn: 0 }), end: endOfWeek(endOfMonth(month), { weekStartsOn: 0 }) }), [month]);
@@ -142,6 +143,8 @@ export default function Agenda() {
         return;
       }
       if (event.data?.type !== "calendar_hub_oauth_callback") return;
+      if (processedStatesRef.current.has(event.data.state)) return;
+      processedStatesRef.current.add(event.data.state);
       try {
         const response = await base44.functions.invoke("calendarHub", { action: "exchangeCode", code: event.data.code, state: event.data.state, redirect_uri: `${window.location.origin}/oauth-callback` });
         if (response.data?.error) throw new Error(response.data.error);

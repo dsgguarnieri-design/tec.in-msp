@@ -235,16 +235,19 @@ Deno.serve(async (req) => {
       if (!body.redirect_uri) return error('redirect_uri e obrigatorio.');
       const state = `calendar:${provider}:${crypto.randomUUID()}`;
       const current = await connectionsFor(base44, user.email);
-      const connection = await base44.asServiceRole.entities.CalendarConnection.create({
-        provider,
-        connected_by: user.email,
-        connection_label: provider === 'google' ? 'Google Agenda' : 'Outlook',
-        color: COLORS[current.length % COLORS.length],
-        is_enabled: true,
-        oauth_state: state,
-        status: 'connecting',
-        last_error: '',
-      });
+      const pending = current.find((item: any) => item.provider === provider && item.status === 'connecting');
+      const connection = pending
+        ? await base44.asServiceRole.entities.CalendarConnection.update(pending.id, { oauth_state: state, last_error: '' })
+        : await base44.asServiceRole.entities.CalendarConnection.create({
+            provider,
+            connected_by: user.email,
+            connection_label: provider === 'google' ? 'Google Agenda' : 'Outlook',
+            color: COLORS[current.length % COLORS.length],
+            is_enabled: true,
+            oauth_state: state,
+            status: 'connecting',
+            last_error: '',
+          });
       let authUrl = '';
       if (provider === 'google') {
         const params = new URLSearchParams({
