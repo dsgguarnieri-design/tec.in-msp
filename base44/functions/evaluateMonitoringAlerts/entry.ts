@@ -199,6 +199,7 @@ async function openAutomatedTicket(base44: any, rule: any, condition: any, finge
     unread_count_admin: 1,
     unread_count_gestor: 0,
     unread_count_client: 0,
+    is_demo: Boolean(condition.is_demo),
   });
 
   await base44.asServiceRole.entities.TicketHistory.create({
@@ -247,7 +248,7 @@ function buildCondition(rule: any, asset: any, context: any) {
   const isOnline = minutesOffline < 3;
   const performanceAt = new Date(asset.performance_collected_at || 0).getTime();
   const performanceFresh = Number.isFinite(performanceAt) && performanceAt > 0 && nowMs - performanceAt <= 10 * 60000;
-  const base = { asset_id: asset.id, client_id: asset.client_id, hostname: asset.hostname || 'Ativo' };
+  const base = { asset_id: asset.id, client_id: asset.client_id, hostname: asset.hostname || 'Ativo', is_demo: Boolean(asset.is_demo) };
   const threshold = numberValue(rule.threshold);
 
   if (rule.rule_key === 'cpu_high') {
@@ -401,6 +402,7 @@ Deno.serve(async (req) => {
             first_detected_at: nowIso,
             last_detected_at: nowIso,
             notification_admin_only: true,
+            is_demo: Boolean(asset.is_demo),
           });
           stateByFingerprint.set(fingerprint, state);
           observed += 1;
