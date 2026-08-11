@@ -13,7 +13,7 @@ function formatDuration(ms) {
 export default function SessionTable({ sessions, clients }) {
   const clientMap = useMemo(() => {
     const map = {};
-    (clients || []).forEach(c => { map[c.id] = c; });
+    if (Array.isArray(clients)) clients.forEach(c => { map[c.id] = c; });
     return map;
   }, [clients]);
 
