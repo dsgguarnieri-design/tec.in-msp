@@ -8,12 +8,13 @@ import ChangeVaultPasswordDialog from "@/components/tecin/ChangeVaultPasswordDia
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { KeyRound, Plus, Loader2, Building2, Users, History, ChevronRight, Search, Lock, Download, ShieldCheck, Wand2 } from "lucide-react";
+import { KeyRound, Plus, Loader2, Building2, Users, History, ChevronRight, Search, Lock, Download, ShieldCheck, Wand2, UserPlus, X, Mail } from "lucide-react";
 import VaultCard from "@/components/tecin/VaultCard";
+import VaultUserDialog from "@/components/tecin/VaultUserDialog";
 import { passwordStrength } from "@/utils/passwordSecurity";
 import { encryptExport, generateStrongPassword } from "@/utils/vaultCrypto";
 import { toast } from "@/components/ui/use-toast";
-import { useIsDemoMode } from "@/contexts/DemoModeContext";
+import { useIsDemoMode, useDemoFilter } from "@/contexts/DemoModeContext";
 
 const CATEGORY_OPTIONS = [
   { value: "email", label: "E-mail" },
@@ -55,7 +56,10 @@ export default function MeuCofre() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterCategory, setFilterCategory] = useState("");
   const [generatingExport, setGeneratingExport] = useState(false);
+  const [userDialogOpen, setUserDialogOpen] = useState(false);
+  const [savingUser, setSavingUser] = useState(false);
   const isDemoMode = useIsDemoMode();
+  const demoFilter = useDemoFilter();
   const navigate = useNavigate();
   const location = useLocation();
   const homePath = location.pathname.startsWith("/m") ? "/m" : "/intranet";
@@ -85,29 +89,29 @@ export default function MeuCofre() {
   useEffect(() => {
     loadClients();
     loadUsers();
-  }, []);
+  }, [JSON.stringify(demoFilter)]);
 
   useEffect(() => {
     if (isDemoMode) setUnlocked(true);
   }, [isDemoMode]);
 
-  const loadClients = async () => {
+  const loadClients = useCallback(async () => {
     setLoading(true);
     try {
-      const list = await base44.entities.Client.list("name", 500);
+      const list = await base44.entities.Client.filter(demoFilter, "name", 500);
       setClients(list);
     } catch (err) { console.error(err); }
     finally { setLoading(false); }
-  };
+  }, [JSON.stringify(demoFilter)]);
 
-  const loadUsers = async () => {
+  const loadUsers = useCallback(async () => {
     try {
       const res = await base44.functions.invoke("listUsers");
       const map = {};
       (res.data?.users || []).forEach((u) => { map[u.email.toLowerCase()] = u; });
       setUserMap(map);
     } catch (err) { console.error(err); }
-  };
+  }, []);
 
   const selectClient = (client) => {
     setSelectedClient(client);
@@ -121,18 +125,18 @@ export default function MeuCofre() {
     })));
   };
 
-  const loadCredentials = async () => {
+  const loadCredentials = useCallback(async () => {
     if (!selectedClient || !selectedUserEmail) return;
     setLoadingCreds(true);
     try {
       const list = await base44.entities.CredentialVault.filter(
-        { client_id: selectedClient.id, owner_email: selectedUserEmail },
+        { client_id: selectedClient.id, owner_email: selectedUserEmail, ...demoFilter },
         "-created_date", 200
       );
       setCredentials(list);
     } catch (err) { console.error(err); }
     finally { setLoadingCreds(false); }
-  };
+  }, [selectedClient, selectedUserEmail, JSON.stringify(demoFilter)]);
 
   useEffect(() => { if (selectedUserEmail) loadCredentials(); }, [selectedUserEmail]);
 
@@ -148,6 +152,54 @@ export default function MeuCofre() {
       return true;
     });
   }, [credentials, searchQuery, filterCategory]);
+
+  const addUserToClient = async (email, name, invite) => {
+    if (!selectedClient) return;
+    setSavingUser(true);
+    try {
+      const current = Array.isArray(selectedClient.shared_with) ? selectedClient.shared_with : [];
+      if (current.map((e) => e.toLowerCase()).includes(email.toLowerCase())) {
+        toast({ title: "Usuário já compartilhado", variant: "destructive" });
+        return;
+      }
+      const newShared = [...current, email];
+      if (invite) {
+        try { await base44.users.inviteUser(email, "user"); }
+        catch (err) { console.error("invite:", err); /* pode já existir */ }
+      }
+      await base44.entities.Client.update(selectedClient.id, { shared_with: newShared });
+      const updatedClient = { ...selectedClient, shared_with: newShared };
+      setSelectedClient(updatedClient);
+      setUserList((prev) => [...prev, { email, name: name || userMap[email.toLowerCase()]?.full_name || "", disabled: false }]);
+      // Atualiza lista de clients local
+      setClients((prev) => prev.map((c) => c.id === updatedClient.id ? updatedClient : c));
+      toast({ title: invite ? "Usuário convidado e compartilhado" : "Usuário adicionado", description: email });
+    } catch (err) {
+      toast({ title: "Erro ao adicionar usuário", description: err.message, variant: "destructive" });
+      throw err;
+    } finally { setSavingUser(false); }
+  };
+
+  const removeUserFromClient = async (email) => {
+    if (!selectedClient) return;
+    if (!confirm(`Remover ${email} desta empresa? As credenciais dele no cofre não serão excluídas.`)) return;
+    try {
+      const current = Array.isArray(selectedClient.shared_with) ? selectedClient.shared_with : [];
+      const newShared = current.filter((e) => e.toLowerCase() !== email.toLowerCase());
+      await base44.entities.Client.update(selectedClient.id, { shared_with: newShared });
+      const updatedClient = { ...selectedClient, shared_with: newShared };
+      setSelectedClient(updatedClient);
+      setUserList((prev) => prev.filter((u) => u.email.toLowerCase() !== email.toLowerCase()));
+      if (selectedUserEmail?.toLowerCase() === email.toLowerCase()) {
+        setSelectedUserEmail(null);
+        setCredentials([]);
+      }
+      setClients((prev) => prev.map((c) => c.id === updatedClient.id ? updatedClient : c));
+      toast({ title: "Usuário removido do compartilhamento" });
+    } catch (err) {
+      toast({ title: "Erro ao remover usuário", description: err.message, variant: "destructive" });
+    }
+  };
 
   const openCreate = () => { setEditing(null); setForm(emptyForm); setFormOpen(true); };
 
@@ -185,7 +237,7 @@ export default function MeuCofre() {
             username: form.username, password: form.password, url: form.url, notes: form.notes,
             client_id: selectedClient.id, client_name: selectedClient.name,
             expires_at: form.expires_at, rotation_days: Number(form.rotation_days) || 0,
-            is_admin_created: true
+            is_admin_created: true, is_demo: isDemoMode
           },
           replicate_to_emails: replicateTo
         });
@@ -323,20 +375,42 @@ export default function MeuCofre() {
 
           {/* Step 2: Users */}
           <div className="bg-card rounded-xl border border-border p-4">
-            <div className="flex items-center gap-2 mb-3">
-              <Users className="w-4 h-4 text-primary" />
-              <h2 className="text-sm font-heading font-bold text-foreground">2. Usuário</h2>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-primary" />
+                <h2 className="text-sm font-heading font-bold text-foreground">2. Usuário</h2>
+              </div>
+              {selectedClient && (
+                <Button onClick={() => setUserDialogOpen(true)} size="sm" variant="outline">
+                  <UserPlus className="w-3.5 h-3.5 mr-1" /> Adicionar
+                </Button>
+              )}
             </div>
             {!selectedClient ? <p className="text-xs text-foreground/50 py-4 text-center">Selecione uma empresa primeiro.</p>
-            : userList.length === 0 ? <p className="text-xs text-foreground/50 py-4 text-center">Nenhum usuário compartilhado com esta empresa. Use "Compartilhar" para adicionar usuários.</p>
-            : (
+            : userList.length === 0 ? (
+              <div className="text-center py-4">
+                <p className="text-xs text-foreground/50 mb-2">Nenhum usuário compartilhado.</p>
+                <Button onClick={() => setUserDialogOpen(true)} size="sm" variant="outline">
+                  <UserPlus className="w-3.5 h-3.5 mr-1" /> Adicionar usuário
+                </Button>
+              </div>
+            ) : (
               <div className="space-y-1 max-h-96 overflow-y-auto">
                 {userList.map((u) => (
-                  <button key={u.email} onClick={() => setSelectedUserEmail(u.email)} className={`w-full text-left rounded-lg border p-2.5 transition-colors ${selectedUserEmail === u.email ? "border-primary bg-primary/5" : "border-border hover:bg-secondary"}`}>
-                    <div className="text-sm font-medium text-foreground truncate">{u.name || u.email}</div>
-                    {u.name && <div className="text-xs text-foreground/40 truncate">{u.email}</div>}
-                    {u.disabled && <div className="text-xs text-destructive">Conta bloqueada</div>}
-                  </button>
+                  <div key={u.email} className={`group relative rounded-lg border p-2.5 transition-colors ${selectedUserEmail === u.email ? "border-primary bg-primary/5" : "border-border hover:bg-secondary"}`}>
+                    <button onClick={() => setSelectedUserEmail(u.email)} className="w-full text-left pr-7">
+                      <div className="text-sm font-medium text-foreground truncate">{u.name || u.email}</div>
+                      {u.name && <div className="text-xs text-foreground/40 truncate">{u.email}</div>}
+                      {u.disabled && <div className="text-xs text-destructive">Conta bloqueada</div>}
+                    </button>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); removeUserFromClient(u.email); }}
+                      className="absolute top-1/2 right-2 -translate-y-1/2 p-1 rounded-md hover:bg-destructive/10 text-foreground/30 hover:text-destructive transition-colors"
+                      title="Remover compartilhamento"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 ))}
               </div>
             )}
@@ -506,6 +580,14 @@ export default function MeuCofre() {
           <DialogFooter><Button variant="outline" onClick={() => setHistoryTarget(null)}>Fechar</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <VaultUserDialog
+        open={userDialogOpen}
+        onOpenChange={setUserDialogOpen}
+        isDemoMode={isDemoMode}
+        existingEmails={userList.map((u) => u.email)}
+        onAdd={addUserToClient}
+      />
 
       <ChangeVaultPasswordDialog open={changePasswordOpen} onOpenChange={setChangePasswordOpen} />
     </div>

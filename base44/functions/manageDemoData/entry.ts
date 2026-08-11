@@ -3,7 +3,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.41';
 const DEMO_FLAG = { is_demo: true };
 const PROD_FILTER = { is_demo: { $ne: true } };
 
-const ENTITIES = ['Client', 'Asset', 'BackupJob', 'BackupHistory', 'SupportTicket', 'StorageConnection', 'SaaSSource', 'AgendaCard', 'MonitoringAlert'];
+const ENTITIES = ['Client', 'Asset', 'BackupJob', 'BackupHistory', 'SupportTicket', 'StorageConnection', 'SaaSSource', 'AgendaCard', 'MonitoringAlert', 'CredentialVault'];
 
 function rand(min: number, max: number) { return Math.floor(Math.random() * (max - min + 1)) + min; }
 function pick<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -15,6 +15,11 @@ const FIRST_NAMES = ['João', 'Maria', 'Carlos', 'Ana', 'Pedro', 'Juliana', 'Ric
 const LAST_NAMES = ['Silva', 'Santos', 'Oliveira', 'Souza', 'Costa', 'Pereira', 'Almeida', 'Nunes', 'Ribeiro', 'Carvalho', 'Gomes', 'Martins', 'Massa', 'Ferreira'];
 
 function personName() { return `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`; }
+
+function emailFromName(name: string, domain: string) {
+  const parts = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(' ');
+  return `${parts[0]}.${parts[parts.length - 1]}@${domain}`;
+}
 
 const COMPANY_PREFIXES = ['Tech', 'Nexus', 'Vertex', 'Prime', 'Global', 'Alpha', 'Meta', 'Nova', 'Hyper', 'Core', 'Pro', 'Max'];
 const COMPANY_SUFFIXES = ['Solutions', 'Systems', 'Tech', 'Digital', 'Services', 'Infra', 'Cloud', 'Hub', 'Data', 'Net'];
@@ -103,23 +108,39 @@ Deno.serve(async (req) => {
       const numTickets = Math.max(0, Math.min(20, Number(config.tickets) || 5));
       const numStorageConns = Math.max(0, Math.min(6, Number(config.storageConns) || 3));
       const numAgendaCards = Math.max(0, Math.min(15, Number(config.agendaCards) || 5));
-      const created = { total: 0, clients: 0, assets: 0, storage: 0, jobs: 0, history: 0, tickets: 0, agenda: 0, alerts: 0 };
+      const created = { total: 0, clients: 0, assets: 0, storage: 0, jobs: 0, history: 0, tickets: 0, agenda: 0, alerts: 0, credentials: 0 };
 
-      // --- CLIENTES ---
+      // --- CLIENTES (com usuários demo em shared_with) ---
       const clientList = [];
+      const clientDemoUsers: { clientId: string; emails: { email: string; name: string }[] }[] = [];
       for (let i = 0; i < numClients; i++) {
         const name = companyName();
         const city = pick(CITIES);
+        const domain = name.split(' ')[0].toLowerCase().replace(/[^a-z]/g, '') + '.com.br';
+        // 1-3 usuários demo por empresa
+        const numUsers = rand(1, 3);
+        const emails: { email: string; name: string }[] = [];
+        for (let u = 0; u < numUsers; u++) {
+          const personNameStr = personName();
+          emails.push({ email: emailFromName(personNameStr, domain), name: personNameStr });
+        }
         clientList.push({
-          name, company: name, email: `contato@${name.split(' ')[0].toLowerCase()}.com.br`, phone: `(${rand(11, 19)}) ${rand(3000, 3999)}-${rand(1000, 9999)}`,
+          name, company: name, email: `contato@${domain}`, phone: `(${rand(11, 19)}) ${rand(3000, 3999)}-${rand(1000, 9999)}`,
           status: i % 7 === 6 ? 'inactive' : 'active', contract_type: pick(['contrato', 'avulsa', 'ambos']),
-          description: `Empresa fictícia de demonstração localizada em ${city.city}/${city.region}.`, shared_with: [], is_demo: true,
+          description: `Empresa fictícia de demonstração localizada em ${city.city}/${city.region}.`,
+          shared_with: emails.map((e) => e.email), is_demo: true,
         });
+        clientDemoUsers.push({ clientId: '', emails });
       }
       const clientIds = [];
-      for (const c of clientList) {
-        try { const r = await base44.asServiceRole.entities.Client.create(c); clientIds.push({ id: r.id, name: c.name }); created.total++; created.clients++; }
-        catch (e) { console.error('client:', e.message); }
+      for (let idx = 0; idx < clientList.length; idx++) {
+        const c = clientList[idx];
+        try {
+          const r = await base44.asServiceRole.entities.Client.create(c);
+          clientIds.push({ id: r.id, name: c.name });
+          clientDemoUsers[idx].clientId = r.id;
+          created.total++; created.clients++;
+        } catch (e) { console.error('client:', e.message); }
       }
 
       // --- STORAGE CONNECTIONS ---
@@ -295,6 +316,36 @@ Deno.serve(async (req) => {
             catch (e) { console.error('card:', e.message); }
           }
         } catch (e) { console.error('agenda board:', e.message); }
+      }
+
+      // --- CREDENTIAL VAULT (credenciais fictícias para usuários demo) ---
+      const credTemplates = [
+        { title: 'E-mail corporativo', category: 'email', url: 'https://mail.google.com' },
+        { title: 'Servidor de arquivos', category: 'servidor', url: '' },
+        { title: 'Painel do provedor', category: 'nuvem', url: 'https://portal.exemplo.com' },
+        { title: 'Banco de dados SQL', category: 'database', url: '' },
+        { title: 'Roteador gateway', category: 'rede', url: 'https://192.168.0.1' },
+        { title: 'Sistema ERP', category: 'outro', url: 'https://erp.exemplo.com' },
+      ];
+      for (const cu of clientDemoUsers) {
+        if (!cu.clientId) continue;
+        const clientName = clientIds.find((c) => c.id === cu.clientId)?.name || 'Demo';
+        for (const u of cu.emails) {
+          const numCreds = rand(2, 3);
+          for (let c = 0; c < numCreds; c++) {
+            const tmpl = pick(credTemplates);
+            try {
+              await base44.asServiceRole.entities.CredentialVault.create({
+                client_id: cu.clientId, client_name: clientName, owner_email: u.email,
+                title: tmpl.title, category: tmpl.category, username: u.email,
+                password: 'enc:demo-credential-not-revealable', url: tmpl.url,
+                notes: 'Credencial fictícia de demonstração.', is_admin_created: true,
+                created_by_email: user.email, last_rotated_at: isoNow, view_logs: [], is_demo: true,
+              });
+              created.total++; created.credentials++;
+            } catch (e) { console.error('cred:', e.message); }
+          }
+        }
       }
 
       return Response.json({ success: true, created });

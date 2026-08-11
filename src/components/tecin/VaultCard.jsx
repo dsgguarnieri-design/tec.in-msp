@@ -2,6 +2,8 @@ import React, { useState } from "react";
 import { Eye, EyeOff, Copy, Check, ExternalLink, KeyRound, Pencil, Trash2, Shield, Clock, AlertTriangle } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
+import { useIsDemoMode } from "@/contexts/DemoModeContext";
+import { toast } from "@/components/ui/use-toast";
 
 const CATEGORY_LABELS = {
   email: "E-mail",
@@ -34,6 +36,7 @@ function getExpirationState(expiresAt) {
 
 export default function VaultCard({ credential, onEdit, onDelete, showClient = false }) {
   const { user } = useAuth();
+  const isDemoMode = useIsDemoMode();
   const [revealed, setRevealed] = useState(false);
   const [revealedPassword, setRevealedPassword] = useState(null);
   const [copiedField, setCopiedField] = useState(null);
@@ -41,6 +44,7 @@ export default function VaultCard({ credential, onEdit, onDelete, showClient = f
   const clipboardTimer = React.useRef(null);
 
   const handleReveal = async () => {
+    if (isDemoMode) { toast({ title: "Modo demo", description: "As credenciais de demonstração não podem ser reveladas." }); return; }
     if (revealed) { setRevealed(false); setRevealedPassword(null); return; }
     setRevealing(true);
     try {

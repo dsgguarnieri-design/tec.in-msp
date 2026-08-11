@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
     if (action === 'create') {
       const { credential, replicate_to_emails = [] } = body;
       if (!credential) return Response.json({ success: false, error: 'credential obrigatório' }, { status: 200 });
-      const { owner_email, title, username, password, client_id, client_name, category, url, notes, expires_at, rotation_days, is_admin_created } = credential;
+      const { owner_email, title, username, password, client_id, client_name, category, url, notes, expires_at, rotation_days, is_admin_created, is_demo } = credential;
       if (!owner_email || !title || !username || !password) return Response.json({ success: false, error: 'Campos obrigatórios faltando' }, { status: 200 });
 
       const encryptedPassword = await encryptPassword(password);
@@ -113,7 +113,8 @@ Deno.serve(async (req) => {
         expires_at: expires_at || null,
         rotation_days: rotation_days || 0,
         last_rotated_at: now,
-        view_logs: []
+        view_logs: [],
+        is_demo: is_demo === true
       };
 
       // Cria para o owner_email principal

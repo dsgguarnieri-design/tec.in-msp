@@ -27,7 +27,7 @@ const CONFIG_FIELDS = [
 const ENTITY_LABELS = {
   Client: "Empresas", Asset: "Ativos", BackupJob: "Jobs de backup", BackupHistory: "Histórico de backup",
   SupportTicket: "Chamados", StorageConnection: "Storages", SaaSSource: "Fontes SaaS",
-  AgendaCard: "Cartões de agenda", MonitoringAlert: "Alertas",
+  AgendaCard: "Cartões de agenda", MonitoringAlert: "Alertas", CredentialVault: "Credenciais do cofre",
 };
 
 export default function DemoControlPanel({ open, onOpenChange }) {
@@ -72,7 +72,7 @@ export default function DemoControlPanel({ open, onOpenChange }) {
       const c = res.data?.created || {};
       toast({
         title: "Dados demo criados!",
-        description: `${c.total || 0} registros: ${c.clients || 0} empresas, ${c.assets || 0} ativos, ${c.jobs || 0} backups, ${c.tickets || 0} chamados, ${c.agenda || 0} cartões, ${c.alerts || 0} alertas.`,
+        description: `${c.total || 0} registros: ${c.clients || 0} empresas, ${c.assets || 0} ativos, ${c.jobs || 0} backups, ${c.tickets || 0} chamados, ${c.agenda || 0} cartões, ${c.alerts || 0} alertas, ${c.credentials || 0} credenciais.`,
       });
       await loadStatus();
     } catch (err) {
