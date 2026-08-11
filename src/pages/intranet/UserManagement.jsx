@@ -11,6 +11,7 @@ import EditUserDialog from "@/components/tecin/EditUserDialog";
 import PermissionsModal from "@/components/tecin/PermissionsModal";
 import { usePermission } from "@/hooks/usePermission";
 import { useDemoFilter, useIsDemoMode } from "@/contexts/DemoModeContext";
+import { buildDemoUsersFromClients } from "@/utils/demoUsers";
 
 export default function UserManagement() {
   const { user: currentUser } = useAuth();
@@ -82,10 +83,16 @@ export default function UserManagement() {
   const loadUsers = async () => {
     setLoading(true);
     try {
-      if (isDemoMode) { setUsers([]); setError(""); return; }
-      const res = await base44.functions.invoke('listUsers', {});
-      setUsers(res.data.users);
-      setError("");
+      const clientList = await base44.entities.Client.filter(demoFilter, "-name", 500);
+      setClients(clientList);
+      if (isDemoMode) {
+        setUsers(buildDemoUsersFromClients(clientList));
+        setError("");
+      } else {
+        const res = await base44.functions.invoke('listUsers', {});
+        setUsers(res.data.users);
+        setError("");
+      }
     } catch (err) {
       setError(err.response?.data?.error || err.message || "Erro ao carregar usuários.");
     } finally {
@@ -95,8 +102,7 @@ export default function UserManagement() {
 
   useEffect(() => {
     loadUsers();
-    base44.entities.Client.filter(demoFilter, "-name", 500).then(setClients).catch(() => {});
-  }, [JSON.stringify(demoFilter)]);
+  }, [JSON.stringify(demoFilter), isDemoMode]);
 
   const handleInvite = async (e) => {
     e.preventDefault();
@@ -173,7 +179,7 @@ export default function UserManagement() {
       </div>
 
       {/* Invite form */}
-      {canUsersWrite && (
+      {canUsersWrite && !isDemoMode && (
       <div className="bg-card rounded-xl border border-border p-6 mb-6">
         <div className="flex items-center gap-2 mb-4">
           <UserPlus className="w-5 h-5 text-primary" />
@@ -238,7 +244,7 @@ export default function UserManagement() {
       )}
 
       {/* Bulk invite */}
-      {canUsersWrite && <BulkInvite onDone={loadUsers} />}
+      {canUsersWrite && !isDemoMode && <BulkInvite onDone={loadUsers} />}
 
       {/* User list */}
       <div className="bg-card rounded-xl border border-border p-6">
@@ -295,11 +301,11 @@ export default function UserManagement() {
         )}
         {loading ? (
           <div className="text-center py-8 text-foreground/50">Carregando...</div>
-        ) : isDemoMode ? (
+        ) : isDemoMode && users.length === 0 ? (
           <div className="text-center py-8">
             <Users className="w-10 h-10 text-foreground/20 mx-auto mb-2" />
-            <p className="text-sm text-foreground/50">Modo demonstração ativo.</p>
-            <p className="text-xs text-foreground/40 mt-1">Os usuários reais ficam ocultos durante a apresentação.</p>
+            <p className="text-sm text-foreground/50">Sem usuários fictícios para exibir.</p>
+            <p className="text-xs text-foreground/40 mt-1">Gere dados demo no Painel de Controle para popular esta lista.</p>
           </div>
         ) : users.length === 0 ? (
           <div className="text-center py-8 text-foreground/50">Nenhum usuário encontrado.</div>
@@ -337,7 +343,7 @@ export default function UserManagement() {
                     )}
                   </div>
                 </div>
-                {canUsersWrite && (
+                {canUsersWrite && !isDemoMode && (
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => handleToggleBlocked(u)}

@@ -113,16 +113,29 @@ Deno.serve(async (req) => {
       // --- CLIENTES (com usuários demo em shared_with) ---
       const clientList = [];
       const clientDemoUsers: { clientId: string; emails: { email: string; name: string }[] }[] = [];
+      // Pool de usuários compartilhados entre múltiplas empresas (para demo de compartilhamento)
+      const sharedDomain = 'tec.inmsp.com.br';
+      const sharedPool = [
+        { email: `gestor.ana@${sharedDomain}`, name: 'Ana Paula Lima' },
+        { email: `tecnico.bruno@${sharedDomain}`, name: 'Bruno Castro' },
+        { email: `gestor.fernanda@${sharedDomain}`, name: 'Fernanda Reis' },
+      ];
       for (let i = 0; i < numClients; i++) {
         const name = companyName();
         const city = pick(CITIES);
         const domain = name.split(' ')[0].toLowerCase().replace(/[^a-z]/g, '') + '.com.br';
-        // 1-3 usuários demo por empresa
+        // 1-3 usuários demo exclusivos por empresa
         const numUsers = rand(1, 3);
         const emails: { email: string; name: string }[] = [];
         for (let u = 0; u < numUsers; u++) {
           const personNameStr = personName();
           emails.push({ email: emailFromName(personNameStr, domain), name: personNameStr });
+        }
+        // 1-2 usuários compartilhados (aparecem em múltiplas empresas) — perfis gestor/técnico
+        const sharedCount = rand(1, Math.min(2, sharedPool.length));
+        const shuffled = [...sharedPool].sort(() => Math.random() - 0.5);
+        for (let s = 0; s < sharedCount; s++) {
+          emails.push({ email: shuffled[s].email, name: shuffled[s].name });
         }
         clientList.push({
           name, company: name, email: `contato@${domain}`, phone: `(${rand(11, 19)}) ${rand(3000, 3999)}-${rand(1000, 9999)}`,

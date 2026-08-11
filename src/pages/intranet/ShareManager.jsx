@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { Users, Save, CheckCircle2, Loader2 } from "lucide-react";
 import UserPicker from "@/components/tecin/UserPicker";
 import { useDemoFilter, useIsDemoMode } from "@/contexts/DemoModeContext";
+import { buildDemoUsersFromClients } from "@/utils/demoUsers";
 
 export default function ShareManager() {
   const { user } = useAuth();
@@ -22,7 +23,7 @@ export default function ShareManager() {
       try {
         const c = await base44.entities.Client.filter(demoFilter, "-updated_date", 200);
         if (isDemoMode) {
-          setUsers([]);
+          setUsers(buildDemoUsersFromClients(c));
           setClients(c);
           return;
         }
@@ -127,9 +128,12 @@ export default function ShareManager() {
 
       // Recalcula a audiência dos chamados: gestores recebem os chamados da
       // empresa; usuários comuns continuam restritos aos próprios chamados.
-      const repairResponse = await base44.functions.invoke("repairTicketAccess", {});
-      if (!repairResponse.data?.success) {
-        throw new Error(repairResponse.data?.error || "Não foi possível atualizar o acesso aos chamados.");
+      // Ignorado em modo demo (não há chamados reais para reparar).
+      if (!isDemoMode) {
+        const repairResponse = await base44.functions.invoke("repairTicketAccess", {});
+        if (!repairResponse.data?.success) {
+          throw new Error(repairResponse.data?.error || "Não foi possível atualizar o acesso aos chamados.");
+        }
       }
       setSaved(true);
     } catch (err) {
