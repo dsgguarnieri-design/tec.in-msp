@@ -123,7 +123,7 @@ export default function Ativos() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [JSON.stringify(demoFilter)]);
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
