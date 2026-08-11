@@ -8,17 +8,53 @@ function formatDuration(seconds) {
   return `${(seconds / 3600).toFixed(1)}h`;
 }
 
+function cleanTitle(title) {
+  if (!title) return "—";
+  return title
+    .replace(/\s*-\s*(Pessoal|InPrivate|Microsoft\s+Edge).*$/i, "")
+    .replace(/\s*e mais \d+ p[áa]ginas?.*$/i, "")
+    .replace(/\|/g, "·")
+    .trim();
+}
+
 export default function WebsiteUsagePanel({ activities }) {
   const topSites = useMemo(() => {
     const map = {};
     activities.filter(a => a.category === "website").forEach(a => {
-      const title = a.window_title || a.app_name || "—";
-      const shortTitle = title.length > 50 ? title.substring(0, 50) + "…" : title;
-      if (!map[shortTitle]) map[shortTitle] = { title: shortTitle, duration: 0, visits: 0, browser: a.app_name };
+      const rawTitle = a.window_title || a.app_name || "—";
+      const title = cleanTitle(rawTitle);
+      const shortTitle = title.length > 48 ? title.substring(0, 48) + "…" : title;
+      const host = a.hostname || "—";
+      const user = a.username || "—";
+      const userKey = `${host}\\${user}`;
+      if (!map[shortTitle]) {
+        map[shortTitle] = {
+          title: shortTitle,
+          fullTitle: rawTitle,
+          duration: 0,
+          visits: 0,
+          browser: a.app_name,
+          hosts: {},
+          users: {},
+        };
+      }
       map[shortTitle].duration += a.duration_seconds || 0;
       map[shortTitle].visits++;
+      map[shortTitle].hosts[host] = (map[shortTitle].hosts[host] || 0) + (a.duration_seconds || 0);
+      map[shortTitle].users[userKey] = (map[shortTitle].users[userKey] || 0) + (a.duration_seconds || 0);
     });
-    return Object.values(map).sort((a, b) => b.duration - a.duration).slice(0, 10);
+
+    const result = Object.values(map).map(s => {
+      const topHost = Object.entries(s.hosts).sort((a, b) => b[1] - a[1])[0];
+      const topUser = Object.entries(s.users).sort((a, b) => b[1] - a[1])[0];
+      return {
+        ...s,
+        topHost: topHost ? topHost[0] : "—",
+        topUser: topUser ? topUser[0].split("\\").pop() : "—",
+      };
+    });
+
+    return result.sort((a, b) => b.duration - a.duration).slice(0, 10);
   }, [activities]);
 
   const maxDuration = topSites[0]?.duration || 1;
@@ -32,19 +68,23 @@ export default function WebsiteUsagePanel({ activities }) {
       {topSites.length === 0 ? (
         <p className="text-sm text-foreground/40 text-center py-12">Nenhuma navegação registrada.</p>
       ) : (
-        <div className="space-y-2 overflow-y-auto max-h-96">
+        <div className="space-y-3 overflow-y-auto max-h-96 pr-1">
           {topSites.map((s, i) => (
-            <div key={i} className="flex items-center gap-3">
-              <span className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 bg-secondary text-foreground/50">{i + 1}</span>
+            <div key={i} className="flex items-start gap-3">
+              <span className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 bg-secondary text-foreground/50 mt-0.5">{i + 1}</span>
               <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between mb-0.5">
-                  <p className="text-sm font-medium text-foreground truncate" title={s.title}>{s.title}</p>
-                  <p className="text-xs text-foreground/60 font-mono-tech shrink-0 ml-2">{formatDuration(s.duration)}</p>
+                <div className="flex items-center justify-between mb-0.5 gap-2">
+                  <p className="text-sm font-medium text-foreground truncate" title={s.fullTitle}>{s.title}</p>
+                  <p className="text-xs text-foreground/60 font-mono-tech shrink-0">{formatDuration(s.duration)}</p>
                 </div>
-                <div className="h-1.5 rounded-full bg-secondary/50 overflow-hidden">
+                <div className="h-1.5 rounded-full bg-secondary/50 overflow-hidden mb-1">
                   <div className="h-full bg-blue-400 rounded-full" style={{ width: `${(s.duration / maxDuration) * 100}%` }} />
                 </div>
-                <p className="text-[10px] text-foreground/40 mt-0.5">{s.visits} acessos · {s.browser}</p>
+                <div className="flex items-center gap-3 text-[10px] text-foreground/40">
+                  <span className="truncate" title={`Host: ${s.topHost}`}>🖥 {s.topHost}</span>
+                  <span className="truncate" title={`Usuário: ${s.topUser}`}>👤 {s.topUser}</span>
+                  <span className="shrink-0">{s.visits} acessos</span>
+                </div>
               </div>
             </div>
           ))}

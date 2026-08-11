@@ -25,7 +25,7 @@ export default function ActivityCharts({ activities }) {
     const map = {};
     activities.filter(a => a.category === "website").forEach(a => {
       const key = a.window_title || a.app_name || "—";
-      if (!map[key]) map[key] = { name: key, duration: 0 };
+      if (!map[key]) map[key] = { name: key, shortName: key.length > 25 ? key.substring(0, 25) + "…" : key, duration: 0 };
       map[key].duration += a.duration_seconds || 0;
     });
     return Object.values(map).sort((a, b) => b.duration - a.duration).slice(0, 8);
@@ -81,9 +81,9 @@ export default function ActivityCharts({ activities }) {
             <p className="text-sm text-foreground/40 text-center py-12">Sem sites no período.</p>
           ) : (
             <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={topSites} layout="vertical" margin={{ left: 10, right: 20 }}>
+              <BarChart data={topSites} layout="vertical" margin={{ left: 0, right: 20 }}>
                 <XAxis type="number" tickFormatter={formatDuration} tick={{ fontSize: 11, fill: "#94a3b8" }} />
-                <YAxis type="category" dataKey="name" width={100} tick={{ fontSize: 10, fill: "#475569" }} />
+                <YAxis type="category" dataKey="shortName" width={90} tick={{ fontSize: 10, fill: "#475569" }} />
                 <Tooltip formatter={(v) => formatDuration(v)} contentStyle={{ fontSize: 12, borderRadius: 8 }} />
                 <Bar dataKey="duration" fill="#3B82F6" radius={[0, 4, 4, 0]} />
               </BarChart>
