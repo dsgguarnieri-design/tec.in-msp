@@ -129,6 +129,11 @@ export default function UserManagement() {
   const handleDelete = async (userId, userEmail) => {
     if (!confirm(`Excluir o usuário ${userEmail}?`)) return;
     setError("");
+    if (isDemoMode) {
+      setUsers((current) => current.filter((item) => item.id !== userId));
+      toast({ title: "Usuário removido", description: `${userEmail} (demonstração)` });
+      return;
+    }
     try {
       await base44.functions.invoke('deleteUser', { userId });
       loadUsers();
@@ -145,6 +150,15 @@ export default function UserManagement() {
     setError("");
     setSuccess("");
     setChangingStatusId(managedUser.id);
+    if (isDemoMode) {
+      setUsers((current) => current.map((item) => (
+        item.id === managedUser.id ? { ...item, disabled: willBlock } : item
+      )));
+      setSuccess(`Conta de ${managedUser.email} ${willBlock ? "bloqueada" : "desbloqueada"} com sucesso.`);
+      toast({ title: willBlock ? "Conta bloqueada" : "Conta desbloqueada", description: managedUser.email });
+      setChangingStatusId(null);
+      return;
+    }
     try {
       const response = await base44.functions.invoke('updateUser', {
         userId: managedUser.id,
@@ -343,7 +357,7 @@ export default function UserManagement() {
                     )}
                   </div>
                 </div>
-                {canUsersWrite && !isDemoMode && (
+                {canUsersWrite && (
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => handleToggleBlocked(u)}
