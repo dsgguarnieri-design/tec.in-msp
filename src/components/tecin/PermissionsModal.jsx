@@ -149,6 +149,12 @@ export default function PermissionsModal({ user, onClose, onSaved }) {
   const handleSave = async () => {
     setSaving(true);
     try {
+      if (user?.id?.startsWith("demo-")) {
+        toast({ title: "Autorizações salvas", description: `Permissões de ${user.email} atualizadas (demonstração).` });
+        onSaved?.();
+        onClose?.();
+        return;
+      }
       const permissions = {};
       for (const [key, v] of Object.entries(states)) {
         if (v === "on") permissions[key] = true;
