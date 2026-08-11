@@ -648,7 +648,9 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    param($AssetData)');
   L.push('    $json = $AssetData | ConvertTo-Json -Depth 5');
   L.push('    try {');
-  L.push(`        $response = Invoke-RestMethod -Uri $URL_REGISTER -Method POST -ContentType "application/json" -Body $json -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 60`);
+  L.push('        # PowerShell 5.1 codifica strings como Windows-1252 por padrao; enviar bytes UTF-8 evita corromper acentos');
+  L.push('        $jsonBytes = [System.Text.Encoding]::UTF8.GetBytes($json)');
+  L.push(`        $response = Invoke-RestMethod -Uri $URL_REGISTER -Method POST -ContentType "application/json; charset=utf-8" -Body $jsonBytes -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 60`);
   L.push('        return $response');
   L.push('    } catch {');
   L.push('        return $null');
@@ -1991,11 +1993,13 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('                try {');
   L.push('                    if ($lastSessionUser) {');
   L.push('                        $closeBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; username = $lastSessionUser; session = @{ logout_time = $sessNow } } | ConvertTo-Json -Depth 3');
-  L.push('                        Invoke-RestMethod -Uri $URL_ACTIVITY -Method POST -ContentType "application/json" -Body $closeBody -TimeoutSec 15 | Out-Null');
+  L.push('                        $closeBodyBytes = [System.Text.Encoding]::UTF8.GetBytes($closeBody)');
+  L.push('                        Invoke-RestMethod -Uri $URL_ACTIVITY -Method POST -ContentType "application/json; charset=utf-8" -Body $closeBodyBytes -TimeoutSec 15 | Out-Null');
   L.push('                    }');
   L.push('                    if ($currentUser) {');
   L.push('                        $startBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; username = $currentUser; session = @{ username = $currentUser; login_time = $sessNow } } | ConvertTo-Json -Depth 3');
-  L.push('                        Invoke-RestMethod -Uri $URL_ACTIVITY -Method POST -ContentType "application/json" -Body $startBody -TimeoutSec 15 | Out-Null');
+  L.push('                        $startBodyBytes = [System.Text.Encoding]::UTF8.GetBytes($startBody)');
+  L.push('                        Invoke-RestMethod -Uri $URL_ACTIVITY -Method POST -ContentType "application/json; charset=utf-8" -Body $startBodyBytes -TimeoutSec 15 | Out-Null');
   L.push('                    }');
   L.push('                    $lastSessionUser = $currentUser');
   L.push('                } catch { }');
@@ -2288,7 +2292,8 @@ function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
     '        hostname = $hostname; client_id = $clientId; username = $username;',
     '        session = @{ username = $username; login_time = $sessionStart.ToString("yyyy-MM-ddTHH:mm:ssZ") }',
     '    } | ConvertTo-Json -Depth 3',
-    '    Invoke-RestMethod -Uri $submitUrl -Method POST -ContentType "application/json" -Body $sessionBody -TimeoutSec 15 | Out-Null',
+    '    $sessionBodyBytes = [System.Text.Encoding]::UTF8.GetBytes($sessionBody)',
+    '    Invoke-RestMethod -Uri $submitUrl -Method POST -ContentType "application/json; charset=utf-8" -Body $sessionBodyBytes -TimeoutSec 15 | Out-Null',
     '} catch { }',
     '',
     'function Get-ActiveWindow {',
@@ -2393,7 +2398,8 @@ function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
     '        if ($aggList.Count -gt 0) {',
     '            try {',
     '                $body = @{ hostname = $hostname; client_id = $clientId; username = $username; activities = $aggList } | ConvertTo-Json -Depth 4',
-    '                Invoke-RestMethod -Uri $submitUrl -Method POST -ContentType "application/json" -Body $body -TimeoutSec 30 | Out-Null',
+    '                $bodyBytes = [System.Text.Encoding]::UTF8.GetBytes($body)',
+    '                Invoke-RestMethod -Uri $submitUrl -Method POST -ContentType "application/json; charset=utf-8" -Body $bodyBytes -TimeoutSec 30 | Out-Null',
     '                $activities = @()',
     '            } catch { }',
     '        }',
