@@ -1,14 +1,30 @@
 import React from "react";
-import { Clock, Activity, Camera, Wifi, Timer, UserCheck, Bot, ListChecks, CircleAlert } from "lucide-react";
+import { Clock, Activity, Timer, UserCheck, Wifi, WifiOff, AlertTriangle, Bot, ListChecks, CircleAlert, BellRing, Cpu } from "lucide-react";
 
-export default function MonitoringSummaryCards({ activeSessions, activitiesToday, screenshots, onlineAssets, totalTime, uniqueUsers, outdatedAgents, pendingTasks, failedTasks }) {
+export default function MonitoringSummaryCards({
+  activeSessions,
+  activitiesCount,
+  totalTime,
+  uniqueUsers,
+  onlineAssets,
+  warningAssets,
+  recentlyOffline,
+  criticalAssets,
+  activeAlerts,
+  outdatedAgents,
+  pendingTasks,
+  failedTasks,
+}) {
   const cards = [
     { label: "Sessões Ativas", value: activeSessions, icon: Clock, color: "bg-green-100 text-green-700" },
-    { label: "Atividades Hoje", value: activitiesToday, icon: Activity, color: "bg-blue-100 text-blue-700" },
+    { label: "Atividades", value: activitiesCount, icon: Activity, color: "bg-blue-100 text-blue-700" },
     { label: "Tempo Total", value: totalTime, icon: Timer, color: "bg-indigo-100 text-indigo-700" },
     { label: "Usuários Únicos", value: uniqueUsers, icon: UserCheck, color: "bg-cyan-100 text-cyan-700" },
-    { label: "Capturas de Tela", value: screenshots, icon: Camera, color: "bg-purple-100 text-purple-700" },
     { label: "Ativos Online", value: onlineAssets, icon: Wifi, color: "bg-primary/10 text-primary" },
+    { label: "Atenção", value: warningAssets, icon: AlertTriangle, color: warningAssets > 0 ? "bg-amber-100 text-amber-700" : "bg-secondary text-foreground/60" },
+    { label: "Recém Offline", value: recentlyOffline, icon: WifiOff, color: recentlyOffline > 0 ? "bg-amber-100 text-amber-700" : "bg-secondary text-foreground/60" },
+    { label: "Ativos Críticos", value: criticalAssets, icon: Cpu, color: criticalAssets > 0 ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700" },
+    { label: "Alertas Ativos", value: activeAlerts, icon: BellRing, color: activeAlerts > 0 ? "bg-red-100 text-red-700" : "bg-secondary text-foreground/60" },
     { label: "Agentes desatualizados", value: outdatedAgents, icon: Bot, color: outdatedAgents > 0 ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700" },
     { label: "Tarefas pendentes", value: pendingTasks, icon: ListChecks, color: pendingTasks > 0 ? "bg-amber-100 text-amber-700" : "bg-secondary text-foreground/60" },
     { label: "Falhas remotas", value: failedTasks, icon: CircleAlert, color: failedTasks > 0 ? "bg-red-100 text-red-700" : "bg-secondary text-foreground/60" },

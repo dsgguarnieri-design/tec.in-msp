@@ -13,12 +13,22 @@ function formatDuration(seconds) {
 export default function ActivityCharts({ activities }) {
   const topApps = useMemo(() => {
     const map = {};
-    activities.forEach(a => {
-      const key = a.app_name;
+    activities.filter(a => a.category === "application").forEach(a => {
+      const key = a.app_name || "—";
       if (!map[key]) map[key] = { name: a.app_name, duration: 0 };
       map[key].duration += a.duration_seconds || 0;
     });
-    return Object.values(map).sort((a, b) => b.duration - a.duration).slice(0, 10);
+    return Object.values(map).sort((a, b) => b.duration - a.duration).slice(0, 8);
+  }, [activities]);
+
+  const topSites = useMemo(() => {
+    const map = {};
+    activities.filter(a => a.category === "website").forEach(a => {
+      const key = a.window_title || a.app_name || "—";
+      if (!map[key]) map[key] = { name: key, duration: 0 };
+      map[key].duration += a.duration_seconds || 0;
+    });
+    return Object.values(map).sort((a, b) => b.duration - a.duration).slice(0, 8);
   }, [activities]);
 
   const categoryData = useMemo(() => {
@@ -45,21 +55,37 @@ export default function ActivityCharts({ activities }) {
   }, [activities]);
 
   const hasHourlyData = hourlyData.some(h => h.duration > 0);
+  const hasData = topApps.length > 0 || topSites.length > 0 || categoryData.length > 0;
 
   return (
     <div className="space-y-4 mb-6">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="bg-card rounded-xl border border-border p-4 lg:col-span-2">
-          <h3 className="text-sm font-heading font-bold text-foreground/60 uppercase tracking-wider mb-4">Top Aplicativos e Sites</h3>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <h3 className="text-sm font-heading font-bold text-foreground/60 uppercase tracking-wider mb-4">Top Aplicativos</h3>
           {topApps.length === 0 ? (
-            <p className="text-sm text-foreground/40 text-center py-12">Sem dados de atividade.</p>
+            <p className="text-sm text-foreground/40 text-center py-12">Sem apps no período.</p>
           ) : (
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={topApps} layout="vertical" margin={{ left: 10, right: 20 }}>
                 <XAxis type="number" tickFormatter={formatDuration} tick={{ fontSize: 11, fill: "#94a3b8" }} />
-                <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 11, fill: "#475569" }} />
+                <YAxis type="category" dataKey="name" width={100} tick={{ fontSize: 11, fill: "#475569" }} />
                 <Tooltip formatter={(v) => formatDuration(v)} contentStyle={{ fontSize: 12, borderRadius: 8 }} />
                 <Bar dataKey="duration" fill="#E64729" radius={[0, 4, 4, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+        <div className="bg-card rounded-xl border border-border p-4">
+          <h3 className="text-sm font-heading font-bold text-foreground/60 uppercase tracking-wider mb-4">Top Sites</h3>
+          {topSites.length === 0 ? (
+            <p className="text-sm text-foreground/40 text-center py-12">Sem sites no período.</p>
+          ) : (
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={topSites} layout="vertical" margin={{ left: 10, right: 20 }}>
+                <XAxis type="number" tickFormatter={formatDuration} tick={{ fontSize: 11, fill: "#94a3b8" }} />
+                <YAxis type="category" dataKey="name" width={100} tick={{ fontSize: 10, fill: "#475569" }} />
+                <Tooltip formatter={(v) => formatDuration(v)} contentStyle={{ fontSize: 12, borderRadius: 8 }} />
+                <Bar dataKey="duration" fill="#3B82F6" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           )}
