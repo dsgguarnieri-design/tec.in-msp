@@ -117,8 +117,11 @@ export default function Agenda() {
     } finally { setConnectionsLoading(false); }
   }, [isAdmin]);
 
+  const loadingEventsRef = React.useRef(false);
   const loadEvents = useCallback(async () => {
     if (!activeConnections.length) { setEvents([]); return; }
+    if (loadingEventsRef.current) return;
+    loadingEventsRef.current = true;
     setLoading(true);
     try {
       const response = await base44.functions.invoke("calendarHub", { action: "listEvents", start: range.start.toISOString(), end: range.end.toISOString() });
@@ -127,7 +130,7 @@ export default function Agenda() {
       if (response.data?.errors?.length) toast({ title: "Sincronização parcial", description: `${response.data.errors.length} agenda(s) precisam ser reconectadas.`, variant: "destructive" });
     } catch (cause) {
       toast({ title: "Erro ao sincronizar agendas", description: cause.message, variant: "destructive" });
-    } finally { setLoading(false); }
+    } finally { setLoading(false); loadingEventsRef.current = false; }
   }, [activeConnections.length, range.end, range.start]);
 
   useEffect(() => { loadConnections(); }, [loadConnections]);
