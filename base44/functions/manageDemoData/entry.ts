@@ -3,7 +3,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.41';
 const DEMO_FLAG = { is_demo: true };
 const PROD_FILTER = { is_demo: { $ne: true } };
 
-const ENTITIES = ['Client', 'Asset', 'BackupJob', 'BackupHistory', 'SupportTicket', 'StorageConnection', 'SaaSSource', 'AgendaCard', 'MonitoringAlert', 'CredentialVault'];
+const ENTITIES = ['Client', 'Asset', 'BackupJob', 'BackupHistory', 'SupportTicket', 'StorageConnection', 'SaaSSource', 'AgendaCard', 'MonitoringAlert', 'CredentialVault', 'AssetSession', 'AssetActivity', 'AssetScreenshot'];
 
 function rand(min: number, max: number) { return Math.floor(Math.random() * (max - min + 1)) + min; }
 function pick<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -28,11 +28,11 @@ const COMPANY_TYPES = ['LTDA', 'SA', 'ME', 'EIRELI'];
 function companyName() { return `${pick(COMPANY_PREFIXES)}${pick(COMPANY_SUFFIXES)} ${pick(COMPANY_TYPES)}`; }
 
 const CITIES = [
-  { city: 'São Paulo', region: 'SP', country: 'Brasil' },
-  { city: 'Campinas', region: 'SP', country: 'Brasil' },
-  { city: 'Rio de Janeiro', region: 'RJ', country: 'Brasil' },
-  { city: 'Belo Horizonte', region: 'MG', country: 'Brasil' },
-  { city: 'Curitiba', region: 'PR', country: 'Brasil' },
+  { city: 'São Paulo', region: 'SP', country: 'Brasil', lat: -23.55, lng: -46.63 },
+  { city: 'Campinas', region: 'SP', country: 'Brasil', lat: -22.91, lng: -47.06 },
+  { city: 'Rio de Janeiro', region: 'RJ', country: 'Brasil', lat: -22.91, lng: -43.17 },
+  { city: 'Belo Horizonte', region: 'MG', country: 'Brasil', lat: -19.92, lng: -43.94 },
+  { city: 'Curitiba', region: 'PR', country: 'Brasil', lat: -25.43, lng: -49.27 },
 ];
 
 const ASSET_TYPES = ['Servidor', 'Workstation', 'Notebook', 'NAS', 'Switch', 'Firewall'];
@@ -183,22 +183,28 @@ Deno.serve(async (req) => {
         for (let i = 0; i < numAssetsPerClient; i++) {
           const type = pick(ASSET_TYPES);
           const hostname = generateHostname(type, assetList.length + 1);
-          const status = pick(['online', 'online', 'online', 'warning', 'offline']);
+          const status = i === 0 ? 'warning' : pick(['online', 'online', 'online', 'warning', 'offline']);
           const city = pick(CITIES);
-          const cpuPct = status === 'offline' ? undefined : rand(5, status === 'warning' ? 95 : 70);
-          const memPct = status === 'offline' ? undefined : rand(10, status === 'warning' ? 95 : 75);
+          const isCritical = status === 'warning' && Math.random() < 0.6;
+          const cpuPct = status === 'offline' ? undefined : (isCritical ? rand(86, 99) : rand(5, 70));
+          const memPct = status === 'offline' ? undefined : (isCritical ? rand(86, 98) : rand(10, 75));
+          const diskUsed = isCritical ? rand(91, 98) : rand(40, 80);
+          const disks = status === 'offline' ? [] : [
+            { name: 'C:', label: 'Sistema', type: pick(['SSD', 'NVMe']), total_gb: 512, free_gb: Math.round(512 * (100 - diskUsed) / 100), used_pct: diskUsed },
+            { name: 'D:', label: 'Dados', type: 'HD', total_gb: 1000, free_gb: 600, used_pct: 40 },
+          ];
           const avStatus = status === 'offline' ? 'unprotected' : pick(['protected', 'protected', 'at_risk']);
           assetList.push({
             hostname, client_id: client.id, asset_type: type, operating_system: pick(OS_OPTIONS[type] || ['Windows 10 Pro']),
             ip_local: `${rand(10, 192)}.${rand(0, 255)}.${rand(0, 255)}.${rand(2, 254)}`, status,
             manufacturer: pick(MANUFACTURERS), model: `${pick(['OptiPlex', 'PowerEdge', 'ThinkCentre', 'ProLiant', 'Latitude'])} ${rand(3000, 9000)}`,
             cpu: `${pick(['Intel i5', 'Intel i7', 'Intel Xeon', 'AMD Ryzen 5', 'AMD Ryzen 7'])} ${rand(1000, 9000)}`, ram: pick(['8 GB', '16 GB', '32 GB', '64 GB', '128 GB']),
-            disk: pick(['256GB SSD', '512GB SSD', '1TB SSD', '2x 4TB SAS', '4x 2TB SAS RAID']), location: `${city.city}/${city.region}`,
+            disk: pick(['256GB SSD', '512GB SSD', '1TB SSD', '2x 4TB SAS', '4x 2TB SAS RAID']), disks, location: `${city.city}/${city.region}`,
             agent_version: '4.9.9.2', registered_by_agent: true, last_seen_at: status === 'offline' ? hoursAgo(rand(2, 48)) : minsAgo(rand(1, 30)),
             cpu_usage_pct: cpuPct, memory_usage_pct: memPct, performance_collected_at: minsAgo(rand(1, 15)),
             logged_in_user: status === 'offline' ? undefined : personName(),
             geo_city: city.city, geo_region: city.region, geo_country: city.country,
-            geo_lat: rand(-30, -10) + Math.random(), geo_lng: rand(-55, -35) + Math.random(),
+            geo_lat: city.lat + (Math.random() - 0.5) * 0.4, geo_lng: city.lng + (Math.random() - 0.5) * 0.4,
             av_endpoint_id: `demo-av-${rand(1000, 9999)}`, av_protection_status: avStatus, av_last_scan: hoursAgo(rand(1, 72)),
             av_threats_count: avStatus === 'at_risk' ? rand(1, 5) : 0, av_license_status: 'active', av_last_sync: minsAgo(rand(5, 60)),
             is_demo: true,
@@ -289,6 +295,78 @@ Deno.serve(async (req) => {
           });
           created.total++; created.alerts++;
         } catch (e) { console.error('alert:', e.message); }
+      }
+
+      // --- MONITORING: SESSIONS, ACTIVITIES, SCREENSHOTS ---
+      const WEBSITE_NAMES = ['google.com', 'youtube.com', 'github.com', 'office365.com', 'whatsapp.com', 'linkedin.com', 'facebook.com', 'instagram.com', 'erp.empresa.com.br', 'intranet.empresa.com.br'];
+      const APP_WINDOW_TITLES: Record<string, string> = {
+        'Excel': 'Planilha Orçamento 2026.xlsx', 'Chrome': 'Painel Sentix IA', 'Teams': 'Reunião Geral', 'Outlook': 'Caixa de Entrada', 'Word': 'Proposta Comercial.docx', 'SAP': 'SAP Fiori', 'AutoCAD': 'Projeto Planta Baixa', 'Photoshop': 'Edição Banner', 'VS Code': 'main.jsx', 'Zoom': 'Reunião Zoom', 'Slack': '#suporte', 'ERP Corporativo': 'Módulo Financeiro', 'Sistema de Faturamento': 'Notas Fiscais', 'Banco de Dados SQL': 'SQL Server Management', 'PowerBI': 'Dashboard Vendas', 'OneDrive': 'Sincronização', 'WhatsApp Desktop': 'Conversa', 'Spotify': 'Playlist', 'YouTube': 'YouTube', 'Notepad++': 'config.txt',
+      };
+      for (const a of assetIds) {
+        const asset = assetList.find((x) => x.client_id === a.client_id && x.hostname === a.hostname);
+        if (!asset || asset.status === 'offline') continue;
+        const username = asset.logged_in_user || personName();
+        const numSessions = rand(1, 3);
+        for (let s = 0; s < numSessions; s++) {
+          const loginAt = new Date(Date.now() - rand(10, 600) * 60 * 1000);
+          const isActive = s === 0 && Math.random() < 0.5;
+          const logoutAt = isActive ? null : new Date(loginAt.getTime() + rand(20, 300) * 60 * 1000);
+          try {
+            await base44.asServiceRole.entities.AssetSession.create({
+              asset_id: a.id, hostname: a.hostname, username,
+              login_time: loginAt.toISOString(),
+              logout_time: logoutAt ? logoutAt.toISOString() : '',
+              duration_ms: logoutAt ? logoutAt.getTime() - loginAt.getTime() : 0,
+              is_demo: true,
+            });
+            created.total++;
+          } catch (e) { console.error('session:', e.message); }
+        }
+        const numActs = rand(5, 12);
+        let cursor = Date.now() - rand(0, 120) * 60 * 1000;
+        for (let ac = 0; ac < numActs; ac++) {
+          const isWebsite = Math.random() < 0.4;
+          const appName = isWebsite ? pick(WEBSITE_NAMES) : pick(APP_NAMES);
+          const startedAt = new Date(cursor);
+          const dur = rand(60, 1800);
+          cursor -= dur * 1000;
+          const endedAt = new Date(startedAt.getTime() + dur * 1000);
+          try {
+            await base44.asServiceRole.entities.AssetActivity.create({
+              asset_id: a.id, hostname: a.hostname, username,
+              app_name: appName,
+              window_title: isWebsite ? appName : (APP_WINDOW_TITLES[appName] || appName),
+              category: isWebsite ? 'website' : 'application',
+              started_at: startedAt.toISOString(),
+              ended_at: endedAt.toISOString(),
+              duration_seconds: dur,
+              is_demo: true,
+            });
+            created.total++;
+          } catch (e) { console.error('activity:', e.message); }
+        }
+      }
+      const screenshotCandidates = assetIds.filter((a) => {
+        const asset = assetList.find((x) => x.client_id === a.client_id && x.hostname === a.hostname);
+        return asset && asset.status !== 'offline';
+      });
+      const numScreenshots = Math.min(4, Math.max(1, Math.floor(screenshotCandidates.length / 3)));
+      for (let sc = 0; sc < numScreenshots && screenshotCandidates.length; sc++) {
+        const a = pick(screenshotCandidates);
+        const asset = assetList.find((x) => x.client_id === a.client_id && x.hostname === a.hostname);
+        const capturedAt = new Date(Date.now() - rand(5, 300) * 60 * 1000);
+        try {
+          await base44.asServiceRole.entities.AssetScreenshot.create({
+            asset_id: a.id, hostname: a.hostname,
+            file_url: `https://placehold.co/1280x720/0f172a/e2e8f0?text=Captura+Demo+${encodeURIComponent(a.hostname)}`,
+            requested_by: user.email,
+            requested_at: new Date(capturedAt.getTime() - 60 * 1000).toISOString(),
+            captured_at: capturedAt.toISOString(),
+            username: asset?.logged_in_user || personName(),
+            is_demo: true,
+          });
+          created.total++;
+        } catch (e) { console.error('screenshot:', e.message); }
       }
 
       // --- AGENDA (board + columns + cards) ---

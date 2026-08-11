@@ -68,11 +68,11 @@ export default function MonitoringDashboard() {
     try {
       const [assetList, actList, sessList, ssList, taskList, alertList, clientList] = await Promise.all([
         base44.entities.Asset.filter(demoFilter, "-updated_date", 500),
-        base44.entities.AssetActivity.list("-started_at", 1000),
-        base44.entities.AssetSession.list("-login_time", 500),
-        base44.entities.AssetScreenshot.list("-captured_at", 50),
+        base44.entities.AssetActivity.filter(demoFilter, "-started_at", 1000),
+        base44.entities.AssetSession.filter(demoFilter, "-login_time", 500),
+        base44.entities.AssetScreenshot.filter(demoFilter, "-captured_at", 50),
         isAdmin ? base44.entities.AssetTask.list("-created_date", 300).catch(() => []) : Promise.resolve([]),
-        isAdmin ? base44.entities.MonitoringAlert.list("-updated_date", 200).catch(() => []) : Promise.resolve([]),
+        isAdmin ? base44.entities.MonitoringAlert.filter(demoFilter, "-updated_date", 200).catch(() => []) : Promise.resolve([]),
         base44.entities.Client.filter(demoFilter, "-updated_date", 200).catch(() => []),
       ]);
       const demoAssetIds = new Set(assetList.map(a => a.id));
