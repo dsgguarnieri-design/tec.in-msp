@@ -1,9 +1,9 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "4.9.8";
-// Congelado durante a migracao para o Sentix Updater v5. Atualizacoes futuras nao
-// devem voltar a substituir o proprio script PowerShell em execucao.
-const PUSH_AUTO_UPDATE = false;
+const LATEST_AGENT_VERSION = "4.9.9";
+// Reativado para propagar a correcao do polling de chat (v4.9.9).
+// Maquinas v5-enrolled usam o Sentix Updater independente e ignoram este caminho.
+const PUSH_AUTO_UPDATE = true;
 const UPDATE_LEASE_MS = 6 * 60 * 1000;
 
 function isVersionOlder(currentValue: unknown, latestValue: string) {

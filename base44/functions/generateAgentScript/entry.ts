@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.9.8";
+const AGENT_VERSION = "4.9.9";
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -146,6 +146,8 @@ Deno.serve(async (req) => {
       taskSubmit: `${API_BASE}/submitTaskResult`,
       update: `${API_BASE}/generateAgentScript`,
       checkBlock: `${API_BASE}/checkUserBlockSchedule`,
+      chatPoll: `${API_BASE}/pollAssetChat`,
+      chatConfirm: `${API_BASE}/confirmChatDelivery`,
     };
 
     const activityMonitorB64 = buildActivityMonitorBase64(client_id, urls.activity, urls.check);
@@ -277,6 +279,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push(`$URL_UPDATE = "${urls.update}"`);
   L.push(`$URL_ACTIVITY = "${urls.activity}"`);
   L.push(`$URL_CHECK_BLOCK = "${urls.checkBlock}"`);
+  L.push(`$URL_CHAT_POLL = "${urls.chatPoll}"`);
+  L.push(`$URL_CHAT_CONFIRM = "${urls.chatConfirm}"`);
   L.push(`$AGENT_SECRET = "${Deno.env.get('AGENT_SHARED_SECRET') || ''}"`);
   L.push('');
   L.push('$ErrorActionPreference = "SilentlyContinue"');
@@ -748,6 +752,46 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    }');
   L.push('    return $false');
   L.push('}');
+  L.push('');
+  L.push('# ============================================================');
+  L.push('# FUNCAO: Exibir popup de chat na sessao do usuario');
+  L.push('# ============================================================');
+  L.push(`function Show-ChatPopup {`);
+  L.push(`    param([string]$MessageId, [string]$Content, [string]$AuthorName)`);
+  L.push(`    try {`);
+  L.push(`        if (-not (Test-Path $INSTALL_DIR)) { New-Item -ItemType Directory -Path $INSTALL_DIR -Force | Out-Null }`);
+  L.push(`        $popupDir = Join-Path $INSTALL_DIR "chat-popups"`);
+  L.push(`        if (-not (Test-Path $popupDir)) { New-Item -ItemType Directory -Path $popupDir -Force | Out-Null }`);
+  L.push(`        $safeId = [Guid]::NewGuid().ToString("N").Substring(0,8)`);
+  L.push(`        $popupScript = Join-Path $popupDir ("popup_" + $safeId + ".ps1")`);
+  L.push(`        $popupVbs = [System.IO.Path]::ChangeExtension($popupScript, ".vbs")`);
+  L.push(`        $safeContent = $Content -replace "'", "''"`);
+  L.push(`        $safeAuthor = $AuthorName -replace "'", "''"`);
+  L.push(`        $popupCode = @'`);
+  L.push(`Add-Type -AssemblyName System.Windows.Forms`);
+  L.push(`Add-Type -AssemblyName System.Drawing`);
+  L.push(`[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12`);
+  L.push(`$notify = New-Object System.Windows.Forms.NotifyIcon`);
+  L.push(`$notify.Icon = [System.Drawing.SystemIcons]::Information`);
+  L.push(`$notify.Visible = $true`);
+  L.push(`$notify.BalloonTipTitle = "TEC.IN MSP - Mensagem"`);
+  L.push(`$notify.BalloonTipText = 'De: __AUTHOR__' + [char]13 + [char]10 + '__CONTENT__'`);
+  L.push(`$notify.ShowBalloonTip(15000)`);
+  L.push(`Start-Sleep -Seconds 16`);
+  L.push(`$notify.Dispose()`);
+  L.push(`try {`);
+  L.push(`    $confirmBody = @{ message_ids = @("__ID__") } | ConvertTo-Json`);
+  L.push(`    $confirmBytes = [System.Text.Encoding]::UTF8.GetBytes($confirmBody)`);
+  L.push(`    Invoke-RestMethod -Uri "__URL__" -Method POST -ContentType "application/json; charset=utf-8" -Body $confirmBytes -Headers @{ "x-agent-secret" = "__SECRET__" } -TimeoutSec 15 | Out-Null`);
+  L.push(`} catch { }`);
+  L.push(`'@`);
+  L.push(`        $popupCode = $popupCode.Replace("__CONTENT__", $safeContent).Replace("__AUTHOR__", $safeAuthor).Replace("__ID__", $MessageId).Replace("__SECRET__", $AGENT_SECRET).Replace("__URL__", $URL_CHAT_CONFIRM)`);
+  L.push(`        Set-Content -Path $popupScript -Value $popupCode -Force -Encoding UTF8`);
+  L.push(`        Create-VbsLauncher -Ps1Path $popupScript -VbsPath $popupVbs`);
+  L.push(`        Start-ProcessInUserSession -Ps1Path $popupScript | Out-Null`);
+  L.push(`        return $true`);
+  L.push(`    } catch { return $false }`);
+  L.push(`}`);
   L.push('');
 
   // ============================================================
@@ -1981,6 +2025,20 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            }');
   L.push('        }');
   L.push('    } catch { }');
+  L.push('        # Poll de chat: buscar mensagens do admin e exibir como popup na sessao do usuario');
+  L.push('        if ($hbCounter % 6 -eq 0) {');
+  L.push('            try {');
+  L.push('                $chatBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
+  L.push('                $chatBytes = [System.Text.Encoding]::UTF8.GetBytes($chatBody)');
+  L.push(`                $chatResp = Invoke-RestMethod -Uri $URL_CHAT_POLL -Method POST -ContentType "application/json; charset=utf-8" -Body $chatBytes -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 10`);
+  L.push('                if ($chatResp.messages -and $chatResp.messages.Count -gt 0) {');
+  L.push('                    foreach ($msg in $chatResp.messages) {');
+  L.push('                        Show-ChatPopup -MessageId $msg.id -Content $msg.content -AuthorName $msg.author_name');
+  L.push('                        Start-Sleep -Seconds 2');
+  L.push('                    }');
+  L.push('                }');
+  L.push('            } catch { }');
+  L.push('        }');
   L.push('        # Session tracking: detectar mudancas de usuario logado');
   L.push('        $sessionCheckCounter++');
   L.push('        if ($sessionCheckCounter -ge 12) {');
