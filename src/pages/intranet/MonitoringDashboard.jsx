@@ -14,6 +14,7 @@ import { Loader2, Filter, Search, RefreshCw, Calendar } from "lucide-react";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { useAuth } from "@/lib/AuthContext";
 import { getEffectiveAssetStatus, ASSET_HEARTBEAT_TIMEOUT_MS } from "@/utils/assetStatus";
+import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 const LATEST_AGENT_VERSION = "4.9.9.2";
 
@@ -61,31 +62,33 @@ export default function MonitoringDashboard() {
   const [period, setPeriod] = useState("today");
   const reloadRef = useRef(0);
   const [statusNow, setStatusNow] = useState(() => Date.now());
+  const demoFilter = useDemoFilter();
 
   const loadAll = useCallback(async () => {
     try {
       const [assetList, actList, sessList, ssList, taskList, alertList, clientList] = await Promise.all([
-        base44.entities.Asset.list("-updated_date", 500),
+        base44.entities.Asset.filter(demoFilter, "-updated_date", 500),
         base44.entities.AssetActivity.list("-started_at", 1000),
         base44.entities.AssetSession.list("-login_time", 500),
         base44.entities.AssetScreenshot.list("-captured_at", 50),
         isAdmin ? base44.entities.AssetTask.list("-created_date", 300).catch(() => []) : Promise.resolve([]),
         isAdmin ? base44.entities.MonitoringAlert.list("-updated_date", 200).catch(() => []) : Promise.resolve([]),
-        base44.entities.Client.list("-updated_date", 200).catch(() => []),
+        base44.entities.Client.filter(demoFilter, "-updated_date", 200).catch(() => []),
       ]);
+      const demoAssetIds = new Set(assetList.map(a => a.id));
       setAssets(assetList);
-      setActivities(actList);
-      setSessions(sessList);
-      setScreenshots(ssList);
-      setTasks(taskList);
-      setAlerts(alertList);
+      setActivities(actList.filter(a => demoAssetIds.has(a.asset_id)));
+      setSessions(sessList.filter(s => demoAssetIds.has(s.asset_id)));
+      setScreenshots(ssList.filter(s => demoAssetIds.has(s.asset_id)));
+      setTasks(taskList.filter(t => demoAssetIds.has(t.asset_id)));
+      setAlerts(alertList.filter(a => demoAssetIds.has(a.asset_id)));
       setClients(clientList);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
-  }, [isAdmin]);
+  }, [isAdmin, JSON.stringify(demoFilter)]);
 
   useEffect(() => {
     loadAll();

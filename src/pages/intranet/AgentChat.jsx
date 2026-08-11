@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { MessageSquare, Send, Loader2, Bot, ArrowLeft, MessageCircle, RefreshCw, AlertCircle, Phone } from "lucide-react";
 import AgentMessageBubble from "@/components/tecin/AgentMessageBubble";
+import { useIsDemoMode } from "@/contexts/DemoModeContext";
 
 const AGENT_NAME = "support_agent";
 
@@ -18,8 +19,10 @@ export default function AgentChat() {
   const [sending, setSending] = useState(false);
   const [listError, setListError] = useState(null);
   const messagesEndRef = useRef(null);
+  const isDemoMode = useIsDemoMode();
 
   const loadConversations = useCallback(async () => {
+    if (isDemoMode) { setConversations([]); setLoadingList(false); return; }
     setLoadingList(true);
     setListError(null);
     try {
@@ -48,7 +51,7 @@ export default function AgentChat() {
     } finally {
       setLoadingList(false);
     }
-  }, []);
+  }, [isDemoMode]);
 
   useEffect(() => {
     if (!isAdmin) return;

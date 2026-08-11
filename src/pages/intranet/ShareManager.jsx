@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { Users, Save, CheckCircle2, Loader2 } from "lucide-react";
 import UserPicker from "@/components/tecin/UserPicker";
+import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 export default function ShareManager() {
   const { user } = useAuth();
@@ -13,13 +14,14 @@ export default function ShareManager() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const demoFilter = useDemoFilter();
 
   useEffect(() => {
     const loadData = async () => {
       try {
         const res = await base44.functions.invoke('listUsers', {});
         const u = res.data.users;
-        const c = await base44.entities.Client.list("-updated_date", 200);
+        const c = await base44.entities.Client.filter(demoFilter, "-updated_date", 200);
         const filtered = u.filter((x) => x.email !== user?.email);
         setUsers(filtered);
         setClients(c);
@@ -30,7 +32,7 @@ export default function ShareManager() {
       }
     };
     loadData();
-  }, []);
+  }, [JSON.stringify(demoFilter)]);
 
   const selectedUser = users.find((x) => x.id === selectedUserId);
 

@@ -4,6 +4,7 @@ import {
   Ban, Loader2, Plus, Trash2, Shield, X, Search
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
+import { useIsDemoMode } from "@/contexts/DemoModeContext";
 
 export default function BlocklistPanel() {
   const [items, setItems] = useState([]);
@@ -12,8 +13,10 @@ export default function BlocklistPanel() {
   const [showAdd, setShowAdd] = useState(false);
   const [hashInput, setHashInput] = useState("");
   const [search, setSearch] = useState("");
+  const isDemoMode = useIsDemoMode();
 
   const loadBlocklist = useCallback(async () => {
+    if (isDemoMode) { setItems([]); setLoading(false); return; }
     setLoading(true);
     try {
       const res = await base44.functions.invoke("bitdefenderApi", {
@@ -30,7 +33,7 @@ export default function BlocklistPanel() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isDemoMode]);
 
   useEffect(() => { loadBlocklist(); }, [loadBlocklist]);
 

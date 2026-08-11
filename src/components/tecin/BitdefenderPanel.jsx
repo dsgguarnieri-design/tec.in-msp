@@ -7,6 +7,7 @@ import {
   ShieldBan, ShieldCheck, Activity
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
+import { useDemoFilter } from "@/contexts/DemoModeContext";
 import QuarantineModal from "./QuarantineModal";
 import ModulesModal from "./ModulesModal";
 import LicenseCard from "./LicenseCard";
@@ -40,21 +41,24 @@ export default function BitdefenderPanel({ compact = false }) {
   const [companyMenuAsset, setCompanyMenuAsset] = useState(null);
   const [movingCompany, setMovingCompany] = useState(null);
   const [activeSessions, setActiveSessions] = useState({});
+  const demoFilter = useDemoFilter();
+  const [demoAssetIds, setDemoAssetIds] = useState(new Set());
 
   const loadAssets = useCallback(async () => {
     try {
       const [assetData, clientData] = await Promise.all([
-        base44.entities.Asset.list("-av_last_sync", 200),
-        base44.entities.Client.list("-created_date", 500)
+        base44.entities.Asset.filter(demoFilter, "-av_last_sync", 200),
+        base44.entities.Client.filter(demoFilter, "-created_date", 500)
       ]);
       setAssets(assetData);
       setClients(clientData);
+      setDemoAssetIds(new Set(assetData.map(a => a.id)));
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [JSON.stringify(demoFilter)]);
 
   const loadActiveSessions = useCallback(async () => {
     try {
@@ -62,7 +66,7 @@ export default function BitdefenderPanel({ compact = false }) {
       const sessions = await base44.entities.AssetSession.filter({ logout_time: null }, "-login_time", 200);
       const map = {};
       sessions.forEach(s => {
-        if (s.asset_id) {
+        if (s.asset_id && demoAssetIds.has(s.asset_id)) {
           map[s.asset_id] = {
             username: s.username,
             login_time: s.login_time
@@ -73,7 +77,7 @@ export default function BitdefenderPanel({ compact = false }) {
     } catch (err) {
       console.error("Erro ao buscar sessões ativas:", err);
     }
-  }, []);
+  }, [demoAssetIds]);
 
   useEffect(() => { loadAssets(); }, [loadAssets]);
 
@@ -87,7 +91,7 @@ export default function BitdefenderPanel({ compact = false }) {
     const interval = setInterval(loadActiveSessions, 30000);
     const unsubscribe = base44.entities.AssetSession.subscribe(() => { loadActiveSessions(); });
     return () => { clearInterval(interval); unsubscribe(); };
-  }, [loadActiveSessions]);
+  }, [loadActiveSessions, demoAssetIds]);
 
   const clientMap = {};
   clients.forEach(c => { clientMap[c.id] = c.name || c.company || "Sem Nome"; });

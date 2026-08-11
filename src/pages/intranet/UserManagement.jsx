@@ -10,6 +10,7 @@ import BulkInvite from "@/components/tecin/BulkInvite";
 import EditUserDialog from "@/components/tecin/EditUserDialog";
 import PermissionsModal from "@/components/tecin/PermissionsModal";
 import { usePermission } from "@/hooks/usePermission";
+import { useDemoFilter, useIsDemoMode } from "@/contexts/DemoModeContext";
 
 export default function UserManagement() {
   const { user: currentUser } = useAuth();
@@ -31,6 +32,8 @@ export default function UserManagement() {
   const [userSearch, setUserSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [companyFilter, setCompanyFilter] = useState("");
+  const demoFilter = useDemoFilter();
+  const isDemoMode = useIsDemoMode();
 
   const companiesByEmail = useMemo(() => {
     const result = new Map();
@@ -79,6 +82,7 @@ export default function UserManagement() {
   const loadUsers = async () => {
     setLoading(true);
     try {
+      if (isDemoMode) { setUsers([]); setError(""); return; }
       const res = await base44.functions.invoke('listUsers', {});
       setUsers(res.data.users);
       setError("");
@@ -91,8 +95,8 @@ export default function UserManagement() {
 
   useEffect(() => {
     loadUsers();
-    base44.entities.Client.list("-name", 500).then(setClients).catch(() => {});
-  }, []);
+    base44.entities.Client.filter(demoFilter, "-name", 500).then(setClients).catch(() => {});
+  }, [JSON.stringify(demoFilter)]);
 
   const handleInvite = async (e) => {
     e.preventDefault();
@@ -291,6 +295,12 @@ export default function UserManagement() {
         )}
         {loading ? (
           <div className="text-center py-8 text-foreground/50">Carregando...</div>
+        ) : isDemoMode ? (
+          <div className="text-center py-8">
+            <Users className="w-10 h-10 text-foreground/20 mx-auto mb-2" />
+            <p className="text-sm text-foreground/50">Modo demonstração ativo.</p>
+            <p className="text-xs text-foreground/40 mt-1">Os usuários reais ficam ocultos durante a apresentação.</p>
+          </div>
         ) : users.length === 0 ? (
           <div className="text-center py-8 text-foreground/50">Nenhum usuário encontrado.</div>
         ) : filteredUsers.length === 0 ? (

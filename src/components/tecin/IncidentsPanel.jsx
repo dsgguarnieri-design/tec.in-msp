@@ -5,6 +5,7 @@ import {
   ChevronDown, ChevronRight, Bug, Server, RefreshCw, Filter, ExternalLink
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
+import { useIsDemoMode } from "@/contexts/DemoModeContext";
 
 const SEVERITY_CONFIG = {
   critical: { label: "Crítico", className: "bg-red-100 text-red-700 border-red-200", icon: AlertOctagon },
@@ -35,8 +36,10 @@ export default function IncidentsPanel() {
   const [statusFilter, setStatusFilter] = useState("new,in_progress");
   const [severityFilter, setSeverityFilter] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const isDemoMode = useIsDemoMode();
 
   const loadIncidents = useCallback(async () => {
+    if (isDemoMode) { setIncidents([]); setLoading(false); return; }
     setLoading(true);
     try {
       const res = await base44.functions.invoke("bitdefenderApi", {
@@ -53,7 +56,7 @@ export default function IncidentsPanel() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isDemoMode]);
 
   useEffect(() => { loadIncidents(); }, [loadIncidents]);
 
