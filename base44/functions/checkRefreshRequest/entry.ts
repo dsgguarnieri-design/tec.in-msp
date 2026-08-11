@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "4.9.9";
+const LATEST_AGENT_VERSION = "4.9.9.1";
 // Reativado para propagar a correcao do polling de chat (v4.9.9).
 // Maquinas v5-enrolled usam o Sentix Updater independente e ignoram este caminho.
 const PUSH_AUTO_UPDATE = true;

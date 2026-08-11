@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.9.9";
+const AGENT_VERSION = "4.9.9.1";
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -779,13 +779,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push(`$notify.ShowBalloonTip(15000)`);
   L.push(`Start-Sleep -Seconds 16`);
   L.push(`$notify.Dispose()`);
-  L.push(`try {`);
-  L.push(`    $confirmBody = @{ message_ids = @("__ID__") } | ConvertTo-Json`);
-  L.push(`    $confirmBytes = [System.Text.Encoding]::UTF8.GetBytes($confirmBody)`);
-  L.push(`    Invoke-RestMethod -Uri "__URL__" -Method POST -ContentType "application/json; charset=utf-8" -Body $confirmBytes -Headers @{ "x-agent-secret" = "__SECRET__" } -TimeoutSec 15 | Out-Null`);
-  L.push(`} catch { }`);
   L.push(`'@`);
-  L.push(`        $popupCode = $popupCode.Replace("__CONTENT__", $safeContent).Replace("__AUTHOR__", $safeAuthor).Replace("__ID__", $MessageId).Replace("__SECRET__", $AGENT_SECRET).Replace("__URL__", $URL_CHAT_CONFIRM)`);
+  L.push(`        $popupCode = $popupCode.Replace("__CONTENT__", $safeContent).Replace("__AUTHOR__", $safeAuthor)`);
   L.push(`        Set-Content -Path $popupScript -Value $popupCode -Force -Encoding UTF8`);
   L.push(`        Create-VbsLauncher -Ps1Path $popupScript -VbsPath $popupVbs`);
   L.push(`        Start-ProcessInUserSession -Ps1Path $popupScript | Out-Null`);
@@ -2032,9 +2027,19 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('                $chatBytes = [System.Text.Encoding]::UTF8.GetBytes($chatBody)');
   L.push(`                $chatResp = Invoke-RestMethod -Uri $URL_CHAT_POLL -Method POST -ContentType "application/json; charset=utf-8" -Body $chatBytes -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 10`);
   L.push('                if ($chatResp.messages -and $chatResp.messages.Count -gt 0) {');
+  L.push('                    $deliveredIds = @()');
   L.push('                    foreach ($msg in $chatResp.messages) {');
   L.push('                        Show-ChatPopup -MessageId $msg.id -Content $msg.content -AuthorName $msg.author_name');
-  L.push('                        Start-Sleep -Seconds 2');
+  L.push('                        $deliveredIds += $msg.id');
+  L.push('                        Start-Sleep -Seconds 1');
+  L.push('                    }');
+  L.push('                    # Confirmar entrega no heartbeat (nao depender do popup, que falha sem sessao interativa)');
+  L.push('                    if ($deliveredIds.Count -gt 0) {');
+  L.push('                        try {');
+  L.push('                            $confirmBody = @{ message_ids = $deliveredIds } | ConvertTo-Json');
+  L.push('                            $confirmBytes = [System.Text.Encoding]::UTF8.GetBytes($confirmBody)');
+  L.push(`                            Invoke-RestMethod -Uri $URL_CHAT_CONFIRM -Method POST -ContentType "application/json; charset=utf-8" -Body $confirmBytes -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 15 | Out-Null`);
+  L.push('                        } catch { }');
   L.push('                    }');
   L.push('                }');
   L.push('            } catch { }');
