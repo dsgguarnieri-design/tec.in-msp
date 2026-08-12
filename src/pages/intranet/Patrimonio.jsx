@@ -6,7 +6,7 @@ import { useDemoFilter } from "@/contexts/DemoModeContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { exportToCSV } from "@/utils/exportCSV";
-import { CATEGORY_LABELS, STATUS_LABELS, STATUS_STYLES } from "@/utils/patrimonio";
+import { CATEGORY_LABELS, STATUS_LABELS, STATUS_STYLES, computeDepreciation, warrantyStatus } from "@/utils/patrimonio";
 import PatrimonioForm from "@/components/tecin/patrimonio/PatrimonioForm";
 import PatrimonioDetail from "@/components/tecin/patrimonio/PatrimonioDetail";
 import PatrimonioSummary from "@/components/tecin/patrimonio/PatrimonioSummary";
@@ -29,6 +29,25 @@ export default function Patrimonio() {
   const [editItem, setEditItem] = useState(null);
   const [detailItem, setDetailItem] = useState(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [metricFilter, setMetricFilter] = useState("");
+
+  const matchesMetric = (it, metric) => {
+    if (!metric || metric === "all") return true;
+    if (metric === "withValue") return Number(it.purchase_value) > 0;
+    if (metric === "depreciated") {
+      const dep = computeDepreciation(it);
+      return dep != null && Number(it.purchase_value) > 0 && !!it.purchase_date && Number(it.useful_life_years) > 0;
+    }
+    if (metric === "warrantyOk") {
+      const w = warrantyStatus(it);
+      return !!w && w.status !== "expired" && w.status !== "critical";
+    }
+    if (metric === "warrantyAlert") {
+      const w = warrantyStatus(it);
+      return !!w && (w.status === "expired" || w.status === "critical");
+    }
+    return true;
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -50,7 +69,7 @@ export default function Patrimonio() {
 
   useEffect(() => { load(); }, [load]);
 
-  const filtered = useMemo(() => {
+  const baseFiltered = useMemo(() => {
     return items.filter((it) => {
       if (filterClient && it.client_id !== filterClient) return false;
       if (filterCategory && it.category !== filterCategory) return false;
@@ -63,6 +82,8 @@ export default function Patrimonio() {
       return true;
     });
   }, [items, filterClient, filterCategory, filterStatus, search]);
+
+  const filtered = useMemo(() => baseFiltered.filter((it) => matchesMetric(it, metricFilter)), [baseFiltered, metricFilter]);
 
   const handleExportCSV = () => {
     const rows = filtered.map((it) => ({
@@ -93,7 +114,7 @@ export default function Patrimonio() {
         </div>
       </div>
 
-      <PatrimonioSummary items={filtered} />
+      <PatrimonioSummary items={baseFiltered} activeMetric={metricFilter} onSelectMetric={setMetricFilter} />
 
       <div className="flex flex-wrap gap-2">
         <div className="relative flex-1 min-w-[200px]">

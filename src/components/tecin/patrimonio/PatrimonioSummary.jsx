@@ -5,7 +5,7 @@ import { CATEGORY_LABELS, STATUS_LABELS, computeDepreciation, warrantyStatus, fo
 
 const PIE_COLORS = ["#ef4b3f", "#2563eb", "#16a34a", "#f59e0b", "#9333ea", "#0891b2", "#dc2626", "#65a30d", "#7c3aed", "#ea580c", "#64748b"];
 
-export default function PatrimonioSummary({ items }) {
+export default function PatrimonioSummary({ items, activeMetric, onSelectMetric }) {
   const stats = useMemo(() => {
     let totalAcquisition = 0;
     let totalCurrent = 0;
@@ -38,26 +38,33 @@ export default function PatrimonioSummary({ items }) {
   }, [items]);
 
   const cards = [
-    { label: "Itens cadastrados", value: stats.total, icon: Boxes, color: "text-primary" },
-    { label: "Valor de aquisição", value: formatBRL(stats.totalAcquisition), icon: DollarSign, color: "text-blue-600 dark:text-blue-400" },
-    { label: "Valor depreciado atual", value: formatBRL(stats.totalCurrent), icon: TrendingDown, color: "text-amber-600 dark:text-amber-400" },
-    { label: "Em garantia", value: stats.warrantyOk, icon: ShieldCheck, color: "text-green-600 dark:text-green-400" },
-    { label: "Garantia vencendo/vencida", value: stats.warrantyAlert, icon: ShieldAlert, color: "text-red-600 dark:text-red-400" },
+    { key: "all", label: "Itens cadastrados", value: stats.total, icon: Boxes, color: "text-primary" },
+    { key: "withValue", label: "Valor de aquisição", value: formatBRL(stats.totalAcquisition), icon: DollarSign, color: "text-blue-600 dark:text-blue-400" },
+    { key: "depreciated", label: "Valor depreciado atual", value: formatBRL(stats.totalCurrent), icon: TrendingDown, color: "text-amber-600 dark:text-amber-400" },
+    { key: "warrantyOk", label: "Em garantia", value: stats.warrantyOk, icon: ShieldCheck, color: "text-green-600 dark:text-green-400" },
+    { key: "warrantyAlert", label: "Garantia vencendo/vencida", value: stats.warrantyAlert, icon: ShieldAlert, color: "text-red-600 dark:text-red-400" },
   ];
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
-        {cards.map((c, i) => {
+        {cards.map((c) => {
           const Icon = c.icon;
+          const active = activeMetric === c.key;
           return (
-            <div key={i} className="bg-card border border-border rounded-lg p-3 flex items-center gap-2.5">
+            <button
+              key={c.key}
+              type="button"
+              onClick={() => onSelectMetric?.(active ? "" : c.key)}
+              title={active ? "Remover filtro" : `Filtrar: ${c.label}`}
+              className={`bg-card border rounded-lg p-3 flex items-center gap-2.5 text-left transition hover:border-primary/40 hover:shadow-sm ${active ? "border-primary ring-1 ring-primary/30" : "border-border"}`}
+            >
               <Icon className={`w-5 h-5 shrink-0 ${c.color}`} />
               <div className="min-w-0">
                 <div className="text-[11px] text-foreground/50 truncate">{c.label}</div>
                 <div className="text-base font-bold text-foreground truncate">{c.value}</div>
               </div>
-            </div>
+            </button>
           );
         })}
       </div>
