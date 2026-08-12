@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
 import { isMobileDevice } from "@/utils/isMobile";
-import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound, Settings, ChevronDown, User as UserIcon, Activity, ShieldCheck, Shield, Moon, Sun, Mail, Building2, MessageSquare, CalendarDays, FlaskConical } from "lucide-react";
+import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound, Settings, ChevronDown, User as UserIcon, Activity, ShieldCheck, Shield, Moon, Sun, Mail, Building2, MessageSquare, CalendarDays, FlaskConical, Boxes } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
@@ -156,6 +156,12 @@ export default function IntranetLayout() {
               <Link to="/intranet/ativos" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Cpu className="w-4 h-4" />
                 <span className="hidden md:inline">Ativos</span>
+              </Link>
+            )}
+            {can("patrimonio.read") && (
+              <Link to="/intranet/patrimonio" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+                <Boxes className="w-4 h-4" />
+                <span className="hidden md:inline">Patrimônio</span>
               </Link>
             )}
             {canMonitoring && (

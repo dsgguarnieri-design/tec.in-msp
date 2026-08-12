@@ -3,7 +3,7 @@ import { Outlet, Link, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
-import { LogOut, ExternalLink, Home, ListOrdered, Bot, Menu, X, Share2, Users, Clock, User, Bell, Cpu, Activity, ShieldCheck, Shield, Moon, Sun, KeyRound, MessageSquare, CalendarDays } from "lucide-react";
+import { LogOut, ExternalLink, Home, ListOrdered, Bot, Menu, X, Share2, Users, Clock, User, Bell, Cpu, Activity, ShieldCheck, Shield, Moon, Sun, KeyRound, MessageSquare, CalendarDays, Boxes } from "lucide-react";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
 import NotificationCenter from "@/components/tecin/NotificationCenter";
 import UserVaultModal from "@/components/tecin/UserVaultModal";
@@ -174,6 +174,12 @@ export default function MobileLayout() {
                 <Link to="/m/ativos" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <Cpu className="w-4 h-4 text-foreground/60" />
                   <span className="text-sm text-foreground">Ativos</span>
+                </Link>
+              )}
+              {can("patrimonio.read") && (
+                <Link to="/m/patrimonio" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
+                  <Boxes className="w-4 h-4 text-foreground/60" />
+                  <span className="text-sm text-foreground">Patrimônio</span>
                 </Link>
               )}
               {canMonitoring && (

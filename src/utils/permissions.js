@@ -108,6 +108,14 @@ export const PERMISSION_CATALOG = [
       { key: "divulgacao.write", label: "Gerenciar divulgação" },
     ],
   },
+  {
+    module: "patrimonio",
+    label: "Patrimônio",
+    permissions: [
+      { key: "patrimonio.read", label: "Visualizar inventário de patrimônio" },
+      { key: "patrimonio.write", label: "Cadastrar, editar e excluir itens de patrimônio" },
+    ],
+  },
 ];
 
 export const PERMISSION_KEYS = PERMISSION_CATALOG.flatMap((g) =>
@@ -137,6 +145,8 @@ export const ROLE_DEFAULTS = {
     "vault.read",
     "vault.write",
     "documents.read",
+    "patrimonio.read",
+    "patrimonio.write",
   ]),
   tecnico: pick([
     "dashboard.read",
@@ -148,6 +158,8 @@ export const ROLE_DEFAULTS = {
     "vault.read",
     "vault.write",
     "documents.read",
+    "patrimonio.read",
+    "patrimonio.write",
   ]),
   user: pick([
     "dashboard.read",
@@ -156,6 +168,8 @@ export const ROLE_DEFAULTS = {
     "vault.read",
     "vault.write",
     "documents.read",
+    "patrimonio.read",
+    "patrimonio.write",
   ]),
 };
 

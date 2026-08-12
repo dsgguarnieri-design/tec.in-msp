@@ -37,12 +37,14 @@ const UserManagement = lazy(() => import('./pages/intranet/UserManagement'));
 const AgentChat = lazy(() => import('./pages/intranet/AgentChat'));
 const MeuCofre = lazy(() => import('./pages/intranet/MeuCofre'));
 const Agenda = lazy(() => import('./pages/intranet/Agenda'));
+const Patrimonio = lazy(() => import('./pages/intranet/Patrimonio'));
 const MobileLayout = lazy(() => import('./components/mobile/MobileLayout'));
 const MobileDashboard = lazy(() => import('./pages/mobile/MobileDashboard'));
 const MobileClientDetail = lazy(() => import('./pages/mobile/MobileClientDetail'));
 const MobileServiceQueue = lazy(() => import('./pages/mobile/MobileServiceQueue'));
 const MobileMonitoring = lazy(() => import('./pages/mobile/MobileMonitoring'));
 const MobileAgentChat = lazy(() => import('./pages/mobile/MobileAgentChat'));
+const MobilePatrimonio = lazy(() => import('./pages/mobile/MobilePatrimonio'));
 const MobileSeguranca = lazy(() => import('./pages/mobile/MobileSeguranca'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
@@ -116,6 +118,7 @@ const AuthenticatedApp = () => {
           <Route path="/m/cofre" element={<RequirePermission permission="vault.read"><MeuCofre /></RequirePermission>} />
           <Route path="/m/empresas" element={<RequirePermission permission="clients.read"><Empresas /></RequirePermission>} />
           <Route path="/m/agenda" element={<RequirePermission permission="agenda.read"><Agenda /></RequirePermission>} />
+          <Route path="/m/patrimonio" element={<RequirePermission permission="patrimonio.read"><MobilePatrimonio /></RequirePermission>} />
         </Route>
         <Route element={<IntranetLayout />}>
           <Route path="/intranet" element={<RequirePermission permission="dashboard.read"><IntranetDashboard /></RequirePermission>} />
@@ -131,6 +134,7 @@ const AuthenticatedApp = () => {
           <Route path="/intranet/assistente" element={<RequirePermission permission="agent.use"><AgentChat /></RequirePermission>} />
           <Route path="/intranet/cofre" element={<RequirePermission permission="vault.read"><MeuCofre /></RequirePermission>} />
           <Route path="/intranet/agenda" element={<RequirePermission permission="agenda.read"><Agenda /></RequirePermission>} />
+          <Route path="/intranet/patrimonio" element={<RequirePermission permission="patrimonio.read"><Patrimonio /></RequirePermission>} />
         </Route>
         {/* Mobile routes */}
       </Route>

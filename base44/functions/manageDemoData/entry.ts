@@ -3,7 +3,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.41';
 const DEMO_FLAG = { is_demo: true };
 const PROD_FILTER = { is_demo: { $ne: true } };
 
-const ENTITIES = ['Client', 'Asset', 'BackupJob', 'BackupHistory', 'SupportTicket', 'StorageConnection', 'SaaSSource', 'AgendaCard', 'MonitoringAlert', 'CredentialVault', 'AssetSession', 'AssetActivity', 'AssetScreenshot'];
+const ENTITIES = ['Client', 'Asset', 'BackupJob', 'BackupHistory', 'SupportTicket', 'StorageConnection', 'SaaSSource', 'AgendaCard', 'MonitoringAlert', 'CredentialVault', 'AssetSession', 'AssetActivity', 'AssetScreenshot', 'PatrimonioItem'];
 
 function rand(min: number, max: number) { return Math.floor(Math.random() * (max - min + 1)) + min; }
 function pick<T>(arr: T[]): T { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
       const numTickets = Math.max(0, Math.min(20, Number(config.tickets) || 5));
       const numStorageConns = Math.max(0, Math.min(6, Number(config.storageConns) || 3));
       const numAgendaCards = Math.max(0, Math.min(15, Number(config.agendaCards) || 5));
-      const created = { total: 0, clients: 0, assets: 0, storage: 0, jobs: 0, history: 0, tickets: 0, agenda: 0, alerts: 0, credentials: 0 };
+      const created = { total: 0, clients: 0, assets: 0, storage: 0, jobs: 0, history: 0, tickets: 0, agenda: 0, alerts: 0, credentials: 0, patrimonio: 0 };
 
       // --- CLIENTES (com usuários demo em shared_with) ---
       const clientList = [];
@@ -436,6 +436,63 @@ Deno.serve(async (req) => {
               created.total++; created.credentials++;
             } catch (e) { console.error('cred:', e.message); }
           }
+        }
+      }
+
+      // --- PATRIMÔNIO (inventário de equipamentos da empresa, preenchido pelo cliente) ---
+      const patrimonyCategories = ['computador', 'notebook', 'monitor', 'impressora', 'servidor', 'rede', 'movel', 'periferico', 'smartphone', 'tablet', 'outro'];
+      const patrimonyStatuses = ['em_uso', 'em_uso', 'em_uso', 'estoque', 'manutencao', 'descartado'];
+      const patrimonyLocations = ['TI', 'Financeiro', 'Recepção', 'Diretoria', 'Operações', 'Sala de Reunião', 'Home Office'];
+      const itemNames: Record<string, string[]> = {
+        computador: ['Dell OptiPlex Desktop', 'HP EliteDesk', 'Lenovo ThinkCentre'],
+        notebook: ['Dell Latitude 5440', 'Lenovo ThinkPad E14', 'HP ProBook 450'],
+        monitor: ['Monitor LG 24"', 'Samsung 27" 4K', 'Dell UltraSharp 32"'],
+        impressora: ['Impressora HP LaserJet', 'Multifuncional Epson', 'Impressora Brother'],
+        servidor: ['Servidor Dell PowerEdge', 'Servidor HPE ProLiant'],
+        rede: ['Switch Cisco 24p', 'Roteador Mikrotik', 'AP Unifi'],
+        movel: ['Cadeira Ergonômica', 'Mesa de Trabalho', 'Armário Arquivo'],
+        periferico: ['Teclado Logitech', 'Mouse Sem Fio', 'Webcam HD'],
+        smartphone: ['iPhone 13', 'Samsung Galaxy A54', 'Motorola Edge'],
+        tablet: ['iPad 10ª Gen', 'Samsung Galaxy Tab'],
+        outro: ['Estabilizador', 'Nobreak', 'Projetor'],
+      };
+      for (const client of clientIds) {
+        const clientRecord = clientList.find((c) => c.name === client.name);
+        const sharedWith = Array.isArray(clientRecord?.shared_with) ? clientRecord!.shared_with : [];
+        const numItems = rand(3, 8);
+        for (let i = 0; i < numItems; i++) {
+          const cat = pick(patrimonyCategories);
+          const names = itemNames[cat];
+          const purchaseDate = new Date(Date.now() - rand(30, 1800) * 24 * 3600 * 1000).toISOString().slice(0, 10);
+          const purchaseValue = rand(300, 25000);
+          const usefulLife = pick([3, 4, 5, 5, 8]);
+          const warrantyDays = rand(-200, 900);
+          const warrantyExp = new Date(Date.now() + warrantyDays * 24 * 3600 * 1000).toISOString().slice(0, 10);
+          const linkedAsset = assetIds.find((a) => a.client_id === client.id);
+          try {
+            await base44.asServiceRole.entities.PatrimonioItem.create({
+              client_id: client.id, client_name: client.name,
+              patrimony_tag: `PAT-${String(rand(1, 9999)).padStart(5, '0')}`,
+              name: pick(names), category: cat,
+              manufacturer: pick(['Dell', 'HP', 'Lenovo', 'LG', 'Samsung', 'Apple', 'Cisco', 'Epson']),
+              model: `Modelo ${rand(1000, 9999)}`,
+              serial_number: `SN${rand(100000, 999999)}`,
+              location: pick(patrimonyLocations),
+              responsible_person: personName(),
+              responsible_email: '',
+              purchase_date: purchaseDate,
+              purchase_value: purchaseValue,
+              useful_life_years: usefulLife,
+              warranty_expiration: warrantyExp,
+              status: pick(patrimonyStatuses),
+              notes: 'Item fictício de demonstração.',
+              photo_url: '',
+              linked_asset_id: (cat === 'computador' || cat === 'notebook' || cat === 'servidor') && linkedAsset ? linkedAsset.id : '',
+              shared_with: sharedWith,
+              is_demo: true,
+            });
+            created.total++; created.patrimonio++;
+          } catch (e) { console.error('patrimony:', e.message); }
         }
       }
 
