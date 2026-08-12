@@ -158,12 +158,6 @@ export default function IntranetLayout() {
                 <span className="hidden md:inline">Ativos</span>
               </Link>
             )}
-            {can("patrimonio.read") && (
-              <Link to="/intranet/patrimonio" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
-                <Boxes className="w-4 h-4" />
-                <span className="hidden md:inline">Patrimônio</span>
-              </Link>
-            )}
             {canMonitoring && (
               <Link to="/intranet/monitoramento" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Activity className="w-4 h-4" />
@@ -191,6 +185,12 @@ export default function IntranetLayout() {
               <Link to="/intranet/seguranca" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Shield className="w-4 h-4" />
                 <span className="hidden md:inline">Segurança</span>
+              </Link>
+            )}
+            {can("patrimonio.read") && (
+              <Link to="/intranet/patrimonio" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+                <Boxes className="w-4 h-4" />
+                <span className="hidden md:inline">Patrimônio</span>
               </Link>
             )}
             {canGerenciar && (
