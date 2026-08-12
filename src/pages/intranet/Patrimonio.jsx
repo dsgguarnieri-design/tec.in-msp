@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { exportToCSV } from "@/utils/exportCSV";
 import { CATEGORY_LABELS, STATUS_LABELS, STATUS_STYLES, computeDepreciation, warrantyStatus } from "@/utils/patrimonio";
+import { hasPermission } from "@/utils/permissions";
 import PatrimonioForm from "@/components/tecin/patrimonio/PatrimonioForm";
 import PatrimonioDetail from "@/components/tecin/patrimonio/PatrimonioDetail";
 import PatrimonioSummary from "@/components/tecin/patrimonio/PatrimonioSummary";
@@ -15,6 +16,7 @@ import { Plus, Search, Download, Package, Loader2 } from "lucide-react";
 export default function Patrimonio() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const canWrite = hasPermission(user, "patrimonio.write");
   const demoFilter = useDemoFilter();
   const { toast } = useToast();
   const [items, setItems] = useState([]);
@@ -110,7 +112,7 @@ export default function Patrimonio() {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={handleExportCSV} disabled={!filtered.length}><Download className="w-4 h-4 mr-1" /> Exportar CSV</Button>
-          <Button onClick={openNew}><Plus className="w-4 h-4 mr-1" /> Novo item</Button>
+          {canWrite && <Button onClick={openNew}><Plus className="w-4 h-4 mr-1" /> Novo item</Button>}
         </div>
       </div>
 
@@ -143,7 +145,7 @@ export default function Patrimonio() {
         <div className="text-center py-16 text-foreground/50">
           <Package className="w-10 h-10 mx-auto mb-2 opacity-30" />
           <p>Nenhum item de patrimônio cadastrado{search || filterCategory || filterStatus || filterClient ? " para os filtros" : ""}.</p>
-          <Button onClick={openNew} className="mt-3"><Plus className="w-4 h-4 mr-1" /> Cadastrar primeiro item</Button>
+          {canWrite && <Button onClick={openNew} className="mt-3"><Plus className="w-4 h-4 mr-1" /> Cadastrar primeiro item</Button>}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
@@ -166,7 +168,7 @@ export default function Patrimonio() {
       )}
 
       <PatrimonioForm open={formOpen} onOpenChange={setFormOpen} onSaved={load} clients={clients} assets={assets} item={editItem} defaultClientId={filterClient} />
-      <PatrimonioDetail open={detailOpen} onOpenChange={setDetailOpen} item={detailItem} onEdit={openEdit} onDeleted={load} assets={assets} />
+      <PatrimonioDetail open={detailOpen} onOpenChange={setDetailOpen} item={detailItem} onEdit={openEdit} onDeleted={load} assets={assets} canWrite={canWrite} />
     </div>
   );
 }

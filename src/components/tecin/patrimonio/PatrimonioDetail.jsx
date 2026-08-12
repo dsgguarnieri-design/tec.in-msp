@@ -19,7 +19,7 @@ function Row({ label, value }) {
   );
 }
 
-export default function PatrimonioDetail({ open, onOpenChange, item, onEdit, onDeleted, assets }) {
+export default function PatrimonioDetail({ open, onOpenChange, item, onEdit, onDeleted, assets, canWrite }) {
   const { toast } = useToast();
   const [linkedAsset, setLinkedAsset] = useState(null);
 
@@ -132,8 +132,8 @@ export default function PatrimonioDetail({ open, onOpenChange, item, onEdit, onD
           </div>
         </div>
         <DialogFooter>
-          <Button variant="destructive" onClick={handleDelete}><Trash2 className="w-4 h-4 mr-1" /> Excluir</Button>
-          <Button variant="outline" onClick={() => onEdit?.(item)}><Pencil className="w-4 h-4 mr-1" /> Editar</Button>
+          {canWrite && <Button variant="destructive" onClick={handleDelete}><Trash2 className="w-4 h-4 mr-1" /> Excluir</Button>}
+          {canWrite && <Button variant="outline" onClick={() => onEdit?.(item)}><Pencil className="w-4 h-4 mr-1" /> Editar</Button>}
           <Button onClick={() => onOpenChange(false)}>Fechar</Button>
         </DialogFooter>
       </DialogContent>

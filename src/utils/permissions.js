@@ -146,7 +146,6 @@ export const ROLE_DEFAULTS = {
     "vault.write",
     "documents.read",
     "patrimonio.read",
-    "patrimonio.write",
   ]),
   tecnico: pick([
     "dashboard.read",
@@ -159,7 +158,6 @@ export const ROLE_DEFAULTS = {
     "vault.write",
     "documents.read",
     "patrimonio.read",
-    "patrimonio.write",
   ]),
   user: pick([
     "dashboard.read",
@@ -168,8 +166,6 @@ export const ROLE_DEFAULTS = {
     "vault.read",
     "vault.write",
     "documents.read",
-    "patrimonio.read",
-    "patrimonio.write",
   ]),
 };
 

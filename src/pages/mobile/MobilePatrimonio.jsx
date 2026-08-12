@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { useToast } from "@/components/ui/use-toast";
 import { useDemoFilter } from "@/contexts/DemoModeContext";
+import { useAuth } from "@/lib/AuthContext";
+import { hasPermission } from "@/utils/permissions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CATEGORY_LABELS, STATUS_LABELS, STATUS_STYLES } from "@/utils/patrimonio";
@@ -12,6 +14,8 @@ import { Plus, Search, Package, Loader2 } from "lucide-react";
 
 export default function MobilePatrimonio() {
   const demoFilter = useDemoFilter();
+  const { user } = useAuth();
+  const canWrite = hasPermission(user, "patrimonio.write");
   const { toast } = useToast();
   const [items, setItems] = useState([]);
   const [clients, setClients] = useState([]);
@@ -61,7 +65,7 @@ export default function MobilePatrimonio() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold text-foreground flex items-center gap-2"><Package className="w-5 h-5 text-primary" /> Patrimônio</h1>
-        <Button size="sm" onClick={openNew}><Plus className="w-4 h-4 mr-1" /> Novo</Button>
+        {canWrite && <Button size="sm" onClick={openNew}><Plus className="w-4 h-4 mr-1" /> Novo</Button>}
       </div>
 
       <PatrimonioSummary items={filtered} />
@@ -84,7 +88,7 @@ export default function MobilePatrimonio() {
         <div className="text-center py-10 text-foreground/50">
           <Package className="w-10 h-10 mx-auto mb-2 opacity-30" />
           <p className="text-sm">Nenhum item cadastrado.</p>
-          <Button size="sm" onClick={openNew} className="mt-3"><Plus className="w-4 h-4 mr-1" /> Cadastrar item</Button>
+          {canWrite && <Button size="sm" onClick={openNew} className="mt-3"><Plus className="w-4 h-4 mr-1" /> Cadastrar item</Button>}
         </div>
       ) : (
         <div className="space-y-2">
@@ -107,7 +111,7 @@ export default function MobilePatrimonio() {
       )}
 
       <PatrimonioForm open={formOpen} onOpenChange={setFormOpen} onSaved={load} clients={clients} assets={assets} item={editItem} />
-      <PatrimonioDetail open={detailOpen} onOpenChange={setDetailOpen} item={detailItem} onEdit={openEdit} onDeleted={load} assets={assets} />
+      <PatrimonioDetail open={detailOpen} onOpenChange={setDetailOpen} item={detailItem} onEdit={openEdit} onDeleted={load} assets={assets} canWrite={canWrite} />
     </div>
   );
 }
