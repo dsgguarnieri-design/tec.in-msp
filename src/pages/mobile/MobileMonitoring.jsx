@@ -10,6 +10,7 @@ import { Loader2, Activity, Clock, Users, Cpu, Camera, Globe, ChevronDown, Chevr
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { toast } from "@/components/ui/use-toast";
 import { getEffectiveAssetStatus } from "@/utils/assetStatus";
+import { PROD_FILTER } from "@/utils/prodFilter";
 
 const LATEST_AGENT_VERSION = "4.9.8";
 
@@ -57,11 +58,11 @@ export default function MobileMonitoring() {
   const loadAll = useCallback(async () => {
     try {
       const [assetList, actList, sessList, ssList, taskList] = await Promise.all([
-        base44.entities.Asset.list("-updated_date", 500),
-        base44.entities.AssetActivity.list("-started_at", 200),
-        base44.entities.AssetSession.list("-login_time", 100),
-        base44.entities.AssetScreenshot.list("-captured_at", 50),
-        isAdmin ? base44.entities.AssetTask.list("-created_date", 300).catch(() => []) : Promise.resolve([]),
+        base44.entities.Asset.filter(PROD_FILTER, "-updated_date", 200),
+        base44.entities.AssetActivity.filter(PROD_FILTER, "-started_at", 100),
+        base44.entities.AssetSession.filter(PROD_FILTER, "-login_time", 50),
+        base44.entities.AssetScreenshot.filter(PROD_FILTER, "-captured_at", 30),
+        isAdmin ? base44.entities.AssetTask.filter(PROD_FILTER, "-created_date", 100).catch(() => []) : Promise.resolve([]),
       ]);
       setAssets(assetList);
       setActivities(actList);
@@ -81,12 +82,7 @@ export default function MobileMonitoring() {
       clearTimeout(reloadRef.current);
       reloadRef.current = setTimeout(() => loadAll(), 3000);
     };
-    const unsubs = [
-      base44.entities.Asset.subscribe(debouncedReload),
-      base44.entities.AssetActivity.subscribe(debouncedReload),
-      base44.entities.AssetSession.subscribe(debouncedReload),
-      base44.entities.AssetScreenshot.subscribe(debouncedReload),
-    ];
+    const unsubs = [base44.entities.Asset.subscribe(debouncedReload)];
     if (isAdmin) unsubs.push(base44.entities.AssetTask.subscribe(debouncedReload));
     return () => { unsubs.forEach(u => u && u()); clearTimeout(reloadRef.current); };
   }, [loadAll]);

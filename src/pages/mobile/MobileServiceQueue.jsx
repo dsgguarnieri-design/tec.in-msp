@@ -6,6 +6,7 @@ import TicketConversation from "@/components/tecin/TicketConversation";
 import ServiceHistory from "@/components/tecin/ServiceHistory";
 import AdminCreateTicketForm from "@/components/tecin/AdminCreateTicketForm";
 import { isTicketOverSla } from "@/utils/ticketSla";
+import { PROD_FILTER } from "@/utils/prodFilter";
 
 const PRIORITY_WEIGHT = { "Crítica": 4, "Alta": 3, "Média": 2, "Baixa": 1 };
 const PRIORITY_CONFIG = {
@@ -42,10 +43,10 @@ export default function MobileServiceQueue() {
   const loadAll = useCallback(async () => {
     try {
       const [openTix, inProgressTix, reopenedTix, clientList] = await Promise.all([
-        base44.entities.SupportTicket.filter({ status: "open" }, "-created_date", 200),
-        base44.entities.SupportTicket.filter({ status: "in_progress" }, "-created_date", 200),
-        base44.entities.SupportTicket.filter({ status: "reopened" }, "-created_date", 200),
-        base44.entities.Client.list("-updated_date", 200),
+        base44.entities.SupportTicket.filter({ status: "open", ...PROD_FILTER }, "-created_date", 200),
+        base44.entities.SupportTicket.filter({ status: "in_progress", ...PROD_FILTER }, "-created_date", 200),
+        base44.entities.SupportTicket.filter({ status: "reopened", ...PROD_FILTER }, "-created_date", 200),
+        base44.entities.Client.filter(PROD_FILTER, "-updated_date", 200),
       ]);
       setTickets([...openTix, ...inProgressTix, ...reopenedTix]);
       setClients(clientList);
@@ -59,8 +60,8 @@ export default function MobileServiceQueue() {
   const loadRatings = useCallback(async () => {
     try {
       const [resolved, closed] = await Promise.all([
-        base44.entities.SupportTicket.filter({ status: "resolved" }, "-updated_date", 500),
-        base44.entities.SupportTicket.filter({ status: "closed" }, "-updated_date", 500),
+        base44.entities.SupportTicket.filter({ status: "resolved", ...PROD_FILTER }, "-updated_date", 500),
+        base44.entities.SupportTicket.filter({ status: "closed", ...PROD_FILTER }, "-updated_date", 500),
       ]);
       const rated = [...resolved, ...closed].filter(t => t.satisfaction_rating != null);
       if (rated.length > 0) {

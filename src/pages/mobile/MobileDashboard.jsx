@@ -9,6 +9,7 @@ import DashboardSlaWidget from "@/components/tecin/DashboardSlaWidget";
 import DashboardBackupWidget from "@/components/tecin/DashboardBackupWidget";
 import DashboardAssetsWidget from "@/components/tecin/DashboardAssetsWidget";
 import ClientForm from "@/components/tecin/ClientForm";
+import { PROD_FILTER } from "@/utils/prodFilter";
 
 export default function MobileDashboard() {
   const { user } = useAuth();
@@ -23,7 +24,7 @@ export default function MobileDashboard() {
   const loadClients = async () => {
     setLoading(true);
     try {
-      const data = await base44.entities.Client.list("-updated_date", 200);
+      const data = await base44.entities.Client.filter(PROD_FILTER, "-updated_date", 200);
       setClients(data);
     } catch (err) {
       console.error(err);
