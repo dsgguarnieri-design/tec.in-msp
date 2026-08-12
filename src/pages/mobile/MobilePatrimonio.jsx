@@ -38,7 +38,7 @@ export default function MobilePatrimonio() {
     } finally {
       setLoading(false);
     }
-  }, [demoFilter, toast]);
+  }, [JSON.stringify(demoFilter), toast]);
 
   useEffect(() => { load(); }, [load]);
 

@@ -46,7 +46,7 @@ export default function Patrimonio() {
     } finally {
       setLoading(false);
     }
-  }, [demoFilter, toast]);
+  }, [JSON.stringify(demoFilter), toast]);
 
   useEffect(() => { load(); }, [load]);
 
