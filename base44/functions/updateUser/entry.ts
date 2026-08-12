@@ -1,21 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 
-const PERMISSION_KEYS = [
-  'dashboard.read',
-  'assets.read', 'assets.write',
-  'monitoring.read',
-  'backup.read', 'backup.write',
-  'security.read', 'security.write',
-  'clients.read', 'clients.write',
-  'tickets.read', 'tickets.write', 'tickets.assign',
-  'agenda.read', 'agenda.write', 'agenda.assign',
-  'vault.read', 'vault.write',
-  'documents.read', 'documents.write',
-  'users.read', 'users.write',
-  'agent.use',
-  'divulgacao.read', 'divulgacao.write',
-];
-
 Deno.serve(async (req) => {
   try {
     if (req.method !== 'POST') {
@@ -44,13 +28,14 @@ Deno.serve(async (req) => {
       updateData.role = role;
     }
 
-    // Permissões: sanitize para chaves válidas e valores booleanos.
-    // Enviar `permissions` como objeto (mesmo vazio) redefine os overrides.
+    // Permissões: aceita qualquer chave booleana enviada pelo modal de Autorizações,
+    // espelhando dinamicamente o catálogo do front-end (sem lista fixa que fica defasada).
+    // Chaves desconhecidas são inofensivas: getEffectivePermissions só lê chaves válidas.
     if (permissions !== undefined && permissions !== null && typeof permissions === 'object') {
       const sanitized: Record<string, boolean> = {};
-      for (const key of PERMISSION_KEYS) {
-        if (key in permissions && typeof permissions[key] === 'boolean') {
-          sanitized[key] = permissions[key];
+      for (const [key, value] of Object.entries(permissions)) {
+        if (typeof value === 'boolean') {
+          sanitized[key] = value;
         }
       }
       updateData.permissions = sanitized;
