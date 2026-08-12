@@ -45,17 +45,18 @@ Deno.serve(async (req) => {
     // Verificar se o admin solicitou refresh do inventario (piggyback no poll de chat)
     // Isso garante que o refresh_requested seja limpo mesmo se a tarefa Check_Refresh nao estiver rodando
     const hasRefresh = asset.refresh_requested === true;
-    const hasPendingUninstalls = Array.isArray(asset.pending_uninstalls) && asset.pending_uninstalls.length > 0;
     // Sempre atualizar heartbeat (mesmo sem mensagens) para manter o ativo online
     // Usar bulkUpdate para garantir que refresh_requested=false seja persistido
+    // NOTA: pending_uninstalls NÃO é limpo aqui — o poll de chat não processa desinstalações.
+    // A limpeza fica a cargo do fluxo checkRefreshRequest -> registerAssetFromAgent, que
+    // remove da fila apenas os programas realmente desinstalados (mantendo retries em caso de falha).
     const bulkRecord = {
       id: asset.id,
       last_seen_at: now,
       status: 'online',
     };
-    if (hasRefresh || hasPendingUninstalls) {
+    if (hasRefresh) {
       bulkRecord.refresh_requested = false;
-      bulkRecord.pending_uninstalls = [];
     }
     await base44.asServiceRole.entities.Asset.bulkUpdate([bulkRecord]);
 
@@ -79,7 +80,6 @@ Deno.serve(async (req) => {
         author_name: m.author_name || 'TEC.IN MSP',
       })),
       refresh: hasRefresh,
-      pending_uninstalls: hasPendingUninstalls ? asset.pending_uninstalls.map((p) => p.name || p) : [],
     }, { status: 200 });
   } catch (error) {
     return Response.json({ messages: [], error: error.message }, { status: 200 });
