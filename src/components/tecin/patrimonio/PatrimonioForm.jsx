@@ -97,10 +97,10 @@ export default function PatrimonioForm({ open, onOpenChange, onSaved, clients, a
           <DialogTitle>{item ? "Editar item de patrimônio" : "Novo item de patrimônio"}</DialogTitle>
         </DialogHeader>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {clients && clients.length > 1 && (
+          {clients && clients.length >= 1 && (
             <div className="col-span-full">
-              <Label>Empresa</Label>
-              <select value={form.client_id} onChange={(e) => set("client_id", e.target.value)} className={inputSelectClass}>
+              <Label>Empresa *</Label>
+              <select value={form.client_id} onChange={(e) => setForm((f) => ({ ...f, client_id: e.target.value, linked_asset_id: "" }))} className={inputSelectClass}>
                 {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
