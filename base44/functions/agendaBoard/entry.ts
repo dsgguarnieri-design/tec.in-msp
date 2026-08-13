@@ -112,7 +112,23 @@ Deno.serve(async (req) => {
         base44.asServiceRole.entities.AgendaColumn.list('position', 500),
         base44.asServiceRole.entities.AgendaCard.filter(boardFilter, 'position', 1000),
       ]);
-      return Response.json({ success: true, boards: boards.filter((b: any) => !b.is_archived), columns: columns.filter((c: any) => !c.is_archived), cards });
+      let visibleBoards = boards.filter((b: any) => !b.is_archived);
+      let visibleColumns = columns.filter((c: any) => !c.is_archived);
+      let visibleCards = cards;
+      // Não-admins enxergam apenas a própria agenda: cartões atribuídos a eles ou criados por eles,
+      // e somente quadros que contenham esses cartões (ou que sejam de sua autoria).
+      if (user.role !== 'admin') {
+        const email = String(user.email || '').toLowerCase();
+        visibleCards = cards.filter((c: any) => {
+          const assigned = Array.isArray(c.assigned_to) ? c.assigned_to.map((a: any) => String(a).toLowerCase()) : [];
+          return assigned.includes(email) || String(c.created_by_email || '').toLowerCase() === email;
+        });
+        const cardBoardIds = new Set(visibleCards.map((c: any) => c.board_id));
+        visibleBoards = visibleBoards.filter((b: any) => String(b.owner_email || '').toLowerCase() === email || cardBoardIds.has(b.id));
+        const boardIds = new Set(visibleBoards.map((b: any) => b.id));
+        visibleColumns = visibleColumns.filter((c: any) => boardIds.has(c.board_id));
+      }
+      return Response.json({ success: true, boards: visibleBoards, columns: visibleColumns, cards: visibleCards });
     }
 
     if (action === 'listHolidays') {
