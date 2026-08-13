@@ -12,7 +12,8 @@ import PatrimonioForm from "@/components/tecin/patrimonio/PatrimonioForm";
 import PatrimonioDetail from "@/components/tecin/patrimonio/PatrimonioDetail";
 import PatrimonioSummary from "@/components/tecin/patrimonio/PatrimonioSummary";
 import PatrimonioTagGenerator from "@/components/tecin/patrimonio/PatrimonioTagGenerator";
-import { Plus, Search, Download, Package, Loader2, Wand2 } from "lucide-react";
+import PatrimonioReportModal from "@/components/tecin/patrimonio/PatrimonioReportModal";
+import { Plus, Search, Download, Package, Loader2, Wand2, FileText } from "lucide-react";
 
 export default function Patrimonio() {
   const { user } = useAuth();
@@ -35,6 +36,7 @@ export default function Patrimonio() {
   const [metricFilter, setMetricFilter] = useState("");
   const [tagGenOpen, setTagGenOpen] = useState(false);
   const [prefillTag, setPrefillTag] = useState("");
+  const [reportOpen, setReportOpen] = useState(false);
 
   const matchesMetric = (it, metric) => {
     if (!metric || metric === "all") return true;
@@ -128,6 +130,7 @@ export default function Patrimonio() {
         </div>
         <div className="flex gap-2">
           {canWrite && <Button variant="outline" onClick={() => setTagGenOpen(true)}><Wand2 className="w-4 h-4 mr-1" /> Gerar etiqueta</Button>}
+          <Button variant="outline" onClick={() => setReportOpen(true)} disabled={!filtered.length}><FileText className="w-4 h-4 mr-1" /> Gerar Relatório</Button>
           <Button variant="outline" onClick={handleExportCSV} disabled={!filtered.length}><Download className="w-4 h-4 mr-1" /> Exportar CSV</Button>
           {canWrite && <Button onClick={openNew}><Plus className="w-4 h-4 mr-1" /> Novo item</Button>}
         </div>
@@ -186,6 +189,7 @@ export default function Patrimonio() {
 
       <PatrimonioForm open={formOpen} onOpenChange={setFormOpen} onSaved={load} clients={clients} assets={assets} items={items} item={editItem} defaultClientId={filterClient} prefillTag={prefillTag} />
       <PatrimonioTagGenerator open={tagGenOpen} onOpenChange={setTagGenOpen} clients={clients} items={items} onUseTag={handleUseTag} canConfigure={canWrite} onConfigSaved={load} />
+      {reportOpen && <PatrimonioReportModal items={filtered} clients={clients} onClose={() => setReportOpen(false)} />}
       <PatrimonioDetail open={detailOpen} onOpenChange={setDetailOpen} item={detailItem} onEdit={openEdit} onDeleted={load} assets={assets} clients={clients} canWrite={canWrite} />
     </div>
   );
