@@ -10,7 +10,7 @@ import { Wand2, Loader2, Copy } from "lucide-react";
 
 const selectClass = "mt-1 w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 
-export default function PatrimonioTagGenerator({ open, onOpenChange, clients, items, onUseTag, canConfigure }) {
+export default function PatrimonioTagGenerator({ open, onOpenChange, clients, items, onUseTag, canConfigure, onConfigSaved }) {
   const { toast } = useToast();
   const [clientId, setClientId] = useState("");
   const [prefix, setPrefix] = useState("");
@@ -48,6 +48,7 @@ export default function PatrimonioTagGenerator({ open, onOpenChange, clients, it
         patrimony_prefix: cleanPrefix,
         patrimony_digits: Number(digits) || 4,
       });
+      onConfigSaved?.();
       toast({ title: "Configuração salva", description: `Padrão: ${cleanPrefix || "(sem prefixo)"} + ${digits} dígitos` });
     } catch (err) {
       toast({ title: "Erro ao salvar", description: err.message, variant: "destructive" });

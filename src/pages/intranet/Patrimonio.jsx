@@ -185,7 +185,7 @@ export default function Patrimonio() {
       )}
 
       <PatrimonioForm open={formOpen} onOpenChange={setFormOpen} onSaved={load} clients={clients} assets={assets} items={items} item={editItem} defaultClientId={filterClient} prefillTag={prefillTag} />
-      <PatrimonioTagGenerator open={tagGenOpen} onOpenChange={setTagGenOpen} clients={clients} items={items} onUseTag={handleUseTag} canConfigure={canWrite} />
+      <PatrimonioTagGenerator open={tagGenOpen} onOpenChange={setTagGenOpen} clients={clients} items={items} onUseTag={handleUseTag} canConfigure={canWrite} onConfigSaved={load} />
       <PatrimonioDetail open={detailOpen} onOpenChange={setDetailOpen} item={detailItem} onEdit={openEdit} onDeleted={load} assets={assets} clients={clients} canWrite={canWrite} />
     </div>
   );
