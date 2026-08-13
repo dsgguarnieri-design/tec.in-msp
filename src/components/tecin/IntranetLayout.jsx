@@ -18,6 +18,7 @@ import { hasPermission } from "@/utils/permissions";
 import { useDemoMode, useDemoFilter, useIsDemoMode } from "@/contexts/DemoModeContext";
 import DemoBanner from "@/components/tecin/DemoBanner";
 import DemoControlPanel from "@/components/tecin/DemoControlPanel";
+import TutorialSystem from "@/components/tecin/tutorial/TutorialSystem";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/f2f12c298_generated_image.png";
 
@@ -148,41 +149,41 @@ export default function IntranetLayout() {
             </Link>
           </div>
           <nav className="flex items-center gap-1">
-            <Link to="/intranet" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+            <Link to="/intranet" data-tour="nav-dashboard" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
               <LayoutDashboard className="w-4 h-4" />
               <span className="hidden md:inline">Painel</span>
             </Link>
             {canAssets && (
-              <Link to="/intranet/ativos" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+              <Link to="/intranet/ativos" data-tour="nav-assets" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Cpu className="w-4 h-4" />
                 <span className="hidden md:inline">Ativos</span>
               </Link>
             )}
             {canMonitoring && (
-              <Link to="/intranet/monitoramento" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+              <Link to="/intranet/monitoramento" data-tour="nav-monitoring" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Activity className="w-4 h-4" />
                 <span className="hidden md:inline">Monitoramento</span>
               </Link>
             )}
             {canBackup && (
-              <Link to="/intranet/backup" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+              <Link to="/intranet/backup" data-tour="nav-backup" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <ShieldCheck className="w-4 h-4" />
                 <span className="hidden md:inline">Backup</span>
               </Link>
             )}
             {canVault && (isAdmin ? (
-              <Link to="/intranet/cofre" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+              <Link to="/intranet/cofre" data-tour="nav-vault" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <KeyRound className="w-4 h-4" />
                 <span className="hidden md:inline">Cofre</span>
               </Link>
             ) : (
-              <button onClick={() => setVaultOpen(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+              <button onClick={() => setVaultOpen(true)} data-tour="nav-vault" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <KeyRound className="w-4 h-4" />
                 <span className="hidden md:inline">Meu Cofre</span>
               </button>
             ))}
             {canSecurity && (
-              <Link to="/intranet/seguranca" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+              <Link to="/intranet/seguranca" data-tour="nav-security" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Shield className="w-4 h-4" />
                 <span className="hidden md:inline">Segurança</span>
               </Link>
@@ -196,7 +197,7 @@ export default function IntranetLayout() {
             {canGerenciar && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+                  <button data-tour="nav-manage" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                     <Settings className="w-4 h-4" />
                     <span className="hidden md:inline">Gerenciar</span>
                     <ChevronDown className="w-3.5 h-3.5" />
@@ -246,6 +247,7 @@ export default function IntranetLayout() {
                 <HoverCardTrigger asChild>
                   <Link
                     to="/intranet/agenda"
+                    data-tour="nav-agenda"
                     aria-label={agendaLabel}
                     className={`relative inline-flex items-center justify-center p-2 rounded-md hover:text-primary hover:bg-secondary transition-colors ${reminderCount > 0 ? "text-primary" : "text-foreground/70"}`}
                   >
@@ -291,16 +293,18 @@ export default function IntranetLayout() {
             {isAdmin && (
               <button
                 onClick={() => setDemoPanelOpen(true)}
+                data-tour="demo-mode"
                 className={`relative inline-flex items-center justify-center p-2 rounded-md transition-colors ${demoMode ? "text-amber-500 bg-amber-500/10" : "text-foreground/70 hover:text-primary hover:bg-secondary"}`}
                 title={demoMode ? "Modo demonstração ativo" : "Modo demonstração"}
               >
                 <FlaskConical className="w-4 h-4" />
               </button>
             )}
-            <NotificationCenter />
+            <span data-tour="notifications"><NotificationCenter /></span>
+            <TutorialSystem />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+                <button data-tour="user-menu" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                   <UserIcon className="w-4 h-4" />
                   <ChevronDown className="w-3.5 h-3.5" />
                 </button>
@@ -340,7 +344,7 @@ export default function IntranetLayout() {
           </nav>
         </div>
       </header>
-      <main className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+      <main data-tour="page-content" className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
         <Outlet />
       </main>
       <ChangePasswordModal open={showChangePassword} onOpenChange={setShowChangePassword} />

@@ -10,6 +10,7 @@ import UserVaultModal from "@/components/tecin/UserVaultModal";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
 import { useTheme } from "@/hooks/useTheme";
 import { hasPermission } from "@/utils/permissions";
+import TutorialSystem from "@/components/tecin/tutorial/TutorialSystem";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
@@ -71,7 +72,8 @@ export default function MobileLayout() {
             <img src={LOGO_URL} alt="TEC.IN MSP" className="h-10 w-auto" />
           </Link>
           <div className="flex items-center gap-1">
-            <NotificationCenter />
+            <span data-tour="notifications"><NotificationCenter /></span>
+            <TutorialSystem mobile />
             <button
               onClick={() => setShowMenu(true)}
               className="p-2 rounded-md hover:bg-secondary transition-colors"
@@ -83,7 +85,7 @@ export default function MobileLayout() {
       </header>
 
       {/* Content */}
-      <main className="flex-1 px-4 py-4 pb-24">
+      <main data-tour="page-content" className="flex-1 px-4 py-4 pb-24">
         <Outlet />
       </main>
 
