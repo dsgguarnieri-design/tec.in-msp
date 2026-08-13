@@ -1,4 +1,15 @@
+export const DEFAULT_SLA_HOURS = 24;
 export const DEFAULT_SLA_MS = 24 * 3600000;
+
+export const SLA_HOUR_OPTIONS = [
+  { value: 0, label: "Sem SLA" },
+  { value: 2, label: "2 horas" },
+  { value: 4, label: "4 horas" },
+  { value: 6, label: "6 horas" },
+  { value: 8, label: "8 horas" },
+  { value: 24, label: "24 horas" },
+  { value: 48, label: "48 horas" },
+];
 
 export const SLA_THRESHOLDS = {
   "Crítica": DEFAULT_SLA_MS,
@@ -6,6 +17,20 @@ export const SLA_THRESHOLDS = {
   "Média": DEFAULT_SLA_MS,
   "Baixa": DEFAULT_SLA_MS,
 };
+
+export function getClientSlaMs(client) {
+  if (!client) return DEFAULT_SLA_MS;
+  const hours = client.sla_hours == null ? DEFAULT_SLA_HOURS : Number(client.sla_hours);
+  if (!Number.isFinite(hours) || hours <= 0) return null;
+  return hours * 3600000;
+}
+
+export function getClientSlaHours(client) {
+  if (!client) return DEFAULT_SLA_HOURS;
+  const hours = Number(client.sla_hours);
+  if (!Number.isFinite(hours) || hours <= 0) return 0;
+  return hours;
+}
 
 export function isAutomaticTicket(ticket) {
   if (!ticket) return false;
@@ -24,10 +49,10 @@ export function isTicketIncludedInSla(ticket) {
   return Boolean(ticket) && !isAutomaticTicket(ticket);
 }
 
-export function isTicketOverSla(ticket, now = Date.now()) {
+export function isTicketOverSla(ticket, clientSlaMs = undefined, now = Date.now()) {
   if (!isTicketIncludedInSla(ticket)) return false;
-
-  const threshold = SLA_THRESHOLDS[ticket.priority] || DEFAULT_SLA_MS;
+  if (clientSlaMs === null) return false;
+  const threshold = clientSlaMs !== undefined ? clientSlaMs : (SLA_THRESHOLDS[ticket.priority] || DEFAULT_SLA_MS);
   const createdAt = new Date(ticket.created_date).getTime();
   if (!Number.isFinite(createdAt)) return false;
 

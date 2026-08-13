@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { AlertTriangle, CheckCircle, Clock, Loader2 } from "lucide-react";
-import { isTicketIncludedInSla, isTicketOverSla } from "@/utils/ticketSla";
+import { isTicketIncludedInSla, isTicketOverSla, getClientSlaMs } from "@/utils/ticketSla";
 import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 const PRIORITY_CONFIG = {
@@ -19,15 +19,18 @@ export default function DashboardSlaWidget() {
   useEffect(() => {
     const load = async () => {
       try {
-        const [openTix, inProgressTix, reopenedTix] = await Promise.all([
+        const [openTix, inProgressTix, reopenedTix, clientList] = await Promise.all([
           base44.entities.SupportTicket.filter({ ...demoFilter, status: "open" }, "-created_date", 100),
           base44.entities.SupportTicket.filter({ ...demoFilter, status: "in_progress" }, "-created_date", 100),
           base44.entities.SupportTicket.filter({ ...demoFilter, status: "reopened" }, "-created_date", 100),
+          base44.entities.Client.filter(demoFilter, "-updated_date", 200),
         ]);
+        const clientSlaMap = {};
+        clientList.forEach((c) => { clientSlaMap[c.id] = getClientSlaMs(c); });
         const tickets = [...openTix, ...inProgressTix, ...reopenedTix]
-          .filter(isTicketIncludedInSla);
+          .filter((t) => isTicketIncludedInSla(t) && clientSlaMap[t.client_id] !== null);
 
-        const overSLACount = tickets.filter((ticket) => isTicketOverSla(ticket)).length;
+        const overSLACount = tickets.filter((ticket) => isTicketOverSla(ticket, clientSlaMap[ticket.client_id])).length;
         const compliance = tickets.length > 0
           ? Math.round(((tickets.length - overSLACount) / tickets.length) * 100)
           : 100;

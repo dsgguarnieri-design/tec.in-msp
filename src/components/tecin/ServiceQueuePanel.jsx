@@ -4,7 +4,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, ChevronLeft, ChevronRight, RefreshCw, Plus, MapPin, Monitor } from "lucide-react";
 import TicketTimer from "@/components/tecin/TicketTimer";
 import { toUTCTime } from "@/utils/formatDate";
-import { isTicketOverSla } from "@/utils/ticketSla";
+import { isTicketOverSla, getClientSlaMs } from "@/utils/ticketSla";
 import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 const AdminCreateTicketForm = lazy(() => import("@/components/tecin/AdminCreateTicketForm"));
@@ -153,7 +153,8 @@ export default function ServiceQueuePanel() {
   };
 
   const isOverSLA = (ticket) => {
-    return isTicketOverSla(ticket);
+    const client = clientMap[ticket.client_id];
+    return isTicketOverSla(ticket, getClientSlaMs(client));
   };
 
   const totalPages = Math.ceil(sorted.length / pageSize);
