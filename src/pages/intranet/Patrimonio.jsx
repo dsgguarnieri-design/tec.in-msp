@@ -13,7 +13,10 @@ import PatrimonioDetail from "@/components/tecin/patrimonio/PatrimonioDetail";
 import PatrimonioSummary from "@/components/tecin/patrimonio/PatrimonioSummary";
 import PatrimonioTagGenerator from "@/components/tecin/patrimonio/PatrimonioTagGenerator";
 import PatrimonioReportModal from "@/components/tecin/patrimonio/PatrimonioReportModal";
-import { Plus, Search, Download, Package, Loader2, Wand2, FileText } from "lucide-react";
+import { Plus, Search, Download, Package, Loader2, Wand2, FileText, ChevronDown } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 
 export default function Patrimonio() {
   const { user } = useAuth();
@@ -130,8 +133,22 @@ export default function Patrimonio() {
         </div>
         <div className="flex gap-2">
           {canWrite && <Button variant="outline" onClick={() => setTagGenOpen(true)}><Wand2 className="w-4 h-4 mr-1" /> Gerar etiqueta</Button>}
-          <Button variant="outline" onClick={() => setReportOpen(true)} disabled={!filtered.length}><FileText className="w-4 h-4 mr-1" /> Gerar Relatório</Button>
-          <Button variant="outline" onClick={handleExportCSV} disabled={!filtered.length}><Download className="w-4 h-4 mr-1" /> Exportar CSV</Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" disabled={!filtered.length}>
+                <Download className="w-4 h-4 mr-1" /> Baixar Relatório
+                <ChevronDown className="w-3.5 h-3.5 ml-1 opacity-60" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => setReportOpen(true)}>
+                <FileText className="w-4 h-4 mr-2" /> Exportar PDF
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleExportCSV}>
+                <Download className="w-4 h-4 mr-2" /> Exportar CSV
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {canWrite && <Button onClick={openNew}><Plus className="w-4 h-4 mr-1" /> Novo item</Button>}
         </div>
       </div>
