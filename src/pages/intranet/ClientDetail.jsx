@@ -242,6 +242,7 @@ export default function ClientDetail() {
       />
 
       {/* Documents */}
+      {can("documents.read") && (
       <div className="bg-card rounded-xl border border-border p-6">
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// DOCUMENTOS</div>
         <h2 className="text-xl font-heading font-bold text-foreground mb-4">Arquivos &amp; Documentos</h2>
@@ -328,6 +329,7 @@ export default function ClientDetail() {
           </div>
         )}
       </div>
+      )}
 
       {/* Notes */}
       <div className="bg-card rounded-xl border border-border p-6 mt-6">

@@ -141,7 +141,6 @@ export const ROLE_DEFAULTS = {
     "tickets.write",
     "vault.read",
     "vault.write",
-    "documents.read",
     "patrimonio.read",
   ]),
   tecnico: pick([
