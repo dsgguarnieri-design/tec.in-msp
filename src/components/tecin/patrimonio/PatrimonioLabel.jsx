@@ -38,7 +38,6 @@ body { margin: 0; padding: 4mm; font-family: Arial, Helvetica, sans-serif; -webk
     <div class="kicker">PATRIMÔNIO</div>
     <div class="tag">${esc(tag)}</div>
     <div class="name">${esc(item?.name || "")}</div>
-    <div class="meta">${esc(item?.location || "")}${item?.responsible_person ? " · " + esc(item.responsible_person) : ""}</div>
   </div>
   <img class="qr" src="${qr}" />
 </div>
@@ -70,9 +69,6 @@ body { margin: 0; padding: 4mm; font-family: Arial, Helvetica, sans-serif; -webk
             <div className="text-foreground/50" style={{ fontSize: "2.4mm", letterSpacing: "0.6mm" }}>PATRIMÔNIO</div>
             <div className="font-bold text-foreground leading-none my-0.5" style={{ fontSize: "7.5mm", letterSpacing: "1mm" }}>{tag}</div>
             <div className="text-foreground truncate" style={{ fontSize: "2.6mm" }}>{item?.name || ""}</div>
-            <div className="text-foreground/60" style={{ fontSize: "2.2mm" }}>
-              {item?.location || ""}{item?.responsible_person ? ` · ${item.responsible_person}` : ""}
-            </div>
           </div>
           <img src={qr} alt="QR" style={{ width: "16mm", height: "16mm" }} />
         </div>
