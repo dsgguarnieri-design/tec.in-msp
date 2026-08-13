@@ -395,6 +395,7 @@ export default function AgendaWorkspace({
   externalLoading = false,
   calendarConnections = [],
   holidays = [],
+  canEdit = true,
   onExternalEventOpen,
 }) {
   const [boards, setBoards] = useState([]);
@@ -434,10 +435,11 @@ export default function AgendaWorkspace({
   const loadData = useCallback(async ({ quiet = false } = {}) => {
     if (!quiet) setLoading(true);
     try {
-      let [boardRows, columnRows, cardRows, clientRows, assetRows, ticketRows, userRows] = await Promise.all([
-        base44.entities.AgendaBoard.filter(demoFilter, "position", 200).catch(() => []),
-        base44.entities.AgendaColumn.list("position", 500).catch(() => []),
-        base44.entities.AgendaCard.filter(demoFilter, "position", 1000).catch(() => []),
+      const listRes = await base44.functions.invoke("agendaBoard", { action: "list", demo_filter: demoFilter, is_demo: isDemoMode }).catch(() => null);
+      let boardRows = listRes?.data?.boards || [];
+      let columnRows = listRes?.data?.columns || [];
+      let cardRows = listRes?.data?.cards || [];
+      const [clientRows, assetRows, ticketRows, userRows] = await Promise.all([
         base44.entities.Client.filter(demoFilter, "name", 500).catch(() => []),
         base44.entities.Asset.filter(demoFilter, "hostname", 1000).catch(() => []),
         base44.entities.SupportTicket.filter(demoFilter, "-updated_date", 500).catch(() => []),
@@ -446,16 +448,14 @@ export default function AgendaWorkspace({
       const demoBoardIds = new Set(boardRows.map((board) => board.id));
       columnRows = columnRows.filter((column) => demoBoardIds.has(column.board_id));
       boardRows = boardRows.filter((board) => !board.is_archived);
-      if (!boardRows.length && !bootstrapped.current) {
+      if (!boardRows.length && !bootstrapped.current && canEdit) {
         bootstrapped.current = true;
         const response = await base44.functions.invoke("agendaBoard", { action: "bootstrap", is_demo: isDemoMode });
         if (response.data?.error) throw new Error(response.data.error);
-        [boardRows, columnRows, cardRows] = await Promise.all([
-          base44.entities.AgendaBoard.filter(demoFilter, "position", 200),
-          base44.entities.AgendaColumn.list("position", 500),
-          base44.entities.AgendaCard.filter(demoFilter, "position", 1000),
-        ]);
-        boardRows = boardRows.filter((board) => !board.is_archived);
+        const refresh = await base44.functions.invoke("agendaBoard", { action: "list", demo_filter: demoFilter, is_demo: isDemoMode }).catch(() => null);
+        boardRows = (refresh?.data?.boards || []).filter((board) => !board.is_archived);
+        columnRows = (refresh?.data?.columns || []).filter((column) => boardRows.some((board) => board.id === column.board_id));
+        cardRows = refresh?.data?.cards || [];
       }
       setBoards(boardRows);
       setColumns(columnRows.filter((column) => !column.is_archived));
@@ -809,10 +809,10 @@ export default function AgendaWorkspace({
             <select value={boardId} onChange={(event) => setBoardId(event.target.value)} className="min-w-[210px] rounded-md border border-input bg-background px-3 py-2 text-sm font-semibold text-foreground outline-none focus:border-primary">
               {boards.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
-            <button type="button" onClick={() => setShowNewBoard((current) => !current)} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm text-foreground/65 hover:border-primary hover:text-primary"><Plus className="h-4 w-4" />Quadro</button>
-            <button type="button" onClick={renameBoard} disabled={!board} className="rounded-md border border-border p-2 text-foreground/50 hover:border-primary hover:text-primary disabled:opacity-40" title="Renomear quadro"><MoreHorizontal className="h-4 w-4" /></button>
-            <button type="button" onClick={deleteBoard} disabled={!board || boards.length <= 1 || saving} className="rounded-md border border-border p-2 text-foreground/40 hover:border-destructive/40 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-30" title={boards.length <= 1 ? "Mantenha pelo menos um quadro" : "Excluir quadro"}><Trash2 className="h-4 w-4" /></button>
-            {showNewBoard && <div className="flex gap-1"><input value={newBoardName} onChange={(event) => setNewBoardName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && createBoard()} placeholder="Nome do novo quadro" className="w-48 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary" /><button type="button" onClick={createBoard} disabled={saving} className="rounded-md bg-primary px-3 text-white"><Check className="h-4 w-4" /></button></div>}
+            {canEdit && <button type="button" onClick={() => setShowNewBoard((current) => !current)} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm text-foreground/65 hover:border-primary hover:text-primary"><Plus className="h-4 w-4" />Quadro</button>}
+            {canEdit && <button type="button" onClick={renameBoard} disabled={!board} className="rounded-md border border-border p-2 text-foreground/50 hover:border-primary hover:text-primary disabled:opacity-40" title="Renomear quadro"><MoreHorizontal className="h-4 w-4" /></button>}
+            {canEdit && <button type="button" onClick={deleteBoard} disabled={!board || boards.length <= 1 || saving} className="rounded-md border border-border p-2 text-foreground/40 hover:border-destructive/40 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-30" title={boards.length <= 1 ? "Mantenha pelo menos um quadro" : "Excluir quadro"}><Trash2 className="h-4 w-4" /></button>}
+            {canEdit && showNewBoard && <div className="flex gap-1"><input value={newBoardName} onChange={(event) => setNewBoardName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && createBoard()} placeholder="Nome do novo quadro" className="w-48 rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary" /><button type="button" onClick={createBoard} disabled={saving} className="rounded-md bg-primary px-3 text-white"><Check className="h-4 w-4" /></button></div>}
           </div>
           <div className="flex flex-wrap gap-2">
             <div className="relative min-w-[210px] flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/35" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar cartões..." className="w-full rounded-md border border-input bg-background py-2 pl-9 pr-3 text-sm outline-none focus:border-primary" /></div>
@@ -821,7 +821,7 @@ export default function AgendaWorkspace({
             <select value={assigneeFilter} onChange={(event) => setAssigneeFilter(event.target.value)} className="max-w-[190px] rounded-md border border-input bg-background px-3 py-2 text-sm"><option value="all">Todos os técnicos</option>{admins.map((admin) => <option key={admin.id || admin.email} value={admin.email}>{admin.full_name || admin.display_name || admin.email}</option>)}</select>
             {isFiltering && <button type="button" onClick={clearFilters} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-semibold text-foreground/55 hover:border-primary hover:text-primary"><X className="h-4 w-4" />Limpar</button>}
             <button type="button" onClick={() => setShowArchived(true)} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-semibold text-foreground/55 hover:border-primary hover:text-primary"><Archive className="h-4 w-4" />Arquivados <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px]">{archivedCards.length}</span></button>
-            <button type="button" onClick={() => setModal({ card: null })} disabled={!boardColumns.length} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-50"><Plus className="h-4 w-4" />Novo cartão</button>
+            {canEdit && <button type="button" onClick={() => setModal({ card: null })} disabled={!boardColumns.length} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90 disabled:opacity-50"><Plus className="h-4 w-4" />Novo cartão</button>}
           </div>
         </div>
         {view === "calendar" && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3"><span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-foreground/40">Exibir</span>{[
@@ -841,22 +841,22 @@ export default function AgendaWorkspace({
                 {boardColumns.map((column, columnIndex) => {
                   const columnCards = filteredCards.filter((card) => card.column_id === column.id);
                   return (
-                    <Draggable key={column.id} draggableId={`agenda-column:${column.id}`} index={columnIndex} isDragDisabled={isFiltering}>
+                    <Draggable key={column.id} draggableId={`agenda-column:${column.id}`} index={columnIndex} isDragDisabled={isFiltering || !canEdit}>
                       {(columnProvided, columnSnapshot) => (
                         <section ref={columnProvided.innerRef} {...columnProvided.draggableProps} className={`w-[300px] shrink-0 rounded-xl border border-border bg-secondary/30 ${columnSnapshot.isDragging ? "shadow-xl ring-2 ring-primary/30" : ""}`}>
                           <div className="flex items-center gap-2 border-b border-border px-3 py-3" style={{ borderTop: `3px solid ${column.color || "#64748b"}` }}>
                             <button type="button" {...columnProvided.dragHandleProps} disabled={isFiltering} className="cursor-grab text-foreground/30"><GripVertical className="h-4 w-4" /></button>
                             <h3 className="min-w-0 flex-1 truncate text-sm font-bold text-foreground">{column.name}</h3>
                             <span className="rounded-full bg-background px-2 py-0.5 text-[10px] font-bold text-foreground/50">{columnCards.length}</span>
-                            <button type="button" onClick={() => editColumn(column)} className="rounded p-1 text-foreground/35 hover:bg-background hover:text-primary" title="Renomear coluna"><MoreHorizontal className="h-4 w-4" /></button>
-                            <button type="button" onClick={() => deleteColumn(column)} disabled={boardColumns.length <= 1} className="rounded p-1 text-foreground/25 hover:bg-destructive/5 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-25" title={boardColumns.length <= 1 ? "Mantenha pelo menos uma coluna" : "Excluir coluna"}><Trash2 className="h-3.5 w-3.5" /></button>
+                            {canEdit && <button type="button" onClick={() => editColumn(column)} className="rounded p-1 text-foreground/35 hover:bg-background hover:text-primary" title="Renomear coluna"><MoreHorizontal className="h-4 w-4" /></button>}
+                            {canEdit && <button type="button" onClick={() => deleteColumn(column)} disabled={boardColumns.length <= 1} className="rounded p-1 text-foreground/25 hover:bg-destructive/5 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-25" title={boardColumns.length <= 1 ? "Mantenha pelo menos uma coluna" : "Excluir coluna"}><Trash2 className="h-3.5 w-3.5" /></button>}
                           </div>
                           <Droppable droppableId={`column:${column.id}`} type="CARD">
                             {(cardProvided, cardSnapshot) => (
                               <div ref={cardProvided.innerRef} {...cardProvided.droppableProps} className={`min-h-[470px] space-y-2 p-2 ${cardSnapshot.isDraggingOver ? "bg-primary/5" : ""}`}>
-                                {columnCards.map((card, cardIndex) => <Draggable key={card.id} draggableId={`agenda-card:${card.id}`} index={cardIndex} isDragDisabled={isFiltering}>{(cardDragProvided, cardDragSnapshot) => <div ref={cardDragProvided.innerRef} {...cardDragProvided.draggableProps} className={cardDragSnapshot.isDragging ? "rotate-1" : ""} style={cardDragProvided.draggableProps.style}><CardPreview card={card} clients={clients} assets={assets} onOpen={(item) => setModal({ card: item })} dragHandleProps={cardDragProvided.dragHandleProps} /></div>}</Draggable>)}
+                                {columnCards.map((card, cardIndex) => <Draggable key={card.id} draggableId={`agenda-card:${card.id}`} index={cardIndex} isDragDisabled={isFiltering || !canEdit}>{(cardDragProvided, cardDragSnapshot) => <div ref={cardDragProvided.innerRef} {...cardDragProvided.draggableProps} className={cardDragSnapshot.isDragging ? "rotate-1" : ""} style={cardDragProvided.draggableProps.style}><CardPreview card={card} clients={clients} assets={assets} onOpen={(item) => setModal({ card: item })} dragHandleProps={cardDragProvided.dragHandleProps} /></div>}</Draggable>)}
                                 {cardProvided.placeholder}
-                                <button type="button" onClick={() => setModal({ card: null, columnId: column.id })} className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border py-2 text-xs text-foreground/45 hover:border-primary/40 hover:text-primary"><Plus className="h-3.5 w-3.5" />Adicionar cartão</button>
+                                {canEdit && <button type="button" onClick={() => setModal({ card: null, columnId: column.id })} className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border py-2 text-xs text-foreground/45 hover:border-primary/40 hover:text-primary"><Plus className="h-3.5 w-3.5" />Adicionar cartão</button>}
                               </div>
                             )}
                           </Droppable>
@@ -866,7 +866,7 @@ export default function AgendaWorkspace({
                   );
                 })}
                 {provided.placeholder}
-                <div className="w-[280px] shrink-0">{showNewColumn ? <div className="rounded-xl border border-border bg-card p-3"><input autoFocus value={newColumnName} onChange={(event) => setNewColumnName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && createColumn()} placeholder="Nome da coluna" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary" /><div className="mt-2 flex gap-2"><button type="button" onClick={createColumn} className="rounded-md bg-primary px-3 py-1.5 text-xs font-bold text-white">Adicionar</button><button type="button" onClick={() => setShowNewColumn(false)} className="rounded-md px-3 py-1.5 text-xs text-foreground/55">Cancelar</button></div></div> : <button type="button" onClick={() => setShowNewColumn(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card/60 py-3 text-sm text-foreground/55 hover:border-primary hover:text-primary"><Plus className="h-4 w-4" />Adicionar coluna</button>}</div>
+                {canEdit && <div className="w-[280px] shrink-0">{showNewColumn ? <div className="rounded-xl border border-border bg-card p-3"><input autoFocus value={newColumnName} onChange={(event) => setNewColumnName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && createColumn()} placeholder="Nome da coluna" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:border-primary" /><div className="mt-2 flex gap-2"><button type="button" onClick={createColumn} className="rounded-md bg-primary px-3 py-1.5 text-xs font-bold text-white">Adicionar</button><button type="button" onClick={() => setShowNewColumn(false)} className="rounded-md px-3 py-1.5 text-xs text-foreground/55">Cancelar</button></div></div> : <button type="button" onClick={() => setShowNewColumn(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card/60 py-3 text-sm text-foreground/55 hover:border-primary hover:text-primary"><Plus className="h-4 w-4" />Adicionar coluna</button>}</div>}
               </div>
             )}
           </Droppable>
@@ -902,7 +902,7 @@ export default function AgendaWorkspace({
                   ...dayHolidays.map((holiday) => ({ kind: "holiday", item: holiday, time: `${holiday.date}T00:00:00` })),
                 ].sort((a, b) => new Date(a.time || 0).getTime() - new Date(b.time || 0).getTime());
                 return (
-                  <button type="button" key={day.toISOString()} onClick={() => setSelectedDay(day)} onDoubleClick={() => setModal({ card: null, day })} className={`min-h-[112px] border-b border-r border-border p-1.5 text-left hover:bg-secondary/25 ${isSameDay(day, selectedDay) ? "bg-primary/5 ring-1 ring-inset ring-primary/25" : ""}`}>
+                  <button type="button" key={day.toISOString()} onClick={() => setSelectedDay(day)} onDoubleClick={() => canEdit && setModal({ card: null, day })} className={`min-h-[112px] border-b border-r border-border p-1.5 text-left hover:bg-secondary/25 ${isSameDay(day, selectedDay) ? "bg-primary/5 ring-1 ring-inset ring-primary/25" : ""}`}>
                     <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${isSameDay(day, new Date()) ? "bg-primary text-white" : isSameMonth(day, calendarMonth) ? "text-foreground" : "text-foreground/25"}`}>{format(day, "d")}</span>
                     <div className="mt-1 space-y-1">
                       {visibleItems.slice(0, 3).map(({ kind, item, time }) => (
@@ -920,7 +920,7 @@ export default function AgendaWorkspace({
           <aside className="rounded-xl border border-border bg-card p-4">
             <div className="mb-4 flex items-center justify-between">
               <div><div className="text-xs text-foreground/40">Agenda de</div><h3 className="font-heading font-bold capitalize text-foreground">{format(selectedDay, "dd 'de' MMMM", { locale: ptBR })}</h3></div>
-              <button type="button" onClick={() => setModal({ card: null, day: selectedDay })} className="rounded-md p-2 text-primary hover:bg-primary/10" title="Novo cartão Sentix"><Plus className="h-5 w-5" /></button>
+              {canEdit && <button type="button" onClick={() => setModal({ card: null, day: selectedDay })} className="rounded-md p-2 text-primary hover:bg-primary/10" title="Novo cartão Sentix"><Plus className="h-5 w-5" /></button>}
             </div>
             {selectedCards.length === 0 && selectedExternalEvents.length === 0 && selectedHolidays.length === 0 ? (
               <div className="py-12 text-center"><CalendarDays className="mx-auto mb-2 h-8 w-8 text-foreground/20" /><p className="text-sm text-foreground/40">Nenhuma atividade nesta data.</p></div>

@@ -9,6 +9,7 @@ import { usePermission } from "@/hooks/usePermission";
 export default function Divulgacao() {
   const { user } = useAuth();
   const { can } = usePermission();
+  const canDivulgacaoRead = can("divulgacao.read");
   const canDivulgacaoWrite = can("divulgacao.write");
 
   const [clients, setClients] = useState([]);
@@ -22,7 +23,7 @@ export default function Divulgacao() {
   const appUrl = 'https://tecinmsp.com.br';
 
   useEffect(() => {
-    if (!canDivulgacaoWrite) { setLoading(false); return; }
+    if (!canDivulgacaoRead) { setLoading(false); return; }
     const load = async () => {
       try {
         const data = await base44.entities.Client.list("-created_date", 500);
@@ -31,7 +32,7 @@ export default function Divulgacao() {
       finally { setLoading(false); }
     };
     load();
-  }, [canDivulgacaoWrite]);
+  }, [canDivulgacaoRead]);
 
   const handleClientSelect = (e) => {
     const clientId = e.target.value;
@@ -73,7 +74,7 @@ export default function Divulgacao() {
     }
   };
 
-  if (!canDivulgacaoWrite) return <UnderConstruction />;
+  if (!canDivulgacaoRead) return <UnderConstruction />;
   if (loading) return <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
 
   const isGestor = activeTab === "gestor";
@@ -267,7 +268,7 @@ export default function Divulgacao() {
 
             <button
               onClick={handleSend}
-              disabled={sending || !recipientName || !recipientEmail}
+              disabled={sending || !canDivulgacaoWrite || !recipientName || !recipientEmail}
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}

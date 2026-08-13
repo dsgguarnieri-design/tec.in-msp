@@ -126,7 +126,7 @@ const AuthenticatedApp = () => {
           <Route path="/intranet/monitoramento" element={<RequirePermission permission="monitoring.read"><MonitoringDashboard /></RequirePermission>} />
           <Route path="/intranet/backup" element={<RequirePermission permission="backup.read"><BackupService /></RequirePermission>} />
           <Route path="/intranet/seguranca" element={<RequirePermission permission="security.read"><Seguranca /></RequirePermission>} />
-          <Route path="/intranet/divulgacao" element={<RequirePermission permission="divulgacao.write"><Divulgacao /></RequirePermission>} />
+          <Route path="/intranet/divulgacao" element={<RequirePermission permission="divulgacao.read"><Divulgacao /></RequirePermission>} />
           <Route path="/intranet/empresas" element={<RequirePermission permission="clients.read"><Empresas /></RequirePermission>} />
           <Route path="/intranet/clientes/:id" element={<ClientDetail />} />
           <Route path="/intranet/compartilhar" element={<RequirePermission permission={["clients.write","users.write"]}><ShareManager /></RequirePermission>} />

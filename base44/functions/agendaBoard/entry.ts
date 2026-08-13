@@ -96,10 +96,32 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch(() => null);
     if (!user) return error('Não autorizado.', 401);
-    if (user.role !== 'admin') return error('Agenda restrita aos administradores.', 403);
+    const perms: any = (user as any).permissions || {};
+    const canRead = user.role === 'admin' || perms['agenda.read'] === true;
+    const canWrite = user.role === 'admin' || perms['agenda.write'] === true;
+    if (!canRead) return error('Agenda restrita. Sem permissão de visualização.', 403);
 
     const body = await req.json().catch(() => ({}));
     const action = body.action;
+
+    // Leitura (service role) — disponível para quem tem agenda.read
+    if (action === 'list') {
+      const boardFilter = body.demo_filter && typeof body.demo_filter === 'object' ? body.demo_filter : {};
+      const [boards, columns, cards] = await Promise.all([
+        base44.asServiceRole.entities.AgendaBoard.filter(boardFilter, 'position', 200),
+        base44.asServiceRole.entities.AgendaColumn.list('position', 500),
+        base44.asServiceRole.entities.AgendaCard.filter(boardFilter, 'position', 1000),
+      ]);
+      return Response.json({ success: true, boards: boards.filter((b: any) => !b.is_archived), columns: columns.filter((c: any) => !c.is_archived), cards });
+    }
+
+    if (action === 'listHolidays') {
+      const holidays = await base44.asServiceRole.entities.AgendaHoliday.list('date', 500);
+      return Response.json({ success: true, holidays });
+    }
+
+    // Tudo o que vem a seguir modifica a agenda — exige agenda.write
+    if (!canWrite) return error('Sem permissão para editar a agenda.', 403);
 
     if (action === 'bootstrap') {
       const isDemo = Boolean(body.is_demo);

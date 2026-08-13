@@ -47,7 +47,7 @@ export default function IntranetLayout() {
   const canShare = can("clients.write") || can("users.write");
   const canUsers = can("users.read");
   const canAgent = can("agent.use");
-  const canDivulgacao = can("divulgacao.write");
+  const canDivulgacao = can("divulgacao.read");
   const canAgenda = can("agenda.read");
   const canGerenciar = canClients || canShare || canAgent || canDivulgacao || canUsers;
   const [showWarning, setShowWarning] = useState(false);
