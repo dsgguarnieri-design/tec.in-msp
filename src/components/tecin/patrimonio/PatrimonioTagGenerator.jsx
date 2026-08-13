@@ -122,9 +122,11 @@ export default function PatrimonioTagGenerator({ open, onOpenChange, clients, it
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Fechar</Button>
-          <Button onClick={handleUse} disabled={!nextTag}>
-            <Wand2 className="w-4 h-4 mr-1" /> Usar em novo item
-          </Button>
+          {canConfigure && (
+            <Button onClick={handleUse} disabled={!nextTag}>
+              <Wand2 className="w-4 h-4 mr-1" /> Usar em novo item
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

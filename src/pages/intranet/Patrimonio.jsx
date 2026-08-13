@@ -127,7 +127,7 @@ export default function Patrimonio() {
           <p className="text-sm text-foreground/60">Cadastre e acompanhe os equipamentos da empresa</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setTagGenOpen(true)}><Wand2 className="w-4 h-4 mr-1" /> Gerar etiqueta</Button>
+          {canWrite && <Button variant="outline" onClick={() => setTagGenOpen(true)}><Wand2 className="w-4 h-4 mr-1" /> Gerar etiqueta</Button>}
           <Button variant="outline" onClick={handleExportCSV} disabled={!filtered.length}><Download className="w-4 h-4 mr-1" /> Exportar CSV</Button>
           {canWrite && <Button onClick={openNew}><Plus className="w-4 h-4 mr-1" /> Novo item</Button>}
         </div>
