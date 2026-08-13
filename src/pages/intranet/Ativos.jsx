@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { useAuth } from "@/lib/AuthContext";
+import { usePermission } from "@/hooks/usePermission";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
 import {
@@ -69,10 +69,9 @@ function isWarrantyAlert(warrantyStr) {
 }
 
 export default function Ativos() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
-  const isGestor = user?.role === "gestor";
-  const canAccess = isAdmin || isGestor;
+  const { can } = usePermission();
+  const canWrite = can("assets.write");
+  const canRead = can("assets.read");
 
   const [assets, setAssets] = useState([]);
   const [clients, setClients] = useState([]);
@@ -249,20 +248,11 @@ export default function Ativos() {
     }
   };
 
-  if (!canAccess) {
+  if (!canRead) {
     return (
       <UnderConstruction
         title="Acesso Negado"
-        message="Você não tem permissão para acessar a gestão de ativos. Esta área é restrita a administradores e gestores."
-      />
-    );
-  }
-
-  if (isGestor) {
-    return (
-      <UnderConstruction
-        title="Em Construção"
-        message="A gestão de ativos está em desenvolvimento e em breve estará disponível para gestores."
+        message="Você não tem permissão para acessar a gestão de ativos."
       />
     );
   }
@@ -289,7 +279,7 @@ export default function Ativos() {
           <h1 className="text-2xl font-heading font-bold text-foreground">Gestão de Ativos</h1>
         </div>
         <div className="flex items-center gap-2">
-          {isAdmin && (
+          {canWrite && (
             <button
               onClick={() => setShowPatchPolicies(true)}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors"
@@ -297,7 +287,7 @@ export default function Ativos() {
               <CalendarClock className="w-4 h-4" /> Políticas de patches
             </button>
           )}
-          {canAccess && (
+          {canRead && (
             <button
               onClick={() => setShowReport(true)}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors"
@@ -305,7 +295,7 @@ export default function Ativos() {
               <FileText className="w-4 h-4" /> Gerar Relatório
             </button>
           )}
-          {canAccess && (
+          {canRead && (
             <button
               onClick={() => {
                 exportToCSV(
@@ -341,7 +331,7 @@ export default function Ativos() {
               <Download className="w-4 h-4" /> Exportar CSV
             </button>
           )}
-          {isAdmin && (
+          {canWrite && (
             <button
               onClick={() => { setEditingAsset(null); setShowForm(true); }}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
@@ -410,7 +400,7 @@ export default function Ativos() {
             <option value="has_vm_sw">Tem SW Virtualização</option>
             <option value="physical">Apenas Físico</option>
           </select>
-          {isAdmin && (
+          {canWrite && (
             <button
               onClick={() => handleGenerateAgent(filters.client_id, selectedClient?.name)}
               disabled={generatingAgent}
@@ -421,7 +411,7 @@ export default function Ativos() {
               Agente legado
             </button>
           )}
-          {isAdmin && (
+          {canWrite && (
             <button
               onClick={() => handleGenerateKasperskyScript(filters.client_id, selectedClient?.name)}
               disabled={generatingKaspersky}
@@ -582,7 +572,7 @@ export default function Ativos() {
         />
       )}
 
-      {showPatchPolicies && isAdmin && (
+      {showPatchPolicies && canWrite && (
         <PatchPolicyManager
           assets={assets}
           clients={clients}
@@ -594,7 +584,7 @@ export default function Ativos() {
         <AssetDetailPanel
           asset={selectedAsset}
           client={clientMap[selectedAsset.client_id]}
-          isAdmin={isAdmin}
+          isAdmin={canWrite}
           generatingAgent={generatingAgent}
           onEdit={() => { setEditingAsset(selectedAsset); setSelectedAsset(null); setShowForm(true); }}
           onAddMaintenance={() => setShowMaintenance(true)}

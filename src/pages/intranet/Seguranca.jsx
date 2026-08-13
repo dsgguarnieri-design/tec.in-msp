@@ -1,15 +1,15 @@
 import React from "react";
-import { useAuth } from "@/lib/AuthContext";
+import { usePermission } from "@/hooks/usePermission";
 import BitdefenderPanel from "@/components/tecin/BitdefenderPanel";
 import IncidentsPanel from "@/components/tecin/IncidentsPanel";
 import BlocklistPanel from "@/components/tecin/BlocklistPanel";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 
 export default function Seguranca() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
+  const { can } = usePermission();
+  const canRead = can("security.read");
 
-  if (!isAdmin) {
+  if (!canRead) {
     return <UnderConstruction title="Centro de Segurança" />;
   }
 
