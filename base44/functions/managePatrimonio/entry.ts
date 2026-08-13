@@ -82,6 +82,22 @@ Deno.serve(async (req) => {
       return Response.json({ success: true }, { status: 200 });
     }
 
+    if (action === 'setInvoice') {
+      if (!body.id) return Response.json({ success: false, error: 'ID do item obrigatório.' }, { status: 200 });
+      let existing;
+      try { existing = await base44.asServiceRole.entities.PatrimonioItem.get(body.id); } catch { existing = null; }
+      if (!existing) return Response.json({ success: false, error: 'Item não encontrado.' }, { status: 200 });
+      if (user.role !== 'admin') {
+        const client = await fetchClient(existing.client_id);
+        if (!client) return Response.json({ success: false, error: 'Sem acesso a este item.' }, { status: 200 });
+      }
+      const updated = await base44.asServiceRole.entities.PatrimonioItem.update(body.id, {
+        invoice_url: String(body.invoice_url || '').trim(),
+        invoice_name: String(body.invoice_name || '').trim(),
+      });
+      return Response.json({ success: true, item: updated }, { status: 200 });
+    }
+
     return Response.json({ success: false, error: 'Ação inválida.' }, { status: 200 });
   } catch (error) {
     console.error('managePatrimonio error:', error.message);

@@ -64,25 +64,15 @@ export default function MonitoringDashboard() {
 
   const loadAll = useCallback(async () => {
     try {
-      const res = await base44.functions.invoke("listAccessibleAssets", { include_demo: isDemoMode });
-      if (!res.data?.success) throw new Error(res.data?.error || "Erro ao carregar ativos");
-      const assetList = res.data.assets || [];
-      const clientList = res.data.clients || [];
-      const demoAssetIds = new Set(assetList.map(a => a.id));
-      const [actList, sessList, ssList, taskList, alertList] = await Promise.all([
-        base44.entities.AssetActivity.filter({}, "-started_at", 1000).catch(() => []),
-        base44.entities.AssetSession.filter({}, "-login_time", 500).catch(() => []),
-        base44.entities.AssetScreenshot.filter({}, "-captured_at", 50).catch(() => []),
-        isAdmin ? base44.entities.AssetTask.list("-created_date", 300).catch(() => []) : Promise.resolve([]),
-        isAdmin ? base44.entities.MonitoringAlert.filter({}, "-updated_date", 200).catch(() => []) : Promise.resolve([]),
-      ]);
-      setAssets(assetList);
-      setActivities(actList.filter(a => demoAssetIds.has(a.asset_id)));
-      setSessions(sessList.filter(s => demoAssetIds.has(s.asset_id)));
-      setScreenshots(ssList.filter(s => demoAssetIds.has(s.asset_id)));
-      setTasks(taskList.filter(t => demoAssetIds.has(t.asset_id)));
-      setAlerts(alertList.filter(a => demoAssetIds.has(a.asset_id)));
-      setClients(clientList);
+      const res = await base44.functions.invoke("listMonitoringData", { include_demo: isDemoMode });
+      if (!res.data?.success) throw new Error(res.data?.error || "Erro ao carregar monitoramento");
+      setAssets(res.data.assets || []);
+      setClients(res.data.clients || []);
+      setActivities(res.data.activities || []);
+      setSessions(res.data.sessions || []);
+      setScreenshots(res.data.screenshots || []);
+      setTasks(res.data.tasks || []);
+      setAlerts(res.data.alerts || []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -96,15 +86,16 @@ export default function MonitoringDashboard() {
       clearTimeout(reloadRef.current);
       reloadRef.current = setTimeout(() => loadAll(), 3000);
     };
+    const safeSub = (entity, cb) => { try { return entity.subscribe(cb); } catch { return null; } };
     const unsubs = [
-      base44.entities.Asset.subscribe(debouncedReload),
-      base44.entities.AssetActivity.subscribe(debouncedReload),
-      base44.entities.AssetSession.subscribe(debouncedReload),
-      base44.entities.AssetScreenshot.subscribe(debouncedReload),
+      safeSub(base44.entities.Asset, debouncedReload),
+      safeSub(base44.entities.AssetActivity, debouncedReload),
+      safeSub(base44.entities.AssetSession, debouncedReload),
+      safeSub(base44.entities.AssetScreenshot, debouncedReload),
     ];
     if (isAdmin) {
-      unsubs.push(base44.entities.AssetTask.subscribe(debouncedReload));
-      unsubs.push(base44.entities.MonitoringAlert.subscribe(debouncedReload));
+      unsubs.push(safeSub(base44.entities.AssetTask, debouncedReload));
+      unsubs.push(safeSub(base44.entities.MonitoringAlert, debouncedReload));
     }
     return () => { unsubs.forEach(u => u && u()); clearTimeout(reloadRef.current); };
   }, [loadAll]);

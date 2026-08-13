@@ -6,6 +6,7 @@ import AssetTaskManager from "@/components/tecin/AssetTaskManager";
 import RemoteCommandPanel from "@/components/tecin/RemoteCommandPanel";
 import UserBlockSchedulePanel from "@/components/tecin/UserBlockSchedulePanel";
 import { useAuth } from "@/lib/AuthContext";
+import { usePermission } from "@/hooks/usePermission";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
 import { getEffectiveAssetStatus } from "@/utils/assetStatus";
@@ -55,6 +56,8 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
   const [uninstalling, setUninstalling] = useState(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [statusNow, setStatusNow] = useState(() => Date.now());
+  const { can } = usePermission();
+  const canAgent = can("agent.use");
 
   useEffect(() => {
     const interval = setInterval(() => setStatusNow(Date.now()), 30000);
@@ -257,8 +260,8 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
             )}
           </div>
 
-          {/* Remote Access - apenas admin */}
-          {isAdmin && <RemoteAccessButton asset={asset} />}
+          {/* Remote Access */}
+          {canAgent && <RemoteAccessButton asset={asset} />}
 
           {/* Activity & Monitoring */}
           {asset.registered_by_agent && (
@@ -270,9 +273,9 @@ export default function AssetDetailPanel({ asset, client, isAdmin, onEdit, onAdd
             <AssetTaskManager asset={asset} isAdmin={isAdmin} />
           )}
 
-          {/* Remote Command Panel - apenas admin */}
-          {asset.registered_by_agent && isAdmin && (
-            <RemoteCommandPanel asset={asset} isAdmin={isAdmin} />
+          {/* Remote Command Panel */}
+          {asset.registered_by_agent && canAgent && (
+            <RemoteCommandPanel asset={asset} canAgent={canAgent} />
           )}
 
           {/* User Block Schedule Panel - apenas admin */}

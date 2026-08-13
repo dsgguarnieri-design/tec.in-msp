@@ -99,6 +99,14 @@
       "type": "string",
       "description": "URL da foto do item"
     },
+    "invoice_url": {
+      "type": "string",
+      "description": "URL da nota fiscal anexada"
+    },
+    "invoice_name": {
+      "type": "string",
+      "description": "Nome do arquivo da nota fiscal"
+    },
     "linked_asset_id": {
       "type": "string",
       "description": "ID do ativo monitorado (Asset) vinculado, opcional"

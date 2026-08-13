@@ -71,6 +71,13 @@ export default function Patrimonio() {
 
   useEffect(() => { load(); }, [load]);
 
+  useEffect(() => {
+    if (detailItem) {
+      const fresh = items.find((i) => i.id === detailItem.id);
+      if (fresh && fresh.updated_date !== detailItem.updated_date) setDetailItem(fresh);
+    }
+  }, [items]);
+
   const baseFiltered = useMemo(() => {
     return items.filter((it) => {
       if (filterClient && it.client_id !== filterClient) return false;
@@ -168,7 +175,7 @@ export default function Patrimonio() {
       )}
 
       <PatrimonioForm open={formOpen} onOpenChange={setFormOpen} onSaved={load} clients={clients} assets={assets} item={editItem} defaultClientId={filterClient} />
-      <PatrimonioDetail open={detailOpen} onOpenChange={setDetailOpen} item={detailItem} onEdit={openEdit} onDeleted={load} assets={assets} canWrite={canWrite} />
+      <PatrimonioDetail open={detailOpen} onOpenChange={setDetailOpen} item={detailItem} onEdit={openEdit} onDeleted={load} assets={assets} clients={clients} canWrite={canWrite} />
     </div>
   );
 }
