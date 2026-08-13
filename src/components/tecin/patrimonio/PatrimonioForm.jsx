@@ -7,11 +7,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { base44 } from "@/api/base44Client";
 import { useToast } from "@/components/ui/use-toast";
 import { CATEGORY_LABELS, STATUS_LABELS } from "@/utils/patrimonio";
-import { Loader2, Upload, X } from "lucide-react";
+import { generateNextTag } from "@/utils/patrimonioTag";
+import { Loader2, Upload, X, Wand2 } from "lucide-react";
 
 const inputSelectClass = "mt-1 w-full h-9 rounded-md border border-input bg-transparent px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 
-export default function PatrimonioForm({ open, onOpenChange, onSaved, clients, assets, item, defaultClientId }) {
+export default function PatrimonioForm({ open, onOpenChange, onSaved, clients, assets, items, item, defaultClientId, prefillTag }) {
   const { toast } = useToast();
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -25,7 +26,7 @@ export default function PatrimonioForm({ open, onOpenChange, onSaved, clients, a
     } else {
       setForm({
         client_id: defaultClientId || clients[0]?.id || "",
-        patrimony_tag: "",
+        patrimony_tag: prefillTag || "",
         name: "",
         category: "computador",
         manufacturer: "",
@@ -46,7 +47,7 @@ export default function PatrimonioForm({ open, onOpenChange, onSaved, clients, a
         linked_asset_id: "",
       });
     }
-  }, [open, item, defaultClientId, clients]);
+  }, [open, item, defaultClientId, clients, prefillTag]);
 
   if (!open || !form) return null;
 
@@ -126,7 +127,16 @@ export default function PatrimonioForm({ open, onOpenChange, onSaved, clients, a
           )}
           <div>
             <Label>Etiqueta (nº patrimônio)</Label>
-            <Input value={form.patrimony_tag} onChange={(e) => set("patrimony_tag", e.target.value)} placeholder="PAT-00001" />
+            <div className="flex gap-2">
+              <Input value={form.patrimony_tag} onChange={(e) => set("patrimony_tag", e.target.value)} placeholder="PAT-00001" />
+              <Button type="button" variant="outline" size="icon" title="Gerar etiqueta automática" onClick={() => {
+                const c = clients.find((x) => x.id === form.client_id);
+                const tag = generateNextTag(items || [], form.client_id, c?.patrimony_prefix || "", c?.patrimony_digits || 4);
+                set("patrimony_tag", tag);
+              }}>
+                <Wand2 className="w-4 h-4" />
+              </Button>
+            </div>
           </div>
           <div>
             <Label>Nome do item *</Label>

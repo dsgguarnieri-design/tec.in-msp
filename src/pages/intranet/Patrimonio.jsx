@@ -11,7 +11,8 @@ import { hasPermission } from "@/utils/permissions";
 import PatrimonioForm from "@/components/tecin/patrimonio/PatrimonioForm";
 import PatrimonioDetail from "@/components/tecin/patrimonio/PatrimonioDetail";
 import PatrimonioSummary from "@/components/tecin/patrimonio/PatrimonioSummary";
-import { Plus, Search, Download, Package, Loader2 } from "lucide-react";
+import PatrimonioTagGenerator from "@/components/tecin/patrimonio/PatrimonioTagGenerator";
+import { Plus, Search, Download, Package, Loader2, Wand2 } from "lucide-react";
 
 export default function Patrimonio() {
   const { user } = useAuth();
@@ -32,6 +33,8 @@ export default function Patrimonio() {
   const [detailItem, setDetailItem] = useState(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [metricFilter, setMetricFilter] = useState("");
+  const [tagGenOpen, setTagGenOpen] = useState(false);
+  const [prefillTag, setPrefillTag] = useState("");
 
   const matchesMetric = (it, metric) => {
     if (!metric || metric === "all") return true;
@@ -105,8 +108,14 @@ export default function Patrimonio() {
     exportToCSV(rows, `patrimonio-${new Date().toISOString().slice(0, 10)}`);
   };
 
-  const openNew = () => { setEditItem(null); setFormOpen(true); };
+  const openNew = () => { setEditItem(null); setPrefillTag(""); setFormOpen(true); };
   const openEdit = (item) => { setEditItem(item); setFormOpen(true); setDetailOpen(false); };
+  const handleUseTag = (cid, tag) => {
+    setFilterClient(cid);
+    setEditItem(null);
+    setPrefillTag(tag);
+    setFormOpen(true);
+  };
 
   const selectClass = "h-9 rounded-md border border-input bg-transparent px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 
@@ -118,6 +127,7 @@ export default function Patrimonio() {
           <p className="text-sm text-foreground/60">Cadastre e acompanhe os equipamentos da empresa</p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setTagGenOpen(true)}><Wand2 className="w-4 h-4 mr-1" /> Gerar etiqueta</Button>
           <Button variant="outline" onClick={handleExportCSV} disabled={!filtered.length}><Download className="w-4 h-4 mr-1" /> Exportar CSV</Button>
           {canWrite && <Button onClick={openNew}><Plus className="w-4 h-4 mr-1" /> Novo item</Button>}
         </div>
@@ -174,7 +184,8 @@ export default function Patrimonio() {
         </div>
       )}
 
-      <PatrimonioForm open={formOpen} onOpenChange={setFormOpen} onSaved={load} clients={clients} assets={assets} item={editItem} defaultClientId={filterClient} />
+      <PatrimonioForm open={formOpen} onOpenChange={setFormOpen} onSaved={load} clients={clients} assets={assets} items={items} item={editItem} defaultClientId={filterClient} prefillTag={prefillTag} />
+      <PatrimonioTagGenerator open={tagGenOpen} onOpenChange={setTagGenOpen} clients={clients} items={items} onUseTag={handleUseTag} canConfigure={canWrite} />
       <PatrimonioDetail open={detailOpen} onOpenChange={setDetailOpen} item={detailItem} onEdit={openEdit} onDeleted={load} assets={assets} clients={clients} canWrite={canWrite} />
     </div>
   );

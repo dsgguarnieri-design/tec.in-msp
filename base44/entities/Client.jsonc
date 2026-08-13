@@ -43,6 +43,15 @@
       "default": "avulsa",
       "description": "Tipo de contrata\u00e7\u00e3o"
     },
+    "patrimony_prefix": {
+      "type": "string",
+      "description": "Prefixo (letras) usado na auto-gera\u00e7\u00e3o de etiquetas de patrim\u00f4nio"
+    },
+    "patrimony_digits": {
+      "type": "number",
+      "default": 4,
+      "description": "Quantidade de d\u00edgitos num\u00e9ricos para a auto-gera\u00e7\u00e3o de etiquetas"
+    },
     "shared_with": {
       "type": "array",
       "items": {
