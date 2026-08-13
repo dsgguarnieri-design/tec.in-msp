@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { useDemoFilter } from "@/contexts/DemoModeContext";
+import { usePermission } from "@/hooks/usePermission";
 import QuarantineModal from "./QuarantineModal";
 import ModulesModal from "./ModulesModal";
 import LicenseCard from "./LicenseCard";
@@ -43,6 +44,8 @@ export default function BitdefenderPanel({ compact = false }) {
   const [activeSessions, setActiveSessions] = useState({});
   const demoFilter = useDemoFilter();
   const [demoAssetIds, setDemoAssetIds] = useState(new Set());
+  const { can } = usePermission();
+  const canWrite = can("security.write");
 
   const loadAssets = useCallback(async () => {
     try {
@@ -322,6 +325,7 @@ export default function BitdefenderPanel({ compact = false }) {
             )}
           </div>
           {/* Sync button */}
+          {canWrite && (
           <button
             onClick={handleSync}
             disabled={syncing}
@@ -330,6 +334,7 @@ export default function BitdefenderPanel({ compact = false }) {
             {syncing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
             {syncing ? "Sincronizando..." : "Sincronizar"}
           </button>
+          )}
         </div>
       </div>
 
@@ -441,7 +446,7 @@ export default function BitdefenderPanel({ compact = false }) {
                               </div>
 
                               {/* Action buttons */}
-                              <div className="flex items-center gap-1.5 shrink-0">
+                              {canWrite && <div className="flex items-center gap-1.5 shrink-0">
                                 {/* Change company dropdown */}
                                 <div className="relative">
                                   <button
@@ -560,7 +565,7 @@ export default function BitdefenderPanel({ compact = false }) {
                                     </>
                                   )}
                                 </div>
-                              </div>
+                              </div>}
                             </div>
                           );
                         })}

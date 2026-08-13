@@ -17,7 +17,7 @@ import PatchPolicyManager from "@/components/tecin/PatchPolicyManager";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { exportToCSV } from "@/utils/exportCSV";
 import { getEffectiveAssetStatus } from "@/utils/assetStatus";
-import { useDemoFilter } from "@/contexts/DemoModeContext";
+import { useIsDemoMode } from "@/contexts/DemoModeContext";
 
 const TYPE_ICONS = {
   "Servidor": Server,
@@ -91,7 +91,7 @@ export default function Ativos() {
   const [sortDir, setSortDir] = useState("asc");
   const [statusNow, setStatusNow] = useState(() => Date.now());
   const pageSize = 15;
-  const demoFilter = useDemoFilter();
+  const isDemoMode = useIsDemoMode();
 
   const handleManualRefresh = async () => {
     setRefreshing(true);
@@ -111,18 +111,16 @@ export default function Ativos() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [assetList, clientList] = await Promise.all([
-        base44.entities.Asset.filter(demoFilter, "-updated_date", 500),
-        base44.entities.Client.filter(demoFilter, "-updated_date", 200),
-      ]);
-      setAssets(assetList);
-      setClients(clientList);
+      const res = await base44.functions.invoke("listAccessibleAssets", { include_demo: isDemoMode });
+      if (!res.data?.success) throw new Error(res.data?.error || "Erro ao carregar ativos");
+      setAssets(res.data.assets || []);
+      setClients(res.data.clients || []);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
-  }, [JSON.stringify(demoFilter)]);
+  }, [isDemoMode]);
 
   useEffect(() => { loadAll(); }, [loadAll]);
 

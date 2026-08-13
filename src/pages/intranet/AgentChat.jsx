@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { useAuth } from "@/lib/AuthContext";
+import { usePermission } from "@/hooks/usePermission";
 import { MessageSquare, Send, Loader2, Bot, ArrowLeft, MessageCircle, RefreshCw, AlertCircle, Phone } from "lucide-react";
 import AgentMessageBubble from "@/components/tecin/AgentMessageBubble";
 import { useIsDemoMode } from "@/contexts/DemoModeContext";
@@ -8,8 +8,8 @@ import { useIsDemoMode } from "@/contexts/DemoModeContext";
 const AGENT_NAME = "support_agent";
 
 export default function AgentChat() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
+  const { can } = usePermission();
+  const canAgent = can("agent.use");
   const [conversations, setConversations] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -54,12 +54,12 @@ export default function AgentChat() {
   }, [isDemoMode]);
 
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!canAgent) return;
     loadConversations();
     const onFocus = () => loadConversations();
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-  }, [isAdmin, loadConversations]);
+  }, [canAgent, loadConversations]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -101,11 +101,11 @@ export default function AgentChat() {
     }
   };
 
-  if (!isAdmin) {
+  if (!canAgent) {
     return (
       <div className="text-center py-12">
         <Bot className="w-10 h-10 text-foreground/20 mx-auto mb-3" />
-        <p className="text-sm text-foreground/50">Acesso restrito a administradores.</p>
+        <p className="text-sm text-foreground/50">Acesso restrito ao agente remoto.</p>
       </div>
     );
   }

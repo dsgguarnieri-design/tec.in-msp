@@ -57,13 +57,24 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
-    if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.role !== "admin") return Response.json({ error: "Admin only" }, { status: 403 });
+    if (!user) return Response.json({ success: false, error: "Unauthorized" });
 
-    if (!API_KEY) return Response.json({ error: "BITDEFENDER_API_KEY not configured" }, { status: 500 });
+    if (!API_KEY) return Response.json({ success: false, error: "BITDEFENDER_API_KEY not configured" });
 
     const body = await req.json();
     const { action, params } = body;
+
+    const READ_ACTIONS = new Set(["listEndpoints","getEndpointDetails","listIncidents","listQuarantine","listScanTasks","getTaskStatus","getEndpointModules","getPoliciesList","getCompanies","getInstallationLinks","getLicenseInfo","getEndpointIsolationStatus","listBlocklist","getActiveTasks"]);
+    const WRITE_ACTIONS = new Set(["triggerScan","isolateEndpoint","restoreEndpoint","setModuleState","assignPolicy","addToBlocklist","removeFromBlocklist","restoreQuarantine","removeQuarantine","emptyQuarantine","syncEndpoints"]);
+    const canSecurity = (level: "read" | "write") => {
+      if (user.role === "admin") return true;
+      const defaults = (user.role === "gestor" || user.role === "tecnico") ? { read: true, write: false } : { read: false, write: false };
+      const key = level === "read" ? "security.read" : "security.write";
+      const override = user.permissions && user.permissions[key];
+      return typeof override === "boolean" ? override : defaults[level];
+    };
+    if (READ_ACTIONS.has(action) && !canSecurity("read")) return Response.json({ success: false, error: "Permissão de leitura de segurança necessária" });
+    if (WRITE_ACTIONS.has(action) && !canSecurity("write")) return Response.json({ success: false, error: "Permissão de escrita de segurança necessária" });
 
     let result;
 

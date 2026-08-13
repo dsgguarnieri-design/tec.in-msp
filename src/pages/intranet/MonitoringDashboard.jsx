@@ -11,10 +11,9 @@ import AlertAutomationPanel from "@/components/tecin/monitoring/AlertAutomationP
 import AssetHealthPanel from "@/components/tecin/monitoring/AssetHealthPanel";
 import ActiveAlertsPanel from "@/components/tecin/monitoring/ActiveAlertsPanel";
 import { Loader2, Filter, Search, RefreshCw, Calendar } from "lucide-react";
-import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { useAuth } from "@/lib/AuthContext";
 import { getEffectiveAssetStatus, ASSET_HEARTBEAT_TIMEOUT_MS } from "@/utils/assetStatus";
-import { useDemoFilter } from "@/contexts/DemoModeContext";
+import { useIsDemoMode } from "@/contexts/DemoModeContext";
 
 const LATEST_AGENT_VERSION = "4.9.9.2";
 
@@ -47,7 +46,6 @@ function formatTotalTime(seconds) {
 export default function MonitoringDashboard() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const isGestor = user?.role === "gestor";
   const [assets, setAssets] = useState([]);
   const [activities, setActivities] = useState([]);
   const [sessions, setSessions] = useState([]);
@@ -62,20 +60,22 @@ export default function MonitoringDashboard() {
   const [period, setPeriod] = useState("today");
   const reloadRef = useRef(0);
   const [statusNow, setStatusNow] = useState(() => Date.now());
-  const demoFilter = useDemoFilter();
+  const isDemoMode = useIsDemoMode();
 
   const loadAll = useCallback(async () => {
     try {
-      const [assetList, actList, sessList, ssList, taskList, alertList, clientList] = await Promise.all([
-        base44.entities.Asset.filter(demoFilter, "-updated_date", 500),
-        base44.entities.AssetActivity.filter(demoFilter, "-started_at", 1000),
-        base44.entities.AssetSession.filter(demoFilter, "-login_time", 500),
-        base44.entities.AssetScreenshot.filter(demoFilter, "-captured_at", 50),
-        isAdmin ? base44.entities.AssetTask.list("-created_date", 300).catch(() => []) : Promise.resolve([]),
-        isAdmin ? base44.entities.MonitoringAlert.filter(demoFilter, "-updated_date", 200).catch(() => []) : Promise.resolve([]),
-        base44.entities.Client.filter(demoFilter, "-updated_date", 200).catch(() => []),
-      ]);
+      const res = await base44.functions.invoke("listAccessibleAssets", { include_demo: isDemoMode });
+      if (!res.data?.success) throw new Error(res.data?.error || "Erro ao carregar ativos");
+      const assetList = res.data.assets || [];
+      const clientList = res.data.clients || [];
       const demoAssetIds = new Set(assetList.map(a => a.id));
+      const [actList, sessList, ssList, taskList, alertList] = await Promise.all([
+        base44.entities.AssetActivity.filter({}, "-started_at", 1000).catch(() => []),
+        base44.entities.AssetSession.filter({}, "-login_time", 500).catch(() => []),
+        base44.entities.AssetScreenshot.filter({}, "-captured_at", 50).catch(() => []),
+        isAdmin ? base44.entities.AssetTask.list("-created_date", 300).catch(() => []) : Promise.resolve([]),
+        isAdmin ? base44.entities.MonitoringAlert.filter({}, "-updated_date", 200).catch(() => []) : Promise.resolve([]),
+      ]);
       setAssets(assetList);
       setActivities(actList.filter(a => demoAssetIds.has(a.asset_id)));
       setSessions(sessList.filter(s => demoAssetIds.has(s.asset_id)));
@@ -88,7 +88,7 @@ export default function MonitoringDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [isAdmin, JSON.stringify(demoFilter)]);
+  }, [isAdmin, isDemoMode]);
 
   useEffect(() => {
     loadAll();
@@ -198,15 +198,6 @@ export default function MonitoringDashboard() {
       recentlyOffline,
     };
   }, [assets, assetFilter, tasks, alerts, periodActivities, periodSessions, periodScreenshots, statusNow]);
-
-  if (isGestor) {
-    return (
-      <UnderConstruction
-        title="Em Construção"
-        message="O monitoramento está em desenvolvimento e em breve estará disponível para gestores."
-      />
-    );
-  }
 
   if (loading) {
     return (
