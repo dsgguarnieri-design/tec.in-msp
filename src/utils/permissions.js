@@ -137,9 +137,6 @@ export const ROLE_DEFAULTS = {
   admin: { ...ALL_TRUE },
   gestor: pick([
     "dashboard.read",
-    "assets.read",
-    "monitoring.read",
-    "security.read",
     "tickets.read",
     "tickets.write",
     "vault.read",
