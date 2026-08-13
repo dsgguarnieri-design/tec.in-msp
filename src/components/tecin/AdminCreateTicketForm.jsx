@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { X, LifeBuoy, Loader2, CheckCircle, Paperclip, Image as ImageIcon, Video, FileText, Trash2, Building2, User, Monitor } from "lucide-react";
+import { X, LifeBuoy, Loader2, CheckCircle, Paperclip, Video, FileText, Trash2, User, Monitor } from "lucide-react";
 import { base44 } from "@/api/base44Client";
+import { useIsDemoMode } from "@/contexts/DemoModeContext";
 
 const CATEGORIES = [
   "Acesso & Permissões",
@@ -23,6 +24,7 @@ const PRIORITIES = [
 ];
 
 export default function AdminCreateTicketForm({ clients, onClose, onTicketCreated }) {
+  const isDemoMode = useIsDemoMode();
   const [selectedClientId, setSelectedClientId] = useState("");
   const [userEmail, setUserEmail] = useState("");
   const [assetId, setAssetId] = useState("");
@@ -53,11 +55,14 @@ export default function AdminCreateTicketForm({ clients, onClose, onTicketCreate
   useEffect(() => {
     if (!selectedClientId) { setAssets([]); setAssetId(""); setUserEmail(""); return; }
     setLoadingAssets(true);
-    base44.entities.Asset.filter({ client_id: selectedClientId }, "-updated_date", 200)
+    base44.entities.Asset.filter({
+      client_id: selectedClientId,
+      ...(isDemoMode ? { is_demo: true } : { is_demo: { $ne: true } }),
+    }, "-updated_date", 200)
       .then(setAssets)
       .catch(() => setAssets([]))
       .finally(() => setLoadingAssets(false));
-  }, [selectedClientId]);
+  }, [selectedClientId, isDemoMode]);
 
   const isImage = (type) => type?.startsWith("image/");
   const isVideo = (type) => type?.startsWith("video/");
