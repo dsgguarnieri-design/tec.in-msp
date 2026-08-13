@@ -21,12 +21,12 @@ export default function PatrimonioLabel({ item, client }) {
 @page { size: 40mm 20mm; margin: 0; }
 * { box-sizing: border-box; }
 body { margin: 0; padding: 1.5mm; font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.label { width: 37mm; height: 17mm; display: flex; align-items: center; gap: 1.5mm; border: 1px solid #111; padding: 1mm; }
-.left { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 0.5mm; }
-.logo { height: 5mm; max-width: 21mm; object-fit: contain; }
-.logo-text { font-size: 2mm; font-weight: bold; color: #111; line-height: 1.05; }
-.tag { font-size: 3mm; font-weight: bold; letter-spacing: 0.2mm; color: #111; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.qr { width: 12mm; height: 12mm; }
+.label { width: 37mm; height: 17mm; display: flex; align-items: center; gap: 1mm; border: 1px solid #111; padding: 1mm; }
+.left { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 0.4mm; }
+.logo { height: 4.5mm; max-width: 22mm; object-fit: contain; }
+.logo-text { font-size: 1.9mm; font-weight: bold; color: #111; line-height: 1.05; }
+.tag { font-size: 2.6mm; font-weight: bold; color: #111; white-space: nowrap; }
+.qr { width: 11mm; height: 11mm; }
 @media screen { body { background: #f3f4f6; } .label { margin: 0 auto; } }
 </style></head><body>
 <div class="label">
@@ -50,25 +50,25 @@ body { margin: 0; padding: 1.5mm; font-family: Arial, Helvetica, sans-serif; -we
       </div>
       <div className="flex justify-center">
         <div
-          className="bg-white border-2 border-foreground/80 flex items-center gap-1.5 p-1 rounded-sm shadow-sm"
+          className="bg-white border-2 border-foreground/80 flex items-center gap-1 p-1 rounded-sm shadow-sm"
           style={{ width: "37mm", height: "17mm" }}
         >
-          <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.5">
+          <div className="flex-1 min-w-0 flex flex-col justify-center gap-0.4">
             {logoUrl ? (
-              <img src={logoUrl} alt="logo" style={{ height: "5mm", maxWidth: "21mm", objectFit: "contain" }} />
+              <img src={logoUrl} alt="logo" style={{ height: "4.5mm", maxWidth: "22mm", objectFit: "contain" }} />
             ) : (
-              <div className="font-bold text-foreground leading-tight truncate" style={{ fontSize: "2mm" }}>
+              <div className="font-bold text-foreground leading-tight" style={{ fontSize: "1.9mm" }}>
                 {client?.name || ""}
               </div>
             )}
             <div
-              className="font-bold text-foreground leading-none truncate"
-              style={{ fontSize: "3mm", letterSpacing: "0.2mm" }}
+              className="font-bold text-foreground leading-none whitespace-nowrap"
+              style={{ fontSize: "2.6mm" }}
             >
               {tag}
             </div>
           </div>
-          <img src={qr} alt="QR" style={{ width: "12mm", height: "12mm" }} />
+          <img src={qr} alt="QR" style={{ width: "11mm", height: "11mm" }} />
         </div>
       </div>
       <p className="text-xs text-foreground/50 text-center">
