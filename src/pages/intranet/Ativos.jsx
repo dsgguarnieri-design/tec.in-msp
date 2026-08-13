@@ -7,8 +7,11 @@ import {
   Plus, Loader2, Server, Monitor, Laptop, Network, Wifi, Shield,
   HardDrive, Printer, Box, Search, Download, Cpu, AlertTriangle,
   CheckCircle2, Bot, Filter, ChevronLeft, ChevronRight, FileText, Layers, Tag,
-  ArrowUp, ArrowDown, ArrowUpDown, CalendarClock, RefreshCw
+  ArrowUp, ArrowDown, ArrowUpDown, CalendarClock, RefreshCw, ChevronDown
 } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import AssetForm from "@/components/tecin/AssetForm";
 import AssetMaintenanceForm from "@/components/tecin/AssetMaintenanceForm";
 import AssetDetailPanel from "@/components/tecin/AssetDetailPanel";
@@ -286,48 +289,53 @@ export default function Ativos() {
             </button>
           )}
           {canRead && (
-            <button
-              onClick={() => setShowReport(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors"
-            >
-              <FileText className="w-4 h-4" /> Gerar Relatório
-            </button>
-          )}
-          {canRead && (
-            <button
-              onClick={() => {
-                exportToCSV(
-                  filtered.map(a => ({
-                    Hostname: a.hostname,
-                    Empresa: clientMap[a.client_id]?.name || "",
-                    Tipo: a.asset_type,
-                    Sistema_Operacional: a.operating_system,
-                    IP_Local: a.ip_local,
-                    IP_Publico: a.public_ip || "",
-                    Cidade: a.geo_city || "",
-                    Estado: a.geo_region || "",
-                    Fabricante: a.manufacturer,
-                    Modelo: a.model,
-                    Numero_Serie: a.serial_number,
-                    Processador: a.cpu,
-                    RAM: a.ram,
-                    Armazenamento: a.disk,
-                    Usuario_Windows: a.logged_in_user,
-                    Eh_VM: a.is_virtual_machine ? "Sim" : "Não",
-                    Hipervisor: a.vm_hypervisor || "",
-                    SW_Virtualizacao: Array.isArray(a.virtualization_software) ? a.virtualization_software.join("; ") : "",
-                    Status: getEffectiveAssetStatus(a, statusNow),
-                    RustDesk_ID: a.rustdesk_id || "",
-                    Versao_Agente: a.agent_version,
-                    Visto_Por_Ultimo: a.last_seen_at,
-                  })),
-                  `ativos_${new Date().toISOString().slice(0, 10)}`
-                );
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors"
-            >
-              <Download className="w-4 h-4" /> Exportar CSV
-            </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors disabled:opacity-50"
+                  disabled={!filtered.length}
+                >
+                  <Download className="w-4 h-4" /> Baixar Relatório
+                  <ChevronDown className="w-3.5 h-3.5 opacity-60" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setShowReport(true)}>
+                  <FileText className="w-4 h-4 mr-2" /> Exportar PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => {
+                  exportToCSV(
+                    filtered.map(a => ({
+                      Hostname: a.hostname,
+                      Empresa: clientMap[a.client_id]?.name || "",
+                      Tipo: a.asset_type,
+                      Sistema_Operacional: a.operating_system,
+                      IP_Local: a.ip_local,
+                      IP_Publico: a.public_ip || "",
+                      Cidade: a.geo_city || "",
+                      Estado: a.geo_region || "",
+                      Fabricante: a.manufacturer,
+                      Modelo: a.model,
+                      Numero_Serie: a.serial_number,
+                      Processador: a.cpu,
+                      RAM: a.ram,
+                      Armazenamento: a.disk,
+                      Usuario_Windows: a.logged_in_user,
+                      Eh_VM: a.is_virtual_machine ? "Sim" : "Não",
+                      Hipervisor: a.vm_hypervisor || "",
+                      SW_Virtualizacao: Array.isArray(a.virtualization_software) ? a.virtualization_software.join("; ") : "",
+                      Status: getEffectiveAssetStatus(a, statusNow),
+                      RustDesk_ID: a.rustdesk_id || "",
+                      Versao_Agente: a.agent_version,
+                      Visto_Por_Ultimo: a.last_seen_at,
+                    })),
+                    `ativos_${new Date().toISOString().slice(0, 10)}`
+                  );
+                }}>
+                  <Download className="w-4 h-4 mr-2" /> Exportar CSV
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
           {canWrite && (
             <button
