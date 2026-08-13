@@ -216,7 +216,6 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch(() => null);
     if (!user) return error('Nao autorizado', 401);
-    if (user.role !== 'admin') return error('Agenda restrita aos administradores', 403);
     const body = await req.json().catch(() => ({}));
     const action = body.action;
 
