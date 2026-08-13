@@ -142,6 +142,7 @@ export const ROLE_DEFAULTS = {
     "vault.read",
     "vault.write",
     "patrimonio.read",
+    "patrimonio.write",
   ]),
   tecnico: pick([
     "dashboard.read",
