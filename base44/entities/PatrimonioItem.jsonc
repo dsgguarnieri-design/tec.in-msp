@@ -1,0 +1,160 @@
+{
+  "name": "PatrimonioItem",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "description": "ID da empresa (Client) vinculada ao item de patrim\u00f4nio"
+    },
+    "client_name": {
+      "type": "string",
+      "description": "Nome da empresa (para exibi\u00e7\u00e3o r\u00e1pida)"
+    },
+    "patrimony_tag": {
+      "type": "string",
+      "description": "Etiqueta / n\u00famero de patrim\u00f4nio"
+    },
+    "name": {
+      "type": "string",
+      "description": "Nome / descri\u00e7\u00e3o do item"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "computador",
+        "notebook",
+        "monitor",
+        "impressora",
+        "servidor",
+        "rede",
+        "movel",
+        "periferico",
+        "smartphone",
+        "tablet",
+        "outro"
+      ],
+      "default": "outro",
+      "description": "Categoria do item"
+    },
+    "manufacturer": {
+      "type": "string",
+      "description": "Fabricante"
+    },
+    "model": {
+      "type": "string",
+      "description": "Modelo"
+    },
+    "serial_number": {
+      "type": "string",
+      "description": "N\u00famero de s\u00e9rie"
+    },
+    "location": {
+      "type": "string",
+      "description": "Setor / sala / departamento"
+    },
+    "responsible_person": {
+      "type": "string",
+      "description": "Pessoa respons\u00e1vel"
+    },
+    "responsible_email": {
+      "type": "string",
+      "description": "E-mail do respons\u00e1vel"
+    },
+    "purchase_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Data de aquisi\u00e7\u00e3o"
+    },
+    "purchase_value": {
+      "type": "number",
+      "description": "Valor de aquisi\u00e7\u00e3o em BRL"
+    },
+    "useful_life_years": {
+      "type": "number",
+      "default": 5,
+      "description": "Vida \u00fatil em anos para c\u00e1lculo de deprecia\u00e7\u00e3o"
+    },
+    "warranty_expiration": {
+      "type": "string",
+      "format": "date",
+      "description": "Data de expira\u00e7\u00e3o da garantia"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "em_uso",
+        "estoque",
+        "manutencao",
+        "descartado",
+        "doado"
+      ],
+      "default": "em_uso",
+      "description": "Situa\u00e7\u00e3o do item"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Observa\u00e7\u00f5es"
+    },
+    "photo_url": {
+      "type": "string",
+      "description": "URL da foto do item"
+    },
+    "invoice_url": {
+      "type": "string",
+      "description": "URL da nota fiscal anexada"
+    },
+    "invoice_name": {
+      "type": "string",
+      "description": "Nome do arquivo da nota fiscal"
+    },
+    "linked_asset_id": {
+      "type": "string",
+      "description": "ID do ativo monitorado (Asset) vinculado, opcional"
+    },
+    "shared_with": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Espelho de Client.shared_with usado pela RLS de leitura"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "default": false,
+      "description": "Marca registros de demonstra\u00e7\u00e3o isolados da produ\u00e7\u00e3o"
+    }
+  },
+  "required": [
+    "client_id",
+    "name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.shared_with": "{{user.email}}"
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

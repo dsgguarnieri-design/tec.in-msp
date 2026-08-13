@@ -24,6 +24,12 @@ export default function EditUserDialog({ user, open, onOpenChange, onUserUpdated
     e.preventDefault();
     setSaving(true);
     try {
+      if (user?.id?.startsWith("demo-")) {
+        toast({ title: "Usuário atualizado", description: `${user.email} foi atualizado com sucesso (demonstração).` });
+        onUserUpdated?.();
+        onOpenChange(false);
+        return;
+      }
       const res = await base44.functions.invoke("updateUser", {
         userId: user.id,
         display_name: displayName,
@@ -77,6 +83,7 @@ export default function EditUserDialog({ user, open, onOpenChange, onUserUpdated
             >
               <option value="user">Usuário</option>
               <option value="gestor">Gestor</option>
+              <option value="tecnico">Técnico</option>
               <option value="admin">Administrador</option>
             </select>
           </div>

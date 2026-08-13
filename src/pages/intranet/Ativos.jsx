@@ -1,23 +1,26 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { useAuth } from "@/lib/AuthContext";
+import { usePermission } from "@/hooks/usePermission";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";
 import {
   Plus, Loader2, Server, Monitor, Laptop, Network, Wifi, Shield,
   HardDrive, Printer, Box, Search, Download, Cpu, AlertTriangle,
   CheckCircle2, Bot, Filter, ChevronLeft, ChevronRight, FileText, Layers, Tag,
-  ArrowUp, ArrowDown, ArrowUpDown, CalendarClock, RefreshCw
+  ArrowUp, ArrowDown, ArrowUpDown, CalendarClock, RefreshCw, ChevronDown
 } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import AssetForm from "@/components/tecin/AssetForm";
 import AssetMaintenanceForm from "@/components/tecin/AssetMaintenanceForm";
 import AssetDetailPanel from "@/components/tecin/AssetDetailPanel";
 import AssetReportModal from "@/components/tecin/AssetReportModal";
 import PatchPolicyManager from "@/components/tecin/PatchPolicyManager";
-import AgentUpdateManager from "@/components/tecin/AgentUpdateManager";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { exportToCSV } from "@/utils/exportCSV";
 import { getEffectiveAssetStatus } from "@/utils/assetStatus";
+import { useIsDemoMode } from "@/contexts/DemoModeContext";
 
 const TYPE_ICONS = {
   "Servidor": Server,
@@ -39,7 +42,7 @@ const STATUS_CONFIG = {
 
 const ASSET_TYPES = ["Servidor", "Workstation", "Notebook", "Switch", "Roteador", "Firewall", "NAS", "Impressora", "Outro"];
 
-const LATEST_AGENT_VERSION = "4.9.8";
+const LATEST_AGENT_VERSION = "4.9.9.2";
 
 function isAgentOutdated(version) {
   const parseVersion = (value) => String(value || "")
@@ -69,10 +72,9 @@ function isWarrantyAlert(warrantyStr) {
 }
 
 export default function Ativos() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
-  const isGestor = user?.role === "gestor";
-  const canAccess = isAdmin || isGestor;
+  const { can } = usePermission();
+  const canWrite = can("assets.write");
+  const canRead = can("assets.read");
 
   const [assets, setAssets] = useState([]);
   const [clients, setClients] = useState([]);
@@ -84,7 +86,6 @@ export default function Ativos() {
   const [showMaintenance, setShowMaintenance] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [showPatchPolicies, setShowPatchPolicies] = useState(false);
-  const [showAgentUpdates, setShowAgentUpdates] = useState(false);
   const [generatingAgent, setGeneratingAgent] = useState(false);
   const [generatingKaspersky, setGeneratingKaspersky] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -93,6 +94,7 @@ export default function Ativos() {
   const [sortDir, setSortDir] = useState("asc");
   const [statusNow, setStatusNow] = useState(() => Date.now());
   const pageSize = 15;
+  const isDemoMode = useIsDemoMode();
 
   const handleManualRefresh = async () => {
     setRefreshing(true);
@@ -112,18 +114,16 @@ export default function Ativos() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [assetList, clientList] = await Promise.all([
-        base44.entities.Asset.list("-updated_date", 500),
-        base44.entities.Client.list("-updated_date", 200),
-      ]);
-      setAssets(assetList);
-      setClients(clientList);
+      const res = await base44.functions.invoke("listAccessibleAssets", { include_demo: isDemoMode });
+      if (!res.data?.success) throw new Error(res.data?.error || "Erro ao carregar ativos");
+      setAssets(res.data.assets || []);
+      setClients(res.data.clients || []);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isDemoMode]);
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
@@ -249,20 +249,11 @@ export default function Ativos() {
     }
   };
 
-  if (!canAccess) {
+  if (!canRead) {
     return (
       <UnderConstruction
         title="Acesso Negado"
-        message="Você não tem permissão para acessar a gestão de ativos. Esta área é restrita a administradores e gestores."
-      />
-    );
-  }
-
-  if (isGestor) {
-    return (
-      <UnderConstruction
-        title="Em Construção"
-        message="A gestão de ativos está em desenvolvimento e em breve estará disponível para gestores."
+        message="Você não tem permissão para acessar a gestão de ativos."
       />
     );
   }
@@ -289,15 +280,7 @@ export default function Ativos() {
           <h1 className="text-2xl font-heading font-bold text-foreground">Gestão de Ativos</h1>
         </div>
         <div className="flex items-center gap-2">
-          {isAdmin && (
-            <button
-              onClick={() => setShowAgentUpdates(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors"
-            >
-              <RefreshCw className="w-4 h-4" /> Atualizações do agente
-            </button>
-          )}
-          {isAdmin && (
+          {canWrite && (
             <button
               onClick={() => setShowPatchPolicies(true)}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors"
@@ -305,51 +288,56 @@ export default function Ativos() {
               <CalendarClock className="w-4 h-4" /> Políticas de patches
             </button>
           )}
-          {canAccess && (
-            <button
-              onClick={() => setShowReport(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors"
-            >
-              <FileText className="w-4 h-4" /> Gerar Relatório
-            </button>
+          {canRead && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors disabled:opacity-50"
+                  disabled={!filtered.length}
+                >
+                  <Download className="w-4 h-4" /> Baixar Relatório
+                  <ChevronDown className="w-3.5 h-3.5 opacity-60" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setShowReport(true)}>
+                  <FileText className="w-4 h-4 mr-2" /> Exportar PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => {
+                  exportToCSV(
+                    filtered.map(a => ({
+                      Hostname: a.hostname,
+                      Empresa: clientMap[a.client_id]?.name || "",
+                      Tipo: a.asset_type,
+                      Sistema_Operacional: a.operating_system,
+                      IP_Local: a.ip_local,
+                      IP_Publico: a.public_ip || "",
+                      Cidade: a.geo_city || "",
+                      Estado: a.geo_region || "",
+                      Fabricante: a.manufacturer,
+                      Modelo: a.model,
+                      Numero_Serie: a.serial_number,
+                      Processador: a.cpu,
+                      RAM: a.ram,
+                      Armazenamento: a.disk,
+                      Usuario_Windows: a.logged_in_user,
+                      Eh_VM: a.is_virtual_machine ? "Sim" : "Não",
+                      Hipervisor: a.vm_hypervisor || "",
+                      SW_Virtualizacao: Array.isArray(a.virtualization_software) ? a.virtualization_software.join("; ") : "",
+                      Status: getEffectiveAssetStatus(a, statusNow),
+                      RustDesk_ID: a.rustdesk_id || "",
+                      Versao_Agente: a.agent_version,
+                      Visto_Por_Ultimo: a.last_seen_at,
+                    })),
+                    `ativos_${new Date().toISOString().slice(0, 10)}`
+                  );
+                }}>
+                  <Download className="w-4 h-4 mr-2" /> Exportar CSV
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
-          {canAccess && (
-            <button
-              onClick={() => {
-                exportToCSV(
-                  filtered.map(a => ({
-                    Hostname: a.hostname,
-                    Empresa: clientMap[a.client_id]?.name || "",
-                    Tipo: a.asset_type,
-                    Sistema_Operacional: a.operating_system,
-                    IP_Local: a.ip_local,
-                    IP_Publico: a.public_ip || "",
-                    Cidade: a.geo_city || "",
-                    Estado: a.geo_region || "",
-                    Fabricante: a.manufacturer,
-                    Modelo: a.model,
-                    Numero_Serie: a.serial_number,
-                    Processador: a.cpu,
-                    RAM: a.ram,
-                    Armazenamento: a.disk,
-                    Usuario_Windows: a.logged_in_user,
-                    Eh_VM: a.is_virtual_machine ? "Sim" : "Não",
-                    Hipervisor: a.vm_hypervisor || "",
-                    SW_Virtualizacao: Array.isArray(a.virtualization_software) ? a.virtualization_software.join("; ") : "",
-                    Status: getEffectiveAssetStatus(a, statusNow),
-                    RustDesk_ID: a.rustdesk_id || "",
-                    Versao_Agente: a.agent_version,
-                    Visto_Por_Ultimo: a.last_seen_at,
-                  })),
-                  `ativos_${new Date().toISOString().slice(0, 10)}`
-                );
-              }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors"
-            >
-              <Download className="w-4 h-4" /> Exportar CSV
-            </button>
-          )}
-          {isAdmin && (
+          {canWrite && (
             <button
               onClick={() => { setEditingAsset(null); setShowForm(true); }}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
@@ -418,7 +406,7 @@ export default function Ativos() {
             <option value="has_vm_sw">Tem SW Virtualização</option>
             <option value="physical">Apenas Físico</option>
           </select>
-          {isAdmin && (
+          {canWrite && (
             <button
               onClick={() => handleGenerateAgent(filters.client_id, selectedClient?.name)}
               disabled={generatingAgent}
@@ -429,7 +417,7 @@ export default function Ativos() {
               Agente legado
             </button>
           )}
-          {isAdmin && (
+          {canWrite && (
             <button
               onClick={() => handleGenerateKasperskyScript(filters.client_id, selectedClient?.name)}
               disabled={generatingKaspersky}
@@ -590,7 +578,7 @@ export default function Ativos() {
         />
       )}
 
-      {showPatchPolicies && isAdmin && (
+      {showPatchPolicies && canWrite && (
         <PatchPolicyManager
           assets={assets}
           clients={clients}
@@ -598,18 +586,11 @@ export default function Ativos() {
         />
       )}
 
-      {showAgentUpdates && isAdmin && (
-        <AgentUpdateManager
-          clients={clients}
-          onClose={() => setShowAgentUpdates(false)}
-        />
-      )}
-
       {selectedAsset && !showForm && !showMaintenance && (
         <AssetDetailPanel
           asset={selectedAsset}
           client={clientMap[selectedAsset.client_id]}
-          isAdmin={isAdmin}
+          isAdmin={canWrite}
           generatingAgent={generatingAgent}
           onEdit={() => { setEditingAsset(selectedAsset); setSelectedAsset(null); setShowForm(true); }}
           onAddMaintenance={() => setShowMaintenance(true)}

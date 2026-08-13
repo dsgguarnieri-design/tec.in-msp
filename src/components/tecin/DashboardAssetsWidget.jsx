@@ -2,16 +2,18 @@ import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { Monitor, CheckCircle, XCircle, AlertTriangle, Loader2 } from "lucide-react";
 import { getEffectiveAssetStatus } from "@/utils/assetStatus";
+import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 export default function DashboardAssetsWidget() {
   const [assets, setAssets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusNow, setStatusNow] = useState(() => Date.now());
+  const demoFilter = useDemoFilter();
 
   useEffect(() => {
     const load = async () => {
       try {
-        setAssets(await base44.entities.Asset.list("-updated_date", 200));
+        setAssets(await base44.entities.Asset.filter(demoFilter, "-updated_date", 200));
       } catch (err) { console.error(err); }
       finally { setLoading(false); }
     };
@@ -20,7 +22,7 @@ export default function DashboardAssetsWidget() {
     // No realtime subscription — DashboardSecuritySummary already subscribes
     // to Asset changes; duplicating triggers cascading API reloads.
     return () => clearInterval(interval);
-  }, []);
+  }, [JSON.stringify(demoFilter)]);
 
   const data = useMemo(() => ({
     online: assets.filter((asset) => getEffectiveAssetStatus(asset, statusNow) === "online").length,

@@ -11,7 +11,7 @@ Deno.serve(async (req) => {
     if (!user) return Response.json({ error: 'Nao autorizado' }, { status: 401 });
     if (user.role !== 'admin') return Response.json({ error: 'Acesso restrito a administradores' }, { status: 403 });
 
-    const { userId, display_name, role, disabled } = await req.json();
+    const { userId, display_name, role, disabled, permissions } = await req.json();
     if (!userId) return Response.json({ error: 'ID do usuario e obrigatorio' }, { status: 400 });
     if (disabled === true && userId === user.id) {
       return Response.json({ error: 'Voce nao pode bloquear a propria conta' }, { status: 400 });
@@ -20,12 +20,25 @@ Deno.serve(async (req) => {
     const targetUser = await base44.asServiceRole.entities.User.get(userId);
     if (!targetUser) return Response.json({ error: 'Usuario nao encontrado' }, { status: 404 });
 
-    const updateData = {};
+    const updateData: Record<string, any> = {};
     if (typeof display_name === 'string' && display_name.trim().length > 0) {
       updateData.display_name = display_name.trim();
     }
-    if (role && ['admin', 'gestor', 'user'].includes(role)) {
+    if (role && ['admin', 'gestor', 'tecnico', 'user'].includes(role)) {
       updateData.role = role;
+    }
+
+    // Permissões: aceita qualquer chave booleana enviada pelo modal de Autorizações,
+    // espelhando dinamicamente o catálogo do front-end (sem lista fixa que fica defasada).
+    // Chaves desconhecidas são inofensivas: getEffectivePermissions só lê chaves válidas.
+    if (permissions !== undefined && permissions !== null && typeof permissions === 'object') {
+      const sanitized: Record<string, boolean> = {};
+      for (const [key, value] of Object.entries(permissions)) {
+        if (typeof value === 'boolean') {
+          sanitized[key] = value;
+        }
+      }
+      updateData.permissions = sanitized;
     }
 
     if (Object.keys(updateData).length === 0 && typeof disabled !== 'boolean') {
@@ -59,6 +72,7 @@ Deno.serve(async (req) => {
         role: updated.role,
         full_name: updated.full_name,
         display_name: updated.display_name,
+        permissions: updated.permissions || {},
         disabled: Boolean(disabled)
       }
     });

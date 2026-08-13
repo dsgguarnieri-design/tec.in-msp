@@ -3,10 +3,12 @@ import { endOfMonth, endOfWeek, startOfMonth, startOfWeek } from "date-fns";
 import { AlertTriangle, CalendarDays, Columns3, ExternalLink, Flag, List, Loader2, Pencil, Plus, RefreshCw, Trash2, Unplug, X } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
+import { usePermission } from "@/hooks/usePermission";
 import { toast } from "@/components/ui/use-toast";
 import AgendaWorkspace from "@/components/tecin/agenda/AgendaWorkspace";
 import HolidayManager from "@/components/tecin/agenda/HolidayManager";
 import { buildAgendaHolidays, holidayScopeLabel, holidaysForDate } from "@/utils/agendaHolidays";
+import { useIsDemoMode } from "@/contexts/DemoModeContext";
 
 const PROVIDERS = {
   outlook: { label: "Outlook", company: "Microsoft 365", color: "#2563eb" },
@@ -77,7 +79,10 @@ function EventModal({ event, day, connections, holidays, saving, onSave, onDelet
 
 export default function Agenda() {
   const { user } = useAuth();
+  const { can } = usePermission();
   const isAdmin = user?.role === "admin";
+  const canAgenda = can("agenda.read");
+  const canAgendaWrite = can("agenda.write");
   const [connections, setConnections] = useState([]);
   const [connectionsLoading, setConnectionsLoading] = useState(true);
   const [events, setEvents] = useState([]);
@@ -90,23 +95,34 @@ export default function Agenda() {
   const [manualHolidays, setManualHolidays] = useState([]);
   const [holidaysLoading, setHolidaysLoading] = useState(true);
   const [showHolidayManager, setShowHolidayManager] = useState(false);
+  const processedStatesRef = React.useRef(new Set());
+  const isDemoMode = useIsDemoMode();
 
   const activeConnections = useMemo(() => connections.filter((item) => item.status === "connected" && item.is_enabled !== false), [connections]);
   const range = useMemo(() => ({ start: startOfWeek(startOfMonth(month), { weekStartsOn: 0 }), end: endOfWeek(endOfMonth(month), { weekStartsOn: 0 }) }), [month]);
   const holidays = useMemo(() => buildAgendaHolidays(manualHolidays, new Date(month.getFullYear() - 1, 0, 1), new Date(month.getFullYear() + 1, 11, 31)), [manualHolidays, month]);
 
   const loadHolidays = useCallback(async () => {
-    if (!isAdmin) return;
+    if (!canAgenda) { setHolidaysLoading(false); return; }
     setHolidaysLoading(true);
     try {
-      setManualHolidays(await base44.entities.AgendaHoliday.list("date", 500));
+      const res = await base44.functions.invoke("agendaBoard", { action: "listHolidays" });
+      if (res.data?.error) throw new Error(res.data.error);
+      setManualHolidays(res.data?.holidays || []);
     } catch (cause) {
       toast({ title: "Erro ao carregar feriados locais", description: cause.message, variant: "destructive" });
     } finally { setHolidaysLoading(false); }
-  }, [isAdmin]);
+  }, [canAgenda]);
 
   const loadConnections = useCallback(async () => {
-    if (!isAdmin) return;
+    if (isDemoMode) {
+      setConnections([
+        { id: "demo-outlook", provider: "outlook", status: "connected", account_email: "agenda@empresa.exemplo", connection_label: "Outlook Corporativo", account_name: "Outlook Corporativo", color: "#2563eb", is_enabled: true, last_error: "" },
+        { id: "demo-google", provider: "google", status: "connected", account_email: "comercial@empresa.exemplo", connection_label: "Google Agenda Comercial", account_name: "Google Agenda Comercial", color: "#16a34a", is_enabled: true, last_error: "" },
+      ]);
+      setConnectionsLoading(false);
+      return;
+    }
     try {
       const response = await base44.functions.invoke("calendarHub", { action: "listConnections" });
       if (response.data?.error) throw new Error(response.data.error);
@@ -114,10 +130,14 @@ export default function Agenda() {
     } catch (cause) {
       toast({ title: "Erro ao carregar agendas", description: cause.message, variant: "destructive" });
     } finally { setConnectionsLoading(false); }
-  }, [isAdmin]);
+  }, [isAdmin, isDemoMode]);
 
+  const loadingEventsRef = React.useRef(false);
   const loadEvents = useCallback(async () => {
+    if (isDemoMode) { setEvents([]); return; }
     if (!activeConnections.length) { setEvents([]); return; }
+    if (loadingEventsRef.current) return;
+    loadingEventsRef.current = true;
     setLoading(true);
     try {
       const response = await base44.functions.invoke("calendarHub", { action: "listEvents", start: range.start.toISOString(), end: range.end.toISOString() });
@@ -126,8 +146,8 @@ export default function Agenda() {
       if (response.data?.errors?.length) toast({ title: "Sincronização parcial", description: `${response.data.errors.length} agenda(s) precisam ser reconectadas.`, variant: "destructive" });
     } catch (cause) {
       toast({ title: "Erro ao sincronizar agendas", description: cause.message, variant: "destructive" });
-    } finally { setLoading(false); }
-  }, [activeConnections.length, range.end, range.start]);
+    } finally { setLoading(false); loadingEventsRef.current = false; }
+  }, [activeConnections.length, range.end, range.start, isDemoMode]);
 
   useEffect(() => { loadConnections(); }, [loadConnections]);
   useEffect(() => { loadEvents(); }, [loadEvents]);
@@ -142,6 +162,8 @@ export default function Agenda() {
         return;
       }
       if (event.data?.type !== "calendar_hub_oauth_callback") return;
+      if (processedStatesRef.current.has(event.data.state)) return;
+      processedStatesRef.current.add(event.data.state);
       try {
         const response = await base44.functions.invoke("calendarHub", { action: "exchangeCode", code: event.data.code, state: event.data.state, redirect_uri: `${window.location.origin}/oauth-callback` });
         if (response.data?.error) throw new Error(response.data.error);
@@ -234,7 +256,7 @@ export default function Agenda() {
     await loadConnections();
   };
 
-  if (!isAdmin) return <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-foreground/60">Agenda disponível somente para administradores.</div>;
+  if (!canAgenda) return <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-foreground/60">Você não tem permissão para visualizar a agenda.</div>;
 
   return (
     <div>
@@ -242,14 +264,14 @@ export default function Agenda() {
         <div><div className="mb-1 font-mono-tech text-xs tracking-widest text-primary">ADMINISTRAÇÃO</div><h1 className="font-heading text-2xl font-bold text-foreground">Agenda Administrativa</h1><p className="mt-1 text-sm text-foreground/50">Cartões, chamados e todas as agendas externas em um único calendário.</p></div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-lg border border-border bg-card p-1">{[{ id: "board", label: "Quadro", icon: Columns3 }, { id: "calendar", label: "Calendário", icon: CalendarDays }, { id: "list", label: "Lista", icon: List }].map((item) => { const Icon = item.icon; return <button key={item.id} type="button" onClick={() => setView(item.id)} className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${view === item.id ? "bg-primary text-white shadow-sm" : "text-foreground/55 hover:bg-secondary hover:text-foreground"}`}><Icon className="h-3.5 w-3.5" /><span className="hidden sm:inline">{item.label}</span></button>; })}</div>
-          {activeConnections.length > 0 && <button type="button" onClick={() => setModal({ day: new Date() })} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-semibold text-foreground/65 hover:border-primary hover:text-primary"><Plus className="h-4 w-4" />Compromisso</button>}
-          <button type="button" onClick={() => setShowHolidayManager(true)} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-semibold text-foreground/65 hover:border-amber-500 hover:text-amber-600"><Flag className="h-4 w-4" />Feriados</button>
-          <button type="button" onClick={() => setView("sync")} className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-semibold transition-colors ${view === "sync" ? "border-primary bg-primary/10 text-primary" : "border-border text-foreground/65 hover:border-primary hover:text-primary"}`}><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Sincronização<span className={`h-2 w-2 rounded-full ${activeConnections.length ? "bg-emerald-500" : "bg-foreground/25"}`} /></button>
+          {canAgendaWrite && activeConnections.length > 0 && <button type="button" onClick={() => setModal({ day: new Date() })} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-semibold text-foreground/65 hover:border-primary hover:text-primary"><Plus className="h-4 w-4" />Compromisso</button>}
+          {canAgenda && <button type="button" onClick={() => setShowHolidayManager(true)} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-semibold text-foreground/65 hover:border-amber-500 hover:text-amber-600"><Flag className="h-4 w-4" />Feriados</button>}
+          {canAgenda && <button type="button" onClick={() => setView("sync")} className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-semibold transition-colors ${view === "sync" ? "border-primary bg-primary/10 text-primary" : "border-border text-foreground/65 hover:border-primary hover:text-primary"}`}><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Sincronização<span className={`h-2 w-2 rounded-full ${activeConnections.length ? "bg-emerald-500" : "bg-foreground/25"}`} /></button>}
         </div>
       </div>
 
       {view !== "sync" ? (
-        <AgendaWorkspace view={view} calendarMonth={month} onCalendarMonthChange={setMonth} externalEvents={events} externalLoading={loading} calendarConnections={activeConnections} holidays={holidays} onExternalEventOpen={(event) => setModal({ event })} />
+        <AgendaWorkspace view={view} calendarMonth={month} onCalendarMonthChange={setMonth} externalEvents={events} externalLoading={loading} calendarConnections={activeConnections} holidays={holidays} canEdit={canAgendaWrite} onExternalEventOpen={(event) => setModal({ event })} />
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4"><div><h2 className="font-heading text-base font-bold text-foreground">Agendas conectadas</h2><p className="text-xs text-foreground/50">Conecte quantas contas precisar. Cores e nomes identificam cada origem no calendário.</p></div><div className="flex flex-wrap gap-2"><button onClick={() => connectCalendar("outlook")} disabled={Boolean(connecting)} className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">{connecting === "outlook" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}Outlook</button><button onClick={() => connectCalendar("google")} disabled={Boolean(connecting)} className="inline-flex items-center gap-2 rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{connecting === "google" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}Google Agenda</button></div></div>
@@ -258,7 +280,7 @@ export default function Agenda() {
       )}
 
       {modal && <EventModal event={modal.event} day={modal.day} connections={activeConnections} holidays={holidays} saving={saving} onSave={saveEvent} onDelete={deleteEvent} onConvert={convertEventToCard} onClose={() => !saving && setModal(null)} />}
-      {showHolidayManager && <HolidayManager manualHolidays={manualHolidays} loading={holidaysLoading} onRefresh={loadHolidays} onClose={() => setShowHolidayManager(false)} />}
+      {showHolidayManager && <HolidayManager manualHolidays={manualHolidays} loading={holidaysLoading} canEdit={isAdmin} onRefresh={loadHolidays} onClose={() => setShowHolidayManager(false)} />}
     </div>
   );
 }

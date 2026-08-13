@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Ticket, ShieldAlert, Users, ShieldCheck, Loader2 } from "lucide-react";
 import DraggableWidgetGrid from "@/components/tecin/DraggableWidgetGrid";
+import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 function KpiCard({ card, loading }) {
   const Icon = card.icon;
@@ -26,16 +27,17 @@ function KpiCard({ card, loading }) {
 export default function DashboardKpiBar() {
   const [kpis, setKpis] = useState(null);
   const [loading, setLoading] = useState(true);
+  const demoFilter = useDemoFilter();
 
   useEffect(() => {
     const loadKpis = async () => {
       try {
         const [openTix, inProgressTix, reopenedTix, assets, clients] = await Promise.all([
-          base44.entities.SupportTicket.filter({ status: "open" }, "-created_date", 100),
-          base44.entities.SupportTicket.filter({ status: "in_progress" }, "-created_date", 100),
-          base44.entities.SupportTicket.filter({ status: "reopened" }, "-created_date", 100),
-          base44.entities.Asset.list("-av_last_sync", 200),
-          base44.entities.Client.list("-updated_date", 100),
+          base44.entities.SupportTicket.filter({ ...demoFilter, status: "open" }, "-created_date", 100),
+          base44.entities.SupportTicket.filter({ ...demoFilter, status: "in_progress" }, "-created_date", 100),
+          base44.entities.SupportTicket.filter({ ...demoFilter, status: "reopened" }, "-created_date", 100),
+          base44.entities.Asset.filter(demoFilter, "-av_last_sync", 200),
+          base44.entities.Client.filter(demoFilter, "-updated_date", 100),
         ]);
 
         setKpis({
@@ -55,7 +57,7 @@ export default function DashboardKpiBar() {
     // No realtime subscriptions here — ServiceQueuePanel and other widgets
     // already subscribe to these entities; duplicating causes 14+ API calls
     // per single ticket change. KPIs are aggregate counts, not realtime data.
-  }, []);
+  }, [JSON.stringify(demoFilter)]);
 
   const cards = [
     { id: "open-tickets", label: "Chamados Abertos", value: kpis?.openTickets ?? 0, icon: Ticket, iconColor: "text-primary", bg: "bg-primary/10" },

@@ -7,6 +7,11 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch(() => null);
+    if (!user || (user.role !== 'admin' && user.role !== 'tecnico')) {
+      return Response.json({ success: false, error: 'Não autorizado' }, { status: 401 });
+    }
+
     const { asset_id, path } = await req.json();
 
     if (!asset_id) {

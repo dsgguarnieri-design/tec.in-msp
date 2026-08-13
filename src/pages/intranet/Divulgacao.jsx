@@ -4,10 +4,13 @@ import { useAuth } from "@/lib/AuthContext";
 import { Mail, Send, Loader2, Eye, Building2, Users, User } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
+import { usePermission } from "@/hooks/usePermission";
 
 export default function Divulgacao() {
   const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
+  const { can } = usePermission();
+  const canDivulgacaoRead = can("divulgacao.read");
+  const canDivulgacaoWrite = can("divulgacao.write");
 
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -20,7 +23,7 @@ export default function Divulgacao() {
   const appUrl = 'https://tecinmsp.com.br';
 
   useEffect(() => {
-    if (!isAdmin) { setLoading(false); return; }
+    if (!canDivulgacaoRead) { setLoading(false); return; }
     const load = async () => {
       try {
         const data = await base44.entities.Client.list("-created_date", 500);
@@ -29,7 +32,7 @@ export default function Divulgacao() {
       finally { setLoading(false); }
     };
     load();
-  }, [isAdmin]);
+  }, [canDivulgacaoRead]);
 
   const handleClientSelect = (e) => {
     const clientId = e.target.value;
@@ -71,7 +74,7 @@ export default function Divulgacao() {
     }
   };
 
-  if (!isAdmin) return <UnderConstruction />;
+  if (!canDivulgacaoRead) return <UnderConstruction />;
   if (loading) return <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
 
   const isGestor = activeTab === "gestor";
@@ -204,13 +207,20 @@ export default function Divulgacao() {
             <h3 className="text-sm font-heading font-bold text-foreground">Enviar E-mail</h3>
           </div>
 
+          {!canDivulgacaoWrite && (
+            <div className="mb-4 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700">
+              Você tem permissão apenas de visualização. Edição e envio estão bloqueados.
+            </div>
+          )}
+
           <div className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Empresa (preenche automático)</label>
               <select
                 onChange={handleClientSelect}
                 defaultValue=""
-                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                disabled={!canDivulgacaoWrite}
+                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 <option value="">Selecione um cliente (opcional)</option>
                 {clients.map(c => (
@@ -226,7 +236,8 @@ export default function Divulgacao() {
                 value={recipientName}
                 onChange={(e) => setRecipientName(e.target.value)}
                 placeholder="Ex: João Silva"
-                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                disabled={!canDivulgacaoWrite}
+                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -237,7 +248,8 @@ export default function Divulgacao() {
                 value={recipientEmail}
                 onChange={(e) => setRecipientEmail(e.target.value)}
                 placeholder="exemplo@empresa.com.br"
-                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                disabled={!canDivulgacaoWrite}
+                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -248,7 +260,8 @@ export default function Divulgacao() {
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
                 placeholder="Ex: Empresa XYZ Ltda"
-                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                disabled={!canDivulgacaoWrite}
+                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -265,7 +278,7 @@ export default function Divulgacao() {
 
             <button
               onClick={handleSend}
-              disabled={sending || !recipientName || !recipientEmail}
+              disabled={sending || !canDivulgacaoWrite || !recipientName || !recipientEmail}
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}

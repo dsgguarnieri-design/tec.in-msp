@@ -57,13 +57,24 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
-    if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
-    if (user.role !== "admin") return Response.json({ error: "Admin only" }, { status: 403 });
+    if (!user) return Response.json({ success: false, error: "Unauthorized" });
 
-    if (!API_KEY) return Response.json({ error: "BITDEFENDER_API_KEY not configured" }, { status: 500 });
+    if (!API_KEY) return Response.json({ success: false, error: "BITDEFENDER_API_KEY not configured" });
 
     const body = await req.json();
     const { action, params } = body;
+
+    const READ_ACTIONS = new Set(["listEndpoints","getEndpointDetails","listIncidents","listQuarantine","listScanTasks","getTaskStatus","getEndpointModules","getPoliciesList","getCompanies","getInstallationLinks","getLicenseInfo","getEndpointIsolationStatus","listBlocklist","getActiveTasks"]);
+    const WRITE_ACTIONS = new Set(["triggerScan","isolateEndpoint","restoreEndpoint","setModuleState","assignPolicy","addToBlocklist","removeFromBlocklist","restoreQuarantine","removeQuarantine","emptyQuarantine","syncEndpoints"]);
+    const canSecurity = (level: "read" | "write") => {
+      if (user.role === "admin") return true;
+      const defaults = (user.role === "gestor" || user.role === "tecnico") ? { read: true, write: false } : { read: false, write: false };
+      const key = level === "read" ? "security.read" : "security.write";
+      const override = user.permissions && user.permissions[key];
+      return typeof override === "boolean" ? override : defaults[level];
+    };
+    if (READ_ACTIONS.has(action) && !canSecurity("read")) return Response.json({ success: false, error: "Permissão de leitura de segurança necessária" });
+    if (WRITE_ACTIONS.has(action) && !canSecurity("write")) return Response.json({ success: false, error: "Permissão de escrita de segurança necessária" });
 
     let result;
 
@@ -267,10 +278,14 @@ Deno.serve(async (req) => {
             }
           }
 
-          // Clear scan-in-progress flag if a new scan result arrived after the scan started
+          // Clear scan-in-progress flag if:
+          // 1. A new scan result arrived after the scan started, OR
+          // 2. The scan started more than 1 hour ago (stuck state — scans don't take that long)
           const scanStartedAt = asset.av_scan_started_at ? new Date(asset.av_scan_started_at) : null;
           const lastScanDate = endpointLastScan ? new Date(endpointLastScan) : null;
           const scanCompleted = scanStartedAt && lastScanDate && lastScanDate > scanStartedAt;
+          const scanStale = scanStartedAt && (Date.now() - scanStartedAt.getTime()) > 60 * 60 * 1000;
+          const shouldClearScan = scanCompleted || scanStale;
 
           await base44.asServiceRole.entities.Asset.update(asset.id, {
             av_endpoint_id: ep.id,
@@ -280,7 +295,7 @@ Deno.serve(async (req) => {
             av_last_scan: endpointLastScan,
             av_last_sync: new Date().toISOString(),
             av_is_isolated: details?.isIsolated === true,
-            ...(scanCompleted ? { av_scan_in_progress: false, av_scan_started_at: null } : {})
+            ...(shouldClearScan ? { av_scan_in_progress: false, av_scan_started_at: null } : {})
           });
           updated++;
         }

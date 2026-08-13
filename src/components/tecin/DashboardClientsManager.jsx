@@ -4,11 +4,13 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { Plus, Search, Pencil, Trash2, ArrowRight, Users, ChevronLeft, ChevronRight } from "lucide-react";
 import ClientForm from "@/components/tecin/ClientForm";
+import { usePermission } from "@/hooks/usePermission";
+import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 export default function DashboardClientsManager() {
   const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
-  const canEditCompany = isAdmin;
+  const { can } = usePermission();
+  const canEditCompany = can("clients.write");
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -16,11 +18,12 @@ export default function DashboardClientsManager() {
   const [editClient, setEditClient] = useState(null);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(0);
+  const demoFilter = useDemoFilter();
 
   const loadClients = async () => {
     setLoading(true);
     try {
-      const data = await base44.entities.Client.list("-updated_date", 200);
+      const data = await base44.entities.Client.filter(demoFilter, "-updated_date", 200);
       setClients(data);
     } catch (err) {
       console.error(err);
@@ -29,7 +32,7 @@ export default function DashboardClientsManager() {
     }
   };
 
-  useEffect(() => { loadClients(); }, []);
+  useEffect(() => { loadClients(); }, [JSON.stringify(demoFilter)]);
 
   const filtered = clients.filter(c =>
     c.name?.toLowerCase().includes(search.toLowerCase()) ||
@@ -68,7 +71,7 @@ export default function DashboardClientsManager() {
           >
             {pageSize === 10 ? "20/página" : "10/página"}
           </button>
-          {isAdmin && (
+          {canEditCompany && (
             <button
               onClick={handleNew}
               className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors"
@@ -134,7 +137,7 @@ export default function DashboardClientsManager() {
                     <Pencil className="w-4 h-4 text-foreground/50" />
                   </button>
                 )}
-                {isAdmin && (
+                {canEditCompany && (
                   <button onClick={() => handleDelete(client.id)} className="p-2 rounded-md hover:bg-destructive/10 transition-colors" title="Excluir">
                     <Trash2 className="w-4 h-4 text-destructive" />
                   </button>

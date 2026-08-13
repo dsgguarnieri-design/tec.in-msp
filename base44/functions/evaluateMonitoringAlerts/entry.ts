@@ -199,6 +199,7 @@ async function openAutomatedTicket(base44: any, rule: any, condition: any, finge
     unread_count_admin: 1,
     unread_count_gestor: 0,
     unread_count_client: 0,
+    is_demo: Boolean(condition.is_demo),
   });
 
   await base44.asServiceRole.entities.TicketHistory.create({
@@ -247,7 +248,7 @@ function buildCondition(rule: any, asset: any, context: any) {
   const isOnline = minutesOffline < 3;
   const performanceAt = new Date(asset.performance_collected_at || 0).getTime();
   const performanceFresh = Number.isFinite(performanceAt) && performanceAt > 0 && nowMs - performanceAt <= 10 * 60000;
-  const base = { asset_id: asset.id, client_id: asset.client_id, hostname: asset.hostname || 'Ativo' };
+  const base = { asset_id: asset.id, client_id: asset.client_id, hostname: asset.hostname || 'Ativo', is_demo: Boolean(asset.is_demo) };
   const threshold = numberValue(rule.threshold);
 
   if (rule.rule_key === 'cpu_high') {
@@ -265,8 +266,9 @@ function buildCondition(rule: any, asset: any, context: any) {
     return { ...base, active: isOnline && value >= threshold, value, summary: `Pouco espaço em disco em ${base.hostname}`, details: `Volume ${criticalDisk?.name || 'não identificado'} com ${value}% utilizado (limite: ${threshold}%).` };
   }
   if (rule.rule_key === 'agent_offline') {
-    const value = Math.max(0, Math.round(minutesOffline));
-    return { ...base, active: value >= threshold, value, summary: `Agente offline em ${base.hostname}`, details: `Sem comunicação há aproximadamente ${value} minuto(s) (limite: ${threshold}).` };
+    const neverSeen = !Number.isFinite(lastSeenMs) || lastSeenMs <= 0;
+    const value = neverSeen ? 0 : Math.max(0, Math.round(minutesOffline));
+    return { ...base, active: neverSeen || value >= threshold, value, summary: `Agente offline em ${base.hostname}`, details: neverSeen ? `Sem comunicação registrada (limite: ${threshold} minutos).` : `Sem comunicação há aproximadamente ${value} minuto(s) (limite: ${threshold}).` };
   }
   if (rule.rule_key === 'antivirus_risk') {
     const threats = numberValue(asset.av_threats_count);
@@ -400,6 +402,7 @@ Deno.serve(async (req) => {
             first_detected_at: nowIso,
             last_detected_at: nowIso,
             notification_admin_only: true,
+            is_demo: Boolean(asset.is_demo),
           });
           stateByFingerprint.set(fingerprint, state);
           observed += 1;

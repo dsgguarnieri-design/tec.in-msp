@@ -5,6 +5,7 @@ import { formatDate } from "@/utils/formatDate";
 const ROLE_CONFIG = {
   admin: { label: "Administrador", className: "bg-primary/10 text-primary border-primary/20" },
   gestor: { label: "Gestor", className: "bg-blue-100 text-blue-700 border-blue-200" },
+  tecnico: { label: "Técnico", className: "bg-teal-100 text-teal-700 border-teal-200" },
   user: { label: "Usuário", className: "bg-secondary text-foreground/60 border-border" },
 };
 

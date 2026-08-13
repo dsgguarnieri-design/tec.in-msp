@@ -29,7 +29,7 @@ const CONTACT_METHODS = [
   {
     icon: MapPin,
     label: "Localização",
-    value: "São Paulo, Brasil",
+    value: "Indaiatuba, São Paulo, Brasil",
     href: null,
     desc: "Atendimento em todo o território nacional",
   },

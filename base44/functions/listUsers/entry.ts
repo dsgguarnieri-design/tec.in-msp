@@ -5,7 +5,11 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Não autorizado' }, { status: 401 });
-    if (user.role !== 'admin') return Response.json({ error: 'Acesso restrito a administradores' }, { status: 403 });
+    // Admin sempre; demais perfis só se receberem override explicito de users.read
+    const perms = (user as any).permissions || {};
+    if (user.role !== 'admin' && perms['users.read'] !== true) {
+      return Response.json({ error: 'Acesso restrito a administradores' }, { status: 403 });
+    }
 
     const users = await base44.asServiceRole.entities.User.list();
     const accessLogs = await base44.asServiceRole.entities.AuditLog.filter(
@@ -28,6 +32,7 @@ Deno.serve(async (req) => {
       role: u.role,
       full_name: u.full_name,
       display_name: u.display_name,
+      permissions: u.permissions || {},
       disabled: accessByUserId.get(u.id) === 'user_access_blocked',
       created_date: u.created_date
     })) });

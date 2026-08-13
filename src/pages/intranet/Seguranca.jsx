@@ -1,15 +1,15 @@
 import React from "react";
-import { useAuth } from "@/lib/AuthContext";
+import { usePermission } from "@/hooks/usePermission";
 import BitdefenderPanel from "@/components/tecin/BitdefenderPanel";
 import IncidentsPanel from "@/components/tecin/IncidentsPanel";
 import BlocklistPanel from "@/components/tecin/BlocklistPanel";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 
 export default function Seguranca() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
+  const { can } = usePermission();
+  const canRead = can("security.read");
 
-  if (!isAdmin) {
+  if (!canRead) {
     return <UnderConstruction title="Centro de Segurança" />;
   }
 
@@ -20,8 +20,8 @@ export default function Seguranca() {
         <h1 className="text-2xl font-heading font-bold text-foreground">Centro de Segurança</h1>
         <p className="text-sm text-foreground/60 mt-1">Monitoramento de proteção de endpoints Bitdefender GravityZone</p>
       </div>
-      <IncidentsPanel />
       <BitdefenderPanel />
+      <IncidentsPanel />
       <BlocklistPanel />
     </div>
   );

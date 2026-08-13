@@ -9,8 +9,11 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
 
-    if (!user || user.role !== 'admin') {
+    if (!user) {
       return Response.json({ success: false, error: 'Unauthorized' }, { status: 403 });
+    }
+    if (!(user.role === 'admin' || user.permissions?.['agent.use'] === true)) {
+      return Response.json({ success: false, error: 'Permissão agent.use necessária' }, { status: 403 });
     }
 
     const { asset_id, command } = await req.json();
@@ -26,7 +29,7 @@ Deno.serve(async (req) => {
     }
 
     // Create an AssetTask to be picked up by the agent
-    const assetTask = await base44.entities.AssetTask.create({
+    const assetTask = await base44.asServiceRole.entities.AssetTask.create({
       asset_id,
       hostname: asset.hostname,
       task_type: 'execute_cmd',

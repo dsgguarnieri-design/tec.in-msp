@@ -3,16 +3,13 @@
   "type": "object",
   "properties": {
     "client_id": {
-      "type": "string",
-      "description": "ID do cliente vinculado"
+      "type": "string"
     },
     "asset_id": {
-      "type": "string",
-      "description": "ID do ativo vinculado (opcional - storage dedicado a uma maquina especifica)"
+      "type": "string"
     },
     "display_name": {
-      "type": "string",
-      "description": "Nome amigavel para identificacao"
+      "type": "string"
     },
     "storage_type": {
       "type": "string",
@@ -24,12 +21,10 @@
         "dropbox",
         "local",
         "smb_share"
-      ],
-      "description": "Tipo de armazenamento em nuvem"
+      ]
     },
     "provider_label": {
-      "type": "string",
-      "description": "Rotulo do provedor (ex: Wasabi, Backblaze B2, AWS S3)"
+      "type": "string"
     },
     "status": {
       "type": "string",
@@ -38,73 +33,56 @@
         "error",
         "disconnected"
       ],
-      "default": "connected",
-      "description": "Status da conexao"
+      "default": "connected"
     },
     "endpoint": {
-      "type": "string",
-      "description": "Endpoint S3 (ex: s3.wasabisys.com)"
+      "type": "string"
     },
     "region": {
-      "type": "string",
-      "description": "Regiao do bucket"
+      "type": "string"
     },
     "bucket": {
-      "type": "string",
-      "description": "Nome do bucket/container"
+      "type": "string"
     },
     "access_key_id": {
-      "type": "string",
-      "description": "Chave de acesso S3"
+      "type": "string"
     },
     "secret_access_key": {
-      "type": "string",
-      "description": "Chave secreta S3"
+      "type": "string"
     },
     "subfolder": {
-      "type": "string",
-      "description": "Subpasta base dentro do bucket/nuvem"
+      "type": "string"
     },
     "local_path": {
-      "type": "string",
-      "description": "Caminho local para backup (ex: D:\\Backups)"
+      "type": "string"
     },
     "smb_path": {
-      "type": "string",
-      "description": "Caminho UNC do compartilhamento (ex: \\\\server\\share)"
+      "type": "string"
     },
     "smb_username": {
-      "type": "string",
-      "description": "Usuario para acesso ao compartilhamento SMB"
+      "type": "string"
     },
     "smb_password": {
-      "type": "string",
-      "description": "Senha para acesso ao compartilhamento SMB"
+      "type": "string"
     },
     "cloud_access_token": {
-      "type": "string",
-      "description": "Token de acesso para Dropbox/Google Drive (OneDrive usa connector OAuth)"
+      "type": "string"
     },
     "cloud_refresh_token": {
-      "type": "string",
-      "description": "Refresh token para renovacao automatica do access token (OneDrive/Google Drive via OAuth)"
+      "type": "string"
     },
     "cloud_account_email": {
-      "type": "string",
-      "description": "E-mail da conta Microsoft/Google conectada via OAuth"
+      "type": "string"
     },
     "cloud_account_name": {
-      "type": "string",
-      "description": "Nome do titular da conta conectada via OAuth"
+      "type": "string"
     },
     "storage_used_gb": {
       "type": "number",
-      "default": 0,
-      "description": "Armazenamento utilizado em GB"
+      "default": 0
     },
     "storage_quota_gb": {
-      "type": "number",
-      "description": "Cota contratada em GB (plano TEC.IN Managed)"
+      "type": "number"
     },
     "last_test_at": {
       "type": "string",
@@ -121,8 +99,12 @@
       "type": "string"
     },
     "connected_by": {
-      "type": "string",
-      "description": "E-mail do admin que configurou"
+      "type": "string"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "default": false,
+      "description": "Marca registros de demonstra\u00e7\u00e3o isolados da produ\u00e7\u00e3o"
     }
   },
   "required": [
@@ -146,6 +128,11 @@
         {
           "user_condition": {
             "role": "gestor"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "tecnico"
           }
         }
       ]

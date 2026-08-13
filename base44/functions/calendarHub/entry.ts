@@ -8,8 +8,22 @@ const OUTLOOK_TIMEZONE = 'E. South America Standard Time';
 const GOOGLE_TIMEZONE = 'America/Sao_Paulo';
 const COLORS = ['#2563eb', '#16a34a', '#7c3aed', '#ea580c', '#0891b2', '#db2777', '#4f46e5', '#65a30d'];
 
-function error(message: string, status = 400) {
-  return Response.json({ success: false, error: message }, { status });
+function error(message: string, _status = 400) {
+  return Response.json({ success: false, error: message }, { status: 200 });
+}
+
+// Cache em memória de eventos por janela (reduz chamadas externas)
+const eventCache = new Map<string, { events: any[]; errors: any[]; expiresAt: number }>();
+const EVENT_CACHE_TTL_MS = 5 * 60 * 1000;
+
+async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = 10000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function providerConfig(provider: string) {
@@ -83,7 +97,7 @@ async function refreshCredential(base44: any, connection: any, credential: any) 
     grant_type: 'refresh_token',
   };
   if (connection.provider === 'outlook') params.scope = config.scopes;
-  const response = await fetch(tokenUrl, {
+  const response = await fetchWithTimeout(tokenUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(params),
@@ -112,7 +126,7 @@ async function activeCredential(base44: any, connection: any) {
 
 async function apiRequest(connection: any, credential: any, path: string, options: RequestInit = {}) {
   const baseUrl = connection.provider === 'google' ? GOOGLE_CALENDAR_URL : GRAPH_URL;
-  const response = await fetch(`${baseUrl}${path}`, {
+  const response = await fetchWithTimeout(`${baseUrl}${path}`, {
     ...options,
     headers: {
       Authorization: `Bearer ${credential.access_token}`,
@@ -202,7 +216,6 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch(() => null);
     if (!user) return error('Nao autorizado', 401);
-    if (user.role !== 'admin') return error('Agenda restrita aos administradores', 403);
     const body = await req.json().catch(() => ({}));
     const action = body.action;
 
@@ -221,16 +234,19 @@ Deno.serve(async (req) => {
       if (!body.redirect_uri) return error('redirect_uri e obrigatorio.');
       const state = `calendar:${provider}:${crypto.randomUUID()}`;
       const current = await connectionsFor(base44, user.email);
-      const connection = await base44.asServiceRole.entities.CalendarConnection.create({
-        provider,
-        connected_by: user.email,
-        connection_label: provider === 'google' ? 'Google Agenda' : 'Outlook',
-        color: COLORS[current.length % COLORS.length],
-        is_enabled: true,
-        oauth_state: state,
-        status: 'connecting',
-        last_error: '',
-      });
+      const pending = current.find((item: any) => item.provider === provider && item.status === 'connecting');
+      const connection = pending
+        ? await base44.asServiceRole.entities.CalendarConnection.update(pending.id, { oauth_state: state, last_error: '' })
+        : await base44.asServiceRole.entities.CalendarConnection.create({
+            provider,
+            connected_by: user.email,
+            connection_label: provider === 'google' ? 'Google Agenda' : 'Outlook',
+            color: COLORS[current.length % COLORS.length],
+            is_enabled: true,
+            oauth_state: state,
+            status: 'connecting',
+            last_error: '',
+          });
       let authUrl = '';
       if (provider === 'google') {
         const params = new URLSearchParams({
@@ -315,10 +331,22 @@ Deno.serve(async (req) => {
 
     if (action === 'listEvents') {
       if (!body.start || !body.end) return error('Periodo da agenda e obrigatorio.');
+      const cacheKey = `${user.email}:${body.start}:${body.end}`;
+      const cached = eventCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        return Response.json({ success: true, events: cached.events, errors: cached.errors, cached: true });
+      }
       const rows = (await connectionsFor(base44, user.email)).filter((item: any) => item.status === 'connected' && item.is_enabled !== false);
       const events: any[] = [];
       const errors: any[] = [];
+      const nowMs = Date.now();
       for (const connection of rows) {
+        const lastSyncMs = connection.last_sync_at ? new Date(connection.last_sync_at).getTime() : 0;
+        const rateLimited = /rate limit|too many|429/i.test(connection.last_error || '') && (nowMs - lastSyncMs) < 10 * 60 * 1000;
+        if (rateLimited) {
+          errors.push({ connection_id: connection.id, message: 'Limite de taxa aguardando reset do provedor. Tente novamente em alguns minutos.' });
+          continue;
+        }
         try {
           const credential = await activeCredential(base44, connection);
           let result: any;
@@ -338,7 +366,13 @@ Deno.serve(async (req) => {
           await base44.asServiceRole.entities.CalendarConnection.update(connection.id, { last_error: message }).catch(() => {});
         }
       }
-      events.sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+      const safeTime = (value: any) => {
+        const time = value ? new Date(value).getTime() : NaN;
+        return Number.isFinite(time) ? time : 0;
+      };
+      events.sort((a, b) => safeTime(a.start) - safeTime(b.start));
+      if (eventCache.size > 50) eventCache.clear();
+      eventCache.set(cacheKey, { events, errors, expiresAt: Date.now() + EVENT_CACHE_TTL_MS });
       return Response.json({ success: true, events, errors });
     }
 
@@ -365,6 +399,6 @@ Deno.serve(async (req) => {
 
     return error('Acao invalida.');
   } catch (cause) {
-    return Response.json({ success: false, error: cause?.message || 'Falha ao processar a central de agendas.' }, { status: 500 });
+    return Response.json({ success: false, error: cause?.message || 'Falha ao processar a central de agendas.' }, { status: 200 });
   }
 });

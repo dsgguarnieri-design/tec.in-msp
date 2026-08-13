@@ -2,17 +2,19 @@ import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Building2, ChevronRight, Loader2 } from "lucide-react";
+import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 export default function DashboardClientsSummary({ onShowAll }) {
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const { pathname } = useLocation();
   const basePath = pathname.startsWith("/m/") ? "/m/clientes" : "/intranet/clientes";
+  const demoFilter = useDemoFilter();
 
   useEffect(() => {
     const load = async () => {
       try {
-        const data = await base44.entities.Client.list("-updated_date", 5);
+        const data = await base44.entities.Client.filter(demoFilter, "-updated_date", 5);
         setClients(data);
       } catch (err) { console.error(err); }
       finally { setLoading(false); }
@@ -20,7 +22,7 @@ export default function DashboardClientsSummary({ onShowAll }) {
     load();
     const unsub = base44.entities.Client.subscribe(load);
     return unsub;
-  }, []);
+  }, [JSON.stringify(demoFilter)]);
 
   return (
     <div className="bg-card rounded-xl border border-border p-5">

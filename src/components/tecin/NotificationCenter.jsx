@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
@@ -6,6 +6,7 @@ import { Bell, BellRing, CalendarClock, CheckCheck, AlertTriangle, MessageSquare
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatDateTime } from "@/utils/formatDate";
 import { filterVisibleTickets } from "@/utils/ticketAccess";
+import { useDemoFilter, useIsDemoMode } from "@/contexts/DemoModeContext";
 
 const STATUS_LABELS = {
   open: "Aberto",
@@ -26,6 +27,8 @@ export default function NotificationCenter() {
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const storageKey = `sentix_notifications_read_${user?.email || "anonymous"}`;
+  const demoFilter = useDemoFilter();
+  const isDemoMode = useIsDemoMode();
 
   useEffect(() => {
     try {
@@ -40,13 +43,13 @@ export default function NotificationCenter() {
     if (!user?.email) return;
     try {
       const [tickets, history, messages, clients, patchPolicies, patchTasks, registeredUsers, monitoringAlerts, agendaCards] = await Promise.all([
-        base44.entities.SupportTicket.list("-updated_date", 100).catch(() => []),
+        base44.entities.SupportTicket.filter(demoFilter, "-updated_date", 100).catch(() => []),
         base44.entities.TicketHistory.list("-created_date", 100).catch(() => []),
         base44.entities.TicketMessage.list("-created_date", 100).catch(() => []),
-        base44.entities.Client.list("-updated_date", 500).catch(() => []),
-        isAdmin ? base44.entities.PatchPolicy.list("-updated_date", 100).catch(() => []) : Promise.resolve([]),
-        isAdmin ? base44.entities.AssetTask.list("-created_date", 200).catch(() => []) : Promise.resolve([]),
-        isAdmin ? base44.entities.User.list("-created_date", 50).catch(() => []) : Promise.resolve([]),
+        base44.entities.Client.filter(demoFilter, "-updated_date", 500).catch(() => []),
+        isAdmin && !isDemoMode ? base44.entities.PatchPolicy.list("-updated_date", 100).catch(() => []) : Promise.resolve([]),
+        isAdmin && !isDemoMode ? base44.entities.AssetTask.list("-created_date", 200).catch(() => []) : Promise.resolve([]),
+        isAdmin && !isDemoMode ? base44.entities.User.list("-created_date", 50).catch(() => []) : Promise.resolve([]),
         isAdmin ? base44.entities.MonitoringAlert.list("-updated_date", 100).catch(() => []) : Promise.resolve([]),
         isAdmin ? base44.entities.AgendaCard.list("due_at", 200).catch(() => []) : Promise.resolve([]),
       ]);
@@ -74,6 +77,7 @@ export default function NotificationCenter() {
           description: entry.description,
           date: entry.created_date,
           clientId: ticket?.client_id,
+          ticketId: ticket?.id,
         });
       }
 
@@ -89,6 +93,7 @@ export default function NotificationCenter() {
           description: message.content || "Você recebeu uma nova mensagem.",
           date: message.created_date,
           clientId: ticket?.client_id,
+          ticketId: ticket?.id,
         });
       }
 
@@ -103,6 +108,7 @@ export default function NotificationCenter() {
           description: `${ticket.subject || "Chamado crítico"} · ${STATUS_LABELS[ticket.status] || ticket.status}`,
           date: ticket.updated_date || ticket.created_date,
           clientId: ticket.client_id,
+          ticketId: ticket.id,
         });
       }
 
@@ -111,6 +117,7 @@ export default function NotificationCenter() {
         const agendaWindow = agendaNow + (24 * 60 * 60 * 1000);
         for (const card of agendaCards) {
           if (card.status === "completed" || card.status === "archived") continue;
+          if (isDemoMode ? !allowedClientIds.has(card.client_id) : card.client_id && !allowedClientIds.has(card.client_id)) continue;
           const dueAt = new Date(card.due_at || card.end_at || 0).getTime();
           if (!dueAt || dueAt > agendaWindow) continue;
           const overdue = dueAt < agendaNow;
@@ -121,11 +128,13 @@ export default function NotificationCenter() {
             description: `${card.title}${overdue ? " · prazo vencido" : " · prazo próximo"}`,
             date: card.due_at || card.end_at,
             route: "agenda",
+            cardId: card.id,
           });
         }
 
         for (const alert of monitoringAlerts) {
           if (alert.status !== "triggered") continue;
+          if (isDemoMode ? !allowedClientIds.has(alert.client_id) : alert.client_id && !allowedClientIds.has(alert.client_id)) continue;
           items.push({
             id: `monitoring-alert:${alert.id}:${alert.triggered_at || alert.updated_date}`,
             type: "monitor",
@@ -146,7 +155,8 @@ export default function NotificationCenter() {
           if ((registeredUser.email || "").toLowerCase() === currentEmail) continue;
           const roleLabel = registeredUser.role === "admin"
             ? "Administrador"
-            : registeredUser.role === "gestor" ? "Gestor" : "Usuário";
+            : registeredUser.role === "gestor" ? "Gestor"
+            : registeredUser.role === "tecnico" ? "Técnico" : "Usuário";
           const displayName = registeredUser.display_name || registeredUser.full_name || registeredUser.email || "Novo usuário";
           items.push({
             id: `user-registration:${registeredUser.id}`,
@@ -194,7 +204,7 @@ export default function NotificationCenter() {
     } finally {
       setLoading(false);
     }
-  }, [user?.email, user?.id, user?.role, isAdmin]);
+  }, [user?.email, user?.id, user?.role, isAdmin, JSON.stringify(demoFilter), isDemoMode]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -213,31 +223,41 @@ export default function NotificationCenter() {
       });
   }, [isAdmin, loadNotifications]);
 
+  const reloadTimer = useRef(null);
+  const debouncedReload = useCallback(() => {
+    if (reloadTimer.current) window.clearTimeout(reloadTimer.current);
+    reloadTimer.current = window.setTimeout(() => {
+      reloadTimer.current = null;
+      loadNotifications();
+    }, 600);
+  }, [loadNotifications]);
+
   useEffect(() => {
     loadNotifications();
-    const intervalId = window.setInterval(loadNotifications, 30000);
+    const intervalId = window.setInterval(loadNotifications, 60000);
     const unsubscribers = [
-      base44.entities.SupportTicket.subscribe(loadNotifications),
-      base44.entities.TicketHistory.subscribe(loadNotifications),
-      base44.entities.TicketMessage.subscribe(loadNotifications),
+      base44.entities.SupportTicket.subscribe(debouncedReload),
+      base44.entities.TicketHistory.subscribe(debouncedReload),
+      base44.entities.TicketMessage.subscribe(debouncedReload),
     ];
     if (isAdmin) {
-      unsubscribers.push(base44.entities.PatchPolicy.subscribe(loadNotifications));
-      unsubscribers.push(base44.entities.AssetTask.subscribe(loadNotifications));
-      unsubscribers.push(base44.entities.MonitoringAlert.subscribe(loadNotifications));
-      unsubscribers.push(base44.entities.AgendaCard.subscribe(loadNotifications));
+      unsubscribers.push(base44.entities.PatchPolicy.subscribe(debouncedReload));
+      unsubscribers.push(base44.entities.AssetTask.subscribe(debouncedReload));
+      unsubscribers.push(base44.entities.MonitoringAlert.subscribe(debouncedReload));
+      unsubscribers.push(base44.entities.AgendaCard.subscribe(debouncedReload));
       try {
-        const unsubscribeUsers = base44.entities.User.subscribe(loadNotifications);
+        const unsubscribeUsers = base44.entities.User.subscribe(debouncedReload);
         if (unsubscribeUsers) unsubscribers.push(unsubscribeUsers);
       } catch {
-        // A lista continua sendo verificada pelo polling de 30 segundos.
+        // A lista continua sendo verificada pelo polling de 60 segundos.
       }
     }
     return () => {
       window.clearInterval(intervalId);
+      if (reloadTimer.current) window.clearTimeout(reloadTimer.current);
       unsubscribers.forEach((unsubscribe) => unsubscribe());
     };
-  }, [loadNotifications]);
+  }, [loadNotifications, debouncedReload]);
 
   const saveReadIds = (next) => {
     setReadIds(next);
@@ -262,10 +282,16 @@ export default function NotificationCenter() {
       return;
     }
     if (notification.route === "agenda") {
+      if (notification.cardId) {
+        window.localStorage.setItem("sentix-agenda-open-card", notification.cardId);
+      }
       navigate(location.pathname.startsWith("/m") ? "/m/agenda" : "/intranet/agenda");
       return;
     }
     if (notification.clientId) {
+      if (notification.ticketId) {
+        window.localStorage.setItem("sentix-open-ticket", notification.ticketId);
+      }
       const basePath = location.pathname.startsWith("/m") ? "/m/clientes" : "/intranet/clientes";
       navigate(`${basePath}/${notification.clientId}`);
     }

@@ -3,6 +3,8 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { Users, Save, CheckCircle2, Loader2 } from "lucide-react";
 import UserPicker from "@/components/tecin/UserPicker";
+import { useDemoFilter, useIsDemoMode } from "@/contexts/DemoModeContext";
+import { buildDemoUsersFromClients } from "@/utils/demoUsers";
 
 export default function ShareManager() {
   const { user } = useAuth();
@@ -13,13 +15,20 @@ export default function ShareManager() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const demoFilter = useDemoFilter();
+  const isDemoMode = useIsDemoMode();
 
   useEffect(() => {
     const loadData = async () => {
       try {
+        const c = await base44.entities.Client.filter(demoFilter, "-updated_date", 200);
+        if (isDemoMode) {
+          setUsers(buildDemoUsersFromClients(c));
+          setClients(c);
+          return;
+        }
         const res = await base44.functions.invoke('listUsers', {});
         const u = res.data.users;
-        const c = await base44.entities.Client.list("-updated_date", 200);
         const filtered = u.filter((x) => x.email !== user?.email);
         setUsers(filtered);
         setClients(c);
@@ -30,7 +39,7 @@ export default function ShareManager() {
       }
     };
     loadData();
-  }, []);
+  }, [JSON.stringify(demoFilter), isDemoMode]);
 
   const selectedUser = users.find((x) => x.id === selectedUserId);
 
@@ -119,9 +128,12 @@ export default function ShareManager() {
 
       // Recalcula a audiência dos chamados: gestores recebem os chamados da
       // empresa; usuários comuns continuam restritos aos próprios chamados.
-      const repairResponse = await base44.functions.invoke("repairTicketAccess", {});
-      if (!repairResponse.data?.success) {
-        throw new Error(repairResponse.data?.error || "Não foi possível atualizar o acesso aos chamados.");
+      // Ignorado em modo demo (não há chamados reais para reparar).
+      if (!isDemoMode) {
+        const repairResponse = await base44.functions.invoke("repairTicketAccess", {});
+        if (!repairResponse.data?.success) {
+          throw new Error(repairResponse.data?.error || "Não foi possível atualizar o acesso aos chamados.");
+        }
       }
       setSaved(true);
     } catch (err) {

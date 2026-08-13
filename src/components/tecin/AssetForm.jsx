@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/use-toast";
 import { X, Loader2, Save, User, Link2 } from "lucide-react";
+import { useIsDemoMode } from "@/contexts/DemoModeContext";
+import { buildDemoUsersFromClients } from "@/utils/demoUsers";
 
 const ASSET_TYPES = ["Servidor", "Workstation", "Notebook", "Switch", "Roteador", "Firewall", "NAS", "Impressora", "Outro"];
 const STATUS_OPTIONS = [
@@ -57,7 +59,13 @@ export default function AssetForm({ asset, clients, onSave, onClose }) {
     }
   }, [asset]);
 
+  const isDemoMode = useIsDemoMode();
+
   useEffect(() => {
+    if (isDemoMode) {
+      setUsers(buildDemoUsersFromClients(clients));
+      return;
+    }
     const loadUsers = async () => {
       try {
         const response = await base44.functions.invoke("listUsers", {});
@@ -73,7 +81,7 @@ export default function AssetForm({ asset, clients, onSave, onClose }) {
     };
 
     loadUsers();
-  }, []);
+  }, [isDemoMode, clients]);
 
   const handleChange = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
 

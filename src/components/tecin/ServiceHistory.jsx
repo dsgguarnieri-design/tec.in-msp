@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { History, Loader2, X, Clock, Timer as TimerIcon, Search } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import { formatDateTime as formatDateUtil } from "@/utils/formatDate";
+import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 const STATUS_CONFIG = {
   resolved: { label: "Resolvido", className: "bg-green-100 text-green-700" },
@@ -35,11 +36,12 @@ export default function ServiceHistory({ clients, onClose }) {
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [search, setSearch] = useState("");
 
+  const demoFilter = useDemoFilter();
   const loadHistory = useCallback(async () => {
     try {
       const [resolvedTix, closedTix] = await Promise.all([
-        base44.entities.SupportTicket.filter({ status: "resolved" }, "-created_date", 200),
-        base44.entities.SupportTicket.filter({ status: "closed" }, "-created_date", 200),
+        base44.entities.SupportTicket.filter({ ...demoFilter, status: "resolved" }, "-created_date", 200),
+        base44.entities.SupportTicket.filter({ ...demoFilter, status: "closed" }, "-created_date", 200),
       ]);
       setTickets([...resolvedTix, ...closedTix].sort((a, b) => new Date(b.created_date) - new Date(a.created_date)));
     } catch (err) {
@@ -47,7 +49,7 @@ export default function ServiceHistory({ clients, onClose }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [JSON.stringify(demoFilter)]);
 
   useEffect(() => { loadHistory(); }, [loadHistory]);
 

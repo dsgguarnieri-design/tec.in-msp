@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/use-toast";
 import { Terminal, Power, Lock, Play, AlertTriangle, Loader2 } from "lucide-react";
 
-export default function RemoteCommandPanel({ asset, isAdmin }) {
+export default function RemoteCommandPanel({ asset, canAgent }) {
   const [cmdInput, setCmdInput] = useState("");
   const [executingCmd, setExecutingCmd] = useState(false);
   const [executingPower, setExecutingPower] = useState(null);
@@ -23,7 +23,7 @@ export default function RemoteCommandPanel({ asset, isAdmin }) {
   }, [asset.id]);
 
   useEffect(() => {
-    if (!isAdmin || !asset.registered_by_agent) return undefined;
+    if (!canAgent || !asset.registered_by_agent) return undefined;
     loadLatestCommand();
     const unsubscribe = base44.entities.AssetTask.subscribe((event) => {
       if (event?.data?.asset_id === asset.id && event?.data?.task_type === "execute_cmd") {
@@ -35,9 +35,9 @@ export default function RemoteCommandPanel({ asset, isAdmin }) {
       unsubscribe?.();
       if (interval) clearInterval(interval);
     };
-  }, [asset.id, asset.registered_by_agent, isAdmin, latestCmdTask?.status, loadLatestCommand]);
+  }, [asset.id, asset.registered_by_agent, canAgent, latestCmdTask?.status, loadLatestCommand]);
 
-  if (!isAdmin || !asset.registered_by_agent) {
+  if (!canAgent || !asset.registered_by_agent) {
     return null;
   }
 

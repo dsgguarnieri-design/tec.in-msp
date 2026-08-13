@@ -7,6 +7,7 @@ import TicketConversation from "@/components/tecin/TicketConversation";
 import { exportTicketsPDF } from "@/utils/exportTicketPDF";
 import { formatDate, formatDateTime, toUTCTime } from "@/utils/formatDate";
 import { filterVisibleTickets } from "@/utils/ticketAccess";
+import { usePermission } from "@/hooks/usePermission";
 
 const STATUS_CONFIG = {
 open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -31,8 +32,11 @@ const SERVICE_TYPE_CONFIG = {
 
 export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewTicket }) {
   const { user } = useAuth();
-  const isStaff = user?.role === "admin" || user?.role === "gestor";
-  const unreadField = user?.role === "admin" ? "unread_count_admin" : user?.role === "gestor" ? "unread_count_gestor" : "unread_count_client";
+  const { can } = usePermission();
+  const canReadTickets = can("tickets.read");
+  const canWriteTickets = can("tickets.write");
+  const isStaff = user?.role === "admin" || user?.role === "gestor" || user?.role === "tecnico";
+  const unreadField = user?.role === "admin" ? "unread_count_admin" : (user?.role === "gestor" || user?.role === "tecnico") ? "unread_count_gestor" : "unread_count_client";
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("open");
@@ -68,13 +72,18 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
   }, [client.id, refreshTrigger]);
 
   useEffect(() => {
-    const pendingTicketId = window.localStorage.getItem("sentix-open-ticket");
+    const urlTicketId = new URLSearchParams(window.location.search).get("ticket");
+    const pendingTicketId = urlTicketId || window.localStorage.getItem("sentix-open-ticket");
     if (!pendingTicketId || !tickets.length) return;
     const pendingTicket = tickets.find((ticket) => ticket.id === pendingTicketId);
     if (!pendingTicket) return;
     setSelectedTicket(pendingTicket);
     setActiveTab(["resolved", "closed"].includes(pendingTicket.status) ? "resolved" : "open");
     window.localStorage.removeItem("sentix-open-ticket");
+    if (urlTicketId) {
+      const cleanUrl = window.location.pathname;
+      window.history.replaceState({}, "", cleanUrl);
+    }
   }, [tickets]);
 
   useEffect(() => {
@@ -106,6 +115,8 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
     });
     return Array.from(map.entries()).map(([email, name]) => ({ email, name }));
   }, [tickets]);
+
+  if (!canReadTickets) return null;
 
   const hasActiveFilters = filterStatus !== "all" || filterUser !== "all" || filterStartDate || filterEndDate || searchQuery.trim();
 
@@ -262,23 +273,27 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-xl font-heading font-bold text-foreground">Chamados de Suporte</h2>
         <div className="flex items-center gap-2">
-          <a
-            href={base44.agents.getWhatsAppConnectURL("support_agent")}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Assistente de abertura de chamado pelo WhatsApp. Salve o contato e sempre que precisar abrir um chamado, basta chamar por aqui — sem precisar entrar no painel do site."
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-green-500 text-green-700 text-sm font-semibold hover:bg-green-50 transition-colors cursor-help"
-          >
-            <WhatsAppIcon className="w-4 h-4" />
-            Agente de IA
-          </a>
-          <button
-            onClick={onOpenNewTicket}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            Novo Chamado
-          </button>
+          {canWriteTickets && (
+            <a
+              href={base44.agents.getWhatsAppConnectURL("support_agent")}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Assistente de abertura de chamado pelo WhatsApp. Salve o contato e sempre que precisar abrir um chamado, basta chamar por aqui — sem precisar entrar no painel do site."
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-green-500 text-green-700 text-sm font-semibold hover:bg-green-50 transition-colors cursor-help"
+            >
+              <WhatsAppIcon className="w-4 h-4" />
+              Agente de IA
+            </a>
+          )}
+          {canWriteTickets && (
+            <button
+              onClick={onOpenNewTicket}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              Novo Chamado
+            </button>
+          )}
         </div>
       </div>
 

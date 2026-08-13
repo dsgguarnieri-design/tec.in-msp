@@ -35,7 +35,7 @@ export default function BulkInvite({ onDone }) {
     const succeeded = [];
     const failed = [];
 
-    const inviteRole = role === "gestor" ? "user" : role;
+    const inviteRole = (role === "gestor" || role === "tecnico") ? "user" : role;
     for (const email of list) {
       try {
         await base44.users.inviteUser(email, inviteRole);
@@ -99,6 +99,7 @@ export default function BulkInvite({ onDone }) {
             >
               <option value="user">Usuário</option>
               <option value="gestor">Gestor</option>
+              <option value="tecnico">Técnico</option>
               <option value="admin">Administrador</option>
             </select>
           </div>

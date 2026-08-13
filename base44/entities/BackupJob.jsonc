@@ -3,35 +3,28 @@
   "type": "object",
   "properties": {
     "client_id": {
-      "type": "string",
-      "description": "ID do cliente vinculado"
+      "type": "string"
     },
     "partner_id": {
-      "type": "string",
-      "description": "ID do parceiro white-label (opcional)"
+      "type": "string"
     },
     "asset_id": {
-      "type": "string",
-      "description": "ID do ativo vinculado (null se cliente so de backup)"
+      "type": "string"
     },
     "hostname": {
-      "type": "string",
-      "description": "Hostname da maquina (se vinculado a ativo)"
+      "type": "string"
     },
     "storage_connection_id": {
-      "type": "string",
-      "description": "ID da conexao de storage"
+      "type": "string"
     },
     "job_name": {
-      "type": "string",
-      "description": "Nome do job de backup"
+      "type": "string"
     },
     "source_paths": {
       "type": "array",
       "items": {
         "type": "string"
-      },
-      "description": "Pastas/arquivos para backup"
+      }
     },
     "schedule": {
       "type": "string",
@@ -42,8 +35,7 @@
         "weekly",
         "monthly"
       ],
-      "default": "daily",
-      "description": "Frequencia do backup"
+      "default": "daily"
     },
     "backup_type": {
       "type": "string",
@@ -52,22 +44,18 @@
         "incremental",
         "baremetal"
       ],
-      "default": "incremental",
-      "description": "Tipo de backup"
+      "default": "incremental"
     },
     "encryption_enabled": {
       "type": "boolean",
-      "default": true,
-      "description": "Se o backup sera criptografado"
+      "default": true
     },
     "encryption_password": {
-      "type": "string",
-      "description": "Senha de criptografia dos backups"
+      "type": "string"
     },
     "retention_days": {
       "type": "number",
-      "default": 30,
-      "description": "Dias de retencao (politica simple)"
+      "default": 30
     },
     "retention_policy": {
       "type": "string",
@@ -75,33 +63,27 @@
         "simple",
         "tiered"
       ],
-      "default": "simple",
-      "description": "Politica de retencao: simples ou em camadas (GFS)"
+      "default": "simple"
     },
     "retention_daily_days": {
       "type": "number",
-      "default": 7,
-      "description": "Dias de retencao para backups diarios (tiered)"
+      "default": 7
     },
     "retention_weekly_weeks": {
       "type": "number",
-      "default": 4,
-      "description": "Semanas de retencao para backups semanais (tiered)"
+      "default": 4
     },
     "retention_monthly_months": {
       "type": "number",
-      "default": 12,
-      "description": "Meses de retencao para backups mensais (tiered)"
+      "default": 12
     },
     "retry_count": {
       "type": "number",
-      "default": 0,
-      "description": "Numero de retries ja executados para a ultima falha"
+      "default": 0
     },
     "database_backup_enabled": {
       "type": "boolean",
-      "default": false,
-      "description": "Se deve incluir dump de banco de dados no backup"
+      "default": false
     },
     "database_type": {
       "type": "string",
@@ -109,12 +91,10 @@
         "sqlserver",
         "mysql",
         "postgresql"
-      ],
-      "description": "Tipo de banco de dados para dump"
+      ]
     },
     "database_connection_string": {
-      "type": "string",
-      "description": "String de conexao do banco para dump"
+      "type": "string"
     },
     "status": {
       "type": "string",
@@ -123,13 +103,11 @@
         "paused",
         "error"
       ],
-      "default": "active",
-      "description": "Status do job"
+      "default": "active"
     },
     "last_run_at": {
       "type": "string",
-      "format": "date-time",
-      "description": "Ultima execucao"
+      "format": "date-time"
     },
     "last_run_status": {
       "type": "string",
@@ -139,27 +117,27 @@
         "running",
         "never"
       ],
-      "default": "never",
-      "description": "Status da ultima execucao"
+      "default": "never"
     },
     "last_run_size_mb": {
       "type": "number",
-      "default": 0,
-      "description": "Tamanho do ultimo backup em MB"
+      "default": 0
     },
     "total_backup_size_mb": {
       "type": "number",
-      "default": 0,
-      "description": "Tamanho total acumulado em MB"
+      "default": 0
     },
     "last_alert_at": {
       "type": "string",
-      "format": "date-time",
-      "description": "Ultimo alerta SLA enviado (anti-spam)"
+      "format": "date-time"
     },
     "created_by": {
-      "type": "string",
-      "description": "E-mail do admin que criou"
+      "type": "string"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "default": false,
+      "description": "Marca registros de demonstra\u00e7\u00e3o isolados da produ\u00e7\u00e3o"
     }
   },
   "required": [
@@ -183,6 +161,11 @@
         {
           "user_condition": {
             "role": "gestor"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "tecnico"
           }
         }
       ]

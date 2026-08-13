@@ -60,7 +60,6 @@ Deno.serve(async (req) => {
 
     // Verify the user email is associated with this ticket
     const emailNormalized = userEmail.toLowerCase().trim();
-    const isOpenedByUser = (ticket.opened_by_email || '').toLowerCase().trim() === emailNormalized;
     const authenticatedEmail = (user?.email || '').toLowerCase().trim();
     const isAdmin = user?.role === 'admin';
     const isManagerWithAccess = user?.role === 'gestor' && (ticket.shared_with || [])
@@ -68,9 +67,8 @@ Deno.serve(async (req) => {
     const isAuthenticatedRequester = Boolean(user) &&
       authenticatedEmail === emailNormalized &&
       (ticket.opened_by_email || '').toLowerCase().trim() === authenticatedEmail;
-    const isAnonymousRequester = !user && isOpenedByUser;
 
-    if (!isAdmin && !isManagerWithAccess && !isAuthenticatedRequester && !isAnonymousRequester) {
+    if (!isAdmin && !isManagerWithAccess && !isAuthenticatedRequester) {
       return Response.json({
         success: false,
         error: 'PERMISSAO NEGADA: O e-mail "' + userEmail + '" nao esta vinculado ao chamado "' + ticketNumber + '". Apenas quem abriu o chamado ou usuarios autorizados podem fecha-lo.'

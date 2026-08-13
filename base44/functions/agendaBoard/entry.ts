@@ -17,7 +17,7 @@ const CARD_FIELDS = [
   'calendar_connection_id', 'calendar_provider', 'external_event_id', 'external_web_link',
   'external_sync_status', 'external_last_sync_at', 'external_sync_error',
   'outlook_sync_enabled', 'outlook_event_id', 'outlook_web_link', 'outlook_sync_status',
-  'outlook_last_sync_at', 'outlook_sync_error',
+  'outlook_last_sync_at', 'outlook_sync_error', 'is_demo',
 ];
 
 function error(message: string, status = 400) {
@@ -66,7 +66,7 @@ async function activity(base44: any, user: any, data: Record<string, unknown>) {
   });
 }
 
-async function createDefaultBoard(base44: any, user: any, name = 'Agenda Administrativa') {
+async function createDefaultBoard(base44: any, user: any, name = 'Agenda Administrativa', isDemo = false) {
   const existing = await base44.asServiceRole.entities.AgendaBoard.list('position', 200);
   const board = await base44.asServiceRole.entities.AgendaBoard.create({
     name: cleanText(name, 120) || 'Agenda Administrativa',
@@ -76,6 +76,7 @@ async function createDefaultBoard(base44: any, user: any, name = 'Agenda Adminis
     visibility: 'admin_shared',
     owner_email: user.email,
     is_archived: false,
+    is_demo: Boolean(isDemo),
   });
   const columns = [];
   for (const column of DEFAULT_COLUMNS) {
@@ -95,21 +96,60 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch(() => null);
     if (!user) return error('Não autorizado.', 401);
-    if (user.role !== 'admin') return error('Agenda restrita aos administradores.', 403);
+    const perms: any = (user as any).permissions || {};
+    const canRead = user.role === 'admin' || perms['agenda.read'] === true;
+    const canWrite = user.role === 'admin' || perms['agenda.write'] === true;
+    if (!canRead) return error('Agenda restrita. Sem permissão de visualização.', 403);
 
     const body = await req.json().catch(() => ({}));
     const action = body.action;
 
+    // Leitura (service role) — disponível para quem tem agenda.read
+    if (action === 'list') {
+      const boardFilter = body.demo_filter && typeof body.demo_filter === 'object' ? body.demo_filter : {};
+      const [boards, columns, cards] = await Promise.all([
+        base44.asServiceRole.entities.AgendaBoard.filter(boardFilter, 'position', 200),
+        base44.asServiceRole.entities.AgendaColumn.list('position', 500),
+        base44.asServiceRole.entities.AgendaCard.filter(boardFilter, 'position', 1000),
+      ]);
+      let visibleBoards = boards.filter((b: any) => !b.is_archived);
+      let visibleColumns = columns.filter((c: any) => !c.is_archived);
+      let visibleCards = cards;
+      // Não-admins enxergam apenas a própria agenda: cartões atribuídos a eles ou criados por eles,
+      // e somente quadros que contenham esses cartões (ou que sejam de sua autoria).
+      if (user.role !== 'admin') {
+        const email = String(user.email || '').toLowerCase();
+        visibleCards = cards.filter((c: any) => {
+          const assigned = Array.isArray(c.assigned_to) ? c.assigned_to.map((a: any) => String(a).toLowerCase()) : [];
+          return assigned.includes(email) || String(c.created_by_email || '').toLowerCase() === email;
+        });
+        const cardBoardIds = new Set(visibleCards.map((c: any) => c.board_id));
+        visibleBoards = visibleBoards.filter((b: any) => String(b.owner_email || '').toLowerCase() === email || cardBoardIds.has(b.id));
+        const boardIds = new Set(visibleBoards.map((b: any) => b.id));
+        visibleColumns = visibleColumns.filter((c: any) => boardIds.has(c.board_id));
+      }
+      return Response.json({ success: true, boards: visibleBoards, columns: visibleColumns, cards: visibleCards });
+    }
+
+    if (action === 'listHolidays') {
+      const holidays = await base44.asServiceRole.entities.AgendaHoliday.list('date', 500);
+      return Response.json({ success: true, holidays });
+    }
+
+    // Tudo o que vem a seguir modifica a agenda — exige agenda.write
+    if (!canWrite) return error('Sem permissão para editar a agenda.', 403);
+
     if (action === 'bootstrap') {
+      const isDemo = Boolean(body.is_demo);
       const boards = await base44.asServiceRole.entities.AgendaBoard.list('position', 200);
-      const activeBoards = boards.filter((board: any) => !board.is_archived);
+      const activeBoards = boards.filter((board: any) => !board.is_archived && Boolean(board.is_demo) === isDemo);
       if (activeBoards.length > 0) return Response.json({ success: true, created: false });
-      const created = await createDefaultBoard(base44, user);
+      const created = await createDefaultBoard(base44, user, body.name, isDemo);
       return Response.json({ success: true, created: true, ...created });
     }
 
     if (action === 'createBoard') {
-      const created = await createDefaultBoard(base44, user, body.name);
+      const created = await createDefaultBoard(base44, user, body.name, Boolean(body.is_demo));
       return Response.json({ success: true, ...created });
     }
 

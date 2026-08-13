@@ -2,17 +2,19 @@ import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Shield, ShieldAlert, ShieldOff, ChevronRight, Loader2 } from "lucide-react";
+import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 export default function DashboardSecuritySummary() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const { pathname } = useLocation();
   const securityPath = pathname.startsWith("/m/") ? "/m/seguranca" : "/intranet/seguranca";
+  const demoFilter = useDemoFilter();
 
   useEffect(() => {
     const load = async () => {
       try {
-        const assets = await base44.entities.Asset.list("-av_last_sync", 200);
+        const assets = await base44.entities.Asset.filter(demoFilter, "-av_last_sync", 200);
         const avAssets = assets.filter(a => a.av_endpoint_id);
         setStats({
           protected: avAssets.filter(a => a.av_protection_status === "protected").length,
@@ -26,7 +28,7 @@ export default function DashboardSecuritySummary() {
     load();
     const unsub = base44.entities.Asset.subscribe(load);
     return unsub;
-  }, []);
+  }, [JSON.stringify(demoFilter)]);
 
   const items = [
     { label: "Protegidos", value: stats?.protected ?? 0, icon: Shield, color: "text-green-600", bg: "bg-green-50" },

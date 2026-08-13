@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { AlertTriangle, CheckCircle, Clock, Loader2 } from "lucide-react";
-import { isTicketIncludedInSla, isTicketOverSla } from "@/utils/ticketSla";
+import { isTicketIncludedInSla, isTicketOverSla, getClientSlaMs } from "@/utils/ticketSla";
+import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 const PRIORITY_CONFIG = {
   "Baixa": "bg-slate-100 text-slate-600",
@@ -13,19 +14,23 @@ const PRIORITY_CONFIG = {
 export default function DashboardSlaWidget() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const demoFilter = useDemoFilter();
 
   useEffect(() => {
     const load = async () => {
       try {
-        const [openTix, inProgressTix, reopenedTix] = await Promise.all([
-          base44.entities.SupportTicket.filter({ status: "open" }, "-created_date", 100),
-          base44.entities.SupportTicket.filter({ status: "in_progress" }, "-created_date", 100),
-          base44.entities.SupportTicket.filter({ status: "reopened" }, "-created_date", 100),
+        const [openTix, inProgressTix, reopenedTix, clientList] = await Promise.all([
+          base44.entities.SupportTicket.filter({ ...demoFilter, status: "open" }, "-created_date", 100),
+          base44.entities.SupportTicket.filter({ ...demoFilter, status: "in_progress" }, "-created_date", 100),
+          base44.entities.SupportTicket.filter({ ...demoFilter, status: "reopened" }, "-created_date", 100),
+          base44.entities.Client.filter(demoFilter, "-updated_date", 200),
         ]);
+        const clientSlaMap = {};
+        clientList.forEach((c) => { clientSlaMap[c.id] = getClientSlaMs(c); });
         const tickets = [...openTix, ...inProgressTix, ...reopenedTix]
-          .filter(isTicketIncludedInSla);
+          .filter((t) => isTicketIncludedInSla(t) && clientSlaMap[t.client_id] !== null);
 
-        const overSLACount = tickets.filter((ticket) => isTicketOverSla(ticket)).length;
+        const overSLACount = tickets.filter((ticket) => isTicketOverSla(ticket, clientSlaMap[ticket.client_id])).length;
         const compliance = tickets.length > 0
           ? Math.round(((tickets.length - overSLACount) / tickets.length) * 100)
           : 100;
@@ -36,13 +41,15 @@ export default function DashboardSlaWidget() {
         });
 
         setData({ total: tickets.length, overSLA: overSLACount, compliance, byPriority });
-      } catch (err) { console.error(err); }
-      finally { setLoading(false); }
+      } catch (err) {
+        console.error(err);
+        setData({ total: 0, overSLA: 0, compliance: 100, byPriority: {} });
+      } finally { setLoading(false); }
     };
     load();
     // No realtime subscription — ServiceQueuePanel already subscribes to
     // SupportTicket changes; duplicating triggers cascading API reloads.
-  }, []);
+  }, [JSON.stringify(demoFilter)]);
 
   return (
     <div className="bg-card rounded-xl border border-border p-5">
@@ -52,6 +59,8 @@ export default function DashboardSlaWidget() {
       </div>
       {loading ? (
         <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-foreground/30" /></div>
+      ) : !data ? (
+        <div className="text-center py-6 text-sm text-foreground/50">Não foi possível carregar o SLA.</div>
       ) : (
         <>
           <div className="flex items-baseline gap-2 mb-3">

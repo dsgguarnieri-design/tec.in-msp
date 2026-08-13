@@ -116,6 +116,23 @@
               "data.shared_with": "{{user.email}}"
             }
           ]
+        },
+        {
+          "$and": [
+            {
+              "data.is_internal": {
+                "$ne": true
+              }
+            },
+            {
+              "user_condition": {
+                "role": "tecnico"
+              }
+            },
+            {
+              "data.shared_with": "{{user.email}}"
+            }
+          ]
         }
       ]
     },

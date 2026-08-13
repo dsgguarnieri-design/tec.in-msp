@@ -2,9 +2,11 @@ import React, { useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import {
   AlertOctagon, Loader2, ShieldAlert, Clock, Activity,
-  ChevronDown, ChevronRight, Bug, Server, RefreshCw, Filter, ExternalLink
+  ChevronDown, ChevronRight, Bug, Server, RefreshCw, Filter, ExternalLink,
+  ChevronLeft
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
+import { useIsDemoMode } from "@/contexts/DemoModeContext";
 
 const SEVERITY_CONFIG = {
   critical: { label: "Crítico", className: "bg-red-100 text-red-700 border-red-200", icon: AlertOctagon },
@@ -35,8 +37,14 @@ export default function IncidentsPanel() {
   const [statusFilter, setStatusFilter] = useState("new,in_progress");
   const [severityFilter, setSeverityFilter] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 10;
+
+  useEffect(() => { setPage(0); }, [statusFilter, severityFilter, searchTerm]);
+  const isDemoMode = useIsDemoMode();
 
   const loadIncidents = useCallback(async () => {
+    if (isDemoMode) { setIncidents([]); setLoading(false); return; }
     setLoading(true);
     try {
       const res = await base44.functions.invoke("bitdefenderApi", {
@@ -53,7 +61,7 @@ export default function IncidentsPanel() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isDemoMode]);
 
   useEffect(() => { loadIncidents(); }, [loadIncidents]);
 
@@ -232,8 +240,9 @@ export default function IncidentsPanel() {
           )}
         </div>
       ) : (
+        <div>
         <div className="space-y-2">
-          {filtered.map((inc, idx) => {
+          {filtered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE).map((inc, idx) => {
             const sevKey = getSeverity(inc.severityScore || 0);
             const sev = SEVERITY_CONFIG[sevKey];
             const SevIcon = sev.icon;
@@ -362,6 +371,28 @@ export default function IncidentsPanel() {
               </div>
             );
           })}
+        </div>
+        {filtered.length > PAGE_SIZE && (
+          <div className="flex items-center justify-between gap-2 mt-4">
+            <button
+              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              disabled={page === 0}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs font-semibold text-foreground/70 hover:border-primary hover:text-primary disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" /> Anterior
+            </button>
+            <span className="text-xs text-foreground/50">
+              Página {page + 1} de {Math.ceil(filtered.length / PAGE_SIZE)}
+            </span>
+            <button
+              onClick={() => setPage((p) => Math.min(Math.ceil(filtered.length / PAGE_SIZE) - 1, p + 1))}
+              disabled={page >= Math.ceil(filtered.length / PAGE_SIZE) - 1}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border text-xs font-semibold text-foreground/70 hover:border-primary hover:text-primary disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              Próxima <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
         </div>
       )}
     </div>

@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { KeyRound, Loader2, AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
+import { useIsDemoMode } from "@/contexts/DemoModeContext";
 
 export default function LicenseCard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const isDemoMode = useIsDemoMode();
 
   useEffect(() => {
     let active = true;
@@ -23,6 +25,8 @@ export default function LicenseCard() {
     })();
     return () => { active = false; };
   }, []);
+
+  if (isDemoMode) return null;
 
   if (loading) {
     return (

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
+import { usePermission } from "@/hooks/usePermission";
 import { ArrowLeft, Pencil, Trash2, Upload, FileText, Download, Eye, Mail, Phone, Building2, StickyNote, Send, LifeBuoy, Image as ImageIcon, Loader2 } from "lucide-react";
 import ClientForm from "@/components/tecin/ClientForm";
 import DocumentViewer from "@/components/tecin/DocumentViewer";
@@ -12,6 +13,8 @@ export default function ClientDetail() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const canEditCompany = isAdmin;
+  const { can } = usePermission();
+  const canDocsWrite = can("documents.write");
   const { id } = useParams();
   const [client, setClient] = useState(null);
   const [documents, setDocuments] = useState([]);
@@ -239,10 +242,12 @@ export default function ClientDetail() {
       />
 
       {/* Documents */}
+      {can("documents.read") && (
       <div className="bg-card rounded-xl border border-border p-6">
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// DOCUMENTOS</div>
         <h2 className="text-xl font-heading font-bold text-foreground mb-4">Arquivos &amp; Documentos</h2>
 
+        {canDocsWrite && (
         <form onSubmit={handleUpload} className="border border-dashed border-border rounded-lg p-4 mb-6">
             <div className="grid sm:grid-cols-2 gap-3 mb-3">
               <div>
@@ -273,6 +278,7 @@ export default function ClientDetail() {
               {uploading ? "Enviando..." : "Enviar Arquivo"}
             </button>
           </form>
+        )}
 
         {documents.length === 0 ? (
           <div className="text-center py-10">
@@ -308,7 +314,7 @@ export default function ClientDetail() {
                     >
                       <Download className="w-4 h-4 text-foreground/50" />
                     </button>
-                  {(isAdmin || doc.created_by_id === user?.id) && (
+                  {(canDocsWrite || doc.created_by_id === user?.id) && (
                     <button
                       onClick={() => handleDeleteDoc(doc.id)}
                       className="p-2 rounded-md hover:bg-destructive/10 transition-colors"
@@ -323,6 +329,7 @@ export default function ClientDetail() {
           </div>
         )}
       </div>
+      )}
 
       {/* Notes */}
       <div className="bg-card rounded-xl border border-border p-6 mt-6">

@@ -14,6 +14,7 @@ import SaaSSourcePanel from "@/components/tecin/backup/SaaSSourcePanel";
 import AuditLogPanel from "@/components/tecin/backup/AuditLogPanel";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { useAuth } from "@/lib/AuthContext";
+import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 export default function BackupService() {
   const { user } = useAuth();
@@ -27,18 +28,19 @@ export default function BackupService() {
   const [saasSources, setSaasSources] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const demoFilter = useDemoFilter();
 
   const loadData = useCallback(async () => {
     try {
       const [conns, jbs, hist, clts, asts, prtnrs, saas, audit] = await Promise.all([
-        base44.entities.StorageConnection.list("-created_date", 500),
-        base44.entities.BackupJob.list("-created_date", 500),
-        base44.entities.BackupHistory.list("-started_at", 100),
-        base44.entities.Client.list("-created_date", 500),
-        base44.entities.Asset.list("-updated_date", 500),
-        base44.entities.Partner.list("-created_date", 500),
-        base44.entities.SaaSSource.list("-created_date", 500),
-        base44.entities.AuditLog.list("-created_date", 200),
+        base44.entities.StorageConnection.filter(demoFilter, "-created_date", 500),
+        base44.entities.BackupJob.filter(demoFilter, "-created_date", 500),
+        base44.entities.BackupHistory.filter(demoFilter, "-started_at", 100),
+        base44.entities.Client.filter(demoFilter, "-created_date", 500),
+        base44.entities.Asset.filter(demoFilter, "-updated_date", 500),
+        base44.entities.Partner.filter(demoFilter, "-created_date", 500),
+        base44.entities.SaaSSource.filter(demoFilter, "-created_date", 500),
+        base44.entities.AuditLog.filter(demoFilter, "-created_date", 200),
       ]);
       setConnections(conns || []);
       setJobs(jbs || []);
@@ -53,7 +55,7 @@ export default function BackupService() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [JSON.stringify(demoFilter)]);
 
   useEffect(() => {
     loadData();

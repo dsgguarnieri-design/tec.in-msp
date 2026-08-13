@@ -41,14 +41,33 @@
         "ambos"
       ],
       "default": "avulsa",
-      "description": "Tipo de contrata\u00e7\u00e3o: contrato recorrente, avulsa (por demanda) ou ambos"
+      "description": "Tipo de contrata\u00e7\u00e3o"
+    },
+    "sla_hours": {
+      "type": "number",
+      "default": 24,
+      "description": "SLA de atendimento em horas. 0 = sem SLA. Op\u00e7\u00f5es: 0, 2, 4, 6, 8, 24, 48."
+    },
+    "patrimony_prefix": {
+      "type": "string",
+      "description": "Prefixo (letras) usado na auto-gera\u00e7\u00e3o de etiquetas de patrim\u00f4nio"
+    },
+    "patrimony_digits": {
+      "type": "number",
+      "default": 4,
+      "description": "Quantidade de d\u00edgitos num\u00e9ricos para a auto-gera\u00e7\u00e3o de etiquetas"
     },
     "shared_with": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Lista de e-mails de usu\u00e1rios que podem visualizar este cliente"
+      "description": "E-mails de usu\u00e1rios que podem visualizar este cliente"
+    },
+    "is_demo": {
+      "type": "boolean",
+      "default": false,
+      "description": "Marca registros de demonstra\u00e7\u00e3o isolados da produ\u00e7\u00e3o"
     }
   },
   "required": [

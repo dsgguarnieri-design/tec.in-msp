@@ -4,7 +4,7 @@ export function canViewTicket(ticket, user, allowedClientIds) {
   if (!ticket || !user) return false;
   if (user.role === "admin") return true;
 
-  if (user.role === "gestor") {
+  if (user.role === "gestor" || user.role === "tecnico") {
     return Boolean(ticket.client_id && allowedClientIds?.has(ticket.client_id));
   }
 

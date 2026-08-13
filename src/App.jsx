@@ -4,8 +4,10 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
 import ProtectedRoute from '@/components/ProtectedRoute';
+import RequirePermission from '@/components/tecin/RequirePermission';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
+import { DemoModeProvider } from '@/contexts/DemoModeContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import BlockedAccountError from '@/components/BlockedAccountError';
 import ScrollToTop from './components/ScrollToTop';
@@ -35,12 +37,14 @@ const UserManagement = lazy(() => import('./pages/intranet/UserManagement'));
 const AgentChat = lazy(() => import('./pages/intranet/AgentChat'));
 const MeuCofre = lazy(() => import('./pages/intranet/MeuCofre'));
 const Agenda = lazy(() => import('./pages/intranet/Agenda'));
+const Patrimonio = lazy(() => import('./pages/intranet/Patrimonio'));
 const MobileLayout = lazy(() => import('./components/mobile/MobileLayout'));
 const MobileDashboard = lazy(() => import('./pages/mobile/MobileDashboard'));
 const MobileClientDetail = lazy(() => import('./pages/mobile/MobileClientDetail'));
 const MobileServiceQueue = lazy(() => import('./pages/mobile/MobileServiceQueue'));
 const MobileMonitoring = lazy(() => import('./pages/mobile/MobileMonitoring'));
 const MobileAgentChat = lazy(() => import('./pages/mobile/MobileAgentChat'));
+const MobilePatrimonio = lazy(() => import('./pages/mobile/MobilePatrimonio'));
 const MobileSeguranca = lazy(() => import('./pages/mobile/MobileSeguranca'));
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
@@ -101,34 +105,36 @@ const AuthenticatedApp = () => {
       <Route path="/guia-gestor" element={<GuiaChamadosGestor />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login" replace />} />}>
         <Route element={<MobileLayout />}>
-          <Route path="/m/ativos" element={<Ativos />} />
-          <Route path="/m" element={<MobileDashboard />} />
+          <Route path="/m/ativos" element={<RequirePermission permission="assets.read"><Ativos /></RequirePermission>} />
+          <Route path="/m" element={<RequirePermission permission="dashboard.read"><MobileDashboard /></RequirePermission>} />
           <Route path="/m/clientes/:id" element={<MobileClientDetail />} />
           <Route path="/m/fila" element={<MobileServiceQueue />} />
-          <Route path="/m/monitoramento" element={<MobileMonitoring />} />
-          <Route path="/m/seguranca" element={<MobileSeguranca />} />
-          <Route path="/m/backup" element={<BackupService />} />
-          <Route path="/m/assistente" element={<MobileAgentChat />} />
-          <Route path="/m/compartilhar" element={<ShareManager />} />
-          <Route path="/m/usuarios" element={<UserManagement />} />
-          <Route path="/m/cofre" element={<MeuCofre />} />
-          <Route path="/m/empresas" element={<Empresas />} />
-          <Route path="/m/agenda" element={<Agenda />} />
+          <Route path="/m/monitoramento" element={<RequirePermission permission="monitoring.read"><MobileMonitoring /></RequirePermission>} />
+          <Route path="/m/seguranca" element={<RequirePermission permission="security.read"><MobileSeguranca /></RequirePermission>} />
+          <Route path="/m/backup" element={<RequirePermission permission="backup.read"><BackupService /></RequirePermission>} />
+          <Route path="/m/assistente" element={<RequirePermission permission="agent.use"><MobileAgentChat /></RequirePermission>} />
+          <Route path="/m/compartilhar" element={<RequirePermission permission={["clients.write","users.write"]}><ShareManager /></RequirePermission>} />
+          <Route path="/m/usuarios" element={<RequirePermission permission="users.read"><UserManagement /></RequirePermission>} />
+          <Route path="/m/cofre" element={<RequirePermission permission="vault.read"><MeuCofre /></RequirePermission>} />
+          <Route path="/m/empresas" element={<RequirePermission permission="clients.read"><Empresas /></RequirePermission>} />
+          <Route path="/m/agenda" element={<RequirePermission permission="agenda.read"><Agenda /></RequirePermission>} />
+          <Route path="/m/patrimonio" element={<RequirePermission permission="patrimonio.read"><MobilePatrimonio /></RequirePermission>} />
         </Route>
         <Route element={<IntranetLayout />}>
-          <Route path="/intranet" element={<IntranetDashboard />} />
-          <Route path="/intranet/ativos" element={<Ativos />} />
-          <Route path="/intranet/monitoramento" element={<MonitoringDashboard />} />
-          <Route path="/intranet/backup" element={<BackupService />} />
-          <Route path="/intranet/seguranca" element={<Seguranca />} />
-          <Route path="/intranet/divulgacao" element={<Divulgacao />} />
-          <Route path="/intranet/empresas" element={<Empresas />} />
+          <Route path="/intranet" element={<RequirePermission permission="dashboard.read"><IntranetDashboard /></RequirePermission>} />
+          <Route path="/intranet/ativos" element={<RequirePermission permission="assets.read"><Ativos /></RequirePermission>} />
+          <Route path="/intranet/monitoramento" element={<RequirePermission permission="monitoring.read"><MonitoringDashboard /></RequirePermission>} />
+          <Route path="/intranet/backup" element={<RequirePermission permission="backup.read"><BackupService /></RequirePermission>} />
+          <Route path="/intranet/seguranca" element={<RequirePermission permission="security.read"><Seguranca /></RequirePermission>} />
+          <Route path="/intranet/divulgacao" element={<RequirePermission permission="divulgacao.read"><Divulgacao /></RequirePermission>} />
+          <Route path="/intranet/empresas" element={<RequirePermission permission="clients.read"><Empresas /></RequirePermission>} />
           <Route path="/intranet/clientes/:id" element={<ClientDetail />} />
-          <Route path="/intranet/compartilhar" element={<ShareManager />} />
-          <Route path="/intranet/usuarios" element={<UserManagement />} />
-          <Route path="/intranet/assistente" element={<AgentChat />} />
-          <Route path="/intranet/cofre" element={<MeuCofre />} />
-          <Route path="/intranet/agenda" element={<Agenda />} />
+          <Route path="/intranet/compartilhar" element={<RequirePermission permission={["clients.write","users.write"]}><ShareManager /></RequirePermission>} />
+          <Route path="/intranet/usuarios" element={<RequirePermission permission="users.read"><UserManagement /></RequirePermission>} />
+          <Route path="/intranet/assistente" element={<RequirePermission permission="agent.use"><AgentChat /></RequirePermission>} />
+          <Route path="/intranet/cofre" element={<RequirePermission permission="vault.read"><MeuCofre /></RequirePermission>} />
+          <Route path="/intranet/agenda" element={<RequirePermission permission="agenda.read"><Agenda /></RequirePermission>} />
+          <Route path="/intranet/patrimonio" element={<RequirePermission permission="patrimonio.read"><Patrimonio /></RequirePermission>} />
         </Route>
         {/* Mobile routes */}
       </Route>
@@ -143,13 +149,15 @@ function App() {
 
   return (
     <AuthProvider>
-      <QueryClientProvider client={queryClientInstance}>
-        <Router>
-          <ScrollToTop />
-          <AuthenticatedApp />
-        </Router>
-        <Toaster />
-      </QueryClientProvider>
+      <DemoModeProvider>
+        <QueryClientProvider client={queryClientInstance}>
+          <Router>
+            <ScrollToTop />
+            <AuthenticatedApp />
+          </Router>
+          <Toaster />
+        </QueryClientProvider>
+      </DemoModeProvider>
     </AuthProvider>
   )
 }

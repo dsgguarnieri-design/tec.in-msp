@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
 import { isMobileDevice } from "@/utils/isMobile";
-import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound, Settings, ChevronDown, User as UserIcon, Activity, ShieldCheck, Shield, Moon, Sun, Mail, Building2, MessageSquare, CalendarDays } from "lucide-react";
+import { LogOut, ExternalLink, LayoutDashboard, Share2, Users, Bot, Clock, Bell, Cpu, KeyRound, Settings, ChevronDown, User as UserIcon, Activity, ShieldCheck, Shield, Moon, Sun, Mail, Building2, MessageSquare, CalendarDays, FlaskConical, Boxes } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
@@ -14,6 +14,10 @@ import UserVaultModal from "@/components/tecin/UserVaultModal";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
 import { useSessionTimeoutChecker } from "@/hooks/useSessionTimeoutChecker";
 import { useTheme } from "@/hooks/useTheme";
+import { hasPermission } from "@/utils/permissions";
+import { useDemoMode, useDemoFilter, useIsDemoMode } from "@/contexts/DemoModeContext";
+import DemoBanner from "@/components/tecin/DemoBanner";
+import DemoControlPanel from "@/components/tecin/DemoControlPanel";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/f2f12c298_generated_image.png";
 
@@ -31,8 +35,21 @@ function reminderDateLabel(value) {
 export default function IntranetLayout() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const isGestor = user?.role === "gestor";
+  const isGestor = user?.role === "gestor" || user?.role === "tecnico";
   const canViewMonitoring = isAdmin || isGestor;
+  const can = (k) => hasPermission(user, k);
+  const canAssets = can("assets.read");
+  const canMonitoring = can("monitoring.read");
+  const canBackup = can("backup.read");
+  const canVault = can("vault.read");
+  const canSecurity = can("security.read");
+  const canClients = can("clients.read");
+  const canShare = can("clients.write") || can("users.write");
+  const canUsers = can("users.read");
+  const canAgent = can("agent.use");
+  const canDivulgacao = can("divulgacao.read");
+  const canAgenda = can("agenda.read");
+  const canGerenciar = canClients || canShare || canAgent || canDivulgacao || canUsers;
   const [showWarning, setShowWarning] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -40,6 +57,9 @@ export default function IntranetLayout() {
   const [calendarReminders, setCalendarReminders] = useState([]);
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
+  const { demoMode, toggle: toggleDemo, setDemoPanelOpen, demoPanelOpen } = useDemoMode();
+  const demoFilter = useDemoFilter();
+  const isDemoMode = useIsDemoMode();
 
   useEffect(() => {
     if (isMobileDevice()) {
@@ -77,7 +97,7 @@ export default function IntranetLayout() {
       const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
       const [connectionsResponse, agendaCards] = await Promise.all([
         base44.functions.invoke("calendarHub", { action: "listConnections" }).catch(() => ({ data: { connections: [] } })),
-        base44.entities.AgendaCard.list("due_at", 200).catch(() => []),
+        base44.entities.AgendaCard.filter(demoFilter, "due_at", 200).catch(() => []),
       ]);
       const upcomingCards = agendaCards
         .filter(card => !["completed", "archived"].includes(card.status))
@@ -87,7 +107,7 @@ export default function IntranetLayout() {
           return Number.isFinite(eventStart) && eventStart >= start.getTime() && eventStart <= end.getTime();
         });
       let upcomingEvents = [];
-      if ((connectionsResponse.data?.connections || []).some(connection => connection.status === "connected" && connection.is_enabled !== false)) {
+      if (!isDemoMode && (connectionsResponse.data?.connections || []).some(connection => connection.status === "connected" && connection.is_enabled !== false)) {
         const eventsResponse = await base44.functions.invoke("calendarHub", {
           action: "listEvents",
           start: start.toISOString(),
@@ -101,17 +121,13 @@ export default function IntranetLayout() {
     } catch {
       setCalendarReminders([]);
     }
-  }, [isAdmin]);
+  }, [isAdmin, JSON.stringify(demoFilter)]);
 
   useEffect(() => {
     loadCalendarReminders();
-    const refreshInterval = window.setInterval(loadCalendarReminders, 5 * 60 * 1000);
-    const unsubscribeAgenda = isAdmin ? base44.entities.AgendaCard.subscribe(loadCalendarReminders) : null;
-    window.addEventListener("focus", loadCalendarReminders);
+    const refreshInterval = window.setInterval(loadCalendarReminders, 10 * 60 * 1000);
     return () => {
       window.clearInterval(refreshInterval);
-      unsubscribeAgenda?.();
-      window.removeEventListener("focus", loadCalendarReminders);
     };
   }, [isAdmin, loadCalendarReminders]);
 
@@ -123,6 +139,7 @@ export default function IntranetLayout() {
 
   return (
     <div className="min-h-screen bg-secondary/20">
+      <DemoBanner />
       <header className="sticky top-0 z-40 bg-background border-b border-border shadow-sm">
         <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -135,25 +152,25 @@ export default function IntranetLayout() {
               <LayoutDashboard className="w-4 h-4" />
               <span className="hidden md:inline">Painel</span>
             </Link>
-            {canViewMonitoring && (
+            {canAssets && (
               <Link to="/intranet/ativos" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Cpu className="w-4 h-4" />
                 <span className="hidden md:inline">Ativos</span>
               </Link>
             )}
-            {canViewMonitoring && (
+            {canMonitoring && (
               <Link to="/intranet/monitoramento" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Activity className="w-4 h-4" />
                 <span className="hidden md:inline">Monitoramento</span>
               </Link>
             )}
-            {isAdmin && (
+            {canBackup && (
               <Link to="/intranet/backup" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <ShieldCheck className="w-4 h-4" />
                 <span className="hidden md:inline">Backup</span>
               </Link>
             )}
-            {isAdmin ? (
+            {canVault && (isAdmin ? (
               <Link to="/intranet/cofre" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <KeyRound className="w-4 h-4" />
                 <span className="hidden md:inline">Cofre</span>
@@ -163,14 +180,20 @@ export default function IntranetLayout() {
                 <KeyRound className="w-4 h-4" />
                 <span className="hidden md:inline">Meu Cofre</span>
               </button>
-            )}
-            {(isAdmin || isGestor) && (
+            ))}
+            {canSecurity && (
               <Link to="/intranet/seguranca" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Shield className="w-4 h-4" />
                 <span className="hidden md:inline">Segurança</span>
               </Link>
             )}
-            {isAdmin && (
+            {can("patrimonio.read") && (
+              <Link to="/intranet/patrimonio" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+                <Boxes className="w-4 h-4" />
+                <span className="hidden md:inline">Patrimônio</span>
+              </Link>
+            )}
+            {canGerenciar && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
@@ -180,35 +203,45 @@ export default function IntranetLayout() {
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuItem asChild>
-                    <Link to="/intranet/empresas" className="cursor-pointer">
-                      <Building2 className="w-4 h-4 mr-2" /> Empresas
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/intranet/compartilhar" className="cursor-pointer">
-                      <Share2 className="w-4 h-4 mr-2" /> Compartilhar
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/intranet/assistente" className="cursor-pointer">
-                      <Bot className="w-4 h-4 mr-2" /> Assistente
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/intranet/divulgacao" className="cursor-pointer">
-                      <Mail className="w-4 h-4 mr-2" /> Divulgação
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link to="/intranet/usuarios" className="cursor-pointer">
-                      <Users className="w-4 h-4 mr-2" /> Usuários
-                    </Link>
-                  </DropdownMenuItem>
+                  {canClients && (
+                    <DropdownMenuItem asChild>
+                      <Link to="/intranet/empresas" className="cursor-pointer">
+                        <Building2 className="w-4 h-4 mr-2" /> Empresas
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  {canShare && (
+                    <DropdownMenuItem asChild>
+                      <Link to="/intranet/compartilhar" className="cursor-pointer">
+                        <Share2 className="w-4 h-4 mr-2" /> Compartilhar
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  {canAgent && (
+                    <DropdownMenuItem asChild>
+                      <Link to="/intranet/assistente" className="cursor-pointer">
+                        <Bot className="w-4 h-4 mr-2" /> Assistente
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  {canDivulgacao && (
+                    <DropdownMenuItem asChild>
+                      <Link to="/intranet/divulgacao" className="cursor-pointer">
+                        <Mail className="w-4 h-4 mr-2" /> Divulgação
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
+                  {canUsers && (
+                    <DropdownMenuItem asChild>
+                      <Link to="/intranet/usuarios" className="cursor-pointer">
+                        <Users className="w-4 h-4 mr-2" /> Usuários
+                      </Link>
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            {isAdmin && (
+            {canAgenda && (
               <HoverCard openDelay={180} closeDelay={120}>
                 <HoverCardTrigger asChild>
                   <Link
@@ -235,17 +268,34 @@ export default function IntranetLayout() {
                     <div className="px-4 py-7 text-center"><CalendarDays className="mx-auto mb-2 h-7 w-7 text-foreground/20" /><p className="text-sm text-foreground/45">Nenhum compromisso nas próximas 24 horas.</p></div>
                   ) : (
                     <div className="max-h-[320px] divide-y divide-border overflow-y-auto">
-                      {calendarReminders.map((reminder) => (
-                        <div key={reminder.id || `${reminder.subject}:${reminder.start}`} className="flex gap-3 px-4 py-3">
-                          <span className="mt-1 h-9 w-1 shrink-0 rounded-full" style={{ backgroundColor: reminder.source_color || "#2563eb" }} />
-                          <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-foreground">{reminder.subject || "Compromisso"}</p><div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-foreground/45"><span className="font-semibold" style={{ color: reminder.source_color || "#2563eb" }}>{reminderDateLabel(reminder.start)}</span><span>•</span><span className="truncate">{reminder.source_name || (reminder.provider === "google" ? "Google Agenda" : reminder.provider === "outlook" ? "Outlook" : "Agenda Sentix")}</span></div></div>
-                        </div>
-                      ))}
+                      {calendarReminders.map((reminder) => {
+                        const isSentixCard = reminder.source === "sentix" && String(reminder.id || "").startsWith("card:");
+                        const cardId = isSentixCard ? String(reminder.id).replace(/^card:/, "") : "";
+                        const handleOpen = () => {
+                          if (isSentixCard) window.localStorage.setItem("sentix-agenda-open-card", cardId);
+                          navigate("/intranet/agenda");
+                        };
+                        return (
+                          <button type="button" key={reminder.id || `${reminder.subject}:${reminder.start}`} onClick={handleOpen} className="flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-secondary/60 focus:bg-secondary/60 focus:outline-none">
+                            <span className="mt-1 h-9 w-1 shrink-0 rounded-full" style={{ backgroundColor: reminder.source_color || "#2563eb" }} />
+                            <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-foreground">{reminder.subject || "Compromisso"}</p><div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-foreground/45"><span className="font-semibold" style={{ color: reminder.source_color || "#2563eb" }}>{reminderDateLabel(reminder.start)}</span><span>•</span><span className="truncate">{reminder.source_name || (reminder.provider === "google" ? "Google Agenda" : reminder.provider === "outlook" ? "Outlook" : "Agenda Sentix")}</span></div></div>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                   <Link to="/intranet/agenda" className="block border-t border-border px-4 py-2.5 text-center text-xs font-semibold text-primary hover:bg-primary/5">Abrir agenda completa</Link>
                 </HoverCardContent>
               </HoverCard>
+            )}
+            {isAdmin && (
+              <button
+                onClick={() => setDemoPanelOpen(true)}
+                className={`relative inline-flex items-center justify-center p-2 rounded-md transition-colors ${demoMode ? "text-amber-500 bg-amber-500/10" : "text-foreground/70 hover:text-primary hover:bg-secondary"}`}
+                title={demoMode ? "Modo demonstração ativo" : "Modo demonstração"}
+              >
+                <FlaskConical className="w-4 h-4" />
+              </button>
             )}
             <NotificationCenter />
             <DropdownMenu>
@@ -294,6 +344,7 @@ export default function IntranetLayout() {
         <Outlet />
       </main>
       <ChangePasswordModal open={showChangePassword} onOpenChange={setShowChangePassword} />
+      <DemoControlPanel open={demoPanelOpen} onOpenChange={setDemoPanelOpen} />
       <FeedbackButton open={feedbackOpen} onOpenChange={setFeedbackOpen} hideTrigger />
 
       {!isAdmin && (

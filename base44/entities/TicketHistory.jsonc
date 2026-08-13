@@ -97,6 +97,18 @@
               "data.shared_with": "{{user.email}}"
             }
           ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "role": "tecnico"
+              }
+            },
+            {
+              "data.shared_with": "{{user.email}}"
+            }
+          ]
         }
       ]
     },
