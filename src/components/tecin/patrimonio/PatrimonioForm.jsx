@@ -16,6 +16,7 @@ export default function PatrimonioForm({ open, onOpenChange, onSaved, clients, a
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadingInvoice, setUploadingInvoice] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -40,6 +41,8 @@ export default function PatrimonioForm({ open, onOpenChange, onSaved, clients, a
         status: "em_uso",
         notes: "",
         photo_url: "",
+        invoice_url: "",
+        invoice_name: "",
         linked_asset_id: "",
       });
     }
@@ -62,6 +65,22 @@ export default function PatrimonioForm({ open, onOpenChange, onSaved, clients, a
       toast({ title: "Erro no upload", description: err.message, variant: "destructive" });
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleInvoice = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingInvoice(true);
+    try {
+      const res = await base44.integrations.Core.UploadFile({ file });
+      set("invoice_url", res.file_url);
+      set("invoice_name", file.name);
+      toast({ title: "Nota fiscal enviada" });
+    } catch (err) {
+      toast({ title: "Erro no upload", description: err.message, variant: "destructive" });
+    } finally {
+      setUploadingInvoice(false);
     }
   };
 
@@ -162,10 +181,28 @@ export default function PatrimonioForm({ open, onOpenChange, onSaved, clients, a
               )}
             </div>
           </div>
+          <div className="col-span-full">
+            <Label>Nota fiscal</Label>
+            <div className="mt-1 flex items-center gap-3 flex-wrap">
+              <label className="inline-flex items-center gap-2 px-3 py-2 rounded-md border border-input bg-transparent text-sm cursor-pointer hover:bg-accent">
+                {uploadingInvoice ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                <span>{form.invoice_url ? "Trocar nota fiscal" : "Enviar nota fiscal"}</span>
+                <input type="file" accept="application/pdf,image/*" className="hidden" onChange={handleInvoice} disabled={uploadingInvoice} />
+              </label>
+              {form.invoice_name && (
+                <span className="text-sm text-foreground/70 truncate max-w-[240px]">{form.invoice_name}</span>
+              )}
+              {form.invoice_url && (
+                <button type="button" onClick={() => { set("invoice_url", ""); set("invoice_name", ""); }} className="p-1.5 rounded-md hover:bg-destructive/10 text-destructive">
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancelar</Button>
-          <Button onClick={handleSubmit} disabled={saving || uploading}>
+          <Button onClick={handleSubmit} disabled={saving || uploading || uploadingInvoice}>
             {saving && <Loader2 className="w-4 h-4 animate-spin mr-1" />}
             {item ? "Salvar alterações" : "Cadastrar item"}
           </Button>
