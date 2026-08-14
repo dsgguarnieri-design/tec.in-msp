@@ -107,7 +107,7 @@ export default function UserVaultModal({ open, onClose }) {
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-      <DialogContent className="max-w-3xl max-h-[85vh] overflow-hidden flex flex-col">
+      <DialogContent className="max-w-3xl max-h-[85vh] overflow-hidden flex flex-col" data-tour="vault-dialog">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <KeyRound className="w-5 h-5 text-primary" />
@@ -126,7 +126,7 @@ export default function UserVaultModal({ open, onClose }) {
         ) : (
           <div className="flex flex-col flex-1 overflow-hidden">
             {/* Toolbar */}
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-border">
+            <div className="flex items-center justify-between gap-3 pb-3 border-b border-border" data-tour="vault-toolbar">
               <p className="text-xs text-foreground/50">
                 {credentials.length} credencial(is) no seu cofre
               </p>
@@ -141,7 +141,7 @@ export default function UserVaultModal({ open, onClose }) {
             </div>
 
             {/* List */}
-            <div className="flex-1 overflow-y-auto pt-3">
+            <div className="flex-1 overflow-y-auto pt-3" data-tour="vault-list">
               {loading ? (
                 <div className="text-center py-8 text-foreground/50 flex items-center justify-center gap-2">
                   <Loader2 className="w-4 h-4 animate-spin" /> Carregando...

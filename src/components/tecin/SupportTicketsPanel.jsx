@@ -268,13 +268,14 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
   const clearSelection = () => setSelectedTicketIds([]);
 
   return (
-    <div className="bg-card rounded-xl border border-border p-6">
+    <div className="bg-card rounded-xl border border-border p-6" data-tour="tickets-panel">
       <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// CHAMADOS</div>
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-xl font-heading font-bold text-foreground">Chamados de Suporte</h2>
         <div className="flex items-center gap-2">
           {canWriteTickets && (
             <a
+              data-tour="tickets-whatsapp"
               href={base44.agents.getWhatsAppConnectURL("support_agent")}
               target="_blank"
               rel="noopener noreferrer"
@@ -287,6 +288,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
           )}
           {canWriteTickets && (
             <button
+              data-tour="tickets-new"
               onClick={onOpenNewTicket}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
             >
@@ -297,7 +299,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
         </div>
       </div>
 
-      <div className="flex gap-2 mb-4">
+      <div className="flex gap-2 mb-4" data-tour="tickets-navigation">
         <button
           onClick={() => setActiveTab("open")}
           className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
@@ -317,6 +319,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
         <div className="relative flex-1 max-w-xs ml-auto">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-foreground/40" />
           <input
+            data-tour="tickets-search"
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -333,6 +336,7 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
           )}
         </div>
         <button
+          data-tour="tickets-filters"
           onClick={() => setShowFilters((v) => !v)}
           className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors inline-flex items-center gap-1.5 ${
             showFilters || hasActiveFilters ? "bg-primary/10 text-primary border border-primary/20" : "bg-secondary text-foreground/60 hover:text-primary"
@@ -533,10 +537,11 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
           </p>
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2" data-tour="tickets-list">
           {displayed.map((ticket) => (
             <button
               key={ticket.id}
+              data-tour="ticket-open"
               onClick={() => setSelectedTicket(ticket)}
               className="w-full flex items-center justify-between gap-3 rounded-lg border border-border p-4 hover:border-primary/30 hover:shadow-sm transition-all text-left"
             >

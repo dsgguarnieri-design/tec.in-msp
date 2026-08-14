@@ -138,7 +138,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4" onClick={handleClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4" onClick={handleClose} data-tour="ticket-form">
       <div
         className="w-full max-w-lg bg-card rounded-2xl border border-border shadow-xl max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
@@ -179,13 +179,13 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
                   <p className="text-xs text-foreground/50">{client?.name || "Empresa"}</p>
                 </div>
               </div>
-              <button onClick={handleClose} className="p-2 rounded-md hover:bg-secondary transition-colors" title="Fechar">
+              <button onClick={handleClose} className="p-2 rounded-md hover:bg-secondary transition-colors" title="Fechar" data-tour="ticket-form-close">
                 <X className="w-5 h-5 text-foreground/50" />
               </button>
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              <div className="grid sm:grid-cols-2 gap-4">
+              <div className="grid sm:grid-cols-2 gap-4" data-tour="ticket-form-classification">
                 <div>
                   <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Categoria</label>
                   <select
@@ -213,7 +213,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
               </div>
 
               {/* Máquina vinculada (opcional) */}
-              <div>
+              <div data-tour="ticket-form-machine">
                 <label className="flex items-center gap-1 text-xs font-semibold text-foreground/70 mb-1.5">
                   <Monitor className="w-3 h-3" /> Máquina
                   <span className="text-foreground/40 font-normal">(opcional)</span>
@@ -242,7 +242,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
                 )}
               </div>
 
-              <div>
+              <div data-tour="ticket-form-subject">
                 <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Assunto *</label>
                 <input
                   type="text"
@@ -254,7 +254,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
                 />
               </div>
 
-              <div>
+              <div data-tour="ticket-form-description">
                 <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Descrição *</label>
                 <textarea
                   value={description}
@@ -266,7 +266,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
                 />
               </div>
 
-              <div>
+              <div data-tour="ticket-form-attachments">
                 <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Anexos</label>
                 <input
                   ref={fileInputRef}
@@ -334,6 +334,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
                 </button>
                 <button
                   type="submit"
+                  data-tour="ticket-form-submit"
                   disabled={!subject.trim() || !description.trim() || submitting}
                   className="liquid-fill relative inline-flex items-center gap-2 px-5 py-2 rounded-md bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition-colors disabled:opacity-50"
                 >

@@ -426,6 +426,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-foreground/40 p-2 backdrop-blur-sm sm:p-4"
       onClick={onClose}
+      data-tour="ticket-conversation"
     >
       <div
         className="flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] min-h-0 w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl sm:h-[90dvh] sm:max-h-[900px]"
@@ -466,7 +467,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
             </div>
             <h3 className="text-lg font-heading font-bold text-foreground truncate">{currentTicket.subject}</h3>
           </div>
-          <button onClick={onClose} className="p-2 rounded-md hover:bg-secondary transition-colors shrink-0">
+          <button onClick={onClose} className="p-2 rounded-md hover:bg-secondary transition-colors shrink-0" data-tour="ticket-conversation-close">
             <X className="w-5 h-5 text-foreground/50" />
           </button>
         </div>
@@ -527,7 +528,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
         )}
 
         {/* Status controls for all users */}
-        <div className="flex items-center gap-2 px-5 py-2 border-b border-border bg-secondary/20 shrink-0 flex-wrap">
+        <div className="flex items-center gap-2 px-5 py-2 border-b border-border bg-secondary/20 shrink-0 flex-wrap" data-tour="ticket-status-actions">
           {isLocked ? (
             <>
               <span className="text-xs font-semibold text-foreground/60">Chamado bloqueado:</span>
@@ -598,7 +599,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
         <TicketHistoryPanel ticket={currentTicket} />
 
         {/* Messages */}
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 sm:p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 sm:p-5" data-tour="ticket-messages">
           {/* Solicitant info */}
           {(currentTicket.opened_by_name || currentTicket.opened_by_email || currentTicket.opened_by_phone) && (
             <div className="rounded-lg bg-secondary/30 border border-border px-4 py-3">
@@ -764,6 +765,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             className={`p-4 border-t border-t-2 shrink-0 transition-colors ${isDragging ? "bg-primary/5 border-primary" : "border-border"}`}
+            data-tour="ticket-reply"
           >
             {isDragging && (
               <div className="mb-2 rounded-lg border-2 border-dashed border-primary/50 bg-primary/5 px-4 py-3 text-center">

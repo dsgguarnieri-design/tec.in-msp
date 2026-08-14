@@ -73,7 +73,7 @@ export default function VaultGate({ open, onUnlocked, onClose, onChangePassword,
   };
 
   const formContent = (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <form onSubmit={handleSubmit} className="space-y-3" data-tour="vault-gate">
       {mode === "setup" && (
         <div className="p-3 rounded-lg bg-primary/5 text-xs text-foreground/70 space-y-1">
           <p className="font-semibold text-primary flex items-center gap-1">
@@ -131,7 +131,7 @@ export default function VaultGate({ open, onUnlocked, onClose, onChangePassword,
       {error && <div className="text-sm text-destructive">{error}</div>}
       <div className="flex items-center justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
-        <Button type="submit" disabled={loading || !password || (mode === "setup" && !loginPassword)}>
+        <Button type="submit" disabled={loading || !password || (mode === "setup" && !loginPassword)} data-tour="vault-unlock">
           {loading ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <KeyRound className="w-4 h-4 mr-1" />}
           {mode === "setup" ? "Definir Senha" : "Desbloquear"}
         </Button>
