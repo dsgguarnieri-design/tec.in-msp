@@ -424,11 +424,11 @@ export default function TicketConversation({ ticket, client, onClose }) {
   return (
     <>
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-foreground/40 p-2 backdrop-blur-sm sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl bg-card rounded-2xl border border-border shadow-xl flex flex-col max-h-[90vh]"
+        className="flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] min-h-0 w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl sm:h-[90dvh] sm:max-h-[900px]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -598,7 +598,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
         <TicketHistoryPanel ticket={currentTicket} />
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4 min-h-[300px]">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 sm:p-5">
           {/* Solicitant info */}
           {(currentTicket.opened_by_name || currentTicket.opened_by_email || currentTicket.opened_by_phone) && (
             <div className="rounded-lg bg-secondary/30 border border-border px-4 py-3">

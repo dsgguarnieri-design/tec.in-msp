@@ -125,8 +125,8 @@ export default function Patrimonio() {
   const selectClass = "h-9 rounded-md border border-input bg-transparent px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-5" data-tour="patrimonio-page">
+      <div className="flex flex-wrap items-center justify-between gap-3" data-tour="patrimonio-actions">
         <div>
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2"><Package className="w-6 h-6 text-primary" /> Inventário de Patrimônio</h1>
           <p className="text-sm text-foreground/60">Cadastre e acompanhe os equipamentos da empresa</p>
@@ -153,9 +153,11 @@ export default function Patrimonio() {
         </div>
       </div>
 
-      <PatrimonioSummary items={baseFiltered} activeMetric={metricFilter} onSelectMetric={setMetricFilter} />
+      <div data-tour="patrimonio-summary">
+        <PatrimonioSummary items={baseFiltered} activeMetric={metricFilter} onSelectMetric={setMetricFilter} />
+      </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" data-tour="patrimonio-filters">
         <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/40" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nome, etiqueta, série, local..." className="pl-9" />
@@ -185,7 +187,7 @@ export default function Patrimonio() {
           {canWrite && <Button onClick={openNew} className="mt-3"><Plus className="w-4 h-4 mr-1" /> Cadastrar primeiro item</Button>}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3" data-tour="patrimonio-list">
           {filtered.map((it) => (
             <button key={it.id} onClick={() => { setDetailItem(it); setDetailOpen(true); }} className="text-left bg-card border border-border rounded-lg p-3 hover:border-primary/40 hover:shadow-sm transition flex gap-3">
               <div className="w-14 h-14 rounded-md bg-secondary flex items-center justify-center shrink-0 overflow-hidden">

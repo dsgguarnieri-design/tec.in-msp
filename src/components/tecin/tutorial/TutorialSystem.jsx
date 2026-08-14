@@ -7,7 +7,7 @@ import TutorialCenter from "./TutorialCenter";
 import TutorialOverlay from "./TutorialOverlay";
 import { getRoleLabel, getTutorialCatalog } from "./tutorialSteps";
 
-const VERSION = "1";
+const VERSION = "2";
 
 function storageKey(user) {
   return `sentix_tutorial_${VERSION}_${String(user?.id || user?.email || "anonymous").toLowerCase()}`;

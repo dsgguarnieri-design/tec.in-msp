@@ -58,7 +58,7 @@ export default function TutorialOverlay({ tour, stepIndex, onPrevious, onNext, o
   return (
     <div className="fixed inset-0 z-[100]" role="dialog" aria-modal="true" aria-label={`Tutorial: ${tour.title}`}>
       <div className="absolute rounded-xl border-2 border-primary bg-transparent shadow-[0_0_0_9999px_rgba(15,23,42,0.72)] transition-all duration-300 pointer-events-none" style={{ top: Math.max(6, rect.top - 6), left: Math.max(6, rect.left - 6), width: Math.max(24, rect.width + 12), height: Math.max(24, rect.height + 12) }} />
-      <section className="absolute rounded-2xl border border-border bg-background p-5 shadow-2xl" style={card}>
+      <section className="absolute max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background p-5 shadow-2xl" style={card}>
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Passo {stepIndex + 1} de {tour.steps.length}</p>

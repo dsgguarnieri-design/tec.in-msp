@@ -189,7 +189,7 @@ export default function IntranetLayout() {
               </Link>
             )}
             {can("patrimonio.read") && (
-              <Link to="/intranet/patrimonio" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+              <Link to="/intranet/patrimonio" data-tour="nav-patrimonio" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                 <Boxes className="w-4 h-4" />
                 <span className="hidden md:inline">Patrimônio</span>
               </Link>
