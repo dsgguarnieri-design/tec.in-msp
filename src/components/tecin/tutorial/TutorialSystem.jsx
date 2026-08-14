@@ -7,7 +7,7 @@ import TutorialCenter from "./TutorialCenter";
 import TutorialOverlay from "./TutorialOverlay";
 import { getRoleLabel, getTutorialCatalog } from "./tutorialSteps";
 
-const VERSION = "4";
+const VERSION = "5";
 
 function storageKey(user) {
   return `sentix_tutorial_${VERSION}_${String(user?.id || user?.email || "anonymous").toLowerCase()}`;
@@ -30,16 +30,33 @@ export default function TutorialSystem({ mobile = false, menuItem = false, onMen
   const [stepIndex, setStepIndex] = useState(0);
 
   const runStepAction = useCallback((item) => {
-    if (!item?.action || mobile) return;
-    if (item.action.type === "key") {
-      window.setTimeout(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: item.action.key, bubbles: true })), item.action.delay || 150);
+    if (!item || mobile) return;
+    const formSelector = item.selector?.startsWith('[data-tour="ticket-form');
+    const conversationSelector = [
+      '[data-tour="ticket-conversation"]',
+      '[data-tour="ticket-conversation-close"]',
+      '[data-tour="ticket-status-actions"]',
+      '[data-tour="ticket-messages"]',
+      '[data-tour="ticket-reply"]',
+    ].includes(item.selector);
+    const implicitAction = formSelector
+      ? { type: "click", selector: '[data-tour="tickets-new"]', delay: 180, onlyWhenMissing: true }
+      : conversationSelector
+        ? { type: "click", selector: '[data-tour="ticket-open"]', delay: 180, onlyWhenMissing: true }
+        : null;
+    const action = item.action || implicitAction;
+    if (!action) return;
+    if (action.onlyWhenMissing && document.querySelector(item.selector)) return;
+    if (action.type === "key") {
+      window.setTimeout(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: action.key, bubbles: true })), action.delay || 150);
       return;
     }
     let attempts = 0;
     const perform = () => {
-      const target = document.querySelector(item.action.selector);
+      if (action.onlyWhenMissing && document.querySelector(item.selector)) return;
+      const target = document.querySelector(action.selector);
       if (target) {
-        if (item.action.type === "click") target.click();
+        if (action.type === "click") target.click();
         return;
       }
       if (attempts < 50) {
@@ -47,7 +64,7 @@ export default function TutorialSystem({ mobile = false, menuItem = false, onMen
         window.setTimeout(perform, 150);
       }
     };
-    window.setTimeout(perform, item.action.delay || 250);
+    window.setTimeout(perform, action.delay || 250);
   }, [mobile]);
 
   const closeTutorialSurfaces = () => {

@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 
 function getCardPosition(rect) {
@@ -55,8 +56,8 @@ export default function TutorialOverlay({ tour, stepIndex, onPrevious, onNext, o
   const card = getCardPosition(rect);
   const isLast = stepIndex === tour.steps.length - 1;
 
-  return (
-    <div className="fixed inset-0 z-[100]" role="dialog" aria-modal="true" aria-label={`Tutorial: ${tour.title}`}>
+  return createPortal(
+    <div className="fixed inset-0 z-[10000]" role="dialog" aria-modal="true" aria-label={`Tutorial: ${tour.title}`}>
       <div className="absolute rounded-xl border-2 border-primary bg-transparent shadow-[0_0_0_9999px_rgba(15,23,42,0.72)] transition-all duration-300 pointer-events-none" style={{ top: Math.max(6, rect.top - 6), left: Math.max(6, rect.left - 6), width: Math.max(24, rect.width + 12), height: Math.max(24, rect.height + 12) }} />
       <section className="absolute max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background p-5 shadow-2xl" style={card}>
         <div className="flex items-start justify-between gap-4">
@@ -73,6 +74,7 @@ export default function TutorialOverlay({ tour, stepIndex, onPrevious, onNext, o
           <button type="button" onClick={onNext} className="inline-flex items-center gap-1 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-white hover:bg-primary/90">{isLast ? "Concluir" : "Próximo"}{!isLast && <ChevronRight className="h-4 w-4" />}</button>
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
