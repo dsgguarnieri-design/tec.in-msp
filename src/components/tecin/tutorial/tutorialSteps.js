@@ -7,7 +7,7 @@ const ROLE_LABELS = {
   user: "Usuário",
 };
 
-const step = (id, title, description, selector, route) => ({ id, title, description, selector, route });
+const step = (id, title, description, selector, route, options = {}) => ({ id, title, description, selector, route, ...options });
 
 export function getRoleLabel(user) {
   return ROLE_LABELS[user?.role] || ROLE_LABELS.user;
@@ -37,10 +37,19 @@ export function getTutorialCatalog(user, isDemoMode = false) {
   if (can("monitoring.read")) overviewSteps.push(step("monitoring", "Monitoramento", "Acompanhe sessões, atividades, capturas e alertas dos ativos permitidos.", '[data-tour="nav-monitoring"]', "/intranet/monitoramento"));
   if (can("backup.read")) overviewSteps.push(step("backup", "Backup", "Consulte jobs, histórico, armazenamento e continuidade.", '[data-tour="nav-backup"]', "/intranet/backup"));
   if (can("security.read")) overviewSteps.push(step("security", "Segurança", "Veja a proteção dos endpoints e ocorrências que exigem atenção.", '[data-tour="nav-security"]', "/intranet/seguranca"));
-  if (can("vault.read")) overviewSteps.push(step("vault", isAdmin ? "Cofre" : "Meu Cofre", "Credenciais são exibidas somente após desbloqueio e conforme o compartilhamento permitido.", '[data-tour="nav-vault"]', isAdmin ? "/intranet/cofre" : "/intranet"));
+  if (!isAdmin && can("tickets.read")) {
+    overviewSteps.push(step("overview-company", "Acesse sua empresa", "Clique na empresa vinculada para entrar nos chamados, documentos e demais recursos compartilhados.", '[data-tour="client-access"]', "/intranet"));
+    overviewSteps.push(step("overview-tickets", "Sua central de chamados", "O tour abriu a empresa automaticamente. Aqui você abre chamados, consulta respostas e acompanha o atendimento.", '[data-tour="tickets-panel"]', "/intranet", { action: { type: "click", selector: '[data-tour="client-access"]', delay: 350 } }));
+    overviewSteps.push(step("overview-whatsapp", "Atendimento também pelo WhatsApp", "O Agente de IA permite abrir, fechar e consultar chamados usando o mesmo e-mail do seu cadastro.", '[data-tour="tickets-whatsapp"]'));
+    overviewSteps.push(step("overview-new-ticket", "Novo Chamado", "Use este botão quando preferir registrar o problema diretamente pelo painel.", '[data-tour="tickets-new"]'));
+  }
+  if (can("vault.read")) {
+    overviewSteps.push(step("vault", isAdmin ? "Cofre" : "Meu Cofre", "Credenciais são exibidas somente após desbloqueio e conforme o compartilhamento permitido.", '[data-tour="nav-vault"]', isAdmin ? "/intranet/cofre" : "/intranet"));
+    if (!isAdmin) overviewSteps.push(step("overview-vault-dialog", "Desbloqueio do cofre", "A janela foi aberta automaticamente. Informe sua senha de descriptografia; ela é diferente da senha de login.", '[data-tour="vault-dialog"]', "/intranet", { action: { type: "click", selector: '[data-tour="nav-vault"]', delay: 250 } }));
+  }
   if (can("patrimonio.read")) overviewSteps.push(step("patrimonio", "Patrimônio", "Controle itens físicos, etiquetas, responsáveis, valores, garantia e documentos.", '[data-tour="nav-patrimonio"]', "/intranet/patrimonio"));
   if (can("agenda.read")) overviewSteps.push(step("agenda", "Agenda", "Organize quadros e compromissos e sincronize calendários externos.", '[data-tour="nav-agenda"]', "/intranet/agenda"));
-  overviewSteps.push(step("notifications", "Notificações", "O sininho reúne apenas os avisos destinados à sua conta e ao seu escopo de empresas.", '[data-tour="notifications"]'));
+  overviewSteps.push(step("notifications", "Notificações", "O sininho reúne apenas os avisos destinados à sua conta e ao seu escopo de empresas.", '[data-tour="notifications"]', undefined, !isAdmin && can("vault.read") ? { action: { type: "key", key: "Escape" } } : {}));
   overviewSteps.push(step("account", "Conta, preferências e ajuda", "No menu do usuário você altera tema e senha, envia feedback e reabre este guia.", '[data-tour="user-menu"]'));
 
   tours.push(tour(
@@ -58,11 +67,33 @@ export function getTutorialCatalog(user, isDemoMode = false) {
     overviewSteps,
   ));
 
+  const ticketTourSteps = isAdmin ? [
+    step("tickets-dashboard", "Fila de atendimentos", "A fila mostra os chamados de todas as empresas, com prioridade, tipo, posição e tempo de atendimento.", '[data-tour="nav-dashboard"]', "/intranet"),
+    step("tickets-content", "Abra e acompanhe o chamado", "Clique em um chamado para conversar, anexar arquivos, consultar histórico e checklist e acompanhar o status.", '[data-tour="page-content"]', "/intranet"),
+    step("tickets-notifications", "Avisos do atendimento", "Novas mensagens, mudanças e lembretes aparecem na central de notificações.", '[data-tour="notifications"]'),
+  ] : [
+    step("tickets-company-list", "Primeiro, escolha sua empresa", "No painel, localize a empresa vinculada à sua conta. É dentro dela que ficam seus chamados e documentos.", '[data-tour="client-directory"]', "/intranet"),
+    step("tickets-company-open", "Entre na empresa", "Clique no cartão da empresa para abrir a área de atendimento.", '[data-tour="client-access"]', "/intranet"),
+    step("tickets-panel", "Central de chamados", "Esta é a área onde você abre, pesquisa, acompanha e responde seus chamados. O tour abriu sua empresa automaticamente.", '[data-tour="tickets-panel"]', "/intranet", { action: { type: "click", selector: '[data-tour="client-access"]', delay: 350 } }),
+    step("tickets-whatsapp", "Agente de IA pelo WhatsApp", "Clique em Agente de IA para conectar o atendimento no WhatsApp. Por lá você pode abrir chamado com anexos, consultar o status, fechar chamados e falar sobre outros assuntos. Use o mesmo e-mail cadastrado no SENTIX.", '[data-tour="tickets-whatsapp"]'),
+    step("tickets-new", "Abrir pelo painel", "Para abrir pelo site, clique em Novo Chamado. No próximo passo, o formulário será aberto automaticamente para você conhecer cada campo.", '[data-tour="tickets-new"]'),
+    step("ticket-form", "Formulário do chamado", "Informe o problema com clareza. O tour apenas demonstra os campos e nunca envia um chamado sozinho.", '[data-tour="ticket-form"]', undefined, { action: { type: "click", selector: '[data-tour="tickets-new"]', delay: 250 } }),
+    step("ticket-classification", "Categoria e prioridade", "Escolha a categoria mais próxima do problema. Use Crítica somente quando a operação estiver parada; Alta para impacto significativo; Média para impacto moderado; Baixa quando não houver urgência.", '[data-tour="ticket-form-classification"]'),
+    step("ticket-machine", "Vincule a máquina", "Se o problema estiver em um computador ou servidor listado, selecione a máquina. Isso entrega ao suporte os dados técnicos corretos e agiliza o diagnóstico.", '[data-tour="ticket-form-machine"]'),
+    step("ticket-subject", "Escreva um assunto direto", "Resuma em uma frase, por exemplo: “Outlook não abre” ou “Sem acesso à pasta Financeiro”.", '[data-tour="ticket-form-subject"]'),
+    step("ticket-description", "Descreva o que aconteceu", "Explique o erro, quando começou, quem foi afetado e o que já tentou fazer. Quanto mais objetivo, mais rápido será o atendimento.", '[data-tour="ticket-form-description"]'),
+    step("ticket-attachments", "Adicione evidências", "Anexe prints, fotos, vídeos ou documentos que ajudem a identificar o erro. Não envie senhas ou informações confidenciais.", '[data-tour="ticket-form-attachments"]'),
+    step("ticket-submit", "Revise e abra o chamado", "Depois de preencher os campos obrigatórios, clique em Abrir Chamado. O SENTIX mostrará o número do ticket para acompanhamento.", '[data-tour="ticket-form-submit"]'),
+    step("tickets-navigation", "Abertos, resolvidos e pesquisa", "Use as abas para separar chamados em andamento dos finalizados. A busca encontra por número, assunto, descrição ou categoria.", '[data-tour="tickets-navigation"]', undefined, { action: { type: "click", selector: '[data-tour="ticket-form-close"]', delay: 200 } }),
+    step("tickets-list", "Abra a conversa", "Clique em qualquer chamado para ler as respostas, enviar nova mensagem, anexar arquivos e acompanhar mudanças. O indicador numérico mostra mensagens ainda não lidas.", '[data-tour="tickets-list"]'),
+    step("tickets-notifications", "Acompanhe os avisos", "O sininho informa respostas e alterações dos seus próprios chamados. Um usuário comum não recebe avisos de outros usuários.", '[data-tour="notifications"]'),
+  ];
+
   if (can("tickets.read")) tours.push(tour(
     "tickets",
     "Chamados e atendimento",
     "Abertura, fila, mensagens, histórico, SLA e conclusão.",
-    "4 min",
+    isAdmin ? "4 min" : "8 min",
     isAdmin ? "Admin vê e administra todos os chamados." : user?.role === "gestor" ? "Gestor vê os chamados da própria empresa." : "Usuário comum vê somente os próprios chamados; técnico vê apenas o escopo autorizado.",
     [
       "Abra um chamado com categoria, prioridade, descrição, anexos e máquina vinculada quando disponível.",
@@ -72,10 +103,54 @@ export function getTutorialCatalog(user, isDemoMode = false) {
       "Ao concluir, o cliente pode fechar e avaliar; a avaliação é opcional.",
       "Notificações e mensagens respeitam o mesmo isolamento do chamado.",
     ],
+    ticketTourSteps,
+  ));
+
+  if (!isAdmin && can("tickets.write")) tours.push(tour(
+    "whatsapp-agent",
+    "Agente de IA no WhatsApp",
+    "Abra, consulte e feche chamados sem entrar no painel.",
+    "3 min",
+    "O agente confirma o e-mail cadastrado e mostra somente os chamados vinculados à sua conta.",
     [
-      step("tickets-dashboard", "Fila de atendimentos", "A fila mostra apenas os chamados que a sua conta pode acessar, com prioridade, empresa, tipo e tempo.", '[data-tour="nav-dashboard"]', "/intranet"),
-      step("tickets-content", "Detalhes do chamado", "Abra um cartão para conversar, anexar arquivos, consultar histórico e checklist e acompanhar o status.", '[data-tour="page-content"]', "/intranet"),
-      step("tickets-notifications", "Avisos do atendimento", "Novas mensagens, mudanças e lembretes de fechamento aparecem somente para os destinatários corretos.", '[data-tour="notifications"]'),
+      "Use o mesmo e-mail do cadastro no SENTIX para validar sua identidade e localizar a empresa.",
+      "Opção 1 abre chamado e aceita fotos, vídeos e documentos enviados na conversa.",
+      "Opção 2 permite escolher e fechar um chamado em andamento.",
+      "Opção 3 consulta status, prioridade, categoria, técnico e tipo de atendimento.",
+      "O agente sempre mostra um resumo e pede confirmação antes de abrir o chamado.",
+      "A conversa expira após período de inatividade; basta iniciar novamente quando precisar.",
+    ],
+    [
+      step("whatsapp-company", "Acesse sua empresa", "No painel, clique na empresa vinculada para abrir a central de atendimento.", '[data-tour="client-access"]', "/intranet"),
+      step("whatsapp-panel", "Central de atendimento", "O tour abriu sua empresa automaticamente. O botão verde fica ao lado de Novo Chamado.", '[data-tour="tickets-panel"]', "/intranet", { action: { type: "click", selector: '[data-tour="client-access"]', delay: 350 } }),
+      step("whatsapp-button", "Conectar ao WhatsApp", "Clique em Agente de IA, salve o contato e escolha no menu: abrir chamado, fechar chamado, consultar status, outros assuntos ou encerrar.", '[data-tour="tickets-whatsapp"]'),
+    ],
+  ));
+
+  if (!isAdmin && can("tickets.read")) tours.push(tour(
+    "ticket-conversation-guide",
+    "Acompanhar e responder um chamado",
+    "Conversa, mensagens, anexos, status, fechamento e reabertura.",
+    "4 min",
+    "O usuário comum abre somente os próprios chamados; o gestor pode acompanhar os chamados da empresa.",
+    [
+      "Escolha Abertos para atendimentos em andamento ou Resolvidos para consultar o histórico.",
+      "O número azul no cartão indica quantas mensagens ainda não foram lidas.",
+      "Dentro do chamado, o cabeçalho mostra número, status, categoria, prioridade e tipo de atendimento.",
+      "A conversa aceita texto, imagens, vídeos e documentos; Enter envia e Shift+Enter cria nova linha.",
+      "Serviço Concluído significa que a equipe terminou e aguarda sua confirmação.",
+      "Resolver ou Fechar encerra o atendimento; a avaliação é opcional.",
+      "Se o problema voltar, abra o chamado resolvido e use Reabrir Chamado.",
+    ],
+    [
+      step("conversation-company", "Entre na empresa", "Clique na empresa vinculada à sua conta.", '[data-tour="client-access"]', "/intranet"),
+      step("conversation-panel", "Localize o chamado", "O tour abriu a central automaticamente. Use as abas e a busca para encontrar o ticket.", '[data-tour="tickets-panel"]', "/intranet", { action: { type: "click", selector: '[data-tour="client-access"]', delay: 350 } }),
+      step("conversation-ticket", "Clique no chamado", "Abra um cartão da lista para consultar a conversa. Esta etapa precisa de pelo menos um chamado existente.", '[data-tour="ticket-open"]'),
+      step("conversation-open", "Detalhes do atendimento", "O tour abriu o primeiro chamado visível apenas para demonstrar a tela; nenhuma informação foi alterada.", '[data-tour="ticket-conversation"]', undefined, { action: { type: "click", selector: '[data-tour="ticket-open"]', delay: 250 } }),
+      step("conversation-status", "Status e ações", "Aqui aparecem as ações disponíveis para o estado atual: resolver, fechar, confirmar conclusão ou reabrir.", '[data-tour="ticket-status-actions"]'),
+      step("conversation-messages", "Leia todo o histórico", "Role esta área para ver a descrição inicial, respostas, anexos e informações da máquina vinculada.", '[data-tour="ticket-messages"]'),
+      step("conversation-reply", "Responda ao suporte", "Digite a mensagem, use o clipe para anexar arquivos e clique na seta para enviar. Chamados fechados precisam ser reabertos antes de receber novas mensagens.", '[data-tour="ticket-reply"]'),
+      step("conversation-close", "Volte para a lista", "Use o X para fechar a conversa e retornar à lista sem alterar o chamado.", '[data-tour="ticket-conversation-close"]'),
     ],
   ));
 
@@ -168,9 +243,14 @@ export function getTutorialCatalog(user, isDemoMode = false) {
       "Administradores acessam o cofre administrativo; outros perfis usam o Meu Cofre conforme compartilhamento.",
       "Nunca envie a senha de descriptografia em chamados, mensagens ou e-mail.",
     ],
-    [
-      step("vault-nav", isAdmin ? "Cofre administrativo" : "Meu Cofre", "Abra o cofre e informe a senha de descriptografia quando solicitado.", '[data-tour="nav-vault"]', isAdmin ? "/intranet/cofre" : "/intranet"),
-      step("vault-page", "Credenciais protegidas", "Pesquise, organize e altere somente os registros que sua conta pode acessar.", '[data-tour="page-content"]', isAdmin ? "/intranet/cofre" : "/intranet"),
+    isAdmin ? [
+      step("vault-nav", "Cofre administrativo", "Clique no Cofre para abrir a área administrativa de credenciais.", '[data-tour="nav-vault"]', "/intranet/cofre"),
+      step("vault-page", "Credenciais protegidas", "Depois de desbloquear, pesquise e altere somente os registros necessários. O acesso fica registrado.", '[data-tour="page-content"]', "/intranet/cofre"),
+    ] : [
+      step("vault-nav", "Abra o Meu Cofre", "Este botão abre seu cofre pessoal sem sair do painel. No próximo passo, a janela será aberta automaticamente.", '[data-tour="nav-vault"]', "/intranet"),
+      step("vault-dialog", "Janela do Meu Cofre", "O cofre possui uma senha de descriptografia própria, diferente da senha usada para entrar no SENTIX.", '[data-tour="vault-dialog"]', "/intranet", { action: { type: "click", selector: '[data-tour="nav-vault"]', delay: 250 } }),
+      step("vault-gate", "Informe a senha do cofre", "No primeiro acesso, crie uma senha diferente da senha de login. Nos próximos acessos, digite a senha definida para descriptografar suas credenciais.", '[data-tour="vault-gate"]'),
+      step("vault-unlock", "Desbloquear com segurança", "Clique em Desbloquear depois de informar a senha. O tour não preenche, copia nem visualiza nenhuma credencial.", '[data-tour="vault-unlock"]'),
     ],
   ));
 
@@ -328,5 +408,112 @@ export function getTutorialCatalog(user, isDemoMode = false) {
     ],
   ));
 
-  return tours;
+  const guidedStepsByTour = {
+    assets: [
+      step("assets-header", "Gestão de Ativos", "Este cabeçalho reúne o nome do módulo e as ações administrativas disponíveis para o seu perfil.", '[data-tour="assets-header"]', "/intranet/ativos"),
+      step("assets-summary", "Resumo do parque", "Confira total, equipamentos online, agentes instalados, garantias e máquinas virtuais.", '[data-tour="assets-summary"]'),
+      step("assets-filters", "Pesquisa e filtros", "Localize por hostname, IP, sistema, empresa, tipo, status e virtualização. Os botões de agente e antivírus também ficam nesta faixa quando autorizados.", '[data-tour="assets-filters"]'),
+      step("assets-table", "Lista de ativos", "Cada linha mostra identificação, empresa, sistema, IP, versão do agente, status real e última comunicação. Clique em uma linha para abrir todos os detalhes e comandos.", '[data-tour="assets-table"]'),
+      ...(can("assets.write") ? [
+        step("assets-patches", "Políticas de patches", "Crie janelas de manutenção, pilotos e implantação gradual das atualizações.", '[data-tour="assets-patches"]'),
+        step("assets-new", "Cadastro manual", "Use Novo Ativo somente quando o equipamento ainda não tiver sido registrado automaticamente pelo agente.", '[data-tour="assets-new"]'),
+      ] : []),
+      step("assets-report", "Relatórios", "Exporte PDF ou CSV respeitando os filtros que estiverem aplicados.", '[data-tour="assets-report"]'),
+    ],
+    monitoring: [
+      step("monitoring-header", "Atividades e acessos", "Atualize os dados manualmente e confira quando a visão operacional foi renovada.", '[data-tour="monitoring-header"]', "/intranet/monitoramento"),
+      ...(isAdmin ? [step("monitoring-automation", "Automação de alertas", "Configure as condições que podem gerar alertas e chamados automáticos. A barra inicia recolhida para não ocupar a tela.", '[data-tour="monitoring-automation"]')] : []),
+      step("monitoring-filters", "Período e ativo", "Escolha o período, pesquise uma máquina e limpe os filtros antes de iniciar outra análise.", '[data-tour="monitoring-filters"]'),
+      step("monitoring-summary", "Indicadores operacionais", "Veja sessões, atividades, tempo, usuários, capturas, agentes desatualizados, tarefas pendentes e falhas remotas.", '[data-tour="monitoring-summary"]'),
+      step("monitoring-charts", "Aplicativos e sites", "Os gráficos mostram onde houve mais atividade no período e ajudam a identificar comportamento fora do padrão.", '[data-tour="monitoring-charts"]'),
+      step("monitoring-sessions", "Sessões e capturas", "Consulte usuários, horários e capturas de tela. Administradores autorizados também podem apagar capturas.", '[data-tour="monitoring-sessions-captures"]'),
+    ],
+    backup: [
+      step("backup-header", "Sentix Vault", "O cabeçalho identifica o painel de backup e oferece a exportação do histórico em CSV.", '[data-tour="backup-header"]', "/intranet/backup"),
+      step("backup-summary", "Situação dos backups", "Confira conexões, jobs, execuções e alertas antes de navegar pelos detalhes.", '[data-tour="backup-summary"]'),
+      step("backup-tabs", "Áreas do backup", "Use Storage, Jobs, SaaS, Auditoria, Histórico, SLA e Parceiros. Cada aba trata uma parte diferente da continuidade.", '[data-tour="backup-tabs"]'),
+      step("backup-content", "Storage e configurações", "Aqui aparecem as conexões e ações permitidas. Troque de aba para jobs, fontes SaaS, auditoria e histórico.", '[data-tour="backup-content"]'),
+      step("backup-export", "Exportar evidências", "Baixe o histórico visível para conferência, auditoria ou envio ao cliente.", '[data-tour="backup-export"]'),
+    ],
+    security: [
+      step("security-header", "Centro de Segurança", "Esta área consolida a proteção dos endpoints e os eventos que exigem atenção.", '[data-tour="security-header"]', "/intranet/seguranca"),
+      step("security-protection", "Proteção dos endpoints", "Confira status do antivírus, atualização e postura de cada equipamento.", '[data-tour="security-protection"]'),
+      step("security-incidents", "Incidentes", "Investigue ocorrências, severidade, ativo afetado e ações registradas antes de responder.", '[data-tour="security-incidents"]'),
+      step("security-blocklist", "Bloqueios", "Consulte e mantenha os bloqueios liberados para o seu perfil sem misturar empresas.", '[data-tour="security-blocklist"]'),
+    ],
+    agenda: [
+      step("agenda-header", "Agenda Administrativa", "A agenda centraliza cartões, chamados e compromissos externos em uma única área.", '[data-tour="agenda-header"]', "/intranet/agenda"),
+      step("agenda-controls", "Visões e ações", "Alterne entre Quadro, Calendário e Lista. Nesta faixa também ficam Novo Compromisso, Feriados e Sincronização.", '[data-tour="agenda-controls"]'),
+      step("agenda-workspace", "Quadros e calendário", "Crie cartões, mova entre colunas e quadros, anexe arquivos, defina responsáveis, recorrência e datas.", '[data-tour="agenda-workspace"]'),
+      step("agenda-sync", "Outlook e Google", "Abra Sincronização para adicionar várias contas e identificar cada origem por nome e cor.", '[data-tour="agenda-controls"] button:last-child'),
+      step("agenda-connections", "Contas conectadas", "Sincronize, renomeie ou desconecte cada calendário. O tour abriu esta área sem modificar nenhuma conta.", '[data-tour="agenda-connections"]', undefined, { action: { type: "click", selector: '[data-tour="agenda-controls"] button:last-child', delay: 200 } }),
+    ],
+    companies: [
+      step("companies-header", "Cadastro de empresas", "A empresa é o limite principal de dados, usuários, chamados, ativos, documentos, patrimônio e credenciais.", '[data-tour="companies-header"]', "/intranet/empresas"),
+      step("companies-actions", "Paginação e novo cadastro", "Altere a quantidade exibida ou cadastre uma empresa quando sua conta possuir permissão.", '[data-tour="companies-actions"]'),
+      step("companies-search", "Busca rápida", "Pesquise por nome, empresa ou e-mail para localizar o cadastro correto.", '[data-tour="companies-search"]'),
+      step("companies-list", "Empresas cadastradas", "Abra a empresa para revisar dados e use editar ou excluir somente quando necessário.", '[data-tour="companies-list"]'),
+      ...(can("users.read") ? [
+        step("sharing-page", "Compartilhar empresas", "Em Compartilhar, escolha um usuário e defina exatamente quais empresas ele poderá acessar.", '[data-tour="sharing-page"]', "/intranet/compartilhar"),
+        step("sharing-user", "Escolha o usuário", "Novos usuários sem empresa ficam separados dos já vinculados para facilitar a configuração.", '[data-tour="sharing-user"]'),
+      ] : []),
+    ],
+    "users-access": [
+      step("users-header", "Gerenciar Usuários", "Administre convites, perfis, bloqueios e permissões sem excluir o histórico das contas.", '[data-tour="users-header"]', "/intranet/usuarios"),
+      ...(can("users.write") ? [step("users-invite", "Convidar usuário", "Informe e-mail, perfil e empresa. O vínculo selecionado será aplicado após a conclusão do cadastro.", '[data-tour="users-invite"]')] : []),
+      step("users-filters", "Filtros de usuários", "Busque por nome ou e-mail e combine perfil e empresa. Use Limpar para remover todos os filtros.", '[data-tour="users-filters"]'),
+      step("users-list", "Contas e ações", "Revise perfil e empresas antes de editar permissões, bloquear ou remover uma conta.", '[data-tour="users-list"]'),
+    ],
+    assistant: [
+      step("assistant-header", "Conversas do Assistente", "Acompanhe as conversas iniciadas pelos clientes e os chamados abertos pelo Agente de IA.", '[data-tour="assistant-header"]', "/intranet/assistente"),
+      step("assistant-whatsapp", "Conexão com WhatsApp", "Use este botão para abrir a conexão oficial do agente quando precisar configurar ou validar o canal.", '[data-tour="assistant-whatsapp"]'),
+      step("assistant-conversations", "Lista de conversas", "Selecione uma conversa pelo cliente, telefone ou atividade mais recente.", '[data-tour="assistant-conversations"]'),
+      step("assistant-chat", "Atendimento", "Leia o histórico e responda quando uma conversa estiver selecionada. A mensagem só é enviada ao clicar no botão de envio.", '[data-tour="assistant-chat"]'),
+    ],
+    divulgacao: [
+      step("divulgacao-header", "Divulgação do painel", "Este módulo prepara comunicações sobre o SENTIX para gestores e usuários.", '[data-tour="divulgacao-header"]', "/intranet/divulgacao"),
+      step("divulgacao-profile", "Escolha o público", "Alterne entre Gestor e Usuário para adaptar conteúdo, recursos apresentados e guia enviado.", '[data-tour="divulgacao-profile"]'),
+      step("divulgacao-layout", "Prévia e envio", "Revise a prévia, selecione a empresa, confira destinatário e remetente e somente então envie o e-mail.", '[data-tour="divulgacao-layout"]'),
+    ],
+  };
+
+  if (isAdmin) {
+    guidedStepsByTour.tickets = [
+      step("tickets-panel", "Fila de atendimentos", "Aqui o administrador acompanha os chamados de todas as empresas e o tempo de atendimento.", '[data-tour="tickets-panel"]', "/intranet"),
+      step("tickets-new", "Novo chamado", "Abra um chamado manual para a empresa e o usuário corretos. Chamados automáticos são identificados separadamente.", '[data-tour="tickets-new"]'),
+      step("tickets-navigation", "Abertos, resolvidos e busca", "Use as abas, pesquisa e filtros para localizar por número, empresa, assunto, categoria ou status.", '[data-tour="tickets-navigation"]'),
+      step("tickets-list", "Fila e cronômetro", "Cada linha mostra prioridade, empresa, tipo local ou remoto, tempo e ações. Clique no chamado para abrir a conversa.", '[data-tour="tickets-list"]'),
+      step("tickets-notifications", "Notificações administrativas", "Respostas, alterações e alertas automáticos chegam ao sininho sem misturar o escopo dos usuários comuns.", '[data-tour="notifications"]'),
+    ];
+    guidedStepsByTour.vault = [
+      step("vault-admin-header", "Cofre administrativo", "Selecione empresa e usuário para administrar somente as credenciais destinadas àquela conta.", '[data-tour="vault-admin-header"]', "/intranet/cofre"),
+      step("vault-admin-actions", "Bloqueio e senha", "Bloqueie o cofre imediatamente ou altere a senha de descriptografia após validar a senha atual.", '[data-tour="vault-admin-actions"]'),
+      step("vault-admin-companies", "1. Empresa", "Escolha primeiro a empresa. Essa seleção limita usuários e credenciais apresentados nas etapas seguintes.", '[data-tour="vault-admin-companies"]'),
+      step("vault-admin-users", "2. Usuário", "Escolha ou adicione o usuário que receberá as credenciais compartilhadas.", '[data-tour="vault-admin-users"]'),
+      step("vault-admin-credentials", "3. Credenciais", "Pesquise, filtre, crie, exporte e consulte o histórico das credenciais do usuário selecionado.", '[data-tour="vault-admin-credentials"]'),
+    ];
+  }
+
+  guidedStepsByTour["notifications-account"] = [
+    step("profile-notifications", "Central de notificações", "Clique no sininho para ler avisos direcionados à sua conta. O contador mostra somente os itens ainda não lidos.", '[data-tour="notifications"]', "/intranet"),
+    step("profile-menu", "Abra o menu da conta", "O tour abriu o avatar automaticamente para mostrar todas as preferências disponíveis.", '[data-tour="account-menu-options"]', undefined, { action: { type: "click", selector: '[data-tour="user-menu"]', delay: 200 } }),
+    ...(isAdmin ? [step("profile-push", "Notificações push", "Ative ou confira o push deste navegador. A ativação depende da permissão concedida pelo usuário.", '[data-tour="account-push"]')] : []),
+    step("profile-theme", "Tema do painel", "Alterne somente a aparência da intranet SENTIX, sem mudar o tema do site público.", '[data-tour="account-theme"]'),
+    step("profile-feedback", "Enviar feedback", "Use este item para relatar problema ou sugestão diretamente para a equipe responsável.", '[data-tour="account-feedback"]'),
+    step("profile-password", "Alterar senha", "Troque a senha de acesso ao painel. A senha do cofre de descriptografia continua independente.", '[data-tour="account-password"]'),
+    step("profile-site", "Voltar ao site", "Este atalho abre a página pública da TEC.IN MSP.", '[data-tour="account-site"]'),
+    step("profile-help", "Ajuda e tutoriais", "O botão de ajuda permanece ao lado do avatar e permite pesquisar guias ou reiniciar qualquer tour.", '[data-tour="tutorial-button"]'),
+  ];
+
+  if (isAdmin) guidedStepsByTour.administration = [
+    step("manage-menu", "Menu Gerenciar", "O tour abriu o menu para apresentar os cadastros e ferramentas administrativas disponíveis.", '[data-tour="manage-menu-options"]', "/intranet", { action: { type: "click", selector: '[data-tour="nav-manage"]', delay: 200 } }),
+    step("manage-companies", "Empresas", "Cadastre empresas e defina o escopo que separa usuários, ativos, chamados, documentos e credenciais.", '[data-tour="manage-companies"]'),
+    step("manage-sharing", "Compartilhar", "Vincule usuários às empresas corretas para impedir acesso cruzado entre clientes.", '[data-tour="manage-sharing"]'),
+    step("manage-assistant", "Assistente", "Acompanhe conversas e chamados iniciados pelo Agente de IA no WhatsApp.", '[data-tour="manage-assistant"]'),
+    step("manage-users", "Usuários", "Convide, filtre, edite permissões e bloqueie contas mantendo o histórico.", '[data-tour="manage-users"]'),
+    step("demo", "Modo Demonstração", isDemoMode ? "O modo demo está ativo e exibe somente registros fictícios isolados da produção." : "Ative para apresentar o SENTIX com dados fictícios sem expor clientes reais.", '[data-tour="demo-mode"]'),
+    step("notifications-admin", "Alertas globais", "Somente o administrador recebe alertas operacionais globais e chamados automáticos.", '[data-tour="notifications"]'),
+  ];
+
+  return tours.map((item) => guidedStepsByTour[item.id] ? { ...item, steps: guidedStepsByTour[item.id] } : item);
 }

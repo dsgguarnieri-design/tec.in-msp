@@ -101,8 +101,8 @@ export default function BackupService() {
   };
 
   return (
-    <div>
-      <div className="flex items-center justify-between gap-3 mb-6">
+    <div data-tour="backup-page">
+      <div data-tour="backup-header" className="flex items-center justify-between gap-3 mb-6">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
             <ShieldCheck className="w-5 h-5 text-primary" />
@@ -112,15 +112,15 @@ export default function BackupService() {
             <p className="text-sm text-foreground/50">Backup em Nuvem & Continuidade de Negócios</p>
           </div>
         </div>
-        <Button variant="outline" size="sm" onClick={handleExportCSV} disabled={history.length === 0}>
+        <Button data-tour="backup-export" variant="outline" size="sm" onClick={handleExportCSV} disabled={history.length === 0}>
           <Download className="w-4 h-4 mr-1.5" /> Exportar CSV
         </Button>
       </div>
 
-      <BackupSummaryCards connections={connections} jobs={jobs} history={history} />
+      <div data-tour="backup-summary"><BackupSummaryCards connections={connections} jobs={jobs} history={history} /></div>
 
       <Tabs defaultValue="storage" className="w-full">
-        <TabsList className="grid w-full grid-cols-7 mb-4 max-w-3xl">
+        <TabsList data-tour="backup-tabs" className="grid w-full grid-cols-7 mb-4 max-w-3xl">
           <TabsTrigger value="storage"><Cloud className="w-4 h-4 mr-1.5" /> Storage</TabsTrigger>
           <TabsTrigger value="jobs"><HardDrive className="w-4 h-4 mr-1.5" /> Jobs</TabsTrigger>
           <TabsTrigger value="saas"><Globe className="w-4 h-4 mr-1.5" /> SaaS</TabsTrigger>
@@ -129,7 +129,7 @@ export default function BackupService() {
           <TabsTrigger value="sla"><BarChart3 className="w-4 h-4 mr-1.5" /> SLA</TabsTrigger>
           <TabsTrigger value="partners"><Users className="w-4 h-4 mr-1.5" /> Parceiros</TabsTrigger>
         </TabsList>
-        <TabsContent value="storage">
+        <TabsContent data-tour="backup-content" value="storage">
           <StorageConnectionPanel connections={connections} clients={clients} assets={assets} onDataChange={loadData} />
         </TabsContent>
         <TabsContent value="jobs">

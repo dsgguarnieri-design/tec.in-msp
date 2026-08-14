@@ -81,18 +81,18 @@ export default function Divulgacao() {
   const guideLink = isGestor ? `${appUrl}/guia-gestor` : `${appUrl}/guia-usuario`;
 
   return (
-    <div>
+    <div data-tour="divulgacao-page">
       {/* Header */}
-      <div className="mb-6">
+      <div data-tour="divulgacao-header" className="mb-6">
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// DIVULGAÇÃO</div>
         <h1 className="text-2xl font-heading font-bold text-foreground">Divulgação do Painel de Chamados</h1>
         <p className="text-sm text-foreground/60 mt-1">Envie e-mails de divulgação da Sentix IA para gestores e usuários.</p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div data-tour="divulgacao-layout" className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left: Email preview */}
         <div className="bg-card rounded-xl border border-border overflow-hidden">
-          <div className="flex items-center gap-1 p-3 border-b border-border bg-secondary/30">
+          <div data-tour="divulgacao-profile" className="flex items-center gap-1 p-3 border-b border-border bg-secondary/30">
             <button
               onClick={() => setActiveTab("gestor")}
               className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold transition-colors ${activeTab === "gestor" ? "bg-primary text-white" : "text-foreground/60 hover:text-foreground"}`}

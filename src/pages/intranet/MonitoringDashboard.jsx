@@ -199,8 +199,8 @@ export default function MonitoringDashboard() {
   }
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
+    <div data-tour="monitoring-page">
+      <div data-tour="monitoring-header" className="flex items-center justify-between mb-6 flex-wrap gap-3">
         <div>
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-0.5">// MONITORAMENTO</div>
           <h1 className="text-2xl font-heading font-bold text-foreground">Atividades & Acessos</h1>
@@ -215,10 +215,10 @@ export default function MonitoringDashboard() {
         </button>
       </div>
 
-      {isAdmin && <AlertAutomationPanel />}
+      {isAdmin && <div data-tour="monitoring-automation"><AlertAutomationPanel /></div>}
 
       {/* Period + Asset filter */}
-      <div className="bg-card rounded-xl border border-border p-3 mb-4 flex items-center gap-2 flex-wrap">
+      <div data-tour="monitoring-filters" className="bg-card rounded-xl border border-border p-3 mb-4 flex items-center gap-2 flex-wrap">
         <div className="flex items-center gap-1 shrink-0">
           <Calendar className="w-4 h-4 text-foreground/40 shrink-0" />
           {PERIOD_OPTIONS.map(opt => (
@@ -268,7 +268,7 @@ export default function MonitoringDashboard() {
         )}
       </div>
 
-      <MonitoringSummaryCards {...stats} />
+      <div data-tour="monitoring-summary"><MonitoringSummaryCards {...stats} /></div>
 
       {isAdmin && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
@@ -277,9 +277,9 @@ export default function MonitoringDashboard() {
         </div>
       )}
 
-      <ActivityCharts activities={periodActivities} />
+      <div data-tour="monitoring-charts"><ActivityCharts activities={periodActivities} /></div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+      <div data-tour="monitoring-sessions-captures" className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
         <SessionTable sessions={periodSessions.slice(0, 50)} clients={clientMap} />
         <ScreenshotGallery
           screenshots={periodScreenshots}

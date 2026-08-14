@@ -273,15 +273,16 @@ export default function Ativos() {
   );
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
+    <div data-tour="assets-page">
+      <div data-tour="assets-header" className="flex items-center justify-between mb-6 flex-wrap gap-3">
         <div>
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-0.5">// ATIVOS</div>
           <h1 className="text-2xl font-heading font-bold text-foreground">Gestão de Ativos</h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div data-tour="assets-actions" className="flex items-center gap-2">
           {canWrite && (
             <button
+              data-tour="assets-patches"
               onClick={() => setShowPatchPolicies(true)}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors"
             >
@@ -292,6 +293,7 @@ export default function Ativos() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
+                  data-tour="assets-report"
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary text-sm font-semibold transition-colors disabled:opacity-50"
                   disabled={!filtered.length}
                 >
@@ -339,6 +341,7 @@ export default function Ativos() {
           )}
           {canWrite && (
             <button
+              data-tour="assets-new"
               onClick={() => { setEditingAsset(null); setShowForm(true); }}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
             >
@@ -349,7 +352,7 @@ export default function Ativos() {
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
+      <div data-tour="assets-summary" className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
         <StatCard icon={Cpu} label="Total de Ativos" value={stats.total} color="bg-primary/10 text-primary" />
         <StatCard icon={CheckCircle2} label="Ativos Online" value={stats.online} color="bg-green-100 text-green-700" />
         <StatCard icon={Bot} label="Registrados pelo Agente" value={stats.agentRegistered} color="bg-blue-100 text-blue-700" />
@@ -358,7 +361,7 @@ export default function Ativos() {
       </div>
 
       {/* Filters */}
-      <div className="bg-card rounded-xl border border-border p-4 mb-4">
+      <div data-tour="assets-filters" className="bg-card rounded-xl border border-border p-4 mb-4">
         <div className="flex items-center gap-2 overflow-x-auto flex-nowrap pb-1">
           <Filter className="w-4 h-4 text-foreground/40 shrink-0" />
           <div className="relative w-[200px] shrink-0">
@@ -432,7 +435,7 @@ export default function Ativos() {
       </div>
 
       {/* Table */}
-      <div className="bg-card rounded-xl border border-border overflow-hidden">
+      <div data-tour="assets-table" className="bg-card rounded-xl border border-border overflow-hidden">
         {loading ? (
           <div className="text-center py-12 text-sm text-foreground/50">
             <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-foreground/30" />

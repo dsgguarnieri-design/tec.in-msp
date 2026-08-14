@@ -332,7 +332,7 @@ export default function MeuCofre() {
   const selectedUserObj = userList.find((u) => u.email === selectedUserEmail);
 
   return (
-    <div>
+    <div data-tour="vault-admin-page">
       {isDemoMode && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 mb-4 flex items-start gap-3">
           <KeyRound className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
@@ -342,7 +342,7 @@ export default function MeuCofre() {
           </div>
         </div>
       )}
-      <div className="mb-4 flex justify-end items-center gap-2 flex-wrap">
+      <div data-tour="vault-admin-actions" className="mb-4 flex justify-end items-center gap-2 flex-wrap">
         <span className="text-xs text-foreground/40 flex items-center gap-1"><Lock className="w-3 h-3" /> Auto-bloqueio: 5 min</span>
         {!isDemoMode && (
           <Button variant="outline" onClick={() => setUnlocked(false)} size="sm">
@@ -355,7 +355,7 @@ export default function MeuCofre() {
           </Button>
         )}
       </div>
-      <div className="mb-6">
+      <div data-tour="vault-admin-header" className="mb-6">
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// COFRE ADMIN</div>
         <h1 className="text-2xl font-heading font-bold text-foreground flex items-center gap-2">
           <KeyRound className="w-6 h-6 text-primary" /> Gerenciar Cofre de Senhas
@@ -368,7 +368,7 @@ export default function MeuCofre() {
       ) : (
         <div className="grid lg:grid-cols-3 gap-4">
           {/* Step 1: Companies */}
-          <div className="bg-card rounded-xl border border-border p-4">
+          <div data-tour="vault-admin-companies" className="bg-card rounded-xl border border-border p-4">
             <div className="flex items-center gap-2 mb-3">
               <Building2 className="w-4 h-4 text-primary" />
               <h2 className="text-sm font-heading font-bold text-foreground">1. Empresa</h2>
@@ -383,7 +383,7 @@ export default function MeuCofre() {
           </div>
 
           {/* Step 2: Users */}
-          <div className="bg-card rounded-xl border border-border p-4">
+          <div data-tour="vault-admin-users" className="bg-card rounded-xl border border-border p-4">
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-primary" />
@@ -426,7 +426,7 @@ export default function MeuCofre() {
           </div>
 
           {/* Step 3: Credentials */}
-          <div className="bg-card rounded-xl border border-border p-4 lg:col-span-1">
+          <div data-tour="vault-admin-credentials" className="bg-card rounded-xl border border-border p-4 lg:col-span-1">
             <div className="flex items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2"><KeyRound className="w-4 h-4 text-primary" /><h2 className="text-sm font-heading font-bold text-foreground">3. Credenciais</h2></div>
               {selectedUserEmail && (

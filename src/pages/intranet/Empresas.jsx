@@ -6,8 +6,8 @@ export default function Empresas() {
   const navigate = useNavigate();
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
+    <div data-tour="companies-page">
+      <div data-tour="companies-header" className="flex items-center justify-between mb-6">
         <div>
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">CADASTROS</div>
           <h1 className="text-2xl font-heading font-bold text-foreground">Empresas</h1>

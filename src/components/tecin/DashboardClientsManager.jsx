@@ -57,7 +57,7 @@ export default function DashboardClientsManager() {
   return (
     <div className="bg-card rounded-xl border border-border p-6" data-tour="client-directory">
       <div className="flex items-center justify-between gap-4 mb-6">
-        <div className="flex items-center gap-3">
+        <div data-tour="companies-actions" className="flex items-center gap-3">
           <h2 className="text-lg font-heading font-bold text-foreground">Empresas</h2>
           <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
             {filtered.length}
@@ -83,7 +83,7 @@ export default function DashboardClientsManager() {
         </div>
       </div>
 
-      <div className="relative mb-6">
+      <div data-tour="companies-search" className="relative mb-6">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/40" />
         <input
           type="text"
@@ -103,7 +103,7 @@ export default function DashboardClientsManager() {
           <p className="text-sm text-foreground/40">Clique em "Nova Empresa" para começar.</p>
         </div>
       ) : (
-        <div className="grid gap-3">
+        <div data-tour="companies-list" className="grid gap-3">
           {pagedClients.map(client => (
             <div
               key={client.id}

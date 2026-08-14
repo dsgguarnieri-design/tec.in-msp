@@ -185,8 +185,8 @@ export default function UserManagement() {
   };
 
   return (
-    <div>
-      <div className="mb-8">
+    <div data-tour="users-page">
+      <div data-tour="users-header" className="mb-8">
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// USUÁRIOS</div>
         <h1 className="text-2xl font-heading font-bold text-foreground">Gerenciar Usuários</h1>
         <p className="text-sm text-foreground/60 mt-1">Convite e gerencie quem pode acessar a intranet.</p>
@@ -194,7 +194,7 @@ export default function UserManagement() {
 
       {/* Invite form */}
       {canUsersWrite && !isDemoMode && (
-      <div className="bg-card rounded-xl border border-border p-6 mb-6">
+      <div data-tour="users-invite" className="bg-card rounded-xl border border-border p-6 mb-6">
         <div className="flex items-center gap-2 mb-4">
           <UserPlus className="w-5 h-5 text-primary" />
           <h2 className="text-lg font-heading font-bold text-foreground">Convidar Usuário</h2>
@@ -261,13 +261,13 @@ export default function UserManagement() {
       {canUsersWrite && !isDemoMode && <BulkInvite onDone={loadUsers} />}
 
       {/* User list */}
-      <div className="bg-card rounded-xl border border-border p-6">
+      <div data-tour="users-list" className="bg-card rounded-xl border border-border p-6">
         <div className="flex items-center gap-2 mb-4">
           <Users className="w-5 h-5 text-primary" />
           <h2 className="text-lg font-heading font-bold text-foreground">Usuários Cadastrados</h2>
         </div>
 
-        <div className="mb-4 grid gap-3 md:grid-cols-[minmax(220px,1fr)_180px_minmax(200px,260px)_auto]">
+        <div data-tour="users-filters" className="mb-4 grid gap-3 md:grid-cols-[minmax(220px,1fr)_180px_minmax(200px,260px)_auto]">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground/40" />
             <Input

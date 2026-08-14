@@ -154,8 +154,8 @@ export default function ShareManager() {
   }
 
   return (
-    <div>
-      <div className="mb-8">
+    <div data-tour="sharing-page">
+      <div data-tour="sharing-header" className="mb-8">
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// COMPARTILHAMENTO</div>
         <h1 className="text-2xl font-heading font-bold text-foreground">Gerenciar Visibilidade de Empresas</h1>
         <p className="text-sm text-foreground/60 mt-1">
@@ -163,7 +163,7 @@ export default function ShareManager() {
         </p>
       </div>
 
-      <UserPicker users={usersWithCompanies} selectedUserId={selectedUserId} onSelect={setSelectedUserId} />
+      <div data-tour="sharing-user"><UserPicker users={usersWithCompanies} selectedUserId={selectedUserId} onSelect={setSelectedUserId} /></div>
 
       {selectedUser && (
         <div className="bg-card rounded-xl border border-border p-6">

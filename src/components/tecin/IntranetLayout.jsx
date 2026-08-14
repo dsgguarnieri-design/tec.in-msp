@@ -203,37 +203,37 @@ export default function IntranetLayout() {
                     <ChevronDown className="w-3.5 h-3.5" />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuContent data-tour="manage-menu-options" align="end" className="w-48">
                   {canClients && (
-                    <DropdownMenuItem asChild>
+                    <DropdownMenuItem data-tour="manage-companies" asChild>
                       <Link to="/intranet/empresas" className="cursor-pointer">
                         <Building2 className="w-4 h-4 mr-2" /> Empresas
                       </Link>
                     </DropdownMenuItem>
                   )}
                   {canShare && (
-                    <DropdownMenuItem asChild>
+                    <DropdownMenuItem data-tour="manage-sharing" asChild>
                       <Link to="/intranet/compartilhar" className="cursor-pointer">
                         <Share2 className="w-4 h-4 mr-2" /> Compartilhar
                       </Link>
                     </DropdownMenuItem>
                   )}
                   {canAgent && (
-                    <DropdownMenuItem asChild>
+                    <DropdownMenuItem data-tour="manage-assistant" asChild>
                       <Link to="/intranet/assistente" className="cursor-pointer">
                         <Bot className="w-4 h-4 mr-2" /> Assistente
                       </Link>
                     </DropdownMenuItem>
                   )}
                   {canDivulgacao && (
-                    <DropdownMenuItem asChild>
+                    <DropdownMenuItem data-tour="manage-divulgacao" asChild>
                       <Link to="/intranet/divulgacao" className="cursor-pointer">
                         <Mail className="w-4 h-4 mr-2" /> Divulgação
                       </Link>
                     </DropdownMenuItem>
                   )}
                   {canUsers && (
-                    <DropdownMenuItem asChild>
+                    <DropdownMenuItem data-tour="manage-users" asChild>
                       <Link to="/intranet/usuarios" className="cursor-pointer">
                         <Users className="w-4 h-4 mr-2" /> Usuários
                       </Link>
@@ -309,28 +309,28 @@ export default function IntranetLayout() {
                   <ChevronDown className="w-3.5 h-3.5" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuContent data-tour="account-menu-options" align="end" className="w-48">
                 {isAdmin && (
                   <>
-                    <DropdownMenuItem onClick={enablePush} className="cursor-pointer">
+                    <DropdownMenuItem data-tour="account-push" onClick={enablePush} className="cursor-pointer">
                       <Bell className={`w-4 h-4 mr-2 ${pushEnabled ? "text-green-600" : ""}`} />
                       {pushEnabled ? "Push ativado" : "Ativar Push"}
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                   </>
                 )}
-                <DropdownMenuItem onClick={toggleTheme} className="cursor-pointer">
+                <DropdownMenuItem data-tour="account-theme" onClick={toggleTheme} className="cursor-pointer">
                   {theme === "dark" ? <Sun className="w-4 h-4 mr-2" /> : <Moon className="w-4 h-4 mr-2" />}
                   {theme === "dark" ? "Modo claro" : "Modo escuro"}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setFeedbackOpen(true)} className="cursor-pointer">
+                <DropdownMenuItem data-tour="account-feedback" onClick={() => setFeedbackOpen(true)} className="cursor-pointer">
                   <MessageSquare className="w-4 h-4 mr-2" /> Feedback
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => setShowChangePassword(true)} className="cursor-pointer">
+                <DropdownMenuItem data-tour="account-password" onClick={() => setShowChangePassword(true)} className="cursor-pointer">
                   <KeyRound className="w-4 h-4 mr-2" /> Alterar Senha
                 </DropdownMenuItem>
-                <DropdownMenuItem asChild>
+                <DropdownMenuItem data-tour="account-site" asChild>
                   <Link to="/" className="cursor-pointer">
                     <ExternalLink className="w-4 h-4 mr-2" /> Ver site
                   </Link>

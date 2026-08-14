@@ -113,14 +113,14 @@ export default function AgentChat() {
   const selectedConv = conversations.find((c) => c.id === selectedId);
 
   return (
-    <div>
-      <div className="mb-6 flex items-start justify-between gap-4">
+    <div data-tour="assistant-page">
+      <div data-tour="assistant-header" className="mb-6 flex items-start justify-between gap-4">
         <div>
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// ASSISTENTE</div>
           <h1 className="text-2xl font-heading font-bold text-foreground">Conversas do Assistente</h1>
           <p className="text-sm text-foreground/50 mt-1">Chamados abertos via WhatsApp pelos clientes.</p>
         </div>
-        <a
+        <a data-tour="assistant-whatsapp"
           href={base44.agents.getWhatsAppConnectURL(AGENT_NAME)}
           target="_blank"
           rel="noopener noreferrer"
@@ -131,10 +131,10 @@ export default function AgentChat() {
         </a>
       </div>
 
-      <div className="bg-card rounded-xl border border-border overflow-hidden" style={{ height: "70vh" }}>
+      <div data-tour="assistant-layout" className="bg-card rounded-xl border border-border overflow-hidden" style={{ height: "70vh" }}>
         <div className="flex h-full">
           {/* Conversation list */}
-          <div className={`border-r border-border flex flex-col ${selectedId ? "hidden md:flex w-72" : "flex flex-1"}`}>
+          <div data-tour="assistant-conversations" className={`border-r border-border flex flex-col ${selectedId ? "hidden md:flex w-72" : "flex flex-1"}`}>
             <div className="px-4 py-3 border-b border-border flex items-center justify-between">
               <div className="text-sm font-semibold text-foreground">Conversas</div>
               <button
@@ -194,7 +194,7 @@ export default function AgentChat() {
           </div>
 
           {/* Chat area */}
-          <div className={`flex-1 flex flex-col ${selectedId ? "flex" : "hidden md:flex"}`}>
+          <div data-tour="assistant-chat" className={`flex-1 flex flex-col ${selectedId ? "flex" : "hidden md:flex"}`}>
             {selectedId ? (
               <>
                 <div className="px-4 py-3 border-b border-border flex items-center gap-3">

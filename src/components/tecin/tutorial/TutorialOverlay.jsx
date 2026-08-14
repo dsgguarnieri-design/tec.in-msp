@@ -25,9 +25,9 @@ export default function TutorialOverlay({ tour, stepIndex, onPrevious, onNext, o
         element.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
         const nextRect = element.getBoundingClientRect();
         setRect({ top: nextRect.top, left: nextRect.left, width: nextRect.width, height: nextRect.height, bottom: nextRect.bottom });
-      } else if (attempts < 15) {
+      } else if (attempts < 50) {
         attempts += 1;
-        window.setTimeout(locate, 120);
+        window.setTimeout(locate, 150);
       } else {
         setRect({ top: 80, left: 16, width: window.innerWidth - 32, height: 80, bottom: 160 });
       }

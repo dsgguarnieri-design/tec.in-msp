@@ -7,7 +7,7 @@ import TutorialCenter from "./TutorialCenter";
 import TutorialOverlay from "./TutorialOverlay";
 import { getRoleLabel, getTutorialCatalog } from "./tutorialSteps";
 
-const VERSION = "2";
+const VERSION = "4";
 
 function storageKey(user) {
   return `sentix_tutorial_${VERSION}_${String(user?.id || user?.email || "anonymous").toLowerCase()}`;
@@ -28,6 +28,33 @@ export default function TutorialSystem({ mobile = false, menuItem = false, onMen
   const [firstVisit, setFirstVisit] = useState(false);
   const [activeTour, setActiveTour] = useState(null);
   const [stepIndex, setStepIndex] = useState(0);
+
+  const runStepAction = useCallback((item) => {
+    if (!item?.action || mobile) return;
+    if (item.action.type === "key") {
+      window.setTimeout(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: item.action.key, bubbles: true })), item.action.delay || 150);
+      return;
+    }
+    let attempts = 0;
+    const perform = () => {
+      const target = document.querySelector(item.action.selector);
+      if (target) {
+        if (item.action.type === "click") target.click();
+        return;
+      }
+      if (attempts < 50) {
+        attempts += 1;
+        window.setTimeout(perform, 150);
+      }
+    };
+    window.setTimeout(perform, item.action.delay || 250);
+  }, [mobile]);
+
+  const closeTutorialSurfaces = () => {
+    const closeButton = document.querySelector('[data-tour="ticket-form-close"], [data-tour="ticket-conversation-close"]');
+    closeButton?.click();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  };
 
   useEffect(() => {
     const value = readProgress(user);
@@ -67,6 +94,7 @@ export default function TutorialSystem({ mobile = false, menuItem = false, onMen
     setStepIndex(0);
     const route = preparedTour.steps[0]?.route;
     if (route && route !== location.pathname) navigate(route);
+    runStepAction(preparedTour.steps[0]);
   };
 
   const goToStep = (index) => {
@@ -74,11 +102,13 @@ export default function TutorialSystem({ mobile = false, menuItem = false, onMen
     if (!nextStep) return;
     setStepIndex(index);
     if (nextStep.route && nextStep.route !== location.pathname) navigate(nextStep.route);
+    runStepAction(nextStep);
   };
 
   const finish = () => {
     const completed = Array.from(new Set([...(progress.completed || []), activeTour.id]));
     persist({ ...progress, welcomeSeen: true, completed, lastCompletedAt: new Date().toISOString() });
+    closeTutorialSurfaces();
     setActiveTour(null);
     setCenterOpen(true);
   };
@@ -97,7 +127,7 @@ export default function TutorialSystem({ mobile = false, menuItem = false, onMen
         <button type="button" onClick={openCenter} className={`relative inline-flex items-center justify-center rounded-md text-foreground/70 transition-colors hover:bg-secondary hover:text-primary ${mobile ? "p-2" : "p-2"}`} title="Ajuda e Tutoriais" aria-label="Ajuda e Tutoriais" data-tour="tutorial-button"><CircleHelp className={mobile ? "h-5 w-5" : "h-4 w-4"} /></button>
       )}
       <TutorialCenter open={centerOpen} tours={tours} completed={progress.completed || []} roleLabel={getRoleLabel(user)} firstVisit={firstVisit} onStart={startTour} onReset={() => persist({ welcomeSeen: true, completed: [] })} onClose={closeCenter} />
-      <TutorialOverlay tour={activeTour} stepIndex={stepIndex} onPrevious={() => goToStep(Math.max(0, stepIndex - 1))} onNext={() => stepIndex === activeTour.steps.length - 1 ? finish() : goToStep(stepIndex + 1)} onClose={() => setActiveTour(null)} />
+      <TutorialOverlay tour={activeTour} stepIndex={stepIndex} onPrevious={() => goToStep(Math.max(0, stepIndex - 1))} onNext={() => stepIndex === activeTour.steps.length - 1 ? finish() : goToStep(stepIndex + 1)} onClose={() => { closeTutorialSurfaces(); setActiveTour(null); }} />
     </>
   );
 }
