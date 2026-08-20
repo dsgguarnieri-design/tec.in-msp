@@ -13,6 +13,7 @@ import BlockedAccountError from '@/components/BlockedAccountError';
 import ScrollToTop from './components/ScrollToTop';
 import SkipLink from './components/accessibility/SkipLink';
 import AccessibilityToolbar from './components/accessibility/AccessibilityToolbar';
+import { AccessibilityProvider } from './contexts/AccessibilityContext';
 // Landing page loads eagerly — it's the most visited route
 import LandingV2 from './pages/LandingV2';
 import AssinaturaEmail from './pages/AssinaturaEmail';
@@ -159,19 +160,21 @@ const AuthenticatedApp = () => {
 function App() {
 
   return (
-    <AuthProvider>
-      <DemoModeProvider>
-        <QueryClientProvider client={queryClientInstance}>
-          <Router>
-            <SkipLink />
-            <ScrollToTop />
-            <AuthenticatedApp />
-            <AccessibilityToolbar />
-          </Router>
-          <Toaster />
-        </QueryClientProvider>
-      </DemoModeProvider>
-    </AuthProvider>
+    <AccessibilityProvider>
+      <AuthProvider>
+        <DemoModeProvider>
+          <QueryClientProvider client={queryClientInstance}>
+            <Router>
+              <SkipLink />
+              <ScrollToTop />
+              <AuthenticatedApp />
+              <AccessibilityToolbar />
+            </Router>
+            <Toaster />
+          </QueryClientProvider>
+        </DemoModeProvider>
+      </AuthProvider>
+    </AccessibilityProvider>
   )
 }
 

@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    --a11y-font-scale: 1;
     --background: 0 0% 100%;
     --foreground: 205 54% 24%;
     --card: 0 0% 100%;
@@ -68,13 +69,17 @@
 
   body {
     @apply bg-background text-foreground font-body antialiased;
-    font-size: calc(1rem * var(--a11y-font-scale, 1));
+    font-size: 1rem;
   }
 
   :focus-visible {
     outline: 3px solid hsl(var(--ring));
     outline-offset: 3px;
   }
+}
+
+html {
+  font-size: calc(100% * var(--a11y-font-scale, 1));
 }
 
 @layer utilities {
@@ -141,7 +146,14 @@
   --popover-foreground: 0 0% 0%;
   --primary: 220 100% 30%;
   --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 94%;
+  --secondary-foreground: 0 0% 0%;
+  --muted: 0 0% 94%;
   --muted-foreground: 0 0% 20%;
+  --accent: 0 0% 90%;
+  --accent-foreground: 0 0% 0%;
+  --destructive: 0 100% 35%;
+  --destructive-foreground: 0 0% 100%;
   --border: 0 0% 20%;
   --input: 0 0% 20%;
   --ring: 45 100% 45%;
@@ -156,10 +168,44 @@
   --popover-foreground: 0 0% 100%;
   --primary: 52 100% 50%;
   --primary-foreground: 0 0% 0%;
+  --secondary: 0 0% 10%;
+  --secondary-foreground: 0 0% 100%;
+  --muted: 0 0% 10%;
   --muted-foreground: 0 0% 85%;
+  --accent: 0 0% 16%;
+  --accent-foreground: 0 0% 100%;
+  --destructive: 0 100% 65%;
+  --destructive-foreground: 0 0% 0%;
   --border: 0 0% 80%;
   --input: 0 0% 80%;
   --ring: 52 100% 50%;
+}
+
+.a11y-high-contrast body,
+.a11y-high-contrast main,
+.a11y-high-contrast header,
+.a11y-high-contrast footer {
+  background-image: none !important;
+}
+
+.a11y-high-contrast [class*="text-foreground/"],
+.a11y-high-contrast [class*="text-slate-"],
+.a11y-high-contrast [class*="text-gray-"],
+.a11y-high-contrast [class*="text-zinc-"],
+.a11y-high-contrast [class*="text-neutral-"] {
+  color: hsl(var(--foreground)) !important;
+}
+
+.a11y-high-contrast [class*="border-slate-"],
+.a11y-high-contrast [class*="border-gray-"],
+.a11y-high-contrast [class*="border-zinc-"],
+.a11y-high-contrast [class*="border-neutral-"] {
+  border-color: hsl(var(--border)) !important;
+}
+
+.a11y-high-contrast a:not([class*="bg-"]) {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -175,9 +221,15 @@
 .a11y-reduce-motion *::before,
 .a11y-reduce-motion *::after {
   scroll-behavior: auto !important;
+  animation: none !important;
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+}
+
+.a11y-reduce-motion {
+  scroll-behavior: auto !important;
 }
 
 @media print {

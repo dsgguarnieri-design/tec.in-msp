@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="https://media.base44.com/images/public/user_6a4037719c7be5ae2a65663e/270318037_logo2.jpg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Apply saved accessibility preferences before the first render to avoid flicker.
+      try {
+        const savedA11y = JSON.parse(localStorage.getItem('sentix_accessibility_preferences') || '{}');
+        const savedScale = Math.min(200, Math.max(100, Number(savedA11y.fontScale) || 100));
+        document.documentElement.classList.toggle('a11y-high-contrast', savedA11y.highContrast === true);
+        document.documentElement.classList.toggle('a11y-reduce-motion', savedA11y.reduceMotion === true);
+        document.documentElement.style.setProperty('--a11y-font-scale', String(savedScale / 100));
+      } catch {
+        // Continue with the default presentation when local storage is unavailable.
+      }
+    </script>
     <link rel="manifest" href="/manifest.json" />
 
     <!-- Security Headers via meta tags -->

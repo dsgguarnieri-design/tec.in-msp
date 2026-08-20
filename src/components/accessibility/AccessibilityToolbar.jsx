@@ -1,30 +1,11 @@
-import { useEffect, useState } from "react";
-import { Accessibility, Check, Eye, Minus, RotateCcw, Type } from "lucide-react";
+import { Accessibility, Check, Eye, Minus, Plus, RotateCcw, Type } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-
-const STORAGE_KEY = "sentix_accessibility_preferences";
-const DEFAULTS = { highContrast: false, reduceMotion: false, fontScale: 100 };
-
-function readPreferences() {
-  try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") };
-  } catch {
-    return DEFAULTS;
-  }
-}
+import { useAccessibility } from "@/contexts/AccessibilityContext";
 
 export default function AccessibilityToolbar() {
-  const [preferences, setPreferences] = useState(readPreferences);
+  const { preferences, updatePreferences, resetPreferences } = useAccessibility();
 
-  useEffect(() => {
-    const root = document.documentElement;
-    root.classList.toggle("a11y-high-contrast", preferences.highContrast);
-    root.classList.toggle("a11y-reduce-motion", preferences.reduceMotion);
-    root.style.setProperty("--a11y-font-scale", String(preferences.fontScale / 100));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(preferences));
-  }, [preferences]);
-
-  const update = (values) => setPreferences((current) => ({ ...current, ...values }));
+  const updateFontScale = (fontScale) => updatePreferences({ fontScale });
 
   return (
     <Popover>
@@ -38,7 +19,12 @@ export default function AccessibilityToolbar() {
           <Accessibility className="h-5 w-5" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="w-80" aria-label="Recursos de acessibilidade">
+      <PopoverContent
+        side="top"
+        align="start"
+        className="max-h-[calc(100vh-6rem)] w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto"
+        aria-label="Recursos de acessibilidade"
+      >
         <div className="mb-4">
           <h2 className="flex items-center gap-2 text-base font-bold">
             <Accessibility className="h-5 w-5 text-primary" aria-hidden="true" />
@@ -50,22 +36,28 @@ export default function AccessibilityToolbar() {
         <div className="space-y-2">
           <button
             type="button"
-            onClick={() => update({ highContrast: !preferences.highContrast })}
+            onClick={() => updatePreferences({ highContrast: !preferences.highContrast })}
             aria-pressed={preferences.highContrast}
-            className="flex min-h-11 w-full items-center justify-between rounded-md border border-border px-3 py-2 text-left text-sm hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className={`flex min-h-11 w-full items-center justify-between rounded-md border px-3 py-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${preferences.highContrast ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-secondary"}`}
           >
             <span className="flex items-center gap-2"><Eye className="h-4 w-4" aria-hidden="true" />Alto contraste</span>
-            {preferences.highContrast && <Check className="h-4 w-4 text-primary" aria-hidden="true" />}
+            <span className="flex items-center gap-1 text-xs font-semibold">
+              {preferences.highContrast ? "Ativado" : "Desativado"}
+              {preferences.highContrast && <Check className="h-4 w-4" aria-hidden="true" />}
+            </span>
           </button>
 
           <button
             type="button"
-            onClick={() => update({ reduceMotion: !preferences.reduceMotion })}
+            onClick={() => updatePreferences({ reduceMotion: !preferences.reduceMotion })}
             aria-pressed={preferences.reduceMotion}
-            className="flex min-h-11 w-full items-center justify-between rounded-md border border-border px-3 py-2 text-left text-sm hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className={`flex min-h-11 w-full items-center justify-between rounded-md border px-3 py-2 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${preferences.reduceMotion ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-secondary"}`}
           >
             <span className="flex items-center gap-2"><Minus className="h-4 w-4" aria-hidden="true" />Reduzir movimentos</span>
-            {preferences.reduceMotion && <Check className="h-4 w-4 text-primary" aria-hidden="true" />}
+            <span className="flex items-center gap-1 text-xs font-semibold">
+              {preferences.reduceMotion ? "Ativado" : "Desativado"}
+              {preferences.reduceMotion && <Check className="h-4 w-4" aria-hidden="true" />}
+            </span>
           </button>
 
           <div className="rounded-md border border-border p-3">
@@ -73,21 +65,42 @@ export default function AccessibilityToolbar() {
               <span className="flex items-center gap-2"><Type className="h-4 w-4" aria-hidden="true" />Tamanho do texto</span>
               <output aria-live="polite" className="font-semibold">{preferences.fontScale}%</output>
             </div>
-            <input
-              type="range"
-              min="100"
-              max="130"
-              step="10"
-              value={preferences.fontScale}
-              onChange={(event) => update({ fontScale: Number(event.target.value) })}
-              className="w-full accent-primary"
-              aria-label="Tamanho do texto"
-            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => updateFontScale(preferences.fontScale - 10)}
+                disabled={preferences.fontScale <= 100}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="Diminuir tamanho do texto"
+              >
+                <Minus className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <input
+                type="range"
+                min="100"
+                max="200"
+                step="10"
+                value={preferences.fontScale}
+                onChange={(event) => updateFontScale(Number(event.target.value))}
+                className="min-w-0 flex-1 accent-primary"
+                aria-label="Tamanho do texto, de 100 a 200 por cento"
+                aria-valuetext={`${preferences.fontScale}%`}
+              />
+              <button
+                type="button"
+                onClick={() => updateFontScale(preferences.fontScale + 10)}
+                disabled={preferences.fontScale >= 200}
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-border hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="Aumentar tamanho do texto"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           <button
             type="button"
-            onClick={() => setPreferences(DEFAULTS)}
+            onClick={resetPreferences}
             className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md text-sm font-semibold text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />Restaurar padrão

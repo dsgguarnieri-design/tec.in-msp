@@ -11,8 +11,10 @@ O site e o SENTIX possuem agora uma base sólida de acessibilidade e sustentabil
 - Idioma principal `pt-BR` definido no documento.
 - Link global para pular ao conteúdo.
 - Foco visível global.
-- Alto contraste, ampliação de texto e redução de movimentos persistidos no navegador.
+- Alto contraste com estado visual e programático, ampliação real de 100% a 200% e redução de movimentos persistidos no navegador.
 - Preferência `prefers-reduced-motion` respeitada.
+- Animações do React/Framer Motion também respeitam a escolha manual de movimento reduzido.
+- Controles de texto com botões de aumentar/diminuir, controle deslizante e valor anunciado.
 - Rotas e páginas públicas de acessibilidade.
 - Diálogos críticos de chamado, conversa e feedback com nome acessível, foco contido, Escape e restauração do foco.
 - Estados de carregamento e mensagens importantes anunciados por tecnologias assistivas.
@@ -28,6 +30,14 @@ O site e o SENTIX possuem agora uma base sólida de acessibilidade e sustentabil
 - É necessário validar reflow em 320 px e zoom de 200%/400%, além de NVDA ou leitor equivalente.
 
 Status: **conformidade parcial; não emitir ainda declaração de WCAG 2.2 AA integral**.
+
+## Validação funcional dos controles
+
+- Escala de texto: aprovado. No teste automatizado, 150% alterou um título de 60 px para 90 px.
+- Alto contraste: aprovado. Estado `aria-pressed`, indicação visual e cores calculadas foram atualizados.
+- Redução de movimento: aprovado. Animações CSS e Framer Motion foram desativadas.
+- Restaurar padrão: aprovado. Classes, cores e escala retornaram ao estado inicial.
+- Persistência: aprovado. Contraste e escala permaneceram ativos após recarregar e foram aplicados antes da primeira renderização.
 
 ## TI Verde — itens aprovados
 
