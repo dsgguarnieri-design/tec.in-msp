@@ -9,7 +9,6 @@ import {
   BarChart3,
   BellRing,
   Bot,
-  BookOpenCheck,
   Building2,
   CalendarClock,
   CheckCircle2,
@@ -174,18 +173,12 @@ const MODULES = [
   { icon: Cpu, title: "Gestão de ativos", text: "Inventário automático de hardware, software, rede, garantias, manutenções e responsáveis." },
   { icon: Activity, title: "Monitoramento proativo", text: "Telemetria, regras configuráveis e indicadores que ajudam a agir antes que o problema cause uma parada." },
   { icon: RefreshCcw, title: "Automação de patches", text: "Políticas por empresa, janelas de manutenção, pilotos e histórico de implantação." },
-  { icon: TicketCheck, title: "Chamados e SLA", text: "Fila priorizada, atendimento remoto ou local, cronômetro, anexos e notificações." },
+  { icon: TicketCheck, title: "Chamados, SLA e WhatsApp", text: "Fila priorizada, atendimento remoto ou local, cronômetro, anexos, notificações e abertura pelo Agente de IA." },
   { icon: CalendarClock, title: "Agenda e calendário", text: "Quadros, cartões, anexos, recorrências e compromissos do SENTIX, Outlook e Google em uma visão unificada." },
   { icon: Wrench, title: "Operações remotas", text: "Diagnósticos e ações administrativas controladas, com contexto do equipamento." },
   { icon: KeyRound, title: "Cofre de acessos", text: "Credenciais organizadas por usuário e empresa, com controle e rastreabilidade." },
   { icon: FileBarChart, title: "Relatórios gerenciais", text: "Exportações e visões consolidadas para apoiar planejamento e tomada de decisão." },
   { icon: BellRing, title: "Alertas e chamados automáticos", text: "Eventos relevantes podem notificar a equipe administrativa e abrir atendimentos sem gerar duplicidade." },
-  { icon: Archive, title: "Gestão de patrimônio", text: "Bens, responsáveis, valores, documentos, garantias, manutenções e histórico do ciclo de vida." },
-  { icon: Leaf, title: "TI Verde", text: "Indicadores por empresa e ativo para apoiar manutenção, reaproveitamento, doação e descarte responsável." },
-  { icon: HardDrive, title: "Backup e continuidade", text: "Acompanhamento de rotinas, integridade, histórico, restauração e evidências operacionais." },
-  { icon: ShieldCheck, title: "Segurança de endpoints", text: "Visão de proteção, riscos e incidentes para apoiar a resposta técnica por empresa." },
-  { icon: MessageCircle, title: "Agente de IA no WhatsApp", text: "Abertura e consulta de chamados por uma conversa simples, inclusive com anexos autorizados." },
-  { icon: Accessibility, title: "Acessibilidade e ajuda", text: "Contraste, texto ajustável, redução de movimentos e tutoriais orientados pelo perfil do usuário." },
 ];
 
 const PROFILES = [
@@ -593,7 +586,7 @@ export default function SentixIA() {
                 </a>
               </div>
 
-              <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {MODULES.map((module) => (
                   <article key={module.title} className="group rounded-2xl border border-border bg-card p-5 transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg">
                     <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 transition-colors group-hover:bg-primary/15">
@@ -621,14 +614,12 @@ export default function SentixIA() {
               </p>
             </div>
 
-            <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
               {[
                 [Archive, "Patrimônio", "Cadastre bens, responsáveis, valores, garantias, documentos, manutenções e movimentações com etiquetas e relatórios."],
                 [Leaf, "TI Verde", "Filtre indicadores por empresa e tipo de ativo para acompanhar manutenção, vida útil, reaproveitamento, doação e descarte."],
                 [HardDrive, "Backup e continuidade", "Acompanhe rotinas, integridade, histórico, evidências, restauração e eventos relevantes das soluções conectadas."],
                 [ShieldCheck, "Segurança", "Visualize proteção dos endpoints, riscos e incidentes conforme a empresa e as permissões do usuário."],
-                [MessageCircle, "IA no WhatsApp", "Abra e consulte chamados em uma conversa simples, com identificação do usuário e anexos quando disponíveis."],
-                [BookOpenCheck, "Ajuda contextual", "Tutoriais dinâmicos apresentam menus e ações passo a passo de acordo com o perfil e os recursos liberados."],
               ].map(([Icon, title, text]) => (
                 <article key={title} className="rounded-2xl border border-border bg-card p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg">
                   <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10">
@@ -642,7 +633,7 @@ export default function SentixIA() {
 
             <div className="mt-8 grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-3 sm:p-6">
               {[
-                [Accessibility, "Acessibilidade", "Contraste, texto ajustável, redução de movimentos e navegação por teclado."],
+                [Accessibility, "Acessibilidade e ajuda", "Contraste, texto ajustável, redução de movimentos, navegação por teclado e tutoriais pelo perfil."],
                 [Smartphone, "Experiência mobile", "Recursos essenciais adaptados ao celular conforme o perfil de acesso."],
                 [Eye, "Demonstração segura", "Dados fictícios isolados da produção para conhecer os fluxos sem expor clientes."],
               ].map(([Icon, title, text]) => (
