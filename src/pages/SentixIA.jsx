@@ -577,8 +577,9 @@ export default function SentixIA() {
 
         <section id="modulos" className="bg-background py-20 sm:py-24">
           <div className="mx-auto max-w-7xl px-5 sm:px-6">
-            <div className="grid gap-8 lg:grid-cols-[0.72fr_1.28fr] lg:gap-14">
-              <div>
+            <div>
+              <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                <div className="max-w-3xl">
                 <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// MÓDULOS INTEGRADOS</div>
                 <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
                   Uma plataforma para acompanhar a operação de ponta a ponta.
@@ -586,12 +587,13 @@ export default function SentixIA() {
                 <p className="mt-5 text-base leading-relaxed text-foreground/60">
                   Cada módulo compartilha contexto com os demais, reduzindo planilhas, cadastros duplicados e buscas manuais.
                 </p>
-                <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="mt-7 inline-flex items-center gap-2 text-sm font-bold text-primary hover:text-primary/80">
+                </div>
+                <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-2 text-sm font-bold text-primary hover:text-primary/80">
                   Ver uma demonstração <ArrowRight className="h-4 w-4" />
                 </a>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {MODULES.map((module) => (
                   <article key={module.title} className="group rounded-2xl border border-border bg-card p-5 transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg">
                     <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 transition-colors group-hover:bg-primary/15">
