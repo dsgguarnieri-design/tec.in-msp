@@ -194,12 +194,6 @@ export default function IntranetLayout() {
                 <span className="hidden md:inline">Patrimônio</span>
               </Link>
             )}
-            {can("sustainability.read") && (
-              <Link to="/intranet/sustentabilidade" data-tour="nav-sustainability" aria-label="Sustentabilidade de TI" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-emerald-600 hover:bg-emerald-500/10 transition-colors">
-                <Leaf className="w-4 h-4" />
-                <span className="hidden xl:inline">TI Verde</span>
-              </Link>
-            )}
             {canGerenciar && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -296,10 +290,23 @@ export default function IntranetLayout() {
                 </HoverCardContent>
               </HoverCard>
             )}
+            {can("sustainability.read") && (
+              <Link
+                to="/intranet/sustentabilidade"
+                data-tour="nav-sustainability"
+                aria-label="Abrir painel TI Verde"
+                title="TI Verde"
+                className="inline-flex items-center justify-center rounded-md p-2 text-foreground/70 transition-colors hover:bg-emerald-500/10 hover:text-emerald-600"
+              >
+                <Leaf className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            )}
             {isAdmin && (
               <button
                 onClick={() => setDemoPanelOpen(true)}
                 data-tour="demo-mode"
+                aria-label={demoMode ? "Modo demonstração ativo; abrir controles" : "Abrir modo demonstração"}
+                aria-pressed={demoMode}
                 className={`relative inline-flex items-center justify-center p-2 rounded-md transition-colors ${demoMode ? "text-amber-500 bg-amber-500/10" : "text-foreground/70 hover:text-primary hover:bg-secondary"}`}
                 title={demoMode ? "Modo demonstração ativo" : "Modo demonstração"}
               >
@@ -310,7 +317,7 @@ export default function IntranetLayout() {
             <TutorialSystem />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button data-tour="user-menu" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
+                <button data-tour="user-menu" aria-label="Abrir menu do usuário" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-primary hover:bg-secondary transition-colors">
                   <UserIcon className="w-4 h-4" />
                   <ChevronDown className="w-3.5 h-3.5" />
                 </button>

@@ -14,7 +14,7 @@ export default function PatrimonioLabel({ item, client }) {
     const w = window.open("", "_blank", "width=320,height=220");
     if (!w) return;
     const logoHtml = logoUrl
-      ? `<img class="logo" src="${logoUrl}" />`
+      ? `<img class="logo" src="${logoUrl}" alt="Logo de ${esc(client?.name || "empresa")}" />`
       : `<div class="logo-text">${esc(client?.name || "")}</div>`;
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Etiqueta ${esc(tag)}</title>
 <style>
@@ -34,7 +34,7 @@ body { margin: 0; padding: 1.5mm; font-family: Arial, Helvetica, sans-serif; -we
     ${logoHtml}
     <div class="tag">${esc(tag)}</div>
   </div>
-  <img class="qr" src="${qr}" />
+  <img class="qr" src="${qr}" alt="QR Code do patrimônio ${esc(tag)}" />
 </div>
 <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 350); };</script>
 </body></html>`);
