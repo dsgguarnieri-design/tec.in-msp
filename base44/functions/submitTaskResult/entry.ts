@@ -30,6 +30,13 @@ Deno.serve(async (req) => {
       const params = task.parameters || {};
       const jobId = params.backup_job_id;
       const backupStatus = status === 'completed' ? 'success' : 'failed';
+      const linkedJob = jobId
+        ? await base44.asServiceRole.entities.BackupJob.get(jobId).catch(() => null)
+        : null;
+      const linkedClient = linkedJob?.client_id
+        ? await base44.asServiceRole.entities.Client.get(linkedJob.client_id).catch(() => null)
+        : null;
+      const isDemoBackup = linkedJob?.is_demo === true || linkedClient?.is_demo === true;
       try {
         const sizeMb = result?.size_mb || 0;
         const completedAt = now;
@@ -59,6 +66,7 @@ Deno.serve(async (req) => {
               size_mb: 0,
               error_message: result?.message || null,
               backup_file_path: params.backup_file_path || null,
+              is_demo: isDemoBackup,
             }).catch(() => null);
           }
         } else if (task.task_type !== 'backup_verify') {
@@ -107,6 +115,7 @@ Deno.serve(async (req) => {
               run_type: params.backup_type === 'full' ? 'full' : 'incremental',
               status: 'running',
               started_at: new Date().toISOString(),
+              is_demo: isDemoBackup,
             }).catch(() => null);
             const retryParams = { ...params, is_retry: true };
             if (retryHistory) retryParams.backup_history_id = retryHistory.id;
@@ -126,7 +135,7 @@ Deno.serve(async (req) => {
       }
 
       // Enviar e-mail de alerta se backup falhou (nao restore nem verify, nao retry suprimido)
-      if (backupStatus === 'failed' && task.task_type !== 'backup_restore' && task.task_type !== 'backup_verify' && !suppressFailureEmail) {
+      if (!isDemoBackup && backupStatus === 'failed' && task.task_type !== 'backup_restore' && task.task_type !== 'backup_verify' && !suppressFailureEmail) {
         try {
           const job = jobId ? await base44.asServiceRole.entities.BackupJob.get(jobId).catch(() => null) : null;
           const client = job?.client_id ? await base44.asServiceRole.entities.Client.get(job.client_id).catch(() => null) : null;
@@ -151,7 +160,7 @@ Deno.serve(async (req) => {
       }
 
       // Enviar e-mail se verificacao de integridade falhou
-      if (backupStatus === 'failed' && task.task_type === 'backup_verify') {
+      if (!isDemoBackup && backupStatus === 'failed' && task.task_type === 'backup_verify') {
         try {
           const job = jobId ? await base44.asServiceRole.entities.BackupJob.get(jobId).catch(() => null) : null;
           const client = job?.client_id ? await base44.asServiceRole.entities.Client.get(job.client_id).catch(() => null) : null;

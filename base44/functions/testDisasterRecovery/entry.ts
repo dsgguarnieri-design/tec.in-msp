@@ -22,9 +22,12 @@ Deno.serve(async (req) => {
 
     for (const source of sources) {
       try {
+        const client = await base44.asServiceRole.entities.Client.get(source.client_id).catch(() => null);
+        if (client?.is_demo === true) continue;
         const storage = await base44.asServiceRole.entities.StorageConnection
           .get(source.destination_storage_id).catch(() => null);
         if (!storage) throw new Error('Storage nao encontrado');
+        if (storage?.is_demo === true) continue;
 
         const histories = await base44.asServiceRole.entities.BackupHistory
           .filter({ backup_job_id: source.id, status: 'success' }, '-completed_at', 1);
@@ -88,7 +91,6 @@ Deno.serve(async (req) => {
         }).catch(() => {});
 
         // Audit log
-        const client = await base44.asServiceRole.entities.Client.get(source.client_id).catch(() => null);
         const clientName = client?.name || 'Cliente';
 
         await base44.asServiceRole.entities.AuditLog.create({

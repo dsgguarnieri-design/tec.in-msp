@@ -91,7 +91,7 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const now = Date.now();
     const tickets = await base44.asServiceRole.entities.SupportTicket.filter(
-      { status: 'service_completed' },
+      { status: 'service_completed', is_demo: { $ne: true } },
       '-updated_date',
       500
     );
@@ -103,6 +103,11 @@ Deno.serve(async (req) => {
 
     for (const ticket of tickets || []) {
       checked += 1;
+
+      if (ticket?.is_demo === true) {
+        skipped += 1;
+        continue;
+      }
 
       if (isAutomaticTicket(ticket)) {
         skipped += 1;

@@ -8,6 +8,8 @@ Deno.serve(async (req) => {
 
     const base44 = createClientFromRequest(req);
     const connections = await base44.asServiceRole.entities.StorageConnection.list('-created_date', 500);
+    const demoClients = await base44.asServiceRole.entities.Client.filter({ is_demo: true }, '-created_date', 500).catch(() => []);
+    const demoClientIds = new Set((demoClients || []).map((client) => client.id));
 
     let checked = 0;
     let healthy = 0;
@@ -15,6 +17,8 @@ Deno.serve(async (req) => {
     const details = [];
 
     for (const conn of connections) {
+      // Conexões e empresas de demonstração são apenas visuais e não participam do health check externo.
+      if (conn?.is_demo === true || demoClientIds.has(conn?.client_id)) continue;
       if (conn.status === 'disconnected') continue;
       if (conn.storage_type !== 's3_compatible' && conn.storage_type !== 'tecin_managed') continue;
       if (!conn.access_key_id || !conn.bucket) continue;

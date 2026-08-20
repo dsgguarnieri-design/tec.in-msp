@@ -19,7 +19,7 @@ Deno.serve(async (req) => {
     const COOLDOWN = 24 * 60 * 60 * 1000;
 
     const jobs = await base44.asServiceRole.entities.BackupJob.filter(
-      { status: 'active' }, '-created_date', 100
+      { status: 'active', is_demo: { $ne: true } }, '-created_date', 100
     );
 
     const users = await base44.asServiceRole.entities.User.list('-created_date', 50);
@@ -31,6 +31,8 @@ Deno.serve(async (req) => {
     let alerts = 0;
 
     for (const job of jobs) {
+      // Dados de demonstração nunca podem gerar comunicação externa.
+      if (job?.is_demo === true) continue;
       if (!job.asset_id) continue;
 
       const interval = intervals[job.schedule] || intervals.daily;
@@ -44,6 +46,8 @@ Deno.serve(async (req) => {
       if (lastAlert && (now.getTime() - lastAlert) < COOLDOWN) continue;
 
       const client = await base44.asServiceRole.entities.Client.get(job.client_id).catch(() => null);
+      // Defesa adicional para jobs legados que pertençam a uma empresa demo.
+      if (client?.is_demo === true) continue;
       const clientName = client?.name || 'Cliente';
 
       const reason = failed ? 'último backup FALHOU' : 'backup ATRASADO (não executou no prazo)';
