@@ -3,7 +3,7 @@ import { Outlet, Link, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
-import { LogOut, ExternalLink, Home, ListOrdered, Bot, Menu, X, Share2, Users, Clock, User, Bell, Cpu, Activity, ShieldCheck, Shield, Moon, Sun, KeyRound, MessageSquare, CalendarDays, Boxes } from "lucide-react";
+import { LogOut, ExternalLink, Home, ListOrdered, Bot, Menu, X, Share2, Users, Clock, User, Bell, Cpu, Activity, ShieldCheck, Shield, Moon, Sun, KeyRound, MessageSquare, CalendarDays, Boxes, Leaf } from "lucide-react";
 import FeedbackButton from "@/components/tecin/FeedbackButton";
 import NotificationCenter from "@/components/tecin/NotificationCenter";
 import UserVaultModal from "@/components/tecin/UserVaultModal";
@@ -77,6 +77,9 @@ export default function MobileLayout() {
             <button
               onClick={() => setShowMenu(true)}
               className="p-2 rounded-md hover:bg-secondary transition-colors"
+              aria-label="Abrir menu"
+              aria-expanded={showMenu}
+              aria-controls="mobile-side-menu"
             >
               <Menu className="w-6 h-6 text-foreground" />
             </button>
@@ -85,7 +88,7 @@ export default function MobileLayout() {
       </header>
 
       {/* Content */}
-      <main data-tour="page-content" className="flex-1 px-4 py-4 pb-24">
+      <main id="main-content" tabIndex={-1} data-tour="page-content" className="flex-1 px-4 py-4 pb-24">
         <Outlet />
       </main>
 
@@ -109,6 +112,8 @@ export default function MobileLayout() {
           <button
             onClick={() => setShowMenu(true)}
             className="flex flex-col items-center gap-0.5 py-2.5 px-4 min-w-[64px] text-foreground/50"
+            aria-label="Abrir mais opções"
+            aria-expanded={showMenu}
           >
             <Menu className="w-5 h-5" />
             <span className="text-[10px] font-medium">Mais</span>
@@ -120,7 +125,7 @@ export default function MobileLayout() {
       {showMenu && (
         <div className="fixed inset-0 z-50">
           <div className="absolute inset-0 bg-foreground/40 backdrop-blur-sm" onClick={() => !showWarning && setShowMenu(false)} />
-          <div className="absolute right-0 top-0 bottom-0 w-72 max-w-[85vw] bg-background shadow-xl flex flex-col">
+          <div id="mobile-side-menu" role="dialog" aria-modal="true" aria-label="Menu do usuário" className="absolute right-0 top-0 bottom-0 w-72 max-w-[85vw] bg-background shadow-xl flex flex-col">
             <div className="flex items-center justify-between p-4 border-b border-border">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -131,7 +136,7 @@ export default function MobileLayout() {
                   <div className="text-xs text-foreground/50 capitalize">{user?.role || "usuário"}</div>
                 </div>
               </div>
-              <button onClick={() => setShowMenu(false)} className="p-1.5 rounded-md hover:bg-secondary transition-colors shrink-0">
+              <button onClick={() => setShowMenu(false)} aria-label="Fechar menu" className="p-2 rounded-md hover:bg-secondary transition-colors shrink-0">
                 <X className="w-5 h-5 text-foreground/50" />
               </button>
             </div>
@@ -182,6 +187,12 @@ export default function MobileLayout() {
                 <Link to="/m/patrimonio" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <Boxes className="w-4 h-4 text-foreground/60" />
                   <span className="text-sm text-foreground">Patrimônio</span>
+                </Link>
+              )}
+              {can("patrimonio.read") && (
+                <Link to="/m/sustentabilidade" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
+                  <Leaf className="w-4 h-4 text-emerald-600" />
+                  <span className="text-sm text-foreground">TI Verde</span>
                 </Link>
               )}
               {canMonitoring && (

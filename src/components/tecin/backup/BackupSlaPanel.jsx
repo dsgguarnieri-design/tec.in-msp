@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
-import { CheckCircle, XCircle, AlertTriangle, Clock, Activity, TrendingUp, Loader } from "lucide-react";
+import { XCircle, AlertTriangle, Clock, TrendingUp, Loader } from "lucide-react";
 
 export default function BackupSlaPanel() {
   const [data, setData] = useState(null);

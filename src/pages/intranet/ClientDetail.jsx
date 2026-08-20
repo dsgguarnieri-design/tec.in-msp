@@ -3,7 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { usePermission } from "@/hooks/usePermission";
-import { ArrowLeft, Pencil, Trash2, Upload, FileText, Download, Eye, Mail, Phone, Building2, StickyNote, Send, LifeBuoy, Image as ImageIcon, Loader2 } from "lucide-react";
+import { ArrowLeft, Pencil, Trash2, Upload, FileText, Download, Eye, Mail, Phone, Building2, StickyNote, Send, Image as ImageIcon, Loader2 } from "lucide-react";
 import ClientForm from "@/components/tecin/ClientForm";
 import DocumentViewer from "@/components/tecin/DocumentViewer";
 import SupportTicketForm from "@/components/tecin/SupportTicketForm";

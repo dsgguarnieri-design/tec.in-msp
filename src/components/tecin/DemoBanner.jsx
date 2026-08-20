@@ -1,5 +1,5 @@
 import React from "react";
-import { FlaskConical, X } from "lucide-react";
+import { FlaskConical } from "lucide-react";
 import { useDemoMode } from "@/contexts/DemoModeContext";
 
 export default function DemoBanner() {

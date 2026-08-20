@@ -5,7 +5,6 @@ import AssetActivityPanel from "@/components/tecin/AssetActivityPanel";
 import AssetTaskManager from "@/components/tecin/AssetTaskManager";
 import RemoteCommandPanel from "@/components/tecin/RemoteCommandPanel";
 import UserBlockSchedulePanel from "@/components/tecin/UserBlockSchedulePanel";
-import { useAuth } from "@/lib/AuthContext";
 import { usePermission } from "@/hooks/usePermission";
 import { toast } from "@/components/ui/use-toast";
 import { formatDateTime } from "@/utils/formatDate";

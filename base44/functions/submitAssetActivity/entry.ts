@@ -39,6 +39,8 @@ Deno.serve(async (req) => {
         requested_at: asset.screenshot_requested_at || now,
         captured_at: now,
         username: username || asset.logged_in_user || '',
+        retention_days: 90,
+        expires_at: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(),
       });
 
       await base44.asServiceRole.entities.Asset.bulkUpdate([{
@@ -153,6 +155,8 @@ Deno.serve(async (req) => {
           requested_at: asset.screenshot_requested_at || now,
           captured_at: now,
           username: username || asset.logged_in_user || '',
+          retention_days: 90,
+          expires_at: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString(),
         });
 
         // Limpar flag de screenshot solicitado

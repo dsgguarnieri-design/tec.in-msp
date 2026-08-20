@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
-import { formatDate } from "@/utils/formatDate";
 import { X, Loader2, Save } from "lucide-react";
 
 const MAINTENANCE_TYPES = ["Preventiva", "Corretiva", "Atualização", "Instalação", "Diagnóstico", "Outro"];

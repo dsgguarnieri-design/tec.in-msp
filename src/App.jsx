@@ -11,6 +11,8 @@ import { DemoModeProvider } from '@/contexts/DemoModeContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import BlockedAccountError from '@/components/BlockedAccountError';
 import ScrollToTop from './components/ScrollToTop';
+import SkipLink from './components/accessibility/SkipLink';
+import AccessibilityToolbar from './components/accessibility/AccessibilityToolbar';
 // Landing page loads eagerly — it's the most visited route
 import LandingV2 from './pages/LandingV2';
 import AssinaturaEmail from './pages/AssinaturaEmail';
@@ -18,6 +20,8 @@ const GuiaChamadosUsuario = lazy(() => import('./pages/GuiaChamadosUsuario'));
 const GuiaChamadosGestor = lazy(() => import('./pages/GuiaChamadosGestor'));
 // All other pages are code-split for faster initial load
 const SentixIA = lazy(() => import('./pages/SentixIA'));
+const Acessibilidade = lazy(() => import('./pages/Acessibilidade'));
+const TIVerde = lazy(() => import('./pages/TIVerde'));
 const Servicos = lazy(() => import('./pages/Servicos'));
 const Sobre = lazy(() => import('./pages/Sobre'));
 const Contato = lazy(() => import('./pages/Contato'));
@@ -38,6 +42,7 @@ const AgentChat = lazy(() => import('./pages/intranet/AgentChat'));
 const MeuCofre = lazy(() => import('./pages/intranet/MeuCofre'));
 const Agenda = lazy(() => import('./pages/intranet/Agenda'));
 const Patrimonio = lazy(() => import('./pages/intranet/Patrimonio'));
+const SustainabilityDashboard = lazy(() => import('./pages/intranet/SustainabilityDashboard'));
 const MobileLayout = lazy(() => import('./components/mobile/MobileLayout'));
 const MobileDashboard = lazy(() => import('./pages/mobile/MobileDashboard'));
 const MobileClientDetail = lazy(() => import('./pages/mobile/MobileClientDetail'));
@@ -53,8 +58,9 @@ const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const OAuthCallback = lazy(() => import('./pages/OAuthCallback'));
 
 const PageSpinner = () => (
-  <div className="fixed inset-0 flex items-center justify-center">
-    <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin"></div>
+  <div className="fixed inset-0 flex items-center justify-center" role="status" aria-live="polite">
+    <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin" aria-hidden="true"></div>
+    <span className="sr-only">Carregando página</span>
   </div>
 );
 
@@ -64,8 +70,9 @@ const AuthenticatedApp = () => {
   // Show loading spinner while checking app public settings or auth
   if (isLoadingPublicSettings || isLoadingAuth) {
     return (
-      <div className="fixed inset-0 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin"></div>
+      <div className="fixed inset-0 flex items-center justify-center" role="status" aria-live="polite">
+        <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin" aria-hidden="true"></div>
+        <span className="sr-only">Verificando acesso</span>
       </div>
     );
   }
@@ -95,6 +102,8 @@ const AuthenticatedApp = () => {
       <Route path="/oauth-callback" element={<OAuthCallback />} />
       <Route path="/" element={<LandingV2 />} />
       <Route path="/sentix-ia" element={<SentixIA />} />
+      <Route path="/acessibilidade" element={<Acessibilidade />} />
+      <Route path="/ti-verde" element={<TIVerde />} />
       <Route path="/assinatura-email" element={<AssinaturaEmail />} />
       <Route path="/servicos" element={<Servicos />} />
       <Route path="/sobre" element={<Sobre />} />
@@ -119,6 +128,7 @@ const AuthenticatedApp = () => {
           <Route path="/m/empresas" element={<RequirePermission permission="clients.read"><Empresas /></RequirePermission>} />
           <Route path="/m/agenda" element={<RequirePermission permission="agenda.read"><Agenda /></RequirePermission>} />
           <Route path="/m/patrimonio" element={<RequirePermission permission="patrimonio.read"><MobilePatrimonio /></RequirePermission>} />
+          <Route path="/m/sustentabilidade" element={<RequirePermission permission="patrimonio.read"><SustainabilityDashboard /></RequirePermission>} />
         </Route>
         <Route element={<IntranetLayout />}>
           <Route path="/intranet" element={<RequirePermission permission="dashboard.read"><IntranetDashboard /></RequirePermission>} />
@@ -135,6 +145,7 @@ const AuthenticatedApp = () => {
           <Route path="/intranet/cofre" element={<RequirePermission permission="vault.read"><MeuCofre /></RequirePermission>} />
           <Route path="/intranet/agenda" element={<RequirePermission permission="agenda.read"><Agenda /></RequirePermission>} />
           <Route path="/intranet/patrimonio" element={<RequirePermission permission="patrimonio.read"><Patrimonio /></RequirePermission>} />
+          <Route path="/intranet/sustentabilidade" element={<RequirePermission permission="patrimonio.read"><SustainabilityDashboard /></RequirePermission>} />
         </Route>
         {/* Mobile routes */}
       </Route>
@@ -152,8 +163,10 @@ function App() {
       <DemoModeProvider>
         <QueryClientProvider client={queryClientInstance}>
           <Router>
+            <SkipLink />
             <ScrollToTop />
             <AuthenticatedApp />
+            <AccessibilityToolbar />
           </Router>
           <Toaster />
         </QueryClientProvider>

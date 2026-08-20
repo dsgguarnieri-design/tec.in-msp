@@ -166,6 +166,8 @@ export default function ComplianceFooter() {
               <a href="#conformidade" className="text-xs text-foreground/50 hover:text-primary transition-colors">Conformidade</a>
               <Link to="/sobre" className="text-xs text-foreground/50 hover:text-primary transition-colors">Sobre</Link>
               <Link to="/contato" className="text-xs text-foreground/50 hover:text-primary transition-colors">Contato</Link>
+              <Link to="/ti-verde" className="text-xs text-foreground/50 hover:text-primary transition-colors">TI Verde</Link>
+              <Link to="/acessibilidade" className="text-xs text-foreground/50 hover:text-primary transition-colors">Acessibilidade</Link>
               <a
                 href="https://download.anydesk.com/AnyDesk.exe"
                 download

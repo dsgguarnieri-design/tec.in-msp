@@ -15,5 +15,21 @@ export default defineConfig({
       visualEditAgent: true
     }),
     react(),
-  ]
+  ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('react-dom') || id.includes('react-router') || id.includes('node_modules/react/')) return 'vendor-react';
+          if (id.includes('@base44')) return 'vendor-base44';
+          if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
+          if (id.includes('jspdf') || id.includes('html2canvas')) return 'vendor-pdf';
+          if (id.includes('leaflet')) return 'vendor-maps';
+          if (id.includes('react-quill') || id.includes('quill')) return 'vendor-editor';
+          return undefined;
+        },
+      },
+    },
+  },
 });

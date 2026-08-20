@@ -68,7 +68,10 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
 
   // Polling fallback — refresh every 15s to catch counter updates
   useEffect(() => {
-    const interval = setInterval(() => { loadTickets(); }, 15000);
+    const interval = setInterval(() => {
+      if (document.hidden || !navigator.onLine) return;
+      loadTickets();
+    }, 60000);
     return () => clearInterval(interval);
   }, [client.id]);
 

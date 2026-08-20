@@ -91,7 +91,10 @@ export default function BitdefenderPanel({ compact = false }) {
 
   useEffect(() => {
     loadActiveSessions();
-    const interval = setInterval(loadActiveSessions, 30000);
+    const interval = setInterval(() => {
+      if (document.hidden || !navigator.onLine) return;
+      loadActiveSessions();
+    }, 60000);
     const unsubscribe = base44.entities.AssetSession.subscribe(() => { loadActiveSessions(); });
     return () => { clearInterval(interval); unsubscribe(); };
   }, [loadActiveSessions, demoAssetIds]);

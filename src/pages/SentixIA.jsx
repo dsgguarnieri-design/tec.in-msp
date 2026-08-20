@@ -373,7 +373,7 @@ export default function SentixIA() {
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
 
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <section className="relative overflow-hidden bg-secondary/25 pb-20 pt-36 sm:pt-40 lg:pb-24">
           <div className="absolute inset-0 grid-bg-light opacity-45" />
           <div className="absolute -right-20 top-20 h-80 w-80 rounded-full bg-primary/10 blur-3xl" />
@@ -997,9 +997,9 @@ export default function SentixIA() {
           <div className="grid gap-8 md:grid-cols-[1.2fr_0.8fr_0.8fr]">
             <div>
               <div className="flex items-center gap-4">
-                <img src={SENTIX_LOGO} alt="SENTIX IA" className="h-14 w-auto rounded-lg bg-white p-1.5" />
+                <img src={SENTIX_LOGO} alt="SENTIX IA" loading="lazy" decoding="async" className="h-14 w-auto rounded-lg bg-white p-1.5" />
                 <span className="h-8 w-px bg-border" />
-                <img src={TECIN_LOGO} alt="TEC.IN MSP" className="h-14 w-auto" />
+                <img src={TECIN_LOGO} alt="TEC.IN MSP" loading="lazy" decoding="async" className="h-14 w-auto" />
               </div>
               <p className="mt-4 max-w-md text-sm leading-relaxed text-foreground/55">
                 Tecnologia desenvolvida pela TEC.IN MSP para transformar inventário, monitoramento, atendimento e planejamento em uma operação de TI mais organizada.

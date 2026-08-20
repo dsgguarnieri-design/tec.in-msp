@@ -32,6 +32,16 @@
       "type": "string",
       "description": "Usuario Windows logado no momento"
     },
+    "retention_days": {
+      "type": "number",
+      "default": 90,
+      "description": "Prazo de retencao da captura em dias"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Data calculada para exclusao automatica"
+    },
     "is_demo": {
       "type": "boolean",
       "default": false,

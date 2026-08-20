@@ -173,7 +173,7 @@ export default function ScreenshotGallery({ screenshots, canDelete = false, onDe
                     <ChevronLeft className="h-6 w-6" />
                   </button>
                 )}
-                <img src={selected.file_url} alt={selected.hostname || "Captura"} className="max-h-[72vh] max-w-full object-contain" />
+                <img src={selected.file_url} alt={`Captura de ${selected.hostname || "ativo"}`} decoding="async" className="max-h-[72vh] max-w-full object-contain" />
                 {sorted.length > 1 && (
                   <button type="button" onClick={() => moveSelection(1)} className="absolute right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/75" aria-label="Próxima captura">
                     <ChevronRight className="h-6 w-6" />

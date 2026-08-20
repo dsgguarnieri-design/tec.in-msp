@@ -40,6 +40,12 @@ export default function PatrimonioForm({ open, onOpenChange, onSaved, clients, a
         useful_life_years: 5,
         warranty_expiration: "",
         status: "em_uso",
+        refurbished: false,
+        disposal_date: "",
+        disposal_method: "",
+        disposal_vendor: "",
+        disposal_certificate_url: "",
+        energy_notes: "",
         notes: "",
         photo_url: "",
         invoice_url: "",
@@ -164,6 +170,20 @@ export default function PatrimonioForm({ open, onOpenChange, onSaved, clients, a
           <div><Label>Valor de aquisição (R$)</Label><Input type="number" value={form.purchase_value ?? ""} onChange={(e) => set("purchase_value", e.target.value === "" ? "" : Number(e.target.value))} /></div>
           <div><Label>Vida útil (anos)</Label><Input type="number" value={form.useful_life_years ?? 5} onChange={(e) => set("useful_life_years", Number(e.target.value) || 0)} /></div>
           <div><Label>Garantia até</Label><Input type="date" value={form.warranty_expiration || ""} onChange={(e) => set("warranty_expiration", e.target.value)} /></div>
+          <div className="col-span-full rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-4">
+            <h3 className="text-sm font-bold text-foreground">Ciclo de vida e TI Verde</h3>
+            <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+              <input type="checkbox" checked={Boolean(form.refurbished)} onChange={(e) => set("refurbished", e.target.checked)} className="h-4 w-4 accent-emerald-600" />
+              Equipamento reparado ou recondicionado para prolongar a vida útil
+            </label>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div><Label htmlFor="disposal-date">Data de destinação</Label><Input id="disposal-date" type="date" value={form.disposal_date || ""} onChange={(e) => set("disposal_date", e.target.value)} /></div>
+              <div><Label htmlFor="disposal-method">Destino</Label><select id="disposal-method" value={form.disposal_method || ""} onChange={(e) => set("disposal_method", e.target.value)} className={inputSelectClass}><option value="">— Não informado —</option><option value="reciclagem_certificada">Reciclagem certificada</option><option value="doacao">Doação</option><option value="reuso_interno">Reuso interno</option><option value="revenda">Revenda</option><option value="descarte_comum">Descarte comum</option><option value="outro">Outro</option></select></div>
+              <div><Label htmlFor="disposal-vendor">Empresa/organização receptora</Label><Input id="disposal-vendor" value={form.disposal_vendor || ""} onChange={(e) => set("disposal_vendor", e.target.value)} /></div>
+              <div><Label htmlFor="disposal-certificate">Comprovante ou certificado (URL)</Label><Input id="disposal-certificate" type="url" value={form.disposal_certificate_url || ""} onChange={(e) => set("disposal_certificate_url", e.target.value)} placeholder="https://..." /></div>
+            </div>
+            <div className="mt-3"><Label htmlFor="energy-notes">Eficiência e política de energia</Label><Textarea id="energy-notes" value={form.energy_notes || ""} onChange={(e) => set("energy_notes", e.target.value)} rows={2} placeholder="Consumo conhecido, perfil de energia, restrições operacionais..." /></div>
+          </div>
           <div className="col-span-full">
             <Label>Vincular a ativo monitorado (opcional)</Label>
             <select value={form.linked_asset_id} onChange={(e) => set("linked_asset_id", e.target.value)} className={inputSelectClass}>

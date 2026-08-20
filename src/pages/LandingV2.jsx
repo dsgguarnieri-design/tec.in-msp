@@ -15,7 +15,7 @@ export default function LandingV2() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <SentixIntro />
         <HeroClean />
         <TrustBand />

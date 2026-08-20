@@ -80,7 +80,10 @@ export default function AgentUpdateManager({ clients, onClose }) {
 
   useEffect(() => {
     load();
-    const interval = window.setInterval(() => load(true), 15000);
+    const interval = window.setInterval(() => {
+      if (document.hidden || !navigator.onLine) return;
+      load(true);
+    }, 60000);
     return () => window.clearInterval(interval);
   }, [load]);
 

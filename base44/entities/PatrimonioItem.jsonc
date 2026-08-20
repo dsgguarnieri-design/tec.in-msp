@@ -91,6 +91,33 @@
       "default": "em_uso",
       "description": "Situa\u00e7\u00e3o do item"
     },
+    "refurbished": {
+      "type": "boolean",
+      "default": false,
+      "description": "Indica se o item foi reparado ou recondicionado para prolongar sua vida util"
+    },
+    "disposal_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Data de descarte, doacao ou encaminhamento para reciclagem"
+    },
+    "disposal_method": {
+      "type": "string",
+      "enum": ["reciclagem_certificada", "doacao", "reuso_interno", "revenda", "descarte_comum", "outro"],
+      "description": "Destino de fim de vida do equipamento"
+    },
+    "disposal_vendor": {
+      "type": "string",
+      "description": "Empresa ou organizacao responsavel pelo recebimento"
+    },
+    "disposal_certificate_url": {
+      "type": "string",
+      "description": "URL do comprovante ou certificado de descarte"
+    },
+    "energy_notes": {
+      "type": "string",
+      "description": "Informacoes conhecidas sobre consumo, eficiencia ou politica de energia"
+    },
     "notes": {
       "type": "string",
       "description": "Observa\u00e7\u00f5es"

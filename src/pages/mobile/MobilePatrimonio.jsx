@@ -95,7 +95,7 @@ export default function MobilePatrimonio() {
           {filtered.map((it) => (
             <button key={it.id} onClick={() => { setDetailItem(it); setDetailOpen(true); }} className="w-full text-left bg-card border border-border rounded-lg p-3 flex gap-3 active:bg-secondary/60">
               <div className="w-12 h-12 rounded-md bg-secondary flex items-center justify-center shrink-0 overflow-hidden">
-                {it.photo_url ? <img src={it.photo_url} alt="" className="w-full h-full object-cover" /> : <Package className="w-5 h-5 text-foreground/30" />}
+                {it.photo_url ? <img src={it.photo_url} alt={`Foto de ${it.name || "item patrimonial"}`} loading="lazy" decoding="async" className="w-full h-full object-cover" /> : <Package className="w-5 h-5 text-foreground/30" />}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">

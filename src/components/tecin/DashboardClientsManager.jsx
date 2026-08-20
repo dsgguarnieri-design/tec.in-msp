@@ -113,7 +113,7 @@ export default function DashboardClientsManager() {
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-lg bg-white border border-border flex items-center justify-center overflow-hidden shrink-0">
                     {client.logo_url ? (
-                      <img src={client.logo_url} alt="" className="w-full h-full object-contain" />
+                      <img src={client.logo_url} alt={`Logo de ${client.name || "empresa"}`} loading="lazy" decoding="async" className="w-full h-full object-contain" />
                     ) : (
                       <span className="font-heading font-bold text-primary text-sm">
                         {client.name?.charAt(0)?.toUpperCase()}

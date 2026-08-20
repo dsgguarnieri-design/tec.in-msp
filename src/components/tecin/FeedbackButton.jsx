@@ -4,6 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { MessageSquare, X, Loader2, Send } from "lucide-react";
+import { useDialogAccessibility } from "@/hooks/useDialogAccessibility";
 
 export default function FeedbackButton({ variant = "menu", open: controlledOpen, onOpenChange, hideTrigger = false }) {
   const { user } = useAuth();
@@ -12,6 +13,8 @@ export default function FeedbackButton({ variant = "menu", open: controlledOpen,
   const setOpen = onOpenChange ?? setInternalOpen;
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
+  const closeDialog = () => !sending && setOpen(false);
+  const dialogRef = useDialogAccessibility(open, closeDialog);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -49,13 +52,13 @@ export default function FeedbackButton({ variant = "menu", open: controlledOpen,
 
       {open && createPortal((
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4" onClick={() => !sending && setOpen(false)}>
-          <div className="w-full max-w-md bg-card rounded-2xl border border-border shadow-xl flex flex-col" onClick={(e) => e.stopPropagation()}>
+          <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="feedback-title" tabIndex={-1} className="w-full max-w-md bg-card rounded-2xl border border-border shadow-xl flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between p-5 border-b border-border shrink-0">
               <div className="flex items-center gap-2">
                 <MessageSquare className="w-5 h-5 text-primary" />
-                <h3 className="text-lg font-heading font-bold text-foreground">Feedback do Sistema</h3>
+                <h3 id="feedback-title" className="text-lg font-heading font-bold text-foreground">Feedback do Sistema</h3>
               </div>
-              <button onClick={() => !sending && setOpen(false)} className="p-2 rounded-md hover:bg-secondary transition-colors shrink-0">
+              <button onClick={closeDialog} aria-label="Fechar feedback" className="p-2 rounded-md hover:bg-secondary transition-colors shrink-0">
                 <X className="w-5 h-5 text-foreground/50" />
               </button>
             </div>
@@ -64,8 +67,9 @@ export default function FeedbackButton({ variant = "menu", open: controlledOpen,
                 Reporte problemas ou sugira melhorias. Sua mensagem será enviada diretamente para a equipe TEC.IN.
               </p>
               <div>
-                <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Mensagem</label>
+                <label htmlFor="feedback-message" className="block text-xs font-semibold text-foreground/70 mb-1.5">Mensagem</label>
                 <textarea
+                  id="feedback-message"
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   rows={5}

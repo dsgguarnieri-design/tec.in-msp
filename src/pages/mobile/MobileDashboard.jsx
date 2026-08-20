@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { Plus, Search, Users, ChevronRight, Shield, ShieldAlert, ShieldOff, Bug, Database, CheckCircle, XCircle, Loader2, HardDrive, Clock, AlertTriangle } from "lucide-react";
+import { Plus, Search, Users, ChevronRight } from "lucide-react";
 import DashboardKpiBar from "@/components/tecin/DashboardKpiBar";
 import DashboardSecuritySummary from "@/components/tecin/DashboardSecuritySummary";
 import DashboardSlaWidget from "@/components/tecin/DashboardSlaWidget";

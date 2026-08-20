@@ -8,7 +8,7 @@ import ChangeVaultPasswordDialog from "@/components/tecin/ChangeVaultPasswordDia
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { KeyRound, Plus, Loader2, Building2, Users, History, ChevronRight, Search, Lock, Download, ShieldCheck, Wand2, UserPlus, X, Mail } from "lucide-react";
+import { KeyRound, Plus, Loader2, Building2, Users, History, ChevronRight, Search, Lock, Download, ShieldCheck, Wand2, UserPlus, X } from "lucide-react";
 import VaultCard from "@/components/tecin/VaultCard";
 import VaultUserDialog from "@/components/tecin/VaultUserDialog";
 import { passwordStrength } from "@/utils/passwordSecurity";

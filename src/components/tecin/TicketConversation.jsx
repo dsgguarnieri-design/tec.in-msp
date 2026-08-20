@@ -2,13 +2,14 @@ import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
-import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Image as ImageIcon, Video, FileText, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon, AlertCircle, StickyNote, MessageSquareText, ChevronDown, Columns3 } from "lucide-react";
+import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Video, FileText, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon, AlertCircle, StickyNote, MessageSquareText, Columns3 } from "lucide-react";
 import TicketRatingModal from "@/components/tecin/TicketRatingModal";
 import TicketHistoryPanel from "@/components/tecin/TicketHistoryPanel";
 import TicketChecklist from "@/components/tecin/TicketChecklist";
 import { formatDateTime } from "@/utils/formatDate";
 import RemoteAccessButton from "@/components/tecin/RemoteAccessButton";
 import { RESPONSE_TEMPLATES } from "@/components/tecin/TicketResponseTemplates";
+import { useDialogAccessibility } from "@/hooks/useDialogAccessibility";
 
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -70,6 +71,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
   const [assigningTech, setAssigningTech] = useState(false);
   const messagesEndRef = useRef(null);
   const msgFileInputRef = useRef(null);
+  const dialogRef = useDialogAccessibility(true, onClose);
 
   const isImage = (type) => type?.startsWith("image/");
   const isVideo = (type) => type?.startsWith("video/");
@@ -429,6 +431,11 @@ export default function TicketConversation({ ticket, client, onClose }) {
       data-tour="ticket-conversation"
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ticket-conversation-title"
+        tabIndex={-1}
         className="flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] min-h-0 w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl sm:h-[90dvh] sm:max-h-[900px]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -465,9 +472,9 @@ export default function TicketConversation({ ticket, client, onClose }) {
                 </span>
               )}
             </div>
-            <h3 className="text-lg font-heading font-bold text-foreground truncate">{currentTicket.subject}</h3>
+            <h3 id="ticket-conversation-title" className="text-lg font-heading font-bold text-foreground truncate">{currentTicket.subject}</h3>
           </div>
-          <button onClick={onClose} className="p-2 rounded-md hover:bg-secondary transition-colors shrink-0" data-tour="ticket-conversation-close">
+          <button onClick={onClose} aria-label="Fechar chamado" className="p-2 rounded-md hover:bg-secondary transition-colors shrink-0" data-tour="ticket-conversation-close">
             <X className="w-5 h-5 text-foreground/50" />
           </button>
         </div>

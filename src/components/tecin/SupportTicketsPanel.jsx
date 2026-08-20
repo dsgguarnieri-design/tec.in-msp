@@ -97,8 +97,9 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
   // that may not trigger realtime events (e.g. service-role updates)
   useEffect(() => {
     const interval = setInterval(() => {
+      if (document.hidden || !navigator.onLine) return;
       loadTickets();
-    }, 15000);
+    }, 60000);
     return () => clearInterval(interval);
   }, [client.id]);
 

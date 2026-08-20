@@ -1,13 +1,5 @@
 import React, { useState } from "react";
 import {
-  Database,
-  Server,
-  Monitor,
-  Terminal,
-  Boxes,
-  Mail,
-  Globe,
-  Send,
   CheckCircle2,
   ClipboardList,
   MessageCircle,

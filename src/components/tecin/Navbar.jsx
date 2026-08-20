@@ -18,6 +18,7 @@ const SENTIX_LINK = { label: "Sentix IA", to: "/sentix-ia" };
 
 const PAGE_LINKS = [
   { label: "Soluções de TI", to: "/servicos" },
+  { label: "TI Verde", to: "/ti-verde" },
   { label: "Artigos", to: "/artigos" },
   { label: "Sobre", to: "/sobre" },
   { label: "Contato", to: "/contato" },
@@ -85,12 +86,21 @@ export default function Navbar() {
             className="relative"
             onMouseEnter={() => setSolutionsOpen(true)}
             onMouseLeave={() => setSolutionsOpen(false)}
+            onFocus={() => setSolutionsOpen(true)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setSolutionsOpen(false);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setSolutionsOpen(false);
+            }}
           >
             <Link
               to={HERO_HREF}
               className={`flex items-center gap-1 text-sm transition-colors font-medium tracking-wide relative ${
                 activeSection ? "text-primary" : "text-foreground/70 hover:text-primary"
               }`}
+              aria-haspopup="menu"
+              aria-expanded={solutionsOpen}
             >
               Backup Gerenciado
               <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${solutionsOpen ? "rotate-180" : ""}`} />
@@ -158,13 +168,15 @@ export default function Navbar() {
           className="lg:hidden text-foreground"
           onClick={() => setMobileOpen(!mobileOpen)}
           aria-label="Menu"
+          aria-expanded={mobileOpen}
+          aria-controls="menu-principal-mobile"
         >
           {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
       </div>
 
       {mobileOpen && (
-        <div className="lg:hidden bg-white/95 backdrop-blur-md mt-3 mx-4 rounded-lg p-6 flex flex-col gap-4 shadow-lg border border-border">
+        <div id="menu-principal-mobile" className="lg:hidden bg-white/95 backdrop-blur-md mt-3 mx-4 rounded-lg p-6 flex flex-col gap-4 shadow-lg border border-border">
           {/* Sentix IA - primeiro */}
           <Link
             to={SENTIX_LINK.to}
@@ -195,6 +207,8 @@ export default function Navbar() {
               <button
                 onClick={() => setSolutionsOpen(!solutionsOpen)}
                 className="text-foreground/70 hover:text-primary transition-colors"
+                aria-label="Exibir opções de Backup Gerenciado"
+                aria-expanded={solutionsOpen}
               >
                 <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${solutionsOpen ? "rotate-180" : ""}`} />
               </button>

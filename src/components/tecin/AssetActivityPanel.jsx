@@ -4,7 +4,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
 import { exportToCSV } from "@/utils/exportCSV";
 import { formatDateTime } from "@/utils/formatDate";
-import { Camera, Clock, BarChart3, Download, Loader2, Monitor, Globe, AppWindow, ChevronDown, ChevronRight, MapPin, Image as ImageIcon, RefreshCw } from "lucide-react";
+import { Camera, Clock, BarChart3, Download, Loader2, Globe, AppWindow, ChevronDown, ChevronRight, MapPin, Image as ImageIcon, RefreshCw } from "lucide-react";
 
 function formatDuration(seconds) {
   if (!seconds || seconds < 0) seconds = 0;
@@ -334,7 +334,7 @@ export default function AssetActivityPanel({ asset, isAdmin }) {
                           rel="noopener noreferrer"
                           className="block rounded-lg overflow-hidden border border-border hover:border-primary/40 transition-colors group relative"
                         >
-                          <img src={ss.file_url} alt={`Captura ${formatDateTime(ss.captured_at)}`} className="w-full h-24 object-cover" />
+                          <img src={ss.file_url} alt={`Captura ${formatDateTime(ss.captured_at)}`} loading="lazy" decoding="async" className="w-full h-24 object-cover" />
                           <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[10px] px-1.5 py-0.5 truncate">
                             {formatDateTime(ss.captured_at)}
                           </div>

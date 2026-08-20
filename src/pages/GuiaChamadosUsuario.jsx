@@ -1,7 +1,7 @@
 import React from "react";
 import {
-  Download, LifeBuoy, MessageCircle, Star, RotateCcw,
-  CheckCircle, Shield, Users, LogIn, ClipboardList, Send, Paperclip,
+  Download, LifeBuoy, Star, RotateCcw,
+  CheckCircle, Shield, LogIn, ClipboardList, Send, Paperclip,
   Eye, Plus, Search, Bell
 } from "lucide-react";
 

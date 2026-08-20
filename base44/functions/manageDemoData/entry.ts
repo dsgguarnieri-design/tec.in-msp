@@ -363,6 +363,8 @@ Deno.serve(async (req) => {
             requested_at: new Date(capturedAt.getTime() - 60 * 1000).toISOString(),
             captured_at: capturedAt.toISOString(),
             username: asset?.logged_in_user || personName(),
+            retention_days: 30,
+            expires_at: new Date(capturedAt.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString(),
             is_demo: true,
           });
           created.total++;

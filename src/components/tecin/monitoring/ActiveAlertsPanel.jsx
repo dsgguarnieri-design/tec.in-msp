@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Bell, ChevronRight } from "lucide-react";
+import { Bell } from "lucide-react";
 import { formatDateTime } from "@/utils/formatDate";
 
 const PRIORITY_CONFIG = {

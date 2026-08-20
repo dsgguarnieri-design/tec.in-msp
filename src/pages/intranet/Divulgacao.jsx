@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { Mail, Send, Loader2, Eye, Building2, Users, User } from "lucide-react";
+import { Mail, Send, Loader2, Building2, User } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { usePermission } from "@/hooks/usePermission";

@@ -155,6 +155,7 @@ export function useTicketNotifications() {
     if (!isAdmin) return;
 
     const poll = async () => {
+      if (document.hidden || !navigator.onLine) return;
       try {
         const recent = await base44.entities.SupportTicket.list("-created_date", 5);
         if (!recent || recent.length === 0) return;
@@ -172,7 +173,7 @@ export function useTicketNotifications() {
     };
 
     const initialTimeout = setTimeout(poll, 5000);
-    const interval = setInterval(poll, 15000);
+    const interval = setInterval(poll, 60000);
     return () => { clearTimeout(initialTimeout); clearInterval(interval); };
   }, [isAdmin, notifyNewTicket, rememberTicket]);
 

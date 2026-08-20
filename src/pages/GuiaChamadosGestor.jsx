@@ -1,7 +1,7 @@
 import React from "react";
 import {
   Download, Filter, FileText, RotateCcw,
-  CheckCircle, Shield, Users, ClipboardList,
+  CheckCircle, Users, ClipboardList,
   Eye, CheckSquare, Search, Bell, Paperclip, StickyNote, History, MessageCircle
 } from "lucide-react";
 

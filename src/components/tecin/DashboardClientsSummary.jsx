@@ -49,7 +49,7 @@ export default function DashboardClientsSummary({ onShowAll }) {
             >
               <div className="w-8 h-8 rounded-lg bg-white border border-border flex items-center justify-center overflow-hidden shrink-0">
                 {client.logo_url ? (
-                  <img src={client.logo_url} alt="" className="w-full h-full object-contain" />
+                  <img src={client.logo_url} alt={`Logo de ${client.name || "empresa"}`} loading="lazy" decoding="async" className="w-full h-full object-contain" />
                 ) : (
                   <span className="font-heading font-bold text-primary text-xs">
                     {client.name?.charAt(0)?.toUpperCase()}

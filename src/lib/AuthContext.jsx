@@ -22,6 +22,7 @@ export const AuthProvider = ({ children }) => {
     if (!isAuthenticated) return undefined;
 
     const intervalId = window.setInterval(async () => {
+      if (document.hidden || !navigator.onLine) return;
       try {
         const accessResponse = await base44.functions.invoke('checkUserAccess', {});
         if (accessResponse.data?.blocked) {

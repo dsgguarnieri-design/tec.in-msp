@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/use-toast";
-import { Play, Pause, RotateCcw, CheckCircle, Timer as TimerIcon, Loader2 } from "lucide-react";
+import { Play, Pause, CheckCircle, Timer as TimerIcon, Loader2 } from "lucide-react";
 import { toUTCTime } from "@/utils/formatDate";
 
 function formatDuration(ms) {

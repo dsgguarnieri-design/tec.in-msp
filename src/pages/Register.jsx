@@ -9,7 +9,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import AuthLayout from "@/components/AuthLayout";
 import { toast } from "@/components/ui/use-toast";
 import { validatePassword, passwordStrength, PASSWORD_RULES } from "@/utils/passwordSecurity";
-import { ShieldCheck, ShieldAlert, X, Check } from "lucide-react";
+import { X, Check } from "lucide-react";
 
 export default function Register() {
   const [email, setEmail] = useState("");

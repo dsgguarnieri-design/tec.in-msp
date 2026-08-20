@@ -3,6 +3,7 @@ import { X, LifeBuoy, Loader2, CheckCircle, Paperclip, Video, FileText, Trash2, 
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIsDemoMode } from "@/contexts/DemoModeContext";
+import { useDialogAccessibility } from "@/hooks/useDialogAccessibility";
 
 const CATEGORIES = [
   "Acesso & Permissões",
@@ -41,6 +42,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
   const [assetId, setAssetId] = useState("");
   const [loadingAssets, setLoadingAssets] = useState(false);
   const fileInputRef = useRef(null);
+  const dialogRef = useDialogAccessibility(open, () => !submitting && handleClose());
 
   useEffect(() => {
     if (!open || !client?.id) return;
@@ -140,6 +142,11 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 backdrop-blur-sm px-4" onClick={handleClose} data-tour="ticket-form">
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="support-ticket-title"
+        tabIndex={-1}
         className="w-full max-w-lg bg-card rounded-2xl border border-border shadow-xl max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
@@ -175,11 +182,11 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
                   <LifeBuoy className="w-5 h-5 text-primary" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-heading font-bold text-foreground">Abrir Chamado</h3>
+                  <h3 id="support-ticket-title" className="text-lg font-heading font-bold text-foreground">Abrir Chamado</h3>
                   <p className="text-xs text-foreground/50">{client?.name || "Empresa"}</p>
                 </div>
               </div>
-              <button onClick={handleClose} className="p-2 rounded-md hover:bg-secondary transition-colors" title="Fechar" data-tour="ticket-form-close">
+              <button onClick={handleClose} className="p-2 rounded-md hover:bg-secondary transition-colors" aria-label="Fechar formulário de chamado" data-tour="ticket-form-close">
                 <X className="w-5 h-5 text-foreground/50" />
               </button>
             </div>
@@ -187,8 +194,9 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div className="grid sm:grid-cols-2 gap-4" data-tour="ticket-form-classification">
                 <div>
-                  <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Categoria</label>
+                  <label htmlFor="ticket-category" className="block text-xs font-semibold text-foreground/70 mb-1.5">Categoria</label>
                   <select
+                    id="ticket-category"
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
@@ -199,8 +207,9 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Prioridade</label>
+                  <label htmlFor="ticket-priority" className="block text-xs font-semibold text-foreground/70 mb-1.5">Prioridade</label>
                   <select
+                    id="ticket-priority"
                     value={priority}
                     onChange={(e) => setPriority(e.target.value)}
                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
@@ -214,7 +223,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
 
               {/* Máquina vinculada (opcional) */}
               <div data-tour="ticket-form-machine">
-                <label className="flex items-center gap-1 text-xs font-semibold text-foreground/70 mb-1.5">
+                <label htmlFor="ticket-asset" className="flex items-center gap-1 text-xs font-semibold text-foreground/70 mb-1.5">
                   <Monitor className="w-3 h-3" /> Máquina
                   <span className="text-foreground/40 font-normal">(opcional)</span>
                 </label>
@@ -228,6 +237,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
                   </div>
                 ) : (
                   <select
+                    id="ticket-asset"
                     value={assetId}
                     onChange={(e) => setAssetId(e.target.value)}
                     className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
@@ -243,8 +253,9 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
               </div>
 
               <div data-tour="ticket-form-subject">
-                <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Assunto *</label>
+                <label htmlFor="ticket-subject" className="block text-xs font-semibold text-foreground/70 mb-1.5">Assunto *</label>
                 <input
+                  id="ticket-subject"
                   type="text"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
@@ -255,8 +266,9 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
               </div>
 
               <div data-tour="ticket-form-description">
-                <label className="block text-xs font-semibold text-foreground/70 mb-1.5">Descrição *</label>
+                <label htmlFor="ticket-description" className="block text-xs font-semibold text-foreground/70 mb-1.5">Descrição *</label>
                 <textarea
+                  id="ticket-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   rows={5}
@@ -305,6 +317,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
                         <button
                           type="button"
                           onClick={() => handleRemoveAttachment(idx)}
+                          aria-label={`Remover anexo ${att.file_name}`}
                           className="absolute top-1 right-1 p-1 rounded-full bg-foreground/60 text-white opacity-0 group-hover:opacity-100 transition-opacity"
                         >
                           <Trash2 className="w-3 h-3" />
@@ -319,7 +332,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
               </div>
 
               {error && (
-                <div className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
+                <div role="alert" className="rounded-md bg-destructive/10 border border-destructive/20 px-4 py-3 text-sm text-destructive">
                   {error}
                 </div>
               )}
