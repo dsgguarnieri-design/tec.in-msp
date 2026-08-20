@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  Accessibility,
   Activity,
   AlertTriangle,
+  Archive,
   ArrowRight,
   BarChart3,
   BellRing,
   Bot,
+  BookOpenCheck,
   Building2,
   CalendarClock,
   CheckCircle2,
@@ -16,14 +19,17 @@ import {
   Eye,
   FileBarChart,
   Gauge,
+  HardDrive,
   KeyRound,
   Laptop,
+  Leaf,
   LockKeyhole,
   MessageCircle,
   Monitor,
   RefreshCcw,
   Shield,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   TicketCheck,
   UserRound,
@@ -174,6 +180,12 @@ const MODULES = [
   { icon: KeyRound, title: "Cofre de acessos", text: "Credenciais organizadas por usuário e empresa, com controle e rastreabilidade." },
   { icon: FileBarChart, title: "Relatórios gerenciais", text: "Exportações e visões consolidadas para apoiar planejamento e tomada de decisão." },
   { icon: BellRing, title: "Alertas e chamados automáticos", text: "Eventos relevantes podem notificar a equipe administrativa e abrir atendimentos sem gerar duplicidade." },
+  { icon: Archive, title: "Gestão de patrimônio", text: "Bens, responsáveis, valores, documentos, garantias, manutenções e histórico do ciclo de vida." },
+  { icon: Leaf, title: "TI Verde", text: "Indicadores por empresa e ativo para apoiar manutenção, reaproveitamento, doação e descarte responsável." },
+  { icon: HardDrive, title: "Backup e continuidade", text: "Acompanhamento de rotinas, integridade, histórico, restauração e evidências operacionais." },
+  { icon: ShieldCheck, title: "Segurança de endpoints", text: "Visão de proteção, riscos e incidentes para apoiar a resposta técnica por empresa." },
+  { icon: MessageCircle, title: "Agente de IA no WhatsApp", text: "Abertura e consulta de chamados por uma conversa simples, inclusive com anexos autorizados." },
+  { icon: Accessibility, title: "Acessibilidade e ajuda", text: "Contraste, texto ajustável, redução de movimentos e tutoriais orientados pelo perfil do usuário." },
 ];
 
 const PROFILES = [
@@ -185,12 +197,12 @@ const PROFILES = [
   {
     icon: Users,
     title: "Gestor",
-    text: "Acompanha os ativos, chamados e notificações somente das empresas sob sua responsabilidade.",
+    text: "Acompanha chamados, patrimônio, TI Verde e demais módulos autorizados somente nas empresas sob sua responsabilidade.",
   },
   {
     icon: UserRound,
     title: "Usuário",
-    text: "Acessa seus próprios chamados, ativos vinculados, notificações e credenciais autorizadas.",
+    text: "Acessa seus próprios chamados, notificações, cofre e outros recursos liberados para seu perfil.",
   },
 ];
 
@@ -233,6 +245,18 @@ const FAQS = [
   {
     question: "O painel funciona no celular?",
     answer: "Sim. O SENTIX IA possui experiência responsiva e uma navegação mobile dedicada para os recursos adequados a cada perfil.",
+  },
+  {
+    question: "Todos os perfis visualizam os mesmos módulos?",
+    answer: "Não. O administrador possui a visão global. O gestor acessa somente as empresas sob sua responsabilidade e recebe, por padrão, os recursos adequados à gestão. O usuário comum vê os próprios chamados e os módulos que foram autorizados. As permissões podem ser ajustadas conforme o contrato e a necessidade da empresa.",
+  },
+  {
+    question: "A plataforma possui recursos de acessibilidade e orientação de uso?",
+    answer: "Sim. O site e o painel oferecem contraste reforçado, ajuste do tamanho do texto, redução de movimentos, navegação por teclado e tutoriais contextuais que apresentam os recursos disponíveis para cada perfil.",
+  },
+  {
+    question: "É possível conhecer a plataforma sem expor dados reais?",
+    answer: "Sim. O modo demonstração utiliza informações fictícias isoladas da produção para apresentar os principais fluxos com segurança, sem misturar ativos, notificações ou dados reais dos clientes.",
   },
   {
     question: "Como começar?",
@@ -320,8 +344,8 @@ export default function SentixIA() {
 
   useEffect(() => {
     const previousTitle = document.title;
-    const description = "SENTIX IA: gestão de ativos, monitoramento proativo, chamados automáticos, agenda integrada, calendário e sincronização com Outlook e Google Agenda.";
-    document.title = "SENTIX IA | Gestão de TI, agenda e calendário integrado";
+    const description = "SENTIX IA: gestão de ativos, monitoramento proativo, chamados, patches, agenda integrada, patrimônio, TI Verde, segurança, backup e cofre com acesso por perfil.";
+    document.title = "SENTIX IA | Plataforma integrada de gestão de TI";
 
     let metaDescription = document.querySelector('meta[name="description"]');
     const createdMetaDescription = !metaDescription;
@@ -352,6 +376,14 @@ export default function SentixIA() {
         "Central de chamados",
         "Agenda administrativa com quadros e cartões",
         "Calendário unificado do SENTIX, Microsoft Outlook e Google Agenda",
+        "Gestão de patrimônio e ciclo de vida",
+        "Indicadores de TI Verde",
+        "Segurança de endpoints",
+        "Gestão de backup e continuidade",
+        "Cofre de credenciais por usuário e empresa",
+        "Agente de IA no WhatsApp",
+        "Acessibilidade e tutoriais por perfil",
+        "Modo demonstração isolado da produção",
         "Operações remotas",
         "Relatórios gerenciais",
       ],
@@ -392,7 +424,7 @@ export default function SentixIA() {
                 </h1>
 
                 <p className="mt-6 max-w-2xl text-base leading-relaxed text-foreground/60 sm:text-lg">
-                  O SENTIX IA reúne gestão de ativos, monitoramento proativo, chamados automáticos, patches, agenda integrada e operações remotas em uma plataforma com controle por empresa e perfil.
+                  O SENTIX IA reúne ativos, monitoramento, chamados, patches, agenda, patrimônio, TI Verde, segurança, backup e cofre em uma plataforma com controle por empresa e perfil.
                 </p>
 
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -416,7 +448,7 @@ export default function SentixIA() {
                   {[
                     [RefreshCcw, "Inventário contínuo"],
                     [LockKeyhole, "Acesso por perfil"],
-                    [CalendarClock, "Agenda sincronizada"],
+                    [Leaf, "Ciclo de vida e TI Verde"],
                   ].map(([Icon, label]) => (
                     <div key={label} className="flex items-center gap-2 text-xs font-medium text-foreground/55">
                       <Icon className="h-4 w-4 text-primary" />
@@ -570,6 +602,61 @@ export default function SentixIA() {
                   </article>
                 ))}
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="ecossistema" className="relative overflow-hidden border-y border-border bg-secondary/20 py-20 sm:py-24">
+          <div className="absolute inset-0 grid-bg-light opacity-30" />
+          <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-6">
+            <div className="mx-auto max-w-3xl text-center">
+              <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// GESTÃO ALÉM DO SUPORTE</div>
+              <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+                Tecnologia acompanhada durante todo o <span className="text-primary">ciclo de vida</span>.
+              </h2>
+              <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-foreground/60 sm:text-lg">
+                O SENTIX conecta operação, segurança, continuidade, patrimônio e sustentabilidade para que a empresa tome decisões com contexto, histórico e responsabilidade.
+              </p>
+            </div>
+
+            <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {[
+                [Archive, "Patrimônio", "Cadastre bens, responsáveis, valores, garantias, documentos, manutenções e movimentações com etiquetas e relatórios."],
+                [Leaf, "TI Verde", "Filtre indicadores por empresa e tipo de ativo para acompanhar manutenção, vida útil, reaproveitamento, doação e descarte."],
+                [HardDrive, "Backup e continuidade", "Acompanhe rotinas, integridade, histórico, evidências, restauração e eventos relevantes das soluções conectadas."],
+                [ShieldCheck, "Segurança", "Visualize proteção dos endpoints, riscos e incidentes conforme a empresa e as permissões do usuário."],
+                [MessageCircle, "IA no WhatsApp", "Abra e consulte chamados em uma conversa simples, com identificação do usuário e anexos quando disponíveis."],
+                [BookOpenCheck, "Ajuda contextual", "Tutoriais dinâmicos apresentam menus e ações passo a passo de acordo com o perfil e os recursos liberados."],
+              ].map(([Icon, title, text]) => (
+                <article key={title} className="rounded-2xl border border-border bg-card p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10">
+                    <Icon className="h-5 w-5 text-primary" />
+                  </div>
+                  <h3 className="mt-5 font-heading text-lg font-bold text-foreground">{title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-foreground/55">{text}</p>
+                </article>
+              ))}
+            </div>
+
+            <div className="mt-8 grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-3 sm:p-6">
+              {[
+                [Accessibility, "Acessibilidade", "Contraste, texto ajustável, redução de movimentos e navegação por teclado."],
+                [Smartphone, "Experiência mobile", "Recursos essenciais adaptados ao celular conforme o perfil de acesso."],
+                [Eye, "Demonstração segura", "Dados fictícios isolados da produção para conhecer os fluxos sem expor clientes."],
+              ].map(([Icon, title, text]) => (
+                <div key={title} className="flex items-start gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10"><Icon className="h-4 w-4 text-primary" /></span>
+                  <div>
+                    <h3 className="text-sm font-bold text-foreground">{title}</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-foreground/50">{text}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-7 flex flex-wrap justify-center gap-5 text-sm font-semibold">
+              <Link to="/ti-verde" className="inline-flex items-center gap-2 text-primary hover:text-primary/80">Conhecer a TI Verde <ArrowRight className="h-4 w-4" /></Link>
+              <Link to="/acessibilidade" className="inline-flex items-center gap-2 text-primary hover:text-primary/80">Declaração de acessibilidade <ArrowRight className="h-4 w-4" /></Link>
             </div>
           </div>
         </section>
@@ -897,8 +984,8 @@ export default function SentixIA() {
                 <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
                   A informação certa para cada responsabilidade.
                 </h2>
-                <p className="mt-5 text-base leading-relaxed text-foreground/60">
-                  A navegação se adapta ao perfil para simplificar o uso sem misturar responsabilidades ou empresas.
+              <p className="mt-5 text-base leading-relaxed text-foreground/60">
+                  A navegação se adapta ao perfil para simplificar o uso sem misturar responsabilidades ou empresas. Recursos adicionais podem ser liberados individualmente conforme a necessidade.
                 </p>
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
@@ -1010,6 +1097,7 @@ export default function SentixIA() {
               <div className="mt-4 space-y-2.5 text-sm text-foreground/55">
                 <a href="#visao-da-plataforma" className="block hover:text-primary">Visão geral</a>
                 <a href="#modulos" className="block hover:text-primary">Módulos</a>
+                <a href="#ecossistema" className="block hover:text-primary">Patrimônio, TI Verde e segurança</a>
                 <a href="#agenda-integrada" className="block hover:text-primary">Agenda integrada</a>
                 <a href="#privacidade" className="block hover:text-primary">Controle e privacidade</a>
               </div>

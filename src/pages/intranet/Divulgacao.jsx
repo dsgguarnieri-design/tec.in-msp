@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { useAuth } from "@/lib/AuthContext";
 import { Mail, Send, Loader2, Building2, User } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { usePermission } from "@/hooks/usePermission";
 
 export default function Divulgacao() {
-  const { user } = useAuth();
   const { can } = usePermission();
   const canDivulgacaoRead = can("divulgacao.read");
   const canDivulgacaoWrite = can("divulgacao.write");
@@ -78,15 +76,29 @@ export default function Divulgacao() {
   if (loading) return <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
 
   const isGestor = activeTab === "gestor";
-  const guideLink = isGestor ? `${appUrl}/guia-gestor` : `${appUrl}/guia-usuario`;
+  const previewFeatures = isGestor
+    ? [
+      "Todos os chamados das empresas autorizadas, com filtros e relatórios",
+      "Patrimônio e TI Verde para acompanhar bens e ciclo de vida",
+      "Cofre, documentos e notificações separados por empresa",
+      "Agente de IA pelo WhatsApp para abrir e consultar chamados",
+      "Outros módulos disponibilizados conforme as permissões contratadas",
+    ]
+    : [
+      "Seus próprios chamados, mensagens, anexos e histórico",
+      "Notificações pessoais e acompanhamento do atendimento",
+      "Agente de IA pelo WhatsApp para abrir e consultar chamados",
+      "Meu Cofre, documentos e ativos vinculados quando autorizados",
+      "Acessibilidade, ajuda interativa e acesso pelo celular",
+    ];
 
   return (
     <div data-tour="divulgacao-page">
       {/* Header */}
       <div data-tour="divulgacao-header" className="mb-6">
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// DIVULGAÇÃO</div>
-        <h1 className="text-2xl font-heading font-bold text-foreground">Divulgação do Painel de Chamados</h1>
-        <p className="text-sm text-foreground/60 mt-1">Envie e-mails de divulgação da Sentix IA para gestores e usuários.</p>
+        <h1 className="text-2xl font-heading font-bold text-foreground">Divulgação da Plataforma SENTIX IA</h1>
+        <p className="text-sm text-foreground/60 mt-1">Apresente a plataforma e envie o guia correto para gestores e usuários.</p>
       </div>
 
       <div data-tour="divulgacao-layout" className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -114,7 +126,7 @@ export default function Divulgacao() {
                 <span className="text-xs font-semibold text-foreground/50 uppercase tracking-wide">Prévia do E-mail</span>
               </div>
               <h3 className="text-sm font-heading font-bold text-foreground">
-                {isGestor ? "Novo Painel de Chamados TEC.IN — Acesso para Gestores" : "Novo Painel de Chamados TEC.IN — Acesso para Usuários"}
+                {isGestor ? "Seu acesso ao SENTIX IA — Guia do Gestor" : "Seu acesso ao SENTIX IA — Guia do Usuário"}
               </h3>
             </div>
 
@@ -127,33 +139,20 @@ export default function Divulgacao() {
                 Você está recebendo este e-mail como <strong className="text-primary">{isGestor ? 'Gestor' : 'Colaborador'}</strong>
                 {companyName ? ` da empresa ${companyName}` : ''}.
                 {isGestor
-                  ? ' Como gestor, você terá acesso administrativo para visualizar e gerenciar todos os chamados da empresa.'
-                  : ' Como colaborador, você poderá abrir chamados de suporte e acompanhar o atendimento da sua empresa.'}
+                  ? ' Como gestor, você acompanhará as empresas autorizadas, seus chamados e os módulos liberados para sua função.'
+                  : ' Como colaborador, você poderá acompanhar seus próprios chamados e os recursos autorizados para sua conta.'}
               </p>
               <p className="text-foreground/70 leading-relaxed">
-                Estamos felizes em anunciar o lançamento da nossa nova plataforma de chamados, a
-                <strong className="text-foreground"> Sentix IA</strong>{companyName ? ` para a empresa ${companyName}` : ''}.
-                A partir de agora, todo o suporte técnico da TEC.IN será centralizado nesta plataforma.
+                O <strong className="text-foreground">SENTIX IA</strong>{companyName ? ` está disponível para a empresa ${companyName}` : ' está disponível para você'}.
+                A plataforma reúne suporte, ativos, segurança, cofre, patrimônio, sustentabilidade e outros recursos operacionais em um ambiente organizado por empresa e perfil.
               </p>
               <p className="text-foreground font-semibold">O que você terá acesso:</p>
               <ul className="text-foreground/70 text-sm space-y-1 ml-4">
-                {isGestor ? (
-                  <>
-                    <li>• Visualizar e gerenciar todos os chamados da empresa</li>
-                    <li>• Filtrar e gerar relatórios em PDF e CSV</li>
-                    <li>• Agente de IA pelo WhatsApp</li>
-                    <li>• Notas internas entre a equipe técnica</li>
-                    <li>• Histórico completo de alterações</li>
-                  </>
-                ) : (
-                  <>
-                    <li>• Abrir chamados com anexos (fotos, vídeos, prints)</li>
-                    <li>• Acompanhar o status em tempo real</li>
-                    <li>• Conversar diretamente com o técnico</li>
-                    <li>• Avaliar o atendimento e reabrir chamados</li>
-                  </>
-                )}
+                {previewFeatures.map((feature) => <li key={feature}>• {feature}</li>)}
               </ul>
+              <p className="rounded-lg bg-secondary/40 p-3 text-xs leading-relaxed text-foreground/60">
+                Os menus exibidos dependem do perfil, da empresa vinculada e das permissões configuradas. O guia explica tanto os recursos padrão quanto os opcionais.
+              </p>
               <div className="bg-primary/5 border-l-4 border-primary rounded-r-lg p-3">
                 <p className="text-xs text-foreground/80 leading-relaxed">
                   <strong className="text-primary">Atenção:</strong> Em breve você receberá um e-mail de convite
@@ -187,7 +186,7 @@ export default function Divulgacao() {
                 {isGestor && (
                   <p className="text-white/50 text-xs mt-3">
                     O guia do gestor contém informações administrativas avançadas.
-                    O guia do usuário explica como a sua equipe deve abrir e acompanhar chamados.
+                    O guia do usuário explica suporte, notificações, cofre e recursos pessoais.
                   </p>
                 )}
               </div>
@@ -271,7 +270,7 @@ export default function Divulgacao() {
                 {isGestor ? "Modelo Gestor" : "Modelo Usuário"}
               </p>
               <p className="text-xs text-foreground/60 leading-relaxed mt-1">
-                O e-mail inclui link para o {isGestor ? "guia do gestor" : "guia do usuário"} e instruções de acesso.
+                O e-mail inclui link para o {isGestor ? "guia completo do gestor" : "guia completo do usuário"} e instruções de acesso.
                 Lembre-se de enviar o convite de acesso após este e-mail.
               </p>
             </div>

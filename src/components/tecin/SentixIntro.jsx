@@ -1,13 +1,17 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import {
+  Accessibility,
   Activity,
+  Archive,
   ArrowRight,
   BellRing,
   Bot,
+  CalendarClock,
   CheckCircle2,
   Cpu,
   KeyRound,
+  Leaf,
   RefreshCcw,
   ShieldCheck,
   Sparkles,
@@ -21,6 +25,8 @@ const HIGHLIGHTS = [
   { icon: Activity, label: "Monitoramento proativo", description: "Alertas antes da parada" },
   { icon: RefreshCcw, label: "Automação de patches", description: "Políticas por empresa" },
   { icon: TicketCheck, label: "Chamados automáticos", description: "Detecção vira atendimento" },
+  { icon: CalendarClock, label: "Agenda integrada", description: "SENTIX, Outlook e Google" },
+  { icon: Leaf, label: "Patrimônio e TI Verde", description: "Ciclo de vida responsável" },
 ];
 
 const PREVIEW_ROWS = [
@@ -49,7 +55,7 @@ export default function SentixIntro() {
             </h1>
 
             <p className="mt-6 max-w-2xl text-base leading-relaxed text-foreground/60 sm:text-lg">
-              Gestão de ativos, monitoramento proativo, chamados automáticos, patches e operações de TI em uma plataforma com controle por empresa e perfil.
+              Ativos, monitoramento, chamados, patches, agenda, patrimônio, TI Verde, segurança, backup e cofre em uma plataforma com controle por empresa e perfil.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -69,7 +75,7 @@ export default function SentixIntro() {
               </a>
             </div>
 
-            <div className="mt-9 grid max-w-2xl gap-3 sm:grid-cols-2">
+            <div className="mt-9 grid max-w-2xl gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {HIGHLIGHTS.map((highlight) => (
                 <div key={highlight.label} className="flex items-center gap-3 rounded-xl border border-border bg-card/70 p-3 backdrop-blur">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
@@ -128,6 +134,18 @@ export default function SentixIntro() {
                   </div>
                 </div>
 
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  {[
+                    [Archive, "Patrimônio"],
+                    [Leaf, "TI Verde"],
+                    [Accessibility, "Acessível"],
+                  ].map(([Icon, label]) => (
+                    <div key={label} className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-2 py-2 text-[9px] font-semibold text-foreground/55">
+                      <Icon className="h-3.5 w-3.5 text-primary" /> {label}
+                    </div>
+                  ))}
+                </div>
+
                 <div className="mt-3 overflow-hidden rounded-xl border border-border bg-background">
                   <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
                     <span className="text-xs font-bold text-foreground">Operação centralizada</span>
@@ -159,7 +177,7 @@ export default function SentixIntro() {
           {[
             [CheckCircle2, "Dados separados por empresa"],
             [KeyRound, "Acesso controlado por perfil"],
-            [BellRing, "Alertas proativos e direcionados"],
+            [BellRing, "Alertas e ajuda orientada ao perfil"],
           ].map(([Icon, label]) => (
             <div key={label} className="flex items-center justify-center gap-2 text-xs font-semibold text-foreground/55 sm:justify-start">
               <Icon className="h-4 w-4 text-primary" /> {label}
