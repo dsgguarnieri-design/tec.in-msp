@@ -128,7 +128,7 @@ const AuthenticatedApp = () => {
           <Route path="/m/empresas" element={<RequirePermission permission="clients.read"><Empresas /></RequirePermission>} />
           <Route path="/m/agenda" element={<RequirePermission permission="agenda.read"><Agenda /></RequirePermission>} />
           <Route path="/m/patrimonio" element={<RequirePermission permission="patrimonio.read"><MobilePatrimonio /></RequirePermission>} />
-          <Route path="/m/sustentabilidade" element={<RequirePermission permission="patrimonio.read"><SustainabilityDashboard /></RequirePermission>} />
+          <Route path="/m/sustentabilidade" element={<RequirePermission permission="sustainability.read"><SustainabilityDashboard /></RequirePermission>} />
         </Route>
         <Route element={<IntranetLayout />}>
           <Route path="/intranet" element={<RequirePermission permission="dashboard.read"><IntranetDashboard /></RequirePermission>} />
@@ -145,7 +145,7 @@ const AuthenticatedApp = () => {
           <Route path="/intranet/cofre" element={<RequirePermission permission="vault.read"><MeuCofre /></RequirePermission>} />
           <Route path="/intranet/agenda" element={<RequirePermission permission="agenda.read"><Agenda /></RequirePermission>} />
           <Route path="/intranet/patrimonio" element={<RequirePermission permission="patrimonio.read"><Patrimonio /></RequirePermission>} />
-          <Route path="/intranet/sustentabilidade" element={<RequirePermission permission="patrimonio.read"><SustainabilityDashboard /></RequirePermission>} />
+          <Route path="/intranet/sustentabilidade" element={<RequirePermission permission="sustainability.read"><SustainabilityDashboard /></RequirePermission>} />
         </Route>
         {/* Mobile routes */}
       </Route>

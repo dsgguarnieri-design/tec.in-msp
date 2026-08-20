@@ -194,8 +194,8 @@ export default function IntranetLayout() {
                 <span className="hidden md:inline">Patrimônio</span>
               </Link>
             )}
-            {can("patrimonio.read") && (
-              <Link to="/intranet/sustentabilidade" aria-label="Sustentabilidade de TI" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-emerald-600 hover:bg-emerald-500/10 transition-colors">
+            {can("sustainability.read") && (
+              <Link to="/intranet/sustentabilidade" data-tour="nav-sustainability" aria-label="Sustentabilidade de TI" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm text-foreground/70 hover:text-emerald-600 hover:bg-emerald-500/10 transition-colors">
                 <Leaf className="w-4 h-4" />
                 <span className="hidden xl:inline">TI Verde</span>
               </Link>

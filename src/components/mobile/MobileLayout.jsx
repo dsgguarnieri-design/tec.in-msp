@@ -189,7 +189,7 @@ export default function MobileLayout() {
                   <span className="text-sm text-foreground">Patrimônio</span>
                 </Link>
               )}
-              {can("patrimonio.read") && (
+              {can("sustainability.read") && (
                 <Link to="/m/sustentabilidade" onClick={() => setShowMenu(false)} className="flex items-center gap-3 px-4 py-3 hover:bg-secondary/50 transition-colors">
                   <Leaf className="w-4 h-4 text-emerald-600" />
                   <span className="text-sm text-foreground">TI Verde</span>

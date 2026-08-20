@@ -48,6 +48,7 @@ export function getTutorialCatalog(user, isDemoMode = false) {
     if (!isAdmin) overviewSteps.push(step("overview-vault-dialog", "Desbloqueio do cofre", "A janela foi aberta automaticamente. Informe sua senha de descriptografia; ela é diferente da senha de login.", '[data-tour="vault-dialog"]', "/intranet", { action: { type: "click", selector: '[data-tour="nav-vault"]', delay: 250 } }));
   }
   if (can("patrimonio.read")) overviewSteps.push(step("patrimonio", "Patrimônio", "Controle itens físicos, etiquetas, responsáveis, valores, garantia e documentos.", '[data-tour="nav-patrimonio"]', "/intranet/patrimonio"));
+  if (can("sustainability.read")) overviewSteps.push(step("sustainability", "TI Verde", "Acompanhe vida útil, manutenção, suporte remoto, reuso e descarte apenas das empresas autorizadas para sua conta.", '[data-tour="nav-sustainability"]', "/intranet/sustentabilidade"));
   if (can("agenda.read")) overviewSteps.push(step("agenda", "Agenda", "Organize quadros e compromissos e sincronize calendários externos.", '[data-tour="nav-agenda"]', "/intranet/agenda"));
   overviewSteps.push(step("notifications", "Notificações", "O sininho reúne apenas os avisos destinados à sua conta e ao seu escopo de empresas.", '[data-tour="notifications"]', undefined, !isAdmin && can("vault.read") ? { action: { type: "key", key: "Escape" } } : {}));
   overviewSteps.push(step("account", "Conta, preferências e ajuda", "No menu do usuário você altera tema e senha, envia feedback e reabre este guia.", '[data-tour="user-menu"]'));

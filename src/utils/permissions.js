@@ -116,6 +116,13 @@ export const PERMISSION_CATALOG = [
       { key: "patrimonio.write", label: "Cadastrar, editar e excluir itens de patrimônio" },
     ],
   },
+  {
+    module: "sustainability",
+    label: "TI Verde",
+    permissions: [
+      { key: "sustainability.read", label: "Visualizar indicadores de TI Verde", desc: "Acesso limitado às empresas compartilhadas com o usuário" },
+    ],
+  },
 ];
 
 export const PERMISSION_KEYS = PERMISSION_CATALOG.flatMap((g) =>
@@ -143,6 +150,7 @@ export const ROLE_DEFAULTS = {
     "vault.write",
     "patrimonio.read",
     "patrimonio.write",
+    "sustainability.read",
   ]),
   tecnico: pick([
     "dashboard.read",
