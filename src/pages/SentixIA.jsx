@@ -452,7 +452,7 @@ export default function SentixIA() {
                 </div>
               </div>
 
-              <div className="relative">
+              <div className="relative mt-16">
                 <div className="absolute inset-8 rounded-full bg-primary/10 blur-3xl" />
                 <div className="relative rounded-3xl border border-border bg-card/95 p-4 shadow-2xl shadow-foreground/10 backdrop-blur sm:p-6">
                   <div className="mb-5 flex items-center justify-between gap-4">
