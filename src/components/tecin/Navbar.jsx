@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { Menu, X, Lock, ChevronDown, Sparkles } from "lucide-react";
+import { Menu, X, Lock, ChevronDown, Sparkles, Moon, Sun } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
+import { useSiteTheme } from "@/hooks/useSiteTheme";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
@@ -30,6 +31,7 @@ export default function Navbar() {
   const [solutionsOpen, setSolutionsOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("");
   const location = useLocation();
+  const { theme, toggleTheme } = useSiteTheme();
 
   useEffect(() => {
     const onScroll = () => {
@@ -56,7 +58,7 @@ export default function Navbar() {
   return (
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled ? "bg-white/90 backdrop-blur-md shadow-sm py-2" : "py-3 bg-transparent"
+        scrolled ? "bg-background/95 backdrop-blur-md shadow-sm py-2" : "py-3 bg-background/80 backdrop-blur-sm"
       }`}
     >
       <div className="max-w-7xl mx-auto px-6 flex items-center justify-center">
@@ -74,7 +76,7 @@ export default function Navbar() {
             to={SENTIX_LINK.to}
             className={`liquid-fill relative inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold tracking-wide transition-colors ${
               location.pathname === SENTIX_LINK.to
-                ? "bg-foreground text-white"
+                ? "bg-primary text-primary-foreground"
                 : "bg-foreground/5 text-foreground hover:bg-foreground/10"
             }`}
           >
@@ -112,7 +114,7 @@ export default function Navbar() {
             </Link>
             {solutionsOpen && (
               <div className="absolute top-full left-1/2 -translate-x-1/2 pt-2 w-56">
-                <div className="bg-white rounded-lg shadow-lg border border-border py-2">
+                <div className="bg-popover rounded-lg shadow-lg border border-border py-2">
                   {SOLUTION_LINKS.map((link) => {
                     const id = link.href.replace("/#", "");
                     const isActive = activeSection === id;
@@ -155,6 +157,15 @@ export default function Navbar() {
               </Link>
             );
           })}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-card text-foreground transition-colors hover:bg-secondary"
+            aria-label={theme === "dark" ? "Ativar modo claro no site" : "Ativar modo escuro no site"}
+            title={theme === "dark" ? "Modo claro" : "Modo escuro"}
+          >
+            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
           <Link
             to="/intranet"
             className="liquid-fill relative inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
@@ -176,14 +187,14 @@ export default function Navbar() {
       </div>
 
       {mobileOpen && (
-        <div id="menu-principal-mobile" className="lg:hidden bg-white/95 backdrop-blur-md mt-3 mx-4 rounded-lg p-6 flex flex-col gap-4 shadow-lg border border-border">
+        <div id="menu-principal-mobile" className="lg:hidden bg-popover/95 backdrop-blur-md mt-3 mx-4 rounded-lg p-6 flex flex-col gap-4 shadow-lg border border-border">
           {/* Sentix AI - primeiro */}
           <Link
             to={SENTIX_LINK.to}
             onClick={() => setMobileOpen(false)}
             className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md text-sm font-semibold transition-colors ${
               location.pathname === SENTIX_LINK.to
-                ? "bg-foreground text-white"
+                ? "bg-primary text-primary-foreground"
                 : "bg-foreground/5 text-foreground hover:bg-foreground/10"
             }`}
           >
@@ -242,6 +253,14 @@ export default function Navbar() {
               {link.label}
             </Link>
           ))}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="inline-flex items-center justify-center gap-2 rounded-md border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-secondary"
+          >
+            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            {theme === "dark" ? "Modo claro" : "Modo escuro"}
+          </button>
           <Link
             to="/intranet"
             onClick={() => setMobileOpen(false)}
