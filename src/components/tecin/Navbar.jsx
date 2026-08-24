@@ -76,7 +76,7 @@ export default function Navbar() {
             to={SENTIX_LINK.to}
             className={`liquid-fill relative inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold tracking-wide transition-colors ${
               location.pathname === SENTIX_LINK.to
-                ? "bg-primary text-primary-foreground"
+                ? "border border-border bg-secondary text-foreground"
                 : "bg-foreground/5 text-foreground hover:bg-foreground/10"
             }`}
           >
@@ -194,7 +194,7 @@ export default function Navbar() {
             onClick={() => setMobileOpen(false)}
             className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md text-sm font-semibold transition-colors ${
               location.pathname === SENTIX_LINK.to
-                ? "bg-primary text-primary-foreground"
+                ? "border border-border bg-secondary text-foreground"
                 : "bg-foreground/5 text-foreground hover:bg-foreground/10"
             }`}
           >
