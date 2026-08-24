@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
     // Coletar dados de todas as entidades
     const backupData: any = {
       backup_date: new Date().toISOString(),
-      app: 'TEC.IN MSP - Sentix IA',
+      app: 'TEC.IN MSP - Sentix AI',
       app_id: Deno.env.get('BASE44_APP_ID') || '',
       entities: {},
     };
