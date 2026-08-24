@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import PoweredByBadge from "@/components/tecin/PoweredByBadge";
 
-const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/a8a429621_generated_image.png";
+const LOGO_URL = "/brand/sentix-ai-logo.svg";
 
 export default function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
   return (
