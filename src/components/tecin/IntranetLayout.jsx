@@ -145,7 +145,7 @@ export default function IntranetLayout() {
         <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link to="/" className="flex items-center gap-3">
-              <img src={LOGO_URL} alt="Sentix IA" className="h-24 sm:h-28 lg:h-32 w-auto transition-all duration-300 dark:invert dark:mix-blend-screen" />
+              <img src={LOGO_URL} alt="Sentix AI" className="h-24 sm:h-28 lg:h-32 w-auto transition-all duration-300 dark:invert dark:mix-blend-screen" />
             </Link>
           </div>
           <nav className="flex items-center gap-1">
