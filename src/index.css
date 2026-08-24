@@ -39,26 +39,42 @@
     --tec-white: 0 0% 100%;
   }
 
-  .dark {
-    --background: 205 54% 16%;
-    --foreground: 0 0% 98%;
-    --card: 205 54% 20%;
-    --card-foreground: 0 0% 98%;
-    --popover: 205 54% 20%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 7 80% 56%;
+  .dark,
+  .site-dark {
+    color-scheme: dark;
+    --background: 215 40% 9%;
+    --foreground: 210 40% 96%;
+    --card: 214 31% 14%;
+    --card-foreground: 210 40% 96%;
+    --popover: 214 31% 13%;
+    --popover-foreground: 210 40% 96%;
+    --primary: 8 87% 61%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 205 40% 25%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 205 40% 25%;
-    --muted-foreground: 215 20% 65%;
-    --accent: 205 40% 30%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 205 30% 30%;
-    --input: 205 30% 30%;
-    --ring: 7 80% 56%;
+    --secondary: 214 28% 19%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 214 24% 18%;
+    --muted-foreground: 214 24% 72%;
+    --accent: 214 27% 24%;
+    --accent-foreground: 210 40% 96%;
+    --destructive: 0 84% 66%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 23% 29%;
+    --input: 214 23% 29%;
+    --ring: 8 87% 61%;
+  }
+
+  .site-dark .bg-white {
+    background-color: hsl(var(--card)) !important;
+  }
+
+  .site-dark [class*="bg-white/"] {
+    background-color: hsl(var(--card) / 0.92) !important;
+  }
+
+  .site-dark .grid-bg-light {
+    background-image:
+      linear-gradient(hsla(210, 40%, 96%, 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, hsla(210, 40%, 96%, 0.045) 1px, transparent 1px);
   }
 }
 
