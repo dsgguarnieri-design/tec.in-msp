@@ -4,9 +4,10 @@ import {
   CATEGORY_LABELS, STATUS_LABELS, formatBRL, formatDate,
   computeDepreciation, warrantyStatus, warrantyLabel,
 } from "@/utils/patrimonio";
+import sentixLogo from "@/assets/sentixLogo";
 
 const TEC_LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
-const SENTIX_LOGO_URL = "/brand/sentix-ai-logo.svg";
+const SENTIX_LOGO_URL = sentixLogo;
 
 const NAVY = [22, 44, 77];
 const ORANGE = [231, 111, 56];
