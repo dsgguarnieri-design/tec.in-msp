@@ -156,7 +156,7 @@ Deno.serve(async (req) => {
     const payloadSha256 = await sha256Hex(payload);
     const installCmd = buildInstallCmd(AGENT_VERSION);
     const readme = [
-      `TEC.IN MSP - Agente Sentix IA v${AGENT_VERSION}`,
+      `TEC.IN MSP - Agente Sentix AI v${AGENT_VERSION}`,
       '',
       '1. Extraia todos os arquivos deste ZIP.',
       '2. Clique com o botao direito em instalar-agente.cmd e escolha Executar como administrador.',
