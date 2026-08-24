@@ -77,11 +77,11 @@ export default function AssinaturaEmail() {
                     </table>
                   </td>
                 </tr>
-                {/* 2. Banner Sentix IA */}
+                {/* 2. Banner Sentix AI */}
                 <tr className="sig-img-row">
                   <td style={{ padding: 0, margin: 0 }}>
                     <a href="https://tecinmsp.com.br/sentix-ia" style={{ display: "block", lineHeight: 0, margin: 0, padding: 0 }}>
-                      <img src={BANNER_URL} alt="Sentix IA" width="260" style={{ display: "block", borderRadius: "0", margin: 0, padding: 0 }} crossOrigin="anonymous" />
+                      <img src={BANNER_URL} alt="Sentix AI" width="260" style={{ display: "block", borderRadius: "0", margin: 0, padding: 0 }} crossOrigin="anonymous" />
                     </a>
                   </td>
                 </tr>
