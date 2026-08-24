@@ -4,7 +4,7 @@ import { formatDateTime, formatDate } from "@/utils/formatDate";
 import { getEffectiveAssetStatus } from "@/utils/assetStatus";
 
 const TEC_LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
-const SENTIX_LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/018cc1bde_generated_image.png";
+const SENTIX_LOGO_URL = "/brand/sentix-ai-logo.svg";
 
 const STATUS_LABELS = {
   online: "Online",
