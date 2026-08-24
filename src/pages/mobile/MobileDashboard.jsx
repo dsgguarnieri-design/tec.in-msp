@@ -46,7 +46,7 @@ export default function MobileDashboard() {
       <div className="space-y-4">
         <div>
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-0.5">// PAINEL</div>
-          <h1 className="text-xl font-heading font-bold text-foreground">Painel Sentix IA</h1>
+          <h1 className="text-xl font-heading font-bold text-foreground">Painel Sentix AI</h1>
         </div>
 
         {/* KPI bar */}
