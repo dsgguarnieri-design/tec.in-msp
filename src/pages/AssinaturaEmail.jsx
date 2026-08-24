@@ -3,7 +3,7 @@ import { Download, Loader2 } from "lucide-react";
 import html2canvas from "html2canvas";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
-const BANNER_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/94bb7a6e3_generated_image.png";
+const BANNER_URL = "/brand/sentix-ai-banner.svg";
 
 export default function AssinaturaEmail() {
   const [downloading, setDownloading] = useState(false);
