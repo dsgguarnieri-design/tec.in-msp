@@ -1,8 +1,9 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import PoweredByBadge from "@/components/tecin/PoweredByBadge";
+import sentixLogo from "@/assets/sentixLogo";
 
-const LOGO_URL = "/brand/sentix-ai-logo.svg";
+const LOGO_URL = sentixLogo;
 
 export default function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
   return (
