@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import sentixLogo from "@/assets/sentixLogo";
 import {
   Accessibility,
   Activity,
@@ -38,7 +39,7 @@ import {
 import Navbar from "@/components/tecin/Navbar";
 import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 
-const SENTIX_LOGO = "/brand/sentix-ai-logo.svg";
+const SENTIX_LOGO = sentixLogo;
 const TECIN_LOGO = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 const WHATSAPP_URL = "https://wa.me/551931991671";
 
