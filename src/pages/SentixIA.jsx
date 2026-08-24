@@ -400,7 +400,7 @@ export default function SentixIA() {
       <Navbar />
 
       <main id="main-content" tabIndex={-1}>
-        <section className="relative overflow-hidden bg-secondary/25 pb-20 pt-48 sm:pt-52 lg:pb-24">
+        <section className="relative overflow-hidden bg-secondary/25 pb-20 pt-64 sm:pt-64 lg:pb-24">
           <div className="absolute inset-0 grid-bg-light opacity-45" />
           <div className="absolute -right-20 top-20 h-80 w-80 rounded-full bg-primary/10 blur-3xl" />
           <div className="absolute -left-28 bottom-0 h-96 w-96 rounded-full bg-foreground/5 blur-3xl" />
