@@ -38,7 +38,7 @@ const PREVIEW_ROWS = [
 
 export default function SentixIntro() {
   return (
-    <section className="relative overflow-hidden bg-secondary/20 pb-16 pt-36 sm:pb-20 sm:pt-40">
+    <section className="relative overflow-hidden bg-secondary/20 pb-16 pt-14 sm:pb-20 sm:pt-16">
       <div className="absolute inset-0 grid-bg-light opacity-40" />
       <div className="absolute -right-20 top-16 h-80 w-80 rounded-full bg-primary/10 blur-3xl" />
       <div className="absolute -left-24 bottom-0 h-72 w-72 rounded-full bg-foreground/5 blur-3xl" />
