@@ -55,7 +55,7 @@ export default function GuiaChamadosGestor() {
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div>
               <div className="font-mono-tech text-xs text-blue-400 tracking-widest mb-1 print:text-blue-600">// GUIA DA PLATAFORMA</div>
-              <h1 className="text-2xl font-heading font-bold print:text-foreground">SENTIX IA — Guia do Gestor</h1>
+              <h1 className="text-2xl font-heading font-bold print:text-foreground">SENTIX AI — Guia do Gestor</h1>
               <p className="text-sm text-white/60 mt-1 print:text-foreground/60">Visão da empresa, chamados, patrimônio, TI Verde e módulos autorizados</p>
             </div>
             <button onClick={() => window.print()} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-blue-600 text-white font-semibold text-sm hover:bg-blue-700 transition-colors print:hidden">
@@ -153,7 +153,7 @@ export default function GuiaChamadosGestor() {
         </div>
 
         <footer className="text-center py-6 print:py-3">
-          <p className="text-xs text-foreground/40">TEC.IN MSP · SENTIX IA · Guia do Gestor</p>
+          <p className="text-xs text-foreground/40">TEC.IN MSP · SENTIX AI · Guia do Gestor</p>
           <p className="text-xs text-foreground/40 mt-1">Atualizado em agosto de 2026 · Recursos disponíveis conforme perfil, empresa e contrato.</p>
         </footer>
       </main>
