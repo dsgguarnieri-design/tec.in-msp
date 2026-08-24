@@ -140,13 +140,13 @@ export default function IntranetLayout() {
     : "Agenda sem compromissos nas próximas 24 horas";
 
   return (
-    <div className="min-h-screen bg-secondary/20">
+    <div className={`min-h-screen bg-secondary/20 ${theme === "dark" ? "dark" : ""}`}>
       <DemoBanner />
       <header className="sticky top-0 z-40 bg-background border-b border-border shadow-sm">
         <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link to="/" className="flex items-center gap-3">
-              <img src={LOGO_URL} alt="Sentix AI" className="h-10 sm:h-11 lg:h-12 w-auto object-contain transition-all duration-300 dark:invert dark:mix-blend-screen" />
+              <img src={LOGO_URL} alt="Sentix AI" className="h-10 sm:h-11 lg:h-12 w-auto rounded-md bg-white p-1 object-contain transition-all duration-300" />
             </Link>
           </div>
           <nav className="flex items-center gap-1">
