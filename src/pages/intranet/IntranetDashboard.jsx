@@ -22,7 +22,7 @@ export default function IntranetDashboard() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">GESTÃO DA EMPRESA</div>
-          <h1 className="text-2xl font-heading font-bold text-foreground">Painel Sentix IA</h1>
+          <h1 className="text-2xl font-heading font-bold text-foreground">Painel Sentix AI</h1>
           <div className="mt-2 w-full flex justify-center">
             <PoweredByBadge />
           </div>
