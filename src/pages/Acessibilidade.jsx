@@ -17,7 +17,7 @@ export default function Acessibilidade() {
           <p className="font-mono-tech text-xs uppercase tracking-[0.24em] text-primary">Acessibilidade digital</p>
           <h1 className="mt-4 font-heading text-4xl font-bold tracking-tight sm:text-5xl">Tecnologia deve funcionar para todas as pessoas.</h1>
           <p className="mt-6 text-lg leading-8 text-foreground/70">
-            A TEC.IN MSP está evoluindo continuamente o site e o SENTIX IA para atender às Diretrizes de Acessibilidade para Conteúdo Web (WCAG) 2.2, nível AA.
+            A TEC.IN MSP está evoluindo continuamente o site e o SENTIX AI para atender às Diretrizes de Acessibilidade para Conteúdo Web (WCAG) 2.2, nível AA.
           </p>
         </div>
 
