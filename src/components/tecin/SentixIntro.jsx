@@ -18,7 +18,7 @@ import {
   TicketCheck,
 } from "lucide-react";
 
-const SENTIX_LOGO = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/018cc1bde_generated_image.png";
+const SENTIX_LOGO = "/brand/sentix-ai-logo.svg";
 
 const HIGHLIGHTS = [
   { icon: Cpu, label: "Gestão de ativos", description: "Inventário automático" },
