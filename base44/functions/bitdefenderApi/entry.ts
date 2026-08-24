@@ -160,7 +160,7 @@ Deno.serve(async (req) => {
         result = await rpcCall("network", "createScanTask", {
           targetIds: params.endpointIds,
           type: params?.scanType ?? 1,
-          name: params?.name || "Sentix IA Scan"
+          name: params?.name || "Sentix AI Scan"
         });
         // Mark target assets as scanning
         const scanStartedAt = new Date().toISOString();
