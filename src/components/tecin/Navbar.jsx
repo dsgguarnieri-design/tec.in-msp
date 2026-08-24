@@ -25,7 +25,7 @@ const PAGE_LINKS = [
   { label: "Contato", to: "/contato" },
 ];
 
-export default function Navbar() {
+export default function Navbar({ overlay = true }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [solutionsOpen, setSolutionsOpen] = useState(false);
@@ -57,7 +57,7 @@ export default function Navbar() {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+      className={`${overlay ? "fixed top-0 left-0 right-0" : "relative"} z-50 transition-all duration-300 ${
         scrolled ? "bg-background/95 backdrop-blur-md shadow-sm py-2" : "py-3 bg-background/80 backdrop-blur-sm"
       }`}
     >
