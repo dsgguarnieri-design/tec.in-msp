@@ -14,13 +14,14 @@ import UserVaultModal from "@/components/tecin/UserVaultModal";
 import { useTicketNotifications } from "@/hooks/useTicketNotifications";
 import { useSessionTimeoutChecker } from "@/hooks/useSessionTimeoutChecker";
 import { useTheme } from "@/hooks/useTheme";
+import sentixLogo from "@/assets/sentixLogo";
 import { hasPermission } from "@/utils/permissions";
 import { useDemoMode, useDemoFilter, useIsDemoMode } from "@/contexts/DemoModeContext";
 import DemoBanner from "@/components/tecin/DemoBanner";
 import DemoControlPanel from "@/components/tecin/DemoControlPanel";
 import TutorialSystem from "@/components/tecin/tutorial/TutorialSystem";
 
-const LOGO_URL = "/brand/sentix-ai-logo.svg";
+const LOGO_URL = sentixLogo;
 
 function reminderDateLabel(value) {
   const date = new Date(value);
