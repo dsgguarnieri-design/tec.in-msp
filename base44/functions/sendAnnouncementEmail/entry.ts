@@ -42,8 +42,8 @@ Deno.serve(async (req) => {
     const safeCompany = escapeHtml(companyName);
 
     const subject = isGestor
-      ? 'Seu acesso ao SENTIX IA — Guia do Gestor'
-      : 'Seu acesso ao SENTIX IA — Guia do Usuário';
+      ? 'Seu acesso ao SENTIX AI — Guia do Gestor'
+      : 'Seu acesso ao SENTIX AI — Guia do Usuário';
 
     const features = isGestor
       ? `
@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
         <!-- Header -->
         <tr>
           <td style="background:#1e3a50;padding:32px 40px;text-align:center;">
-            <h1 style="margin:0 0 8px 0;color:#ffffff;font-size:22px;font-weight:700;">Bem-vindo ao SENTIX IA</h1>
+            <h1 style="margin:0 0 8px 0;color:#ffffff;font-size:22px;font-weight:700;">Bem-vindo ao SENTIX AI</h1>
             <p style="margin:0;color:#94a3b8;font-size:13px;letter-spacing:1px;">TEC.IN MSP · Plataforma de Gestão de TI</p>
           </td>
         </tr>
@@ -96,7 +96,7 @@ Deno.serve(async (req) => {
             </p>
 
             <p style="margin:0 0 16px 0;color:#475569;font-size:15px;line-height:1.7;">
-              O <strong style="color:#1e3a50;">SENTIX IA</strong>${companyName ? ` está disponível para a empresa <strong style="color:#1e3a50;">${safeCompany}</strong>` : ' está disponível para você'}.
+              O <strong style="color:#1e3a50;">SENTIX AI</strong>${companyName ? ` está disponível para a empresa <strong style="color:#1e3a50;">${safeCompany}</strong>` : ' está disponível para você'}.
               A plataforma reúne suporte, ativos, segurança, cofre, patrimônio, sustentabilidade e outros recursos operacionais em um ambiente organizado por empresa e perfil.
             </p>
 
@@ -154,7 +154,7 @@ Deno.serve(async (req) => {
         <tr>
           <td style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:24px 40px;text-align:center;">
             <p style="margin:0 0 4px 0;color:#94a3b8;font-size:12px;">TEC.IN MSP · Gestão e Suporte de TI</p>
-            <p style="margin:0;color:#94a3b8;font-size:12px;">Sentix IA — Plataforma Inteligente de Gestão de TI</p>
+            <p style="margin:0;color:#94a3b8;font-size:12px;">Sentix AI — Plataforma Inteligente de Gestão de TI</p>
           </td>
         </tr>
       </table>
