@@ -208,7 +208,7 @@ const STEPS = [
 
 const FAQS = [
   {
-    question: "O SENTIX IA substitui o suporte técnico?",
+    question: "O SENTIX AI substitui o suporte técnico?",
     answer: "Não. A plataforma organiza informações, automações e atendimentos para que a equipe técnica trabalhe com mais velocidade e contexto. O suporte humano da TEC.IN MSP continua disponível quando necessário.",
   },
   {
@@ -228,7 +228,7 @@ const FAQS = [
     answer: "Sim. As políticas permitem organizar empresas, equipamentos piloto e janelas de manutenção. A implantação pode ser acompanhada pelo histórico de cada execução.",
   },
   {
-    question: "O SENTIX IA pode abrir chamados automaticamente?",
+    question: "O SENTIX AI pode abrir chamados automaticamente?",
     answer: "Sim. Regras configuráveis podem acompanhar condições como uso elevado de CPU ou memória, pouco espaço em disco, agente offline, falhas de backup e riscos de proteção. Quando a condição permanece ativa pelo período definido, o sistema pode notificar a equipe administrativa e abrir um chamado sem duplicar ocorrências do mesmo ativo.",
   },
   {
@@ -237,7 +237,7 @@ const FAQS = [
   },
   {
     question: "O painel funciona no celular?",
-    answer: "Sim. O SENTIX IA possui experiência responsiva e uma navegação mobile dedicada para os recursos adequados a cada perfil.",
+    answer: "Sim. O SENTIX AI possui experiência responsiva e uma navegação mobile dedicada para os recursos adequados a cada perfil.",
   },
   {
     question: "Todos os perfis visualizam os mesmos módulos?",
@@ -337,8 +337,8 @@ export default function SentixIA() {
 
   useEffect(() => {
     const previousTitle = document.title;
-    const description = "SENTIX IA: gestão de ativos, monitoramento proativo, chamados, patches, agenda integrada, patrimônio, TI Verde, segurança, backup e cofre com acesso por perfil.";
-    document.title = "SENTIX IA | Plataforma integrada de gestão de TI";
+    const description = "SENTIX AI: gestão de ativos, monitoramento proativo, chamados, patches, agenda integrada, patrimônio, TI Verde, segurança, backup e cofre com acesso por perfil.";
+    document.title = "SENTIX AI | Plataforma integrada de gestão de TI";
 
     let metaDescription = document.querySelector('meta[name="description"]');
     const createdMetaDescription = !metaDescription;
@@ -356,7 +356,7 @@ export default function SentixIA() {
     schema.textContent = JSON.stringify({
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
-      name: "SENTIX IA",
+      name: "SENTIX AI",
       applicationCategory: "BusinessApplication",
       operatingSystem: "Web, Windows",
       description,
@@ -417,7 +417,7 @@ export default function SentixIA() {
                 </h1>
 
                 <p className="mt-6 max-w-2xl text-base leading-relaxed text-foreground/60 sm:text-lg">
-                  O SENTIX IA reúne ativos, monitoramento, chamados, patches, agenda, patrimônio, TI Verde, segurança, backup e cofre em uma plataforma com controle por empresa e perfil.
+                  O SENTIX AI reúne ativos, monitoramento, chamados, patches, agenda, patrimônio, TI Verde, segurança, backup e cofre em uma plataforma com controle por empresa e perfil.
                 </p>
 
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -456,7 +456,7 @@ export default function SentixIA() {
                 <div className="relative rounded-3xl border border-border bg-card/95 p-4 shadow-2xl shadow-foreground/10 backdrop-blur sm:p-6">
                   <div className="mb-5 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
-                      <img src={SENTIX_LOGO} alt="SENTIX IA" className="h-12 w-auto rounded-lg bg-white p-1.5" />
+                      <img src={SENTIX_LOGO} alt="SENTIX AI" className="h-12 w-auto rounded-lg bg-white p-1.5" />
                       <div>
                         <p className="font-heading font-bold text-foreground">Painel executivo</p>
                         <p className="text-xs text-foreground/45">Exemplo ilustrativo do painel</p>
@@ -529,7 +529,7 @@ export default function SentixIA() {
                 Informação técnica transformada em <span className="text-primary">ação</span>.
               </h2>
               <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-foreground/60 sm:text-lg">
-                Navegue pelos principais módulos e veja como o SENTIX IA organiza a rotina da equipe de TI.
+                Navegue pelos principais módulos e veja como o SENTIX AI organiza a rotina da equipe de TI.
               </p>
             </div>
 
@@ -1053,7 +1053,7 @@ export default function SentixIA() {
               <div className="relative z-10">
                 <Monitor className="mx-auto h-10 w-10 text-primary" />
                 <h2 className="mx-auto mt-5 max-w-2xl font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-                  Veja o SENTIX IA aplicado à realidade da sua empresa.
+                  Veja o SENTIX AI aplicado à realidade da sua empresa.
                 </h2>
                 <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-white/60 sm:text-base">
                   Agende uma demonstração com a TEC.IN MSP e conheça os módulos mais relevantes para sua operação.
@@ -1077,7 +1077,7 @@ export default function SentixIA() {
           <div className="grid gap-8 md:grid-cols-[1.2fr_0.8fr_0.8fr]">
             <div>
               <div className="flex items-center gap-4">
-                <img src={SENTIX_LOGO} alt="SENTIX IA" loading="lazy" decoding="async" className="h-14 w-auto rounded-lg bg-white p-1.5" />
+                <img src={SENTIX_LOGO} alt="SENTIX AI" loading="lazy" decoding="async" className="h-14 w-auto rounded-lg bg-white p-1.5" />
                 <span className="h-8 w-px bg-border" />
                 <img src={TECIN_LOGO} alt="TEC.IN MSP" loading="lazy" decoding="async" className="h-14 w-auto" />
               </div>
@@ -1106,7 +1106,7 @@ export default function SentixIA() {
           </div>
           <div className="mt-9 flex flex-col gap-3 border-t border-border pt-5 text-xs text-foreground/40 sm:flex-row sm:items-center sm:justify-between">
             <span>© 2026 TEC.IN MSP · Todos os direitos reservados</span>
-            <span>SENTIX IA · Inteligência em Gestão de TI</span>
+            <span>SENTIX AI · Inteligência em Gestão de TI</span>
           </div>
         </div>
       </footer>
