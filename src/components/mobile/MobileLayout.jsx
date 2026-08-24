@@ -64,7 +64,7 @@ export default function MobileLayout() {
   const isActive = (tab) => tab.exact ? location.pathname === tab.to : location.pathname.startsWith(tab.to);
 
   return (
-    <div className="min-h-screen bg-secondary/20 flex flex-col">
+    <div className={`min-h-screen bg-secondary/20 flex flex-col ${theme === "dark" ? "dark" : ""}`}>
       {/* Top bar */}
       <header className="sticky top-0 z-30 bg-background border-b border-border shadow-sm">
         <div className="px-4 py-2 flex items-center justify-between">
