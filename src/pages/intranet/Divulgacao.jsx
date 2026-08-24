@@ -97,7 +97,7 @@ export default function Divulgacao() {
       {/* Header */}
       <div data-tour="divulgacao-header" className="mb-6">
         <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// DIVULGAÇÃO</div>
-        <h1 className="text-2xl font-heading font-bold text-foreground">Divulgação da Plataforma SENTIX IA</h1>
+        <h1 className="text-2xl font-heading font-bold text-foreground">Divulgação da Plataforma SENTIX AI</h1>
         <p className="text-sm text-foreground/60 mt-1">Apresente a plataforma e envie o guia correto para gestores e usuários.</p>
       </div>
 
@@ -126,7 +126,7 @@ export default function Divulgacao() {
                 <span className="text-xs font-semibold text-foreground/50 uppercase tracking-wide">Prévia do E-mail</span>
               </div>
               <h3 className="text-sm font-heading font-bold text-foreground">
-                {isGestor ? "Seu acesso ao SENTIX IA — Guia do Gestor" : "Seu acesso ao SENTIX IA — Guia do Usuário"}
+                {isGestor ? "Seu acesso ao SENTIX AI — Guia do Gestor" : "Seu acesso ao SENTIX AI — Guia do Usuário"}
               </h3>
             </div>
 
@@ -143,7 +143,7 @@ export default function Divulgacao() {
                   : ' Como colaborador, você poderá acompanhar seus próprios chamados e os recursos autorizados para sua conta.'}
               </p>
               <p className="text-foreground/70 leading-relaxed">
-                O <strong className="text-foreground">SENTIX IA</strong>{companyName ? ` está disponível para a empresa ${companyName}` : ' está disponível para você'}.
+                O <strong className="text-foreground">SENTIX AI</strong>{companyName ? ` está disponível para a empresa ${companyName}` : ' está disponível para você'}.
                 A plataforma reúne suporte, ativos, segurança, cofre, patrimônio, sustentabilidade e outros recursos operacionais em um ambiente organizado por empresa e perfil.
               </p>
               <p className="text-foreground font-semibold">O que você terá acesso:</p>
