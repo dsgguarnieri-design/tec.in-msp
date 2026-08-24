@@ -14,7 +14,7 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
             <img
               src={LOGO_URL}
               alt="Sentix AI"
-              className="h-44 w-auto"
+              className="h-24 sm:h-28 w-auto object-contain"
             />
           </Link>
           <PoweredByBadge className="mt-1" />
