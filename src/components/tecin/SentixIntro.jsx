@@ -47,7 +47,7 @@ export default function SentixIntro() {
           <div>
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5">
               <Sparkles className="h-3.5 w-3.5 text-primary" />
-              <span className="font-mono-tech text-[11px] font-semibold tracking-[0.16em] text-primary">SENTIX IA · GESTÃO OPERACIONAL DE TI</span>
+              <span className="font-mono-tech text-[11px] font-semibold tracking-[0.16em] text-primary">SENTIX AI · GESTÃO OPERACIONAL DE TI</span>
             </div>
 
             <h1 className="max-w-3xl font-heading text-4xl font-bold leading-[1.06] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
@@ -95,7 +95,7 @@ export default function SentixIntro() {
             <div className="relative overflow-hidden rounded-3xl border border-border bg-card shadow-2xl shadow-foreground/10">
               <div className="flex items-center justify-between gap-4 border-b border-border bg-secondary/30 px-5 py-4">
                 <div className="flex items-center gap-3">
-                  <img src={SENTIX_LOGO} alt="SENTIX IA" className="h-11 w-auto rounded-lg bg-white p-1" />
+                  <img src={SENTIX_LOGO} alt="SENTIX AI" className="h-11 w-auto rounded-lg bg-white p-1" />
                   <div>
                     <div className="font-heading text-sm font-bold text-foreground">Visão da plataforma</div>
                     <div className="text-[10px] text-foreground/40">Prévia ilustrativa, sem dados de clientes</div>
