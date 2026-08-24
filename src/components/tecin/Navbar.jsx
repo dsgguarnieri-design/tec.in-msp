@@ -74,14 +74,17 @@ export default function Navbar() {
           {/* Sentix AI - primeiro */}
           <Link
             to={SENTIX_LINK.to}
-            className={`liquid-fill relative inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold tracking-wide transition-colors ${
+            className={`relative inline-flex items-center gap-1.5 px-1 py-2 text-sm font-medium tracking-wide transition-colors ${
               location.pathname === SENTIX_LINK.to
-                ? "border border-border bg-secondary text-foreground"
-                : "bg-foreground/5 text-foreground hover:bg-foreground/10"
+                ? "text-primary"
+                : "text-foreground/70 hover:text-primary"
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 text-primary" />
             {SENTIX_LINK.label}
+            <span className={`absolute -bottom-1.5 left-0 h-0.5 bg-primary transition-all duration-300 ${
+              location.pathname === SENTIX_LINK.to ? "w-full opacity-100" : "w-0 opacity-0"
+            }`} />
           </Link>
           {/* Backup Gerenciado Dropdown */}
           <div
