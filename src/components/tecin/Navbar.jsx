@@ -66,7 +66,7 @@ export default function Navbar() {
           <img
             src={LOGO_URL}
             alt="TEC.IN MSP"
-            className="h-32 sm:h-36 lg:h-44 w-auto transition-all duration-300"
+            className={`h-20 sm:h-24 lg:h-28 w-auto transition-all duration-300 ${theme === "dark" ? "brightness-0 invert opacity-95" : ""}`}
           />
         </Link>
 
@@ -160,7 +160,7 @@ export default function Navbar() {
           <button
             type="button"
             onClick={toggleTheme}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-card text-foreground transition-colors hover:bg-secondary"
+            className="inline-flex h-8 w-8 -mx-3 items-center justify-center rounded-md border border-border bg-card text-foreground transition-colors hover:bg-secondary"
             aria-label={theme === "dark" ? "Ativar modo claro no site" : "Ativar modo escuro no site"}
             title={theme === "dark" ? "Modo claro" : "Modo escuro"}
           >
