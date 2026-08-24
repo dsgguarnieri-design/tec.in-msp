@@ -300,7 +300,7 @@ Deno.serve(async (req) => {
       // --- MONITORING: SESSIONS, ACTIVITIES, SCREENSHOTS ---
       const WEBSITE_NAMES = ['google.com', 'youtube.com', 'github.com', 'office365.com', 'whatsapp.com', 'linkedin.com', 'facebook.com', 'instagram.com', 'erp.empresa.com.br', 'intranet.empresa.com.br'];
       const APP_WINDOW_TITLES: Record<string, string> = {
-        'Excel': 'Planilha Orçamento 2026.xlsx', 'Chrome': 'Painel Sentix IA', 'Teams': 'Reunião Geral', 'Outlook': 'Caixa de Entrada', 'Word': 'Proposta Comercial.docx', 'SAP': 'SAP Fiori', 'AutoCAD': 'Projeto Planta Baixa', 'Photoshop': 'Edição Banner', 'VS Code': 'main.jsx', 'Zoom': 'Reunião Zoom', 'Slack': '#suporte', 'ERP Corporativo': 'Módulo Financeiro', 'Sistema de Faturamento': 'Notas Fiscais', 'Banco de Dados SQL': 'SQL Server Management', 'PowerBI': 'Dashboard Vendas', 'OneDrive': 'Sincronização', 'WhatsApp Desktop': 'Conversa', 'Spotify': 'Playlist', 'YouTube': 'YouTube', 'Notepad++': 'config.txt',
+        'Excel': 'Planilha Orçamento 2026.xlsx', 'Chrome': 'Painel Sentix AI', 'Teams': 'Reunião Geral', 'Outlook': 'Caixa de Entrada', 'Word': 'Proposta Comercial.docx', 'SAP': 'SAP Fiori', 'AutoCAD': 'Projeto Planta Baixa', 'Photoshop': 'Edição Banner', 'VS Code': 'main.jsx', 'Zoom': 'Reunião Zoom', 'Slack': '#suporte', 'ERP Corporativo': 'Módulo Financeiro', 'Sistema de Faturamento': 'Notas Fiscais', 'Banco de Dados SQL': 'SQL Server Management', 'PowerBI': 'Dashboard Vendas', 'OneDrive': 'Sincronização', 'WhatsApp Desktop': 'Conversa', 'Spotify': 'Playlist', 'YouTube': 'YouTube', 'Notepad++': 'config.txt',
       };
       for (const a of assetIds) {
         const asset = assetList.find((x) => x.client_id === a.client_id && x.hostname === a.hostname);
