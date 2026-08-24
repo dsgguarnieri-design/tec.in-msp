@@ -14,7 +14,8 @@ import CookieConsent from "@/components/tecin/CookieConsent";
 export default function LandingV2() {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <Navbar />
+      {/* Na página inicial o cabeçalho ocupa espaço próprio: não cobre a prévia do SENTIX. */}
+      <Navbar overlay={false} />
       <main id="main-content" tabIndex={-1}>
         <SentixIntro />
         <HeroClean />
