@@ -57,7 +57,7 @@ export default function GuiaChamadosUsuario() {
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div>
               <div className="font-mono-tech text-xs text-primary tracking-widest mb-1 print:text-primary">// GUIA DA PLATAFORMA</div>
-              <h1 className="text-2xl font-heading font-bold print:text-foreground">SENTIX IA — Guia do Usuário</h1>
+              <h1 className="text-2xl font-heading font-bold print:text-foreground">SENTIX AI — Guia do Usuário</h1>
               <p className="text-sm text-white/60 mt-1 print:text-foreground/60">Acesso, suporte, notificações, cofre e recursos autorizados</p>
             </div>
             <button onClick={() => window.print()} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-primary text-white font-semibold text-sm hover:bg-primary/90 transition-colors print:hidden">
@@ -149,7 +149,7 @@ export default function GuiaChamadosUsuario() {
         </div>
 
         <footer className="text-center py-6 print:py-3">
-          <p className="text-xs text-foreground/40">TEC.IN MSP · SENTIX IA · Guia do Usuário</p>
+          <p className="text-xs text-foreground/40">TEC.IN MSP · SENTIX AI · Guia do Usuário</p>
           <p className="text-xs text-foreground/40 mt-1">Atualizado em agosto de 2026 · Recursos disponíveis conforme perfil e contrato.</p>
         </footer>
       </main>
