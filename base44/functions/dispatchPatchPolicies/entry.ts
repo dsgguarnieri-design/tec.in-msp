@@ -157,8 +157,8 @@ async function alertAdmins(base44: any, policy: any, runId: string, kind: string
     const failedHosts = [...new Set(tasks.filter((task: any) => task.status === 'failed').map((task: any) => task.hostname).filter(Boolean))];
     const rebootHosts = [...new Set(tasks.filter((task: any) => task.result?.reboot_required).map((task: any) => task.hostname).filter(Boolean))];
     const subject = kind === 'reboot_required'
-      ? `[SENTIX IA] Reinicializacao pendente - ${policy.name}`
-      : `[SENTIX IA] Politica de patches requer atencao - ${policy.name}`;
+      ? `[SENTIX AI] Reinicializacao pendente - ${policy.name}`
+      : `[SENTIX AI] Politica de patches requer atencao - ${policy.name}`;
     const body = [
       `Politica: ${policy.name}`,
       `Empresa: ${client?.name || policy.client_id || 'N/A'}`,
@@ -168,7 +168,7 @@ async function alertAdmins(base44: any, policy: any, runId: string, kind: string
       failedHosts.length ? `Maquinas com falha: ${failedHosts.join(', ')}` : '',
       rebootHosts.length ? `Maquinas aguardando reinicializacao: ${rebootHosts.join(', ')}` : '',
       '',
-      'Acesse Ativos > Politicas de patches no SENTIX IA para consultar os detalhes.',
+      'Acesse Ativos > Politicas de patches no SENTIX AI para consultar os detalhes.',
     ].filter(Boolean).join('\n');
     for (const email of adminEmails) {
       await base44.asServiceRole.integrations.Core.SendEmail({ to: email, subject, body }).catch(() => null);
