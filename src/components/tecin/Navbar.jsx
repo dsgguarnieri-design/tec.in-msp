@@ -14,7 +14,7 @@ const SOLUTION_LINKS = [
 const HERO_SECTION_ID = "hero-backup";
 const HERO_HREF = `/#${HERO_SECTION_ID}`;
 
-const SENTIX_LINK = { label: "Sentix IA", to: "/sentix-ia" };
+const SENTIX_LINK = { label: "Sentix AI", to: "/sentix-ia" };
 
 const PAGE_LINKS = [
   { label: "Soluções de TI", to: "/servicos" },
@@ -69,7 +69,7 @@ export default function Navbar() {
         </Link>
 
         <nav className="hidden lg:flex items-center gap-8 mx-auto">
-          {/* Sentix IA - primeiro */}
+          {/* Sentix AI - primeiro */}
           <Link
             to={SENTIX_LINK.to}
             className={`liquid-fill relative inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-sm font-semibold tracking-wide transition-colors ${
@@ -160,7 +160,7 @@ export default function Navbar() {
             className="liquid-fill relative inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
           >
             <Lock className="w-3.5 h-3.5" />
-            Login Sentix IA
+            Login Sentix AI
           </Link>
         </nav>
 
@@ -177,7 +177,7 @@ export default function Navbar() {
 
       {mobileOpen && (
         <div id="menu-principal-mobile" className="lg:hidden bg-white/95 backdrop-blur-md mt-3 mx-4 rounded-lg p-6 flex flex-col gap-4 shadow-lg border border-border">
-          {/* Sentix IA - primeiro */}
+          {/* Sentix AI - primeiro */}
           <Link
             to={SENTIX_LINK.to}
             onClick={() => setMobileOpen(false)}
@@ -248,7 +248,7 @@ export default function Navbar() {
             className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
           >
             <Lock className="w-3.5 h-3.5" />
-            Login Sentix IA
+            Login Sentix AI
           </Link>
         </div>
       )}
