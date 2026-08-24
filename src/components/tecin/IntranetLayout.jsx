@@ -20,7 +20,7 @@ import DemoBanner from "@/components/tecin/DemoBanner";
 import DemoControlPanel from "@/components/tecin/DemoControlPanel";
 import TutorialSystem from "@/components/tecin/tutorial/TutorialSystem";
 
-const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/f2f12c298_generated_image.png";
+const LOGO_URL = "/brand/sentix-ai-logo.svg";
 
 function reminderDateLabel(value) {
   const date = new Date(value);
