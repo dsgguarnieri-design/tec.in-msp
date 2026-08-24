@@ -406,7 +406,7 @@ export default function SentixIA() {
           <div className="absolute -left-28 bottom-0 h-96 w-96 rounded-full bg-foreground/5 blur-3xl" />
 
           <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-6">
-            <div className="grid items-center gap-12 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16">
+            <div className="grid items-start gap-12 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16">
               <div>
                 <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5">
                   <Sparkles className="h-3.5 w-3.5 text-primary" />
