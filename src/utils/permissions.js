@@ -1,4 +1,4 @@
-// Catálogo central de permissões do Sentix IA.
+// Catálogo central de permissões do Sentix AI.
 // Fonte da verdade usada pelo front-end, back-end e (futuramente) RLS.
 // Cada chave é leitura (.read) ou escrita/ação (.write / .assign / .use).
 // Os ROLE_DEFAULTS abaixo refletem o comportamento atual por perfil —
