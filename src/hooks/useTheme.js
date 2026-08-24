@@ -10,6 +10,9 @@ export function useTheme() {
 
   useEffect(() => {
     localStorage.setItem(PANEL_THEME_KEY, theme);
+    const root = document.documentElement;
+    root.classList.toggle("sentix-panel-dark", theme === "dark");
+    return () => root.classList.remove("sentix-panel-dark");
   }, [theme]);
 
   const toggleTheme = () => setTheme(prev => prev === "dark" ? "light" : "dark");
