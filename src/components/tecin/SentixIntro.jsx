@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import sentixLogo from "@/assets/sentixLogo";
 import {
   Accessibility,
   Activity,
@@ -18,7 +19,7 @@ import {
   TicketCheck,
 } from "lucide-react";
 
-const SENTIX_LOGO = "/brand/sentix-ai-logo.svg";
+const SENTIX_LOGO = sentixLogo;
 
 const HIGHLIGHTS = [
   { icon: Cpu, label: "Gestão de ativos", description: "Inventário automático" },
