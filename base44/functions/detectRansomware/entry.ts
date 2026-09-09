@@ -147,7 +147,7 @@ Deno.serve(async (req) => {
 
         // Email de alerta se suspeito
         if (isSuspicious) {
-          await base44.integrations.Core.SendEmail({
+          await base44.asServiceRole.integrations.Core.SendEmail({
             to: user.email,
             subject: `🚨 ALERTA RANSOMWARE - ${clientName} (${source.provider})`,
             body: `<h2>Alerta de Possivel Ataque de Ransomware</h2>

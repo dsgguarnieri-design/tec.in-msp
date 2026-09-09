@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
         `${r.provider}: ${r.passed ? '✅ OK' : '❌ FALHA'}${r.error ? ' - ' + r.error : ''}`
       ).join('\n');
 
-      await base44.integrations.Core.SendEmail({
+      await base44.asServiceRole.integrations.Core.SendEmail({
         to: user.email,
         subject: `Teste de Disaster Recovery - ${totalPassed}/${totalTested} passaram`,
         body: `<h2>Relatorio de Teste de Disaster Recovery</h2>
