@@ -260,10 +260,21 @@ export default function TicketConversation({ ticket, client, onClose }) {
 
   const handleFiles = async (files) => {
     if (files.length === 0) return;
+    // Arquivos arrastados direto do WhatsApp chegam com 0 bytes e são rejeitados pelo upload
+    const valid = files.filter((f) => f.size > 0);
+    const empty = files.filter((f) => f.size <= 0);
+    if (empty.length > 0) {
+      toast({
+        title: "Arquivo vazio ignorado",
+        description: `${empty.map((f) => f.name).join(", ")} — salve o arquivo no computador antes de anexar (arrastar direto do WhatsApp não funciona).`,
+        variant: "destructive",
+      });
+    }
+    if (valid.length === 0) return;
     setUploadingMsgFiles(true);
     try {
       const uploaded = [];
-      for (const file of files) {
+      for (const file of valid) {
         const { file_url } = await base44.integrations.Core.UploadFile({ file });
         uploaded.push({ file_url, file_name: file.name, file_type: file.type });
       }
