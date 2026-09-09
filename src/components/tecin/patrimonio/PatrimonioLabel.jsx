@@ -3,7 +3,12 @@ import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { qrCodeUrl } from "@/utils/patrimonio";
 
-const esc = (s = "") => String(s).replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const esc = (s = "") => String(s)
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")
+  .replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;")
+  .replace(/'/g, "&#39;");
 
 export default function PatrimonioLabel({ item, client }) {
   const tag = item?.patrimony_tag || "—";
@@ -13,8 +18,10 @@ export default function PatrimonioLabel({ item, client }) {
   const print = () => {
     const w = window.open("", "_blank", "width=320,height=220");
     if (!w) return;
-    const logoHtml = logoUrl
-      ? `<img class="logo" src="${logoUrl}" alt="Logo de ${esc(client?.name || "empresa")}" />`
+    // Apenas URLs http/https são permitidas e o valor é escapado para evitar injeção no atributo src
+    const safeLogoUrl = /^https?:\/\//i.test(logoUrl) ? esc(logoUrl) : "";
+    const logoHtml = safeLogoUrl
+      ? `<img class="logo" src="${safeLogoUrl}" alt="Logo de ${esc(client?.name || "empresa")}" />`
       : `<div class="logo-text">${esc(client?.name || "")}</div>`;
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Etiqueta ${esc(tag)}</title>
 <style>
