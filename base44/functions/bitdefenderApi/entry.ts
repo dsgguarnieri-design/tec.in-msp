@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
     const { action, params } = body;
 
     const READ_ACTIONS = new Set(["listEndpoints","getEndpointDetails","listIncidents","listQuarantine","listScanTasks","getTaskStatus","getEndpointModules","getPoliciesList","getCompanies","getInstallationLinks","getLicenseInfo","getEndpointIsolationStatus","listBlocklist","getActiveTasks"]);
-    const WRITE_ACTIONS = new Set(["triggerScan","isolateEndpoint","restoreEndpoint","setModuleState","assignPolicy","addToBlocklist","removeFromBlocklist","restoreQuarantine","removeQuarantine","emptyQuarantine","syncEndpoints"]);
+    const WRITE_ACTIONS = new Set(["triggerScan","isolateEndpoint","restoreEndpoint","setModuleState","assignPolicy","addToBlocklist","removeFromBlocklist","restoreQuarantine","removeQuarantine","emptyQuarantine","syncEndpoints","changeIncidentStatus","removeEndpoint"]);
     const canSecurity = (level: "read" | "write") => {
       if (user.role === "admin") return true;
       const defaults = (user.role === "gestor" || user.role === "tecnico") ? { read: true, write: false } : { read: false, write: false };
@@ -513,6 +513,39 @@ Deno.serve(async (req) => {
           isolationType: details.isolationType || null,
           managedWithBest: details.managedWithBest
         };
+        break;
+      }
+
+      case "changeIncidentStatus": {
+        // Incidents API: changeIncidentStatus — 1=Open, 2=Investigating, 3=Closed (confirmed), 4=Closed (false positive)
+        if (!params?.incidentId) throw new Error("incidentId required");
+        const newStatus = Number(params?.status);
+        if (![1, 2, 3, 4].includes(newStatus)) throw new Error("status must be 1-4");
+        result = await rpcCall("incidents", "changeIncidentStatus", {
+          type: "incidents",
+          incidentId: params.incidentId,
+          status: newStatus
+        }, "v1.2");
+        break;
+      }
+
+      case "removeEndpoint": {
+        // Network API: deleteEndpoint — remove the endpoint from GravityZone and unlink it from the Security panel
+        if (!params?.endpointId) throw new Error("endpointId required");
+        let removedFromGravityZone = true;
+        let warning: string | null = null;
+        try {
+          await rpcCall("network", "deleteEndpoint", { endpointId: params.endpointId });
+        } catch (e) {
+          // Endpoint may no longer exist in GravityZone — still unlink it from the panel
+          removedFromGravityZone = false;
+          warning = e.message;
+        }
+        await base44.asServiceRole.entities.Asset.updateMany(
+          { av_endpoint_id: params.endpointId },
+          { $set: { av_endpoint_id: null, av_protection_status: null, av_license_status: null, av_last_scan: null, av_last_sync: null, av_is_isolated: false, av_scan_in_progress: false, av_scan_started_at: null, av_threats_count: 0 } }
+        );
+        result = { removedFromGravityZone, warning };
         break;
       }
 

@@ -4,7 +4,7 @@ import {
   Shield, ShieldAlert, ShieldOff, RefreshCw, ScanLine, Loader2, Bug,
   CheckCircle, AlertTriangle, XCircle, Download, Monitor, ChevronDown,
   FileArchive, ChevronRight, Building2, FileWarning, Zap, Settings2,
-  ShieldBan, ShieldCheck, Activity
+  ShieldBan, ShieldCheck, Activity, Trash2
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { useIsDemoMode } from "@/contexts/DemoModeContext";
@@ -39,6 +39,7 @@ export default function BitdefenderPanel({ compact = false }) {
   const [quarantineAsset, setQuarantineAsset] = useState(null);
   const [modulesAsset, setModulesAsset] = useState(null);
   const [isolating, setIsolating] = useState(null);
+  const [removing, setRemoving] = useState(null);
   const [companyMenuAsset, setCompanyMenuAsset] = useState(null);
   const [movingCompany, setMovingCompany] = useState(null);
   const [activeSessions, setActiveSessions] = useState({});
@@ -253,6 +254,34 @@ export default function BitdefenderPanel({ compact = false }) {
       toast({ title: "Erro", description: err.message, variant: "destructive" });
     } finally {
       setIsolating(null);
+    }
+  };
+
+  const handleRemoveEndpoint = async (asset) => {
+    if (!asset.av_endpoint_id) return;
+    const confirmed = window.confirm(
+      `Remover o dispositivo "${asset.hostname}" da segurança?\n\n` +
+      `O endpoint será excluído do console Bitdefender GravityZone e sairá da lista desta aba.\n` +
+      `O ativo continuará cadastrado na aba Ativos.\n\n` +
+      `Esta ação não pode ser desfeita.`
+    );
+    if (!confirmed) return;
+    setRemoving(asset.id);
+    try {
+      const res = await base44.functions.invoke("bitdefenderApi", {
+        action: "removeEndpoint",
+        params: { endpointId: asset.av_endpoint_id }
+      });
+      if (res.data?.success) {
+        toast({ title: "Dispositivo removido", description: `${asset.hostname} foi removido da aba de segurança.` });
+        loadAssets();
+      } else {
+        toast({ title: "Erro ao remover", description: res.data?.error, variant: "destructive" });
+      }
+    } catch (err) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setRemoving(null);
     }
   };
 
@@ -568,6 +597,17 @@ export default function BitdefenderPanel({ compact = false }) {
                                     </>
                                   )}
                                 </div>
+
+                                {/* Remove endpoint button */}
+                                <button
+                                  onClick={() => handleRemoveEndpoint(asset)}
+                                  disabled={removing === asset.id}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-border text-xs font-medium text-foreground/70 hover:border-red-500 hover:text-red-600 transition-colors disabled:opacity-50"
+                                  title="Remover dispositivo do painel de segurança e do Bitdefender"
+                                >
+                                  {removing === asset.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                                  <span className="hidden sm:inline">Remover</span>
+                                </button>
                               </div>}
                             </div>
                           );

@@ -3,10 +3,11 @@ import { base44 } from "@/api/base44Client";
 import {
   AlertOctagon, Loader2, ShieldAlert, Clock, Activity,
   ChevronDown, ChevronRight, Bug, Server, RefreshCw, Filter, ExternalLink,
-  ChevronLeft
+  ChevronLeft, Eraser, CheckCircle2, Ban
 } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import { useIsDemoMode } from "@/contexts/DemoModeContext";
+import { usePermission } from "@/hooks/usePermission";
 
 const SEVERITY_CONFIG = {
   critical: { label: "Crítico", className: "bg-red-100 text-red-700 border-red-200", icon: AlertOctagon },
@@ -65,6 +66,58 @@ export default function IncidentsPanel() {
 
   useEffect(() => { loadIncidents(); }, [loadIncidents]);
 
+  const { can } = usePermission();
+  const canWrite = can("security.write");
+  const [clearing, setClearing] = useState(false);
+  const [updatingIncident, setUpdatingIncident] = useState(null);
+
+  const handleIncidentStatus = async (inc, newStatus) => {
+    if (!inc.incidentId) return;
+    setUpdatingIncident(inc.incidentId);
+    try {
+      const res = await base44.functions.invoke("bitdefenderApi", {
+        action: "changeIncidentStatus",
+        params: { incidentId: inc.incidentId, status: newStatus }
+      });
+      if (res.data?.success) {
+        toast({ title: "Incidente atualizado", description: newStatus === 4 ? "Marcado como falso positivo." : "Marcado como fechado." });
+        loadIncidents();
+      } else {
+        toast({ title: "Erro ao atualizar incidente", description: res.data?.error, variant: "destructive" });
+      }
+    } catch (err) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setUpdatingIncident(null);
+    }
+  };
+
+  const handleClearIncidents = async () => {
+    const targets = filtered.filter(inc => inc.incidentId);
+    const confirmed = window.confirm(
+      `Limpar ${targets.length} incidente(s) filtrado(s)?\n\n` +
+      `Todos serão marcados como fechados (incidente confirmado) no Bitdefender e sairão da lista de incidentes ativos.`
+    );
+    if (!confirmed) return;
+    setClearing(true);
+    let closed = 0;
+    try {
+      for (const inc of targets) {
+        const res = await base44.functions.invoke("bitdefenderApi", {
+          action: "changeIncidentStatus",
+          params: { incidentId: inc.incidentId, status: 3 }
+        });
+        if (res.data?.success) closed++;
+      }
+      toast({ title: "Incidentes limpos", description: `${closed} de ${targets.length} incidentes marcados como fechados.` });
+      loadIncidents();
+    } catch (err) {
+      toast({ title: "Erro", description: err.message, variant: "destructive" });
+    } finally {
+      setClearing(false);
+    }
+  };
+
   const filtered = incidents.filter(inc => {
     // Status filter
     if (statusFilter) {
@@ -110,14 +163,27 @@ export default function IncidentsPanel() {
           <div className="font-mono-tech text-xs text-primary tracking-widest mb-1">// INCIDENTES EDR</div>
           <h2 className="text-xl font-heading font-bold text-foreground">Centro de Resposta a Incidentes</h2>
         </div>
-        <button
-          onClick={loadIncidents}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
-        >
-          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-          Atualizar
-        </button>
+        <div className="flex items-center gap-2">
+          {canWrite && filtered.length > 0 && (
+            <button
+              onClick={handleClearIncidents}
+              disabled={clearing}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-border text-sm font-semibold text-foreground/70 hover:border-destructive hover:text-destructive transition-colors disabled:opacity-50"
+              title="Marcar todos os incidentes filtrados como fechados"
+            >
+              {clearing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eraser className="w-4 h-4" />}
+              {clearing ? "Limpando..." : "Limpar Incidentes"}
+            </button>
+          )}
+          <button
+            onClick={loadIncidents}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50"
+          >
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+            Atualizar
+          </button>
+        </div>
       </div>
 
       {/* Summary cards */}
@@ -352,6 +418,27 @@ export default function IncidentsPanel() {
                         {det.counters.registries > 0 && (
                           <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Registros: {det.counters.registries}</span>
                         )}
+                      </div>
+                    )}
+                    {/* Incident actions */}
+                    {canWrite && status.filterKey !== "resolved" && (
+                      <div className="flex items-center gap-2 mt-3">
+                        <button
+                          onClick={() => handleIncidentStatus(inc, 3)}
+                          disabled={updatingIncident === inc.incidentId}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-border text-xs font-medium text-foreground/70 hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+                        >
+                          {updatingIncident === inc.incidentId ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                          Fechar incidente
+                        </button>
+                        <button
+                          onClick={() => handleIncidentStatus(inc, 4)}
+                          disabled={updatingIncident === inc.incidentId}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-border text-xs font-medium text-foreground/70 hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+                        >
+                          <Ban className="w-3.5 h-3.5" />
+                          Falso positivo
+                        </button>
                       </div>
                     )}
                     {/* Link to GravityZone */}
