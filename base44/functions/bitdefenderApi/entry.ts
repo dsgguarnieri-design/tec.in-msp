@@ -525,7 +525,7 @@ Deno.serve(async (req) => {
           type: "incidents",
           incidentId: params.incidentId,
           status: newStatus
-        }, "v1.2");
+        }, "v1.0");
         break;
       }
 
