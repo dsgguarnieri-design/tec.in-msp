@@ -108,6 +108,8 @@ export default function IncidentsPanel() {
           params: { incidentId: inc.incidentId, status: 3 }
         });
         if (res.data?.success) closed++;
+        // Intervalo entre chamadas para respeitar o rate limit do Bitdefender
+        await new Promise(r => setTimeout(r, 500));
       }
       toast({ title: "Incidentes limpos", description: `${closed} de ${targets.length} incidentes marcados como fechados.` });
       loadIncidents();

@@ -32,25 +32,36 @@ async function rpcCall(apiName: string, method: string, params: object = {}, ver
     params
   });
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...makeAuthHeader()
-    },
-    body
-  });
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...makeAuthHeader()
+      },
+      body
+    });
 
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`Bitdefender API ${response.status}: ${text}`);
+    // Rate limit (429): wait and retry with progressive backoff
+    if (response.status === 429 && attempt < 4) {
+      const retryAfter = Number(response.headers.get("Retry-After")) || attempt * 2;
+      await new Promise(r => setTimeout(r, retryAfter * 1000));
+      continue;
+    }
+
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(`Bitdefender API ${response.status}: ${text}`);
+    }
+
+    const data = await response.json();
+    if (data.error) {
+      throw new Error(`Bitdefender RPC error: ${data.error.message || JSON.stringify(data.error)}`);
+    }
+    return data.result;
   }
 
-  const data = await response.json();
-  if (data.error) {
-    throw new Error(`Bitdefender RPC error: ${data.error.message || JSON.stringify(data.error)}`);
-  }
-  return data.result;
+  throw new Error("Bitdefender API 429: limite de requisições excedido após várias tentativas");
 }
 
 Deno.serve(async (req) => {
