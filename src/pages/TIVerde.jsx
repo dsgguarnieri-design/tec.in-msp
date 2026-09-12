@@ -1,6 +1,8 @@
 import { BatteryCharging, Leaf, MonitorCog, Recycle, Route, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/tecin/Navbar";
+import ComplianceFooter from "@/components/tecin/ComplianceFooter";
+import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 
 const practices = [
   { icon: MonitorCog, title: "Vida útil dos ativos", text: "Inventário, manutenção, garantia e saúde do equipamento ajudam a reparar antes de substituir." },
@@ -49,6 +51,8 @@ export default function TIVerde() {
           <p className="mt-5 text-sm text-foreground/50">A TEC.IN MSP publicará metodologias e períodos de medição antes de divulgar indicadores ambientais quantitativos.</p>
         </section>
       </main>
+      <ComplianceFooter />
+      <FloatingWhatsApp />
     </div>
   );
 }

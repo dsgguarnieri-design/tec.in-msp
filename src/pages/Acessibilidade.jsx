@@ -1,5 +1,7 @@
 import { Accessibility, CheckCircle2, Keyboard, Mail, Monitor, Volume2 } from "lucide-react";
 import Navbar from "@/components/tecin/Navbar";
+import ComplianceFooter from "@/components/tecin/ComplianceFooter";
+import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 
 const resources = [
   { icon: Keyboard, title: "Navegação por teclado", text: "Menus, formulários e ações principais podem ser operados sem mouse. Use Tab para avançar e Shift + Tab para voltar." },
@@ -52,6 +54,8 @@ export default function Acessibilidade() {
           <p className="mt-8 text-sm text-foreground/50">Declaração publicada em agosto de 2026. Próxima revisão prevista após a auditoria WCAG 2.2 AA completa.</p>
         </section>
       </main>
+      <ComplianceFooter />
+      <FloatingWhatsApp />
     </div>
   );
 }
