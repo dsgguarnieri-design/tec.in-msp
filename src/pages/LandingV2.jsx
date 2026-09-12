@@ -2,7 +2,6 @@ import React from "react";
 import Navbar from "@/components/tecin/Navbar";
 import HeroClean from "@/components/tecin/HeroClean";
 import PillarsSection from "@/components/tecin/PillarsSection";
-import ConsultantProfile from "@/components/tecin/ConsultantProfile";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
 import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 import CookieConsent from "@/components/tecin/CookieConsent";
@@ -15,7 +14,6 @@ export default function LandingV2() {
       <main id="main-content" tabIndex={-1}>
         <HeroClean />
         <PillarsSection />
-        <ConsultantProfile />
         <ComplianceFooter />
       </main>
       <FloatingWhatsApp />
