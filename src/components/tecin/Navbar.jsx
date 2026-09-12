@@ -1,16 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { Menu, X, Lock, ChevronDown, Sparkles, Moon, Sun, Cloud } from "lucide-react";
+import { Menu, X, Lock, HardDrive, Sparkles, Moon, Sun, Cloud } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useSiteTheme } from "@/hooks/useSiteTheme";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
-
-const SOLUTION_LINKS = [
-  { label: "Plataforma", href: "/backup#plataforma" },
-  { label: "Segurança", href: "/backup#seguranca" },
-  { label: "Recuperação", href: "/backup#recuperacao" },
-  { label: "Conformidade", href: "/backup#conformidade" },
-];
 
 const HERO_SECTION_ID = "hero-backup";
 const HERO_HREF = "/backup";
@@ -28,7 +21,6 @@ const PAGE_LINKS = [
 export default function Navbar({ overlay = true }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [solutionsOpen, setSolutionsOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("");
   const location = useLocation();
   const { theme, toggleTheme } = useSiteTheme();
@@ -39,7 +31,7 @@ export default function Navbar({ overlay = true }) {
 
       const triggerLine = window.innerHeight * 0.4;
       let current = "";
-      const trackedIds = [HERO_SECTION_ID, ...SOLUTION_LINKS.map((l) => l.href.split("#")[1])];
+      const trackedIds = [HERO_SECTION_ID, "plataforma", "seguranca", "recuperacao"];
       for (const id of trackedIds) {
         const el = document.getElementById(id);
         if (!el) continue;
@@ -99,59 +91,19 @@ export default function Navbar({ overlay = true }) {
               location.pathname === "/servicos" ? "w-full opacity-100" : "w-0 opacity-0"
             }`} />
           </Link>
-          {/* Backup Gerenciado Dropdown */}
-          <div
-            className="relative"
-            onMouseEnter={() => setSolutionsOpen(true)}
-            onMouseLeave={() => setSolutionsOpen(false)}
-            onFocus={() => setSolutionsOpen(true)}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) setSolutionsOpen(false);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setSolutionsOpen(false);
-            }}
+          {/* Backup e DR */}
+          <Link
+            to={HERO_HREF}
+            className={`relative inline-flex items-center gap-1.5 px-1 py-2 text-sm font-medium tracking-wide transition-colors ${
+              activeSection ? "text-primary" : "text-foreground/70 hover:text-primary"
+            }`}
           >
-            <Link
-              to={HERO_HREF}
-              className={`flex items-center gap-1 text-sm transition-colors font-medium tracking-wide relative ${
-                activeSection ? "text-primary" : "text-foreground/70 hover:text-primary"
-              }`}
-              aria-haspopup="menu"
-              aria-expanded={solutionsOpen}
-            >
-              Backup Gerenciado
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${solutionsOpen ? "rotate-180" : ""}`} />
-              <span
-                className={`absolute -bottom-1.5 left-0 h-0.5 bg-primary transition-all duration-300 ${
-                  activeSection ? "w-full opacity-100" : "w-0 opacity-0"
-                }`}
-              />
-            </Link>
-            {solutionsOpen && (
-              <div className="absolute top-full left-1/2 -translate-x-1/2 pt-2 w-56">
-                <div className="bg-popover rounded-lg shadow-lg border border-border py-2">
-                  {SOLUTION_LINKS.map((link) => {
-                    const id = link.href.split("#")[1] || link.href;
-                    const isActive = activeSection === id;
-                    return (
-                      <Link
-                        key={link.href}
-                        to={link.href}
-                        className={`flex items-center px-4 py-2 text-sm transition-colors ${
-                          isActive
-                            ? "text-primary font-semibold bg-primary/5"
-                            : "text-foreground/70 hover:text-primary hover:bg-secondary/50"
-                        }`}
-                      >
-                        {link.label}
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
+            <HardDrive className="w-3.5 h-3.5 text-primary" />
+            Backup e DR
+            <span className={`absolute -bottom-1.5 left-0 h-0.5 bg-primary transition-all duration-300 ${
+              activeSection ? "w-full opacity-100" : "w-0 opacity-0"
+            }`} />
+          </Link>
           {PAGE_LINKS.map((link) => {
             const isActive = location.pathname === link.to;
             return (
@@ -229,44 +181,18 @@ export default function Navbar({ overlay = true }) {
             <Cloud className="w-3.5 h-3.5 text-primary" />
             {CLOUD_LINK.label}
           </Link>
-          {/* Backup Gerenciado - expansível no mobile */}
-          <div>
-            <div className="flex items-center justify-between w-full">
-              <Link
-                to={HERO_HREF}
-                onClick={() => setMobileOpen(false)}
-                className={`text-sm transition-colors ${
-                  activeSection === HERO_SECTION_ID
-                    ? "text-primary font-semibold"
-                    : "text-foreground/70 hover:text-primary"
-                }`}
-              >
-                Backup Gerenciado
-              </Link>
-              <button
-                onClick={() => setSolutionsOpen(!solutionsOpen)}
-                className="text-foreground/70 hover:text-primary transition-colors"
-                aria-label="Exibir opções de Backup Gerenciado"
-                aria-expanded={solutionsOpen}
-              >
-                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${solutionsOpen ? "rotate-180" : ""}`} />
-              </button>
-            </div>
-            {solutionsOpen && (
-              <div className="mt-2 ml-3 flex flex-col gap-2 border-l border-border pl-3">
-                {SOLUTION_LINKS.map((link) => (
-                  <Link
-                    key={link.href}
-                    to={link.href}
-                    onClick={() => setMobileOpen(false)}
-                    className="text-sm text-foreground/60 hover:text-primary transition-colors"
-                  >
-                    {link.label}
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
+          <Link
+            to={HERO_HREF}
+            onClick={() => setMobileOpen(false)}
+            className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md text-sm font-semibold transition-colors ${
+              activeSection
+                ? "border border-border bg-secondary text-foreground"
+                : "bg-foreground/5 text-foreground hover:bg-foreground/10"
+            }`}
+          >
+            <HardDrive className="w-3.5 h-3.5 text-primary" />
+            Backup e DR
+          </Link>
           {PAGE_LINKS.map((link) => (
             <Link
               key={link.to}
