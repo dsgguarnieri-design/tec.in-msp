@@ -21,6 +21,8 @@ const PLATFORMS = [
   "MariaDB",
 ];
 
+const SERVICES = ["Cloud Computing", "Sentix AI", "Backup e DR"];
+
 const DATA_RANGES = [
   "Até 100 GB",
   "100 GB – 500 GB",
@@ -32,6 +34,7 @@ const DATA_RANGES = [
 
 export default function QuoteForm() {
   const [form, setForm] = useState({
+    service: "",
     name: "",
     email: "",
     phone: "",
@@ -54,6 +57,7 @@ export default function QuoteForm() {
 
     try {
       await base44.functions.invoke("sendQuoteEmail", {
+        service: form.service,
         name: form.name,
         email: form.email,
         phone: form.phone,
@@ -67,8 +71,9 @@ export default function QuoteForm() {
       console.error("Erro ao enviar e-mail:", err);
     }
 
-    const message = `*Nova solicitação de orçamento de backup*
+    const message = `*Nova solicitação de orçamento*
 
+*Serviço de interesse:* ${form.service || "—"}
 *Cliente:* ${form.name}
 *Empresa:* ${form.company || "—"}
 *E-mail:* ${form.email}
@@ -104,6 +109,7 @@ ${form.details || "—"}`;
           onClick={() => {
             setSubmitted(false);
             setForm({
+              service: "",
               name: "",
               email: "",
               phone: "",
@@ -135,7 +141,7 @@ ${form.details || "—"}`;
       </h3>
       <p className="text-sm text-foreground/60 mb-6">
         Preencha os dados abaixo e nossa equipe preparará um orçamento sob medida
-        para sua infraestrutura de backup.
+        para o seu projeto.
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -204,17 +210,34 @@ ${form.details || "—"}`;
         {/* Technical info */}
         <div className="pt-2 border-t border-border">
           <div className="font-mono-tech text-xs text-foreground/40 mb-4 mt-2">
-            // DETALHES TÉCNICOS
+            // DETALHES DO PROJETO
           </div>
         </div>
 
         <div>
           <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
-            Plataforma para backup *
+            Serviço de interesse *
+          </label>
+          <select
+            name="service"
+            required
+            value={form.service}
+            onChange={handleChange}
+            className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+          >
+            <option value="">Selecione o serviço</option>
+            {SERVICES.map((s) => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
+            Plataforma / ambiente
           </label>
           <select
             name="platform"
-            required
             value={form.platform}
             onChange={handleChange}
             className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
@@ -233,7 +256,6 @@ ${form.details || "—"}`;
             </label>
             <select
               name="dataRange"
-              required
               value={form.dataRange}
               onChange={handleChange}
               className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
@@ -251,7 +273,6 @@ ${form.details || "—"}`;
             <input
               type="number"
               name="hosts"
-              required
               min="1"
               value={form.hosts}
               onChange={handleChange}
