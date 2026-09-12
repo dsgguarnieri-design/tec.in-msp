@@ -1,16 +1,13 @@
-import React from "react";
-import { Link } from "react-router-dom";
+import React, { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
 import {
-  Wrench,
-  Network,
-  Headphones,
   Server,
   ShieldCheck,
   Cloud,
   Cpu,
-  HardDrive,
-  Wifi,
-  Monitor,
+  Mail,
+  Globe,
+  Sparkles,
   ArrowRight,
   CheckCircle2,
 } from "lucide-react";
@@ -20,51 +17,58 @@ import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 
 const SERVICES = [
   {
+    id: "cloud",
     icon: Cloud,
-    title: "Backup em Nuvem Corporativo",
-    desc: "Proteção imutável de dados com criptografia AES-256, recuperação universal e suporte a múltiplas plataformas.",
-    features: ["Backup híbrido (local + nuvem)", "Proteção anti-ransomware", "Recuperação instantânea", "Monitoramento 24/7"],
+    title: "Cloud Computing",
+    desc: "Migração e gestão de nuvem completa: Microsoft Azure, Microsoft 365 e nuvens privadas em um único serviço gerenciado.",
+    features: [
+      "Migração para Microsoft Azure",
+      "Microsoft 365 gerenciado",
+      "Nuvens privadas com Proxmox VE",
+      "Ambientes híbridos e gestão de custos",
+    ],
   },
   {
-    icon: Wrench,
-    title: "Manutenção de Hardware",
-    desc: "Manutenção preventiva e corretiva de servidores, estações de trabalho e periféricos para máxima disponibilidade.",
-    features: ["Diagnóstico preventivo", "Reparo de servidores e PCs", "Atualização de componentes", "Gestão de ciclo de vida"],
-  },
-  {
-    icon: Network,
-    title: "Infraestrutura de Redes",
-    desc: "Projeto lógico, implementação e gestão de redes corporativas com alta performance e segurança.",
-    features: ["Configuração de switches/routers", "Segmentação de VLANs", "Firewall de rede", "Monitoramento de tráfego"],
-  },
-  {
-    icon: Headphones,
-    title: "Suporte Técnico Especializado",
-    desc: "Atendimento remoto e presencial com SLA garantido, resolvendo incidentes antes que impactem sua operação.",
-    features: ["Help-desk remoto", "Suporte presencial", "SLA de resposta", "Chamados ilimitados"],
-  },
-  {
-    icon: Server,
-    title: "Gestão de Servidores",
-    desc: "Administração completa de servidores Windows e Linux, incluindo atualizações, patches e hardening.",
-    features: ["Administração Windows/Linux", "Aplicação de patches", "Hardening de segurança", "Otimização de performance"],
+    icon: Sparkles,
+    title: "Sentix AI",
+    desc: "Plataforma própria de gestão de TI: ativos, monitoramento, chamados, patches, patrimônio e cofre com controle por empresa e perfil.",
+    features: [
+      "Inventário e monitoramento contínuos",
+      "Chamados e automação de patches",
+      "Agenda, patrimônio e cofre",
+      "Acesso controlado por perfil",
+    ],
+    link: { to: "/sentix-ia", label: "Conhecer a plataforma" },
   },
   {
     icon: ShieldCheck,
-    title: "Antivírus Corporativo Kaspersky",
-    desc: "Proteção endpoint de nível empresarial com a tecnologia Kaspersky, gerenciada e monitorada pela nossa equipe.",
-    features: ["Kaspersky Endpoint Security", "Proteção anti-ransomware", "Console de gestão centralizado", "Monitoramento e relatórios"],
+    title: "Backup Gerenciável",
+    desc: "Proteção imutável de dados com criptografia AES-256, recuperação universal e suporte a mais de 12 plataformas.",
+    features: [
+      "Backup híbrido (local + nuvem)",
+      "Proteção anti-ransomware",
+      "Recuperação instantânea",
+      "Monitoramento 24/7",
+    ],
   },
 ];
 
 const ADDITIONAL = [
-  { icon: Cpu, label: "Virtualização", desc: "VMware, Hyper-V e Proxmox" },
-  { icon: HardDrive, label: "Storage & NAS", desc: "Armazenamento centralizado" },
-  { icon: Wifi, label: "Wi-Fi Corporativo", desc: "Cobertura e segurança sem fio" },
-  { icon: Monitor, label: "Gestão de Ativos", desc: "Inventário e controle" },
+  { icon: Mail, label: "Microsoft 365", desc: "Exchange, Teams, SharePoint e OneDrive gerenciados" },
+  { icon: Server, label: "Nuvens Privadas", desc: "Proxmox VE com alta disponibilidade" },
+  { icon: Globe, label: "Multi-Cloud", desc: "Gestão de custos e recursos em múltiplas nuvens" },
+  { icon: Cpu, label: "Ambientes Híbridos", desc: "Integração entre nuvem pública e privada" },
 ];
 
 export default function Servicos() {
+  const location = useLocation();
+
+  useEffect(() => {
+    if (location.hash === "#cloud") {
+      document.getElementById("cloud")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [location.hash]);
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
@@ -77,7 +81,7 @@ export default function Servicos() {
         <div className="relative z-10 max-w-7xl mx-auto px-6 text-center">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-secondary border border-border mb-8">
             <span className="font-mono-tech text-xs text-foreground/70 tracking-widest">
-              // SOLUÇÕES DE TI
+              // SOLUÇÕES ESSENCIAIS
             </span>
           </div>
           <h1 className="text-5xl sm:text-6xl font-heading font-extrabold tracking-tight leading-[1.05] text-foreground">
@@ -86,8 +90,8 @@ export default function Servicos() {
             <span className="text-primary text-glow-orange">IMPULSIONA SEU NEGÓCIO</span>
           </h1>
           <p className="mt-6 text-lg text-foreground/60 max-w-2xl mx-auto leading-relaxed">
-            Da proteção de dados à infraestrutura completa: a TEC.IN MSP oferece soluções
-            integradas para manter sua operação sempre disponível, segura e eficiente.
+            Cloud Computing, Sentix AI e Backup Gerenciável: a TEC.IN MSP entrega as três
+            soluções essenciais para manter sua operação na nuvem, organizada e protegida.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
             <a
@@ -98,10 +102,10 @@ export default function Servicos() {
               <ArrowRight className="w-4 h-4" />
             </a>
             <Link
-              to="/"
+              to="/sentix-ia"
               className="inline-flex items-center gap-2 px-7 py-3.5 rounded-md border border-border text-foreground font-semibold hover:border-primary hover:text-primary transition-colors"
             >
-              Conhecer Backup
+              Conhecer o Sentix AI
             </Link>
           </div>
         </div>
@@ -114,11 +118,10 @@ export default function Servicos() {
         <div className="relative z-10 max-w-7xl mx-auto px-6">
           <div className="text-center max-w-2xl mx-auto mb-16">
             <div className="font-mono-tech text-xs text-primary tracking-widest mb-4">
-              // NOSSAS ESPECIALIDADES
+              // NOSSAS SOLUÇÕES
             </div>
             <h2 className="text-4xl sm:text-5xl font-heading font-bold tracking-tight text-foreground">
-              Serviços que cobrem
-              <span className="text-primary"> toda sua infraestrutura</span>.
+              As três soluções <span className="text-primary">essenciais</span>.
             </h2>
           </div>
 
@@ -126,7 +129,10 @@ export default function Servicos() {
             {SERVICES.map((service) => (
               <div
                 key={service.title}
-                className="group bg-white rounded-xl border border-border p-7 hover:border-primary/30 hover:shadow-lg transition-all duration-300"
+                id={service.id}
+                className={`group bg-white rounded-xl border border-border p-7 hover:border-primary/30 hover:shadow-lg transition-all duration-300 ${
+                  service.id ? "scroll-mt-32" : ""
+                }`}
               >
                 <div className="w-12 h-12 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center mb-5 group-hover:bg-primary group-hover:border-primary transition-colors">
                   <service.icon className="w-6 h-6 text-primary group-hover:text-white transition-colors" />
@@ -141,16 +147,24 @@ export default function Servicos() {
                     </div>
                   ))}
                 </div>
+                {service.link && (
+                  <Link
+                    to={service.link.to}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline mt-4"
+                  >
+                    {service.link.label} <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
               </div>
             ))}
           </div>
 
-          {/* Additional capabilities */}
+          {/* Cloud capabilities */}
           <div className="bg-white rounded-xl border border-border p-8 shadow-sm mt-12">
             <div className="flex items-center gap-3 mb-6">
               <div className="w-1 h-6 bg-primary rounded-full" />
               <h3 className="text-lg font-heading font-semibold text-foreground">
-                Capacidades adicionais
+                Capacidades da nuvem
               </h3>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -183,8 +197,8 @@ export default function Servicos() {
             Precisa de uma solução sob medida?
           </h2>
           <p className="text-white/60 mb-8 max-w-xl mx-auto">
-            Nossa equipe avalia sua infraestrutura e desenha um plano de TI completo
-            para suas necessidades — sem custo, sem compromisso.
+            Nossa equipe avalia sua infraestrutura e desenha sua estratégia de cloud e
+            backup para suas necessidades — sem custo, sem compromisso.
           </p>
           <a
             href="https://wa.me/551931991671"

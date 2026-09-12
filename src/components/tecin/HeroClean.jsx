@@ -1,5 +1,6 @@
 import React from "react";
-import { ArrowRight, ShieldCheck, Activity, Zap } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowRight, ShieldCheck, Cloud, Sparkles } from "lucide-react";
 
 const HERO_IMG = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/37dd66f35_generated_d7f185ae.png";
 
@@ -22,19 +23,20 @@ export default function HeroClean() {
               <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
             </span>
             <span className="font-mono-tech text-xs text-foreground/70 tracking-widest">
-              Confidencialidade, Integridade e Disponibilidade
+              Cloud Computing · Sentix AI · Backup Gerenciável
             </span>
           </div>
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-heading font-extrabold tracking-tight leading-[1.08] text-foreground">
-            Seus dados nunca param.
+            A nuvem que impulsiona.
             <br />
-            <span className="text-primary text-glow-orange">Seu backup também não.</span>
+            <span className="text-primary text-glow-orange">A IA que organiza. O backup que protege.</span>
           </h1>
 
           <p className="mt-4 text-base sm:text-lg text-foreground/60 max-w-xl leading-relaxed">
-            Backup em nuvem corporativo, criptografado e recuperável em menos de 1 hora.
-            Projetado para empresas que não podem parar.
+            Cloud Computing com Azure e Microsoft 365, gestão de TI com a plataforma
+            própria Sentix AI e backup gerenciável imutável — as três soluções
+            essenciais para sua empresa nunca parar.
           </p>
 
           <div className="mt-7 flex flex-col sm:flex-row gap-3">
@@ -45,12 +47,12 @@ export default function HeroClean() {
               Solicitar Auditoria
               <ArrowRight className="w-4 h-4" />
             </a>
-            <a
-              href="#plataforma"
+            <Link
+              to="/servicos"
               className="inline-flex items-center gap-2 px-7 py-3.5 rounded-md border border-border text-foreground font-semibold hover:border-primary hover:text-primary transition-colors"
             >
-              Ver Plataformas
-            </a>
+              Conhecer Serviços
+            </Link>
           </div>
 
           <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-3 text-sm text-foreground/50">
@@ -59,12 +61,12 @@ export default function HeroClean() {
               <span>Criptografia AES-256</span>
             </div>
             <div className="flex items-center gap-2">
-              <Zap className="w-4 h-4 text-primary" />
-              <span>RTO &lt; 1h</span>
+              <Cloud className="w-4 h-4 text-primary" />
+              <span>Azure · Microsoft 365 · Nuvens privadas</span>
             </div>
             <div className="flex items-center gap-2">
-              <Activity className="w-4 h-4 text-primary" />
-              <span>99.9% uptime</span>
+              <Sparkles className="w-4 h-4 text-primary" />
+              <span>Sentix AI · Gestão de TI própria</span>
             </div>
           </div>
         </div>

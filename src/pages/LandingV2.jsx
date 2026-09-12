@@ -3,6 +3,7 @@ import Navbar from "@/components/tecin/Navbar";
 import SentixIntro from "@/components/tecin/SentixIntro";
 import HeroClean from "@/components/tecin/HeroClean";
 import TrustBand from "@/components/tecin/TrustBand";
+import PillarsSection from "@/components/tecin/PillarsSection";
 import FeatureMatrix from "@/components/tecin/FeatureMatrix";
 import RecoverySimulator from "@/components/tecin/RecoverySimulator";
 import HowItWorks from "@/components/tecin/HowItWorks";
@@ -20,6 +21,7 @@ export default function LandingV2() {
         <SentixIntro />
         <HeroClean />
         <TrustBand />
+        <PillarsSection />
         <FeatureMatrix />
         <RecoverySimulator />
         <HowItWorks />

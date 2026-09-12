@@ -66,8 +66,8 @@ export default function ComplianceFooter() {
               Inicie sua auditoria de conectividade.
             </h3>
             <p className="text-sm text-foreground/60 mb-6">
-              Nossa equipe técnica avalia sua infraestrutura e desenha uma política
-              de backup sob medida — sem custo, sem compromisso.
+              Nossa equipe técnica avalia sua infraestrutura e desenha sua estratégia
+              de cloud e backup sob medida — sem custo, sem compromisso.
             </p>
 
             <div className="space-y-3 mb-6">
@@ -161,6 +161,8 @@ export default function ComplianceFooter() {
               </div>
             </div>
             <div className="flex items-center gap-6">
+              <Link to="/sentix-ia" className="text-xs text-foreground/50 hover:text-primary transition-colors">Sentix AI</Link>
+              <Link to="/servicos" className="text-xs text-foreground/50 hover:text-primary transition-colors">Serviços</Link>
               <a href="#plataforma" className="text-xs text-foreground/50 hover:text-primary transition-colors">Plataforma</a>
               <a href="#recuperacao" className="text-xs text-foreground/50 hover:text-primary transition-colors">Recuperação</a>
               <a href="#conformidade" className="text-xs text-foreground/50 hover:text-primary transition-colors">Conformidade</a>

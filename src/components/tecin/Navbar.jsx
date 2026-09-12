@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Menu, X, Lock, ChevronDown, Sparkles, Moon, Sun } from "lucide-react";
+import { Menu, X, Lock, ChevronDown, Sparkles, Moon, Sun, Cloud } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useSiteTheme } from "@/hooks/useSiteTheme";
 
@@ -16,9 +16,9 @@ const HERO_SECTION_ID = "hero-backup";
 const HERO_HREF = `/#${HERO_SECTION_ID}`;
 
 const SENTIX_LINK = { label: "Sentix AI", to: "/sentix-ia" };
+const CLOUD_LINK = { label: "Cloud Computing", to: "/servicos#cloud" };
 
 const PAGE_LINKS = [
-  { label: "Soluções de TI", to: "/servicos" },
   { label: "TI Verde", to: "/ti-verde" },
   { label: "Artigos", to: "/artigos" },
   { label: "Sobre", to: "/sobre" },
@@ -84,6 +84,19 @@ export default function Navbar({ overlay = true }) {
             {SENTIX_LINK.label}
             <span className={`absolute -bottom-1.5 left-0 h-0.5 bg-primary transition-all duration-300 ${
               location.pathname === SENTIX_LINK.to ? "w-full opacity-100" : "w-0 opacity-0"
+            }`} />
+          </Link>
+          {/* Cloud Computing */}
+          <Link
+            to={CLOUD_LINK.to}
+            className={`relative inline-flex items-center gap-1.5 px-1 py-2 text-sm font-medium tracking-wide transition-colors ${
+              location.pathname === "/servicos" ? "text-primary" : "text-foreground/70 hover:text-primary"
+            }`}
+          >
+            <Cloud className="w-3.5 h-3.5 text-primary" />
+            {CLOUD_LINK.label}
+            <span className={`absolute -bottom-1.5 left-0 h-0.5 bg-primary transition-all duration-300 ${
+              location.pathname === "/servicos" ? "w-full opacity-100" : "w-0 opacity-0"
             }`} />
           </Link>
           {/* Backup Gerenciado Dropdown */}
@@ -203,6 +216,18 @@ export default function Navbar({ overlay = true }) {
           >
             <Sparkles className="w-3.5 h-3.5 text-primary" />
             {SENTIX_LINK.label}
+          </Link>
+          <Link
+            to={CLOUD_LINK.to}
+            onClick={() => setMobileOpen(false)}
+            className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md text-sm font-semibold transition-colors ${
+              location.pathname === "/servicos"
+                ? "border border-border bg-secondary text-foreground"
+                : "bg-foreground/5 text-foreground hover:bg-foreground/10"
+            }`}
+          >
+            <Cloud className="w-3.5 h-3.5 text-primary" />
+            {CLOUD_LINK.label}
           </Link>
           {/* Backup Gerenciado - expansível no mobile */}
           <div>
