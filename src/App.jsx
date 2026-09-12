@@ -25,7 +25,6 @@ const CloudComputing = lazy(() => import('./pages/CloudComputing'));
 const BackupGerenciado = lazy(() => import('./pages/BackupGerenciado'));
 const Acessibilidade = lazy(() => import('./pages/Acessibilidade'));
 const TIVerde = lazy(() => import('./pages/TIVerde'));
-const Servicos = lazy(() => import('./pages/Servicos'));
 const Sobre = lazy(() => import('./pages/Sobre'));
 const Contato = lazy(() => import('./pages/Contato'));
 const Artigos = lazy(() => import('./pages/Artigos'));
@@ -110,7 +109,6 @@ const AuthenticatedApp = () => {
       <Route path="/acessibilidade" element={<Acessibilidade />} />
       <Route path="/ti-verde" element={<TIVerde />} />
       <Route path="/assinatura-email" element={<AssinaturaEmail />} />
-      <Route path="/servicos" element={<Servicos />} />
       <Route path="/sobre" element={<Sobre />} />
       <Route path="/contato" element={<Contato />} />
       <Route path="/artigos" element={<Artigos />} />
