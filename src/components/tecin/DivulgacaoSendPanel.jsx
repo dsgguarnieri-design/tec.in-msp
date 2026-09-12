@@ -107,7 +107,6 @@ export default function DivulgacaoSendPanel({ clients, role, canWrite, onPreview
 
     const succeeded = [];
     const failed = [];
-    const inviteRole = isGestor || role === "tecnico" ? "user" : role;
 
     for (let i = 0; i < recipients.length; i++) {
       const r = recipients[i];
@@ -122,11 +121,13 @@ export default function DivulgacaoSendPanel({ clients, role, canWrite, onPreview
         if (res.data && res.data.success === false) {
           failed.push({ email: r.email, error: res.data.error || "Falha no e-mail de divulgação" });
         } else {
-          await base44.users.inviteUser(r.email, inviteRole);
+          // Platform invites only accept "user"/"admin" — the tab role (gestor/usuario)
+          // is stored in the invite record and applied on first login by applyInvitedRole
+          await base44.users.inviteUser(r.email, "user");
           try {
             await base44.entities.InvitedEmail.create({
               email: r.email.toLowerCase(),
-              role,
+              role: isGestor ? "gestor" : "user",
               used: false,
             });
           } catch { /* já cadastrado — não bloqueia o fluxo */ }
