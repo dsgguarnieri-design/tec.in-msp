@@ -1,5 +1,4 @@
 import React from "react";
-import { Link } from "react-router-dom";
 import { ArrowRight, ShieldCheck, Cloud, Sparkles } from "lucide-react";
 
 const HERO_IMG = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/37dd66f35_generated_d7f185ae.png";
@@ -47,12 +46,12 @@ export default function HeroClean() {
               Solicitar Auditoria
               <ArrowRight className="w-4 h-4" />
             </a>
-            <Link
-              to="/servicos"
+            <a
+              href="#solucoes"
               className="inline-flex items-center gap-2 px-7 py-3.5 rounded-md border border-border text-foreground font-semibold hover:border-primary hover:text-primary transition-colors"
             >
-              Conhecer Serviços
-            </Link>
+              Conhecer os Pilares
+            </a>
           </div>
 
           <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-3 text-sm text-foreground/50">

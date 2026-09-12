@@ -8,7 +8,7 @@ const PILLARS = [
     tag: "CLOUD COMPUTING",
     title: "Nuvem completa e gerenciada",
     desc: "Migração e gestão de Microsoft Azure, Microsoft 365 e nuvens privadas como um único serviço.",
-    href: "/servicos#cloud",
+    href: "/cloud",
     cta: "Conhecer Cloud",
   },
   {
@@ -24,8 +24,8 @@ const PILLARS = [
     tag: "BACKUP GERENCIÁVEL",
     title: "Proteção imutável de dados",
     desc: "Criptografia AES-256, cópias imutáveis anti-ransomware e recuperação em menos de 1 hora.",
-    href: "#plataforma",
-    cta: "Ver plataformas",
+    href: "/backup",
+    cta: "Conhecer Backup",
   },
 ];
 

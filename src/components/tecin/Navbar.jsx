@@ -6,17 +6,17 @@ import { useSiteTheme } from "@/hooks/useSiteTheme";
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
 const SOLUTION_LINKS = [
-  { label: "Plataforma", href: "/#plataforma" },
-  { label: "Segurança", href: "/#seguranca" },
-  { label: "Recuperação", href: "/#recuperacao" },
-  { label: "Conformidade", href: "/#conformidade" },
+  { label: "Plataforma", href: "/backup#plataforma" },
+  { label: "Segurança", href: "/backup#seguranca" },
+  { label: "Recuperação", href: "/backup#recuperacao" },
+  { label: "Conformidade", href: "/backup#conformidade" },
 ];
 
 const HERO_SECTION_ID = "hero-backup";
-const HERO_HREF = `/#${HERO_SECTION_ID}`;
+const HERO_HREF = "/backup";
 
 const SENTIX_LINK = { label: "Sentix AI", to: "/sentix-ia" };
-const CLOUD_LINK = { label: "Cloud Computing", to: "/servicos#cloud" };
+const CLOUD_LINK = { label: "Cloud Computing", to: "/cloud" };
 
 const PAGE_LINKS = [
   { label: "TI Verde", to: "/ti-verde" },
@@ -39,7 +39,7 @@ export default function Navbar({ overlay = true }) {
 
       const triggerLine = window.innerHeight * 0.4;
       let current = "";
-      const trackedIds = [HERO_SECTION_ID, ...SOLUTION_LINKS.map((l) => l.href.replace("/#", ""))];
+      const trackedIds = [HERO_SECTION_ID, ...SOLUTION_LINKS.map((l) => l.href.split("#")[1])];
       for (const id of trackedIds) {
         const el = document.getElementById(id);
         if (!el) continue;
@@ -132,7 +132,7 @@ export default function Navbar({ overlay = true }) {
               <div className="absolute top-full left-1/2 -translate-x-1/2 pt-2 w-56">
                 <div className="bg-popover rounded-lg shadow-lg border border-border py-2">
                   {SOLUTION_LINKS.map((link) => {
-                    const id = link.href.replace("/#", "");
+                    const id = link.href.split("#")[1] || link.href;
                     const isActive = activeSection === id;
                     return (
                       <Link

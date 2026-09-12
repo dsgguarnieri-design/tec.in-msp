@@ -21,6 +21,8 @@ const GuiaChamadosUsuario = lazy(() => import('./pages/GuiaChamadosUsuario'));
 const GuiaChamadosGestor = lazy(() => import('./pages/GuiaChamadosGestor'));
 // All other pages are code-split for faster initial load
 const SentixIA = lazy(() => import('./pages/SentixIA'));
+const CloudComputing = lazy(() => import('./pages/CloudComputing'));
+const BackupGerenciado = lazy(() => import('./pages/BackupGerenciado'));
 const Acessibilidade = lazy(() => import('./pages/Acessibilidade'));
 const TIVerde = lazy(() => import('./pages/TIVerde'));
 const Servicos = lazy(() => import('./pages/Servicos'));
@@ -103,6 +105,8 @@ const AuthenticatedApp = () => {
       <Route path="/oauth-callback" element={<OAuthCallback />} />
       <Route path="/" element={<LandingV2 />} />
       <Route path="/sentix-ia" element={<SentixIA />} />
+      <Route path="/cloud" element={<CloudComputing />} />
+      <Route path="/backup" element={<BackupGerenciado />} />
       <Route path="/acessibilidade" element={<Acessibilidade />} />
       <Route path="/ti-verde" element={<TIVerde />} />
       <Route path="/assinatura-email" element={<AssinaturaEmail />} />
