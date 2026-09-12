@@ -26,6 +26,7 @@ Deno.serve(async (req) => {
     const productionDomain = 'https://tecinmsp.com.br';
     const guideUrl = `${productionDomain}${guidePath}`;
     const loginUrl = `${productionDomain}/login`;
+    const registerUrl = `${productionDomain}/register`;
     const guideLabel = isGestor ? 'Guia do Gestor' : 'Guia do Usuário';
 
     // Security: escape HTML to prevent injection in email template
@@ -119,8 +120,8 @@ Deno.serve(async (req) => {
 
             <p style="margin:0 0 8px 0;color:#1e3a50;font-size:15px;font-weight:600;">Como acessar após o convite:</p>
             <ol style="margin:0 0 24px 0;padding-left:20px;color:#475569;font-size:15px;line-height:1.8;">
-              <li>Abra o e-mail de convite e clique no link de cadastro</li>
-              <li>Defina sua senha de acesso</li>
+              <li>Crie sua senha em: <a href="${registerUrl}" style="color:#e64729;font-weight:600;">${registerUrl}</a> — utilize o e-mail que recebeu este convite</li>
+              <li>Confirme o código de verificação enviado por e-mail</li>
               <li>Acesse o painel pelo endereço: <a href="${loginUrl}" style="color:#e64729;font-weight:600;">${loginUrl}</a></li>
             </ol>
 

@@ -175,6 +175,16 @@ export default function MeuCofre() {
       if (invite) {
         try { await base44.users.inviteUser(email, "user"); }
         catch (err) { console.error("invite:", err); /* pode já existir */ }
+        // Garante que o convidado consiga concluir o cadastro (convite válido + link direto)
+        try {
+          await base44.entities.InvitedEmail.create({ email: email.toLowerCase(), role: "user", client_id: selectedClient.id, used: false });
+          await base44.functions.invoke("sendInviteEmail", {
+            email: email.trim(),
+            role: "user",
+            clientName: selectedClient.name,
+            appUrl: window.location.origin,
+          });
+        } catch (_) { /* best-effort: o compartilhamento segue normalmente */ }
       }
       await base44.entities.Client.update(selectedClient.id, { shared_with: newShared });
       const updatedClient = { ...selectedClient, shared_with: newShared };

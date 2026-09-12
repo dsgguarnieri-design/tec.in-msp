@@ -8,7 +8,6 @@ const ENTITIES_TO_BACKUP = [
   'AssetScreenshot',
   'AssetSession',
   'AssetActivity',
-  'AssetChatMessage',
   'AssetMaintenance',
   'AlertAutomationRule',
   'MonitoringAlert',

@@ -36,6 +36,7 @@ export default function BulkInvite({ onDone }) {
     const failed = [];
 
     const inviteRole = (role === "gestor" || role === "tecnico") ? "user" : role;
+    const clientName = clients.find((c) => c.id === clientId)?.name;
     for (const email of list) {
       try {
         await base44.users.inviteUser(email, inviteRole);
@@ -47,6 +48,15 @@ export default function BulkInvite({ onDone }) {
             used: false
           });
         } catch (_) { /* não bloqueia o fluxo se já existir */ }
+        // E-mail complementar com o link direto de cadastro (o convite padrão cai na home)
+        try {
+          await base44.functions.invoke("sendInviteEmail", {
+            email: email.trim(),
+            role,
+            clientName: clientName || undefined,
+            appUrl: window.location.origin,
+          });
+        } catch (_) { /* convite da plataforma já foi enviado */ }
         succeeded.push(email);
       } catch (err) {
         failed.push({ email, error: err.message || "Erro ao convidar" });

@@ -115,6 +115,15 @@ export default function UserManagement() {
       await base44.users.inviteUser(email.trim(), inviteRole);
       await base44.entities.InvitedEmail.create({ email: email.trim().toLowerCase(), role, client_id: clientId || undefined, used: false });
       const clientName = clients.find(c => c.id === clientId)?.name;
+      // E-mail complementar com o link direto de cadastro (o convite padrão cai na home)
+      try {
+        await base44.functions.invoke("sendInviteEmail", {
+          email: email.trim(),
+          role,
+          clientName: clientName || undefined,
+          appUrl: window.location.origin,
+        });
+      } catch (_) { /* convite da plataforma já foi enviado; e-mail complementar é best-effort */ }
       setSuccess(`Convite enviado para ${email.trim()}.${clientName ? ` Empresa "${clientName}" será compartilhada automaticamente após o cadastro.` : ""}`);
       setEmail("");
       setClientId("");
