@@ -273,7 +273,7 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, boards, columns
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/45 p-2 backdrop-blur-sm sm:p-5" onClick={() => !saving && !uploadingAttachments && onClose()}>
-      <div className="flex max-h-[96vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
+      <div className="flex max-h-[96dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <div className="min-w-0">
             <div className="text-xs font-semibold uppercase tracking-widest text-primary">{card ? "Cartão" : "Novo cartão"}</div>
@@ -283,7 +283,7 @@ function CardModal({ card, boardId, defaultColumnId, defaultDay, boards, columns
         </div>
 
         <form onSubmit={submit} className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_320px] lg:overflow-hidden">
-          <div className="space-y-5 overflow-y-auto p-5">
+          <div className="space-y-5 p-5 lg:overflow-y-auto">
             <div>
               <label className="mb-1 block text-xs font-semibold text-foreground/65">Título *</label>
               <input autoFocus value={form.title} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} className={fieldClass} disabled={saving} />
