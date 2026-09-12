@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Mail, Send, Loader2, Building2, User } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
+import DivulgacaoMassInvite from "@/components/tecin/DivulgacaoMassInvite";
 import { usePermission } from "@/hooks/usePermission";
 
 export default function Divulgacao() {
@@ -200,7 +201,7 @@ export default function Divulgacao() {
         </div>
 
         {/* Right: Send form */}
-        <div className="bg-card rounded-xl border border-border p-6">
+        <div className="bg-card rounded-xl border border-border p-6" data-tour="divulgacao-send-form">
           <div className="flex items-center gap-2 mb-4">
             <Send className="w-4 h-4 text-primary" />
             <h3 className="text-sm font-heading font-bold text-foreground">Enviar E-mail</h3>
@@ -286,6 +287,12 @@ export default function Divulgacao() {
           </div>
         </div>
       </div>
+
+      {canDivulgacaoWrite && (
+        <div data-tour="divulgacao-mass-invite" className="mt-6">
+          <DivulgacaoMassInvite clients={clients} role={activeTab} canWrite={canDivulgacaoWrite} />
+        </div>
+      )}
     </div>
   );
 }
