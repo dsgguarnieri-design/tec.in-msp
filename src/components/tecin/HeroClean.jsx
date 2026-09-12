@@ -33,9 +33,10 @@ export default function HeroClean() {
           </h1>
 
           <p className="mt-4 text-base sm:text-lg text-foreground/60 max-w-xl leading-relaxed">
-            Cloud Computing com Azure e Microsoft 365, gestão de TI com a plataforma
-            própria Sentix AI e backup gerenciável imutável — as três soluções
-            essenciais para sua empresa nunca parar.
+            Eu ajudo sua empresa a reduzir o custo e o risco da TI: migração e gestão
+            completa no Azure, operação monitorada 24/7 pela plataforma própria
+            Sentix AI e backup imutável que garante a recuperação dos seus dados —
+            para você focar no negócio, não na infraestrutura.
           </p>
 
           <div className="mt-7 flex flex-col sm:flex-row gap-3">
@@ -43,7 +44,7 @@ export default function HeroClean() {
               href="#contato"
               className="liquid-fill relative inline-flex items-center gap-2 px-7 py-3.5 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors orange-pulse"
             >
-              Solicitar Auditoria
+              Solicitar Diagnóstico Gratuito
               <ArrowRight className="w-4 h-4" />
             </a>
             <a

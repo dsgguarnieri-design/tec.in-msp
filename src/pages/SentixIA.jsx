@@ -422,14 +422,12 @@ export default function SentixIA() {
                 </p>
 
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                  <a
-                    href={WHATSAPP_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <Link
+                    to="/contato"
                     className="liquid-fill relative inline-flex items-center justify-center gap-2 rounded-md bg-primary px-6 py-3.5 font-semibold text-white transition-colors hover:bg-primary/90"
                   >
-                    Solicitar demonstração <ArrowRight className="h-4 w-4" />
-                  </a>
+                    Solicitar Diagnóstico Gratuito <ArrowRight className="h-4 w-4" />
+                  </Link>
                   <a
                     href="#visao-da-plataforma"
                     className="inline-flex items-center justify-center gap-2 rounded-md border border-border bg-background/70 px-6 py-3.5 font-semibold text-foreground transition-colors hover:border-primary hover:text-primary"
@@ -1060,12 +1058,12 @@ export default function SentixIA() {
                   Agende uma demonstração com a TEC.IN MSP e conheça os módulos mais relevantes para sua operação.
                 </p>
                 <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-                  <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-7 py-3.5 font-semibold text-white transition-colors hover:bg-primary/90">
-                    <MessageCircle className="h-4 w-4" /> Agendar demonstração
-                  </a>
-                  <Link to="/contato" className="inline-flex items-center justify-center gap-2 rounded-md border border-white/20 px-7 py-3.5 font-semibold text-white/80 transition-colors hover:border-primary hover:text-white">
-                    Falar com especialista <ArrowRight className="h-4 w-4" />
+                  <Link to="/contato" className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-7 py-3.5 font-semibold text-white transition-colors hover:bg-primary/90">
+                    <MessageCircle className="h-4 w-4" /> Solicitar Diagnóstico Gratuito
                   </Link>
+                  <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 rounded-md border border-white/20 px-7 py-3.5 font-semibold text-white/80 transition-colors hover:border-primary hover:text-white">
+                    Agendar demonstração <ArrowRight className="h-4 w-4" />
+                  </a>
                 </div>
               </div>
             </div>

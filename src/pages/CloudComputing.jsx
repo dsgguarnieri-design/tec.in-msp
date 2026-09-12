@@ -104,7 +104,7 @@ export default function CloudComputing() {
               href="#contato"
               className="liquid-fill relative inline-flex items-center gap-2 px-7 py-3.5 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors orange-pulse"
             >
-              Solicitar Avaliação
+              Solicitar Diagnóstico Gratuito
               <ArrowRight className="w-4 h-4" />
             </a>
             <Link
@@ -231,12 +231,10 @@ export default function CloudComputing() {
             sem custo, sem compromisso.
           </p>
           <a
-            href="https://wa.me/551931991671"
-            target="_blank"
-            rel="noopener noreferrer"
+            href="#contato"
             className="liquid-fill relative inline-flex items-center gap-2 px-7 py-3.5 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors orange-pulse"
           >
-            Falar com um Especialista
+            Solicitar Diagnóstico Gratuito
             <ArrowRight className="w-4 h-4" />
           </a>
         </div>

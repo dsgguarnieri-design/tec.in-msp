@@ -104,7 +104,7 @@ export default function ComplianceFooter() {
               rel="noopener noreferrer"
               className="liquid-fill relative w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors"
             >
-              Falar com o Especialista
+              Solicitar Diagnóstico Gratuito
               <ArrowRight className="w-4 h-4" />
             </a>
           </div>
