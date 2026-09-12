@@ -3,23 +3,24 @@ import { Shield, Users, Target, Award, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/tecin/Navbar";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
+import ConsultantProfile from "@/components/tecin/ConsultantProfile";
 import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 
 const VALUES = [
   {
     icon: Shield,
     title: "TI Gerenciada",
-    desc: "Selecionamos e implementamos as melhores soluções de mercado para sua infraestrutura.",
+    desc: "Eu seleciono e implemento as melhores soluções de mercado para sua infraestrutura.",
   },
   {
     icon: Target,
     title: "Foco no Negócio",
-    desc: "Você cuida do seu negócio. Nós cuidamos da tecnologia que mantém ele rodando.",
+    desc: "Você cuida do seu negócio. Eu cuido da tecnologia que mantém ele rodando.",
   },
   {
     icon: Users,
-    title: "Atendimento Humano",
-    desc: "Equipe técnica especializada, monitoramento proativo 24/7 e suporte em português.",
+    title: "Atendimento Direto",
+    desc: "Você fala sempre com o especialista — sem intermediários, com monitoramento proativo 24/7.",
   },
   {
     icon: Award,
@@ -45,7 +46,7 @@ export default function Sobre() {
             </span>
           </div>
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-heading font-extrabold tracking-tight leading-[1.05] text-foreground">
-            Cuidamos da TI da sua empresa
+            Eu cuido da TI da sua empresa
             <span className="text-primary text-glow-orange"> para você focar no negócio</span>.
           </h1>
         </div>
@@ -56,36 +57,38 @@ export default function Sobre() {
         <div className="max-w-3xl mx-auto px-6">
           <div className="prose prose-lg max-w-none">
             <p className="text-lg text-foreground/70 leading-relaxed mb-6">
-              A <strong className="text-foreground">TEC.IN MSP</strong> é uma empresa brasileira de
-              <strong className="text-foreground"> gestão de TI</strong> que oferece serviços
-              gerenciados para outras empresas. Não somos apenas um fornecedor de software — somos
-              parceiros da sua operação, cuidando da infraestrutura, segurança e continuidade dos
-              seus sistemas no dia a dia.
+              A <strong className="text-foreground">TEC.IN MSP</strong> é a consultoria de
+              <strong className="text-foreground"> gestão de TI</strong> que eu, Douglas de Souza
+              Guarnieri, fundei para atender empresas com o padrão de um especialista sênior. Não
+              sou apenas um fornecedor de software — sou parceiro da sua operação, cuidando da
+              infraestrutura, segurança e continuidade dos seus sistemas no dia a dia.
             </p>
 
             <p className="text-lg text-foreground/70 leading-relaxed mb-6">
-              Trabalhamos com as melhores soluções de mercado para proteger e gerenciar
+              Trabalho com as melhores soluções de mercado para proteger e gerenciar
               infraestruturas corporativas em <strong className="text-foreground">12 plataformas</strong> —
               incluindo Windows Server, Linux, macOS, VMware, Hyper-V, Proxmox VE, Microsoft 365,
               Google Workspace e bancos de dados como SQL Server, PostgreSQL, MySQL e MariaDB.
-              Nós selecionamos, implementamos e monitoramos a tecnologia certa para cada cliente.
+              Eu seleciono, implemento e monitoro a tecnologia certa para cada cliente.
             </p>
 
             <p className="text-lg text-foreground/70 leading-relaxed mb-6">
-              Atendemos <strong className="text-foreground">pequenas e médias empresas</strong> de
+              Atendo <strong className="text-foreground">pequenas e médias empresas</strong> de
               todo o Brasil que precisam de uma TI confiável, mas não querem manter uma equipe
               interna. Escritórios de advocacia, contabilidades, clínicas, indústrias e varejistas
-              contam conosco para resolver problemas reais: proteção de dados, recuperação de
+              contam comigo para resolver problemas reais: proteção de dados, recuperação de
               desastre, suporte técnico e monitoramento 24/7.
             </p>
 
             <p className="text-lg text-foreground/70 leading-relaxed mb-6">
-              Garantimos conformidade com LGPD, SOC 2, ISO 27001 e HIPAA, com SLA de 99,9%. O
+              Garanto conformidade com LGPD, SOC 2, ISO 27001 e HIPAA, com SLA de 99,9%. O
               compromisso é simples: sua TI funcionando, segura e sem dor de cabeça.
             </p>
           </div>
         </div>
       </section>
+
+      <ConsultantProfile />
 
       {/* Values */}
       <section className="relative py-12 overflow-hidden bg-secondary/30">
@@ -94,10 +97,10 @@ export default function Sobre() {
         <div className="relative z-10 max-w-7xl mx-auto px-6">
           <div className="text-center mb-8">
             <div className="font-mono-tech text-xs text-primary tracking-widest mb-3">
-              // NOSSOS PRINCÍPIOS
+              // MEUS PRINCÍPIOS
             </div>
             <h2 className="text-3xl sm:text-4xl font-heading font-bold text-foreground">
-              O que nos move.
+              O que me move.
             </h2>
           </div>
 
@@ -123,7 +126,7 @@ export default function Sobre() {
               to="/contato"
               className="liquid-fill relative inline-flex items-center gap-2 px-6 py-3 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors orange-pulse"
             >
-              Fale com a gente
+              Solicitar Auditoria
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>

@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ShieldCheck, FileCheck, Lock, Globe, Mail, MessageCircle, MapPin, ArrowRight, Instagram, MonitorDown } from "lucide-react";
+import { ShieldCheck, FileCheck, Lock, Globe, Mail, MessageCircle, MapPin, ArrowRight, Instagram, Linkedin, MonitorDown } from "lucide-react";
 import QuoteForm from "@/components/tecin/QuoteForm";
 
 const SHIELD_IMG = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/d8c24d6fc_generated_004e7231.png";
@@ -66,8 +66,9 @@ export default function ComplianceFooter() {
               Inicie sua auditoria de conectividade.
             </h3>
             <p className="text-sm text-foreground/60 mb-6">
-              Nossa equipe técnica avalia sua infraestrutura e desenha sua estratégia
-              de cloud e backup sob medida — sem custo, sem compromisso.
+              Falo direto com você, do diagnóstico à entrega: avalio sua infraestrutura
+              e desenho sua estratégia de cloud e backup sob medida — sem custo, sem
+              compromisso.
             </p>
 
             <div className="space-y-3 mb-6">
@@ -83,6 +84,14 @@ export default function ComplianceFooter() {
                 <Instagram className="w-4 h-4 text-primary" />
                 <span className="font-mono-tech">@tecinmsp</span>
               </a>
+              <a href="https://www.linkedin.com/in/douglas-guarnieri/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-sm hover:text-primary transition-colors">
+                <Linkedin className="w-4 h-4 text-primary" />
+                <span className="font-mono-tech">in/douglas-guarnieri</span>
+              </a>
+              <a href="https://www.linkedin.com/company/tecinmsp" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-sm hover:text-primary transition-colors">
+                <Linkedin className="w-4 h-4 text-primary" />
+                <span className="font-mono-tech">in/tecinmsp</span>
+              </a>
               <div className="flex items-center gap-3 text-sm text-foreground/60">
                 <MapPin className="w-4 h-4 text-primary" />
                 <span className="font-mono-tech">Indaiatuba, São Paulo, Brasil</span>
@@ -95,7 +104,7 @@ export default function ComplianceFooter() {
               rel="noopener noreferrer"
               className="liquid-fill relative w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors"
             >
-              Solicitar Auditoria
+              Falar com o Especialista
               <ArrowRight className="w-4 h-4" />
             </a>
           </div>

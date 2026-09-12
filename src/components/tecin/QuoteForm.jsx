@@ -151,8 +151,8 @@ ${form.details || "—"}`;
           Solicitação enviada com sucesso!
         </h3>
         <p className="text-sm text-foreground/60 max-w-sm mb-6">
-          Recebemos suas informações. Nossa equipe técnica vai analisar seus requisitos
-          e enviar uma proposta personalizada em até 1 dia útil.
+          Recebi suas informações. Vou analisar seus requisitos pessoalmente e enviar
+          uma proposta personalizada em até 1 dia útil.
         </p>
         <button
           onClick={() => {
@@ -189,8 +189,8 @@ ${form.details || "—"}`;
         Receba uma proposta personalizada.
       </h3>
       <p className="text-sm text-foreground/60 mb-6">
-        Preencha os dados abaixo e nossa equipe preparará um orçamento sob medida
-        para o seu projeto.
+        Preencha os dados abaixo e eu preparo um orçamento sob medida para o seu
+        projeto — você fala direto com o especialista.
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-4">
