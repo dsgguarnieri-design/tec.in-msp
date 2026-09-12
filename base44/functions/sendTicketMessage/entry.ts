@@ -43,16 +43,20 @@ Deno.serve(async (req) => {
 
     const userEmail = normalizeEmail(user.email);
     const isAdmin = user.role === 'admin';
-    const isStaff = isAdmin || user.role === 'gestor';
+    // Técnicos fazem parte da equipe de atendimento para efeito de autoria
+    // (autor_role e contadores de não lidos), mas não podem criar notas internas.
+    const isStaff = isAdmin || user.role === 'gestor' || user.role === 'tecnico';
+    const canPostInternal = isAdmin || user.role === 'gestor';
     const isCreator = ticket.created_by_id && ticket.created_by_id === user.id;
     const isRequester = normalizeEmail(ticket.opened_by_email) === userEmail;
     const isShared = (ticket.shared_with || []).some(email => normalizeEmail(email) === userEmail);
-    const hasTicketAccess = isAdmin || isCreator || isRequester || (user.role === 'gestor' && isShared);
+    const hasTicketAccess = isAdmin || isCreator || isRequester
+      || ((user.role === 'gestor' || user.role === 'tecnico') && isShared);
 
     if (!hasTicketAccess) {
       return Response.json({ success: false, error: 'Você não tem permissão para enviar mensagens neste chamado.' }, { status: 403 });
     }
-    if (requestedInternal && !isStaff) {
+    if (requestedInternal && !canPostInternal) {
       return Response.json({ success: false, error: 'Notas internas são permitidas apenas para a equipe de atendimento.' }, { status: 403 });
     }
     if (ticket.status === 'resolved' || ticket.status === 'closed') {

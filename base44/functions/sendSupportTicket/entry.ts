@@ -190,7 +190,11 @@ Deno.serve(async (req) => {
       attachments: processedAttachments,
       shared_with: managerEmails,
       asset_id: assetId || '',
-      unread_count_admin: 1,
+      // Chamado criado pelo admin → não lido para o cliente.
+      // Chamado criado pelo cliente → não lido para admin E gestor/técnico.
+      ...(isAdminCreated
+        ? { unread_count_client: 1 }
+        : { unread_count_admin: 1, unread_count_gestor: 1 }),
     });
 
     // Log ticket creation in history

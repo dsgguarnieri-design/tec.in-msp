@@ -169,7 +169,7 @@ export default function ClientDetail() {
           <div className="flex items-center gap-4">
             {/* Logo display */}
             {client.logo_url ? (
-              <div className="w-20 h-20 rounded-lg border border-border bg-secondary/30 flex items-center justify-center overflow-hidden shrink-0">
+              <div className="w-20 h-20 rounded-lg border border-border bg-white flex items-center justify-center overflow-hidden shrink-0">
                 <img src={client.logo_url} alt="Logo" className="w-full h-full object-contain" />
               </div>
             ) : (

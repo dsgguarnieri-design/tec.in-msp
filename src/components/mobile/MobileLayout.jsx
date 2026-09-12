@@ -59,6 +59,7 @@ export default function MobileLayout() {
     { to: "/m", label: "Início", icon: Home, show: true, exact: true },
     { to: "/m/fila", label: "Fila", icon: ListOrdered, show: canManageQueue },
     { to: "/m/assistente", label: "Assistente", icon: Bot, show: canAgent },
+    { to: "/m/cofre", label: "Cofre", icon: KeyRound, show: canVault, openVault: !isAdmin },
   ].filter(t => t.show);
 
   const isActive = (tab) => tab.exact ? location.pathname === tab.to : location.pathname.startsWith(tab.to);
@@ -98,6 +99,19 @@ export default function MobileLayout() {
           {bottomTabs.map(tab => {
             const Icon = tab.icon;
             const active = isActive(tab);
+            if (tab.openVault) {
+              return (
+                <button
+                  key={tab.to}
+                  onClick={() => setVaultOpen(true)}
+                  className="flex flex-col items-center gap-0.5 py-2.5 px-4 min-w-[64px] text-foreground/50"
+                  aria-label="Abrir Meu Cofre"
+                >
+                  <Icon className="w-5 h-5" />
+                  <span className="text-[10px] font-medium">{tab.label}</span>
+                </button>
+              );
+            }
             return (
               <Link
                 key={tab.to}

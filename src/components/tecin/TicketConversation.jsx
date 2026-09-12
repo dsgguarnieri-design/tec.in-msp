@@ -84,7 +84,7 @@ export default function TicketConversation({ ticket, client, onClose }) {
         200
       );
       setMessages(msgs);
-      const field = user?.role === "admin" ? "unread_count_admin" : user?.role === "gestor" ? "unread_count_gestor" : "unread_count_client";
+      const field = user?.role === "admin" ? "unread_count_admin" : (user?.role === "gestor" || user?.role === "tecnico") ? "unread_count_gestor" : "unread_count_client";
       if ((currentTicket[field] || 0) > 0) {
         base44.entities.SupportTicket.update(ticket.id, { [field]: 0 }).catch(() => {});
         setCurrentTicket((prev) => ({ ...prev, [field]: 0 }));
@@ -201,14 +201,14 @@ export default function TicketConversation({ ticket, client, onClose }) {
       if (!isInternalMode && Object.keys(serverTicketUpdates).length === 0) {
         // Determine which counters to increment
         const updates = {};
-        if (isStaff) {
+        if (isStaff || user?.role === "tecnico") {
           // Staff sends → client has unread
           updates.unread_count_client = (currentTicket.unread_count_client || 0) + 1;
           if (user?.role === "admin") {
             // Admin sends → gestor has unread
             updates.unread_count_gestor = (currentTicket.unread_count_gestor || 0) + 1;
           } else {
-            // Gestor sends → admin has unread
+            // Gestor/técnico sends → admin has unread
             updates.unread_count_admin = (currentTicket.unread_count_admin || 0) + 1;
           }
         } else {
