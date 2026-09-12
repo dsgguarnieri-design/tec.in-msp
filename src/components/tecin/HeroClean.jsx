@@ -2,7 +2,6 @@ import React from "react";
 import { ArrowRight, ShieldCheck, Cloud, Sparkles } from "lucide-react";
 
 const HERO_IMG = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/37dd66f35_generated_d7f185ae.png";
-const CONSULTANT_PHOTO = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/220fbe63e_linkdin1.PNG";
 
 export default function HeroClean() {
   return (
@@ -70,21 +69,6 @@ export default function HeroClean() {
             </div>
           </div>
 
-          <div className="mt-8 flex items-center gap-3 rounded-xl border border-border bg-white/80 backdrop-blur-sm p-3 pr-5 max-w-md shadow-sm">
-            <img
-              src={CONSULTANT_PHOTO}
-              alt="Douglas de Souza Guarnieri"
-              className="w-12 h-12 rounded-full object-cover border border-border"
-            />
-            <div>
-              <div className="text-sm font-semibold text-foreground">
-                Atendimento direto com Douglas Guarnieri
-              </div>
-              <div className="text-xs text-foreground/50">
-                Consultor especialista · 18 anos de experiência em TI
-              </div>
-            </div>
-          </div>
         </div>
       </div>
     </section>
