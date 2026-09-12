@@ -10,7 +10,7 @@ const CONTACT_METHODS = [
     label: "WhatsApp",
     value: "+55 19 3199-1671",
     href: "https://wa.me/551931991671",
-    desc: "Resposta mais rápida — chat direto com nossa equipe técnica",
+    desc: "Resposta mais rápida — chat direto comigo",
   },
   {
     icon: Mail,
@@ -56,7 +56,7 @@ export default function Contato() {
             <span className="text-primary text-glow-orange"> proteger seus dados</span>.
           </h1>
           <p className="mt-5 text-base sm:text-lg text-foreground/60 max-w-2xl mx-auto leading-relaxed">
-            Escolha o canal de sua preferência. Nossa equipe responde em até 1 dia útil.
+            Escolha o canal de sua preferência. Eu respondo em até 1 dia útil.
           </p>
         </div>
       </section>
@@ -109,11 +109,11 @@ export default function Contato() {
           <div className="mt-8 p-8 rounded-xl bg-secondary/50 border border-border text-center">
             <Clock className="w-10 h-10 text-primary mx-auto mb-4" />
             <h3 className="text-xl font-heading font-bold mb-2 text-foreground">
-              Prefere que entremos em contato?
+              Prefere que eu entre em contato?
             </h3>
             <p className="text-sm text-foreground/60 mb-6 max-w-md mx-auto">
-              Solicite uma auditoria de conectividade gratuita. Nossa equipe avalia sua
-              infraestrutura e desenha uma política de backup sob medida — sem custo, sem compromisso.
+              Solicite uma auditoria de conectividade gratuita. Eu avalio sua
+              infraestrutura e desenho uma política de backup sob medida — sem custo, sem compromisso.
             </p>
             <a
               href="https://wa.me/551931991671"

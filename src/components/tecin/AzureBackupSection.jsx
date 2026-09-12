@@ -38,10 +38,10 @@ export default function AzureBackupSection() {
                 // AZURE BACKUP
               </div>
               <h2 className="text-3xl sm:text-4xl font-heading font-bold tracking-tight text-foreground">
-                O Azure também é parte das nossas <span className="text-primary">soluções de backup</span>.
+                O Azure também é parte das minhas <span className="text-primary">soluções de backup</span>.
               </h2>
               <p className="mt-4 text-foreground/60 leading-relaxed">
-                Nossas soluções de backup cobrem múltiplas plataformas — e para empresas que
+                Minhas soluções de backup cobrem múltiplas plataformas — e para empresas que
                 estão no Azure ou migrando para a nuvem, o Azure Backup e o Azure Site
                 Recovery completam sua estratégia de proteção com recuperação de desastres
                 entre regiões e retenção de longo prazo.

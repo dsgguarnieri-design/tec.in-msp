@@ -42,7 +42,7 @@ const SERVICE_FIELDS = {
     showHosts: true,
     hostsLabel: "Número de hosts/dispositivos",
     hostsPlaceholder: "Ex: 15",
-    detailsPlaceholder: "Conte-nos sobre sua infraestrutura, requisitos especiais, retenção desejada, etc.",
+    detailsPlaceholder: "Me conte sobre sua infraestrutura, requisitos especiais, retenção desejada, etc.",
   },
   "Cloud Computing": {
     platforms: [
@@ -349,7 +349,7 @@ ${form.details || "—"}`;
             onChange={handleChange}
             rows={3}
             className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none"
-            placeholder={fields?.detailsPlaceholder || "Conte-nos sobre sua infraestrutura, requisitos especiais, retenção desejada, etc."}
+            placeholder={fields?.detailsPlaceholder || "Me conte sobre sua infraestrutura, requisitos especiais, retenção desejada, etc."}
           />
         </div>
 
@@ -369,7 +369,7 @@ ${form.details || "—"}`;
         </button>
 
         <p className="text-center text-xs text-foreground/40">
-          Seus dados estão protegidos. Não compartilhamos suas informações.
+          Seus dados estão protegidos. Não compartilho suas informações.
         </p>
       </form>
     </div>

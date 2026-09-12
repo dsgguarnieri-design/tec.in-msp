@@ -130,7 +130,7 @@ export default function CloudComputing() {
               Tudo o que o Azure <span className="text-primary">tem a oferecer</span>.
             </h2>
             <p className="mt-4 text-lg text-foreground/60">
-              Da computação à segurança: cada serviço entregue, configurado e gerenciado pela nossa equipe.
+              Da computação à segurança: cada serviço entregue, configurado e gerenciado por mim, do início ao fim.
             </p>
           </div>
 
@@ -227,7 +227,7 @@ export default function CloudComputing() {
             Pronto para migrar para o Azure?
           </h2>
           <p className="text-white/60 mb-8 max-w-xl mx-auto">
-            Nossa equipe avalia seu ambiente atual e desenha o plano de migração ideal —
+            Eu avalio seu ambiente atual e desenho o plano de migração ideal —
             sem custo, sem compromisso.
           </p>
           <a

@@ -254,7 +254,7 @@ const FAQS = [
   },
   {
     question: "Como começar?",
-    answer: "Solicite uma demonstração. A equipe da TEC.IN MSP entende o cenário, apresenta os módulos relevantes e define uma implantação compatível com a operação da empresa.",
+    answer: "Solicite uma demonstração. Eu entendo o cenário, apresento os módulos relevantes e defino uma implantação compatível com a operação da sua empresa.",
   },
 ];
 

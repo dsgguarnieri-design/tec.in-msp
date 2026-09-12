@@ -9,7 +9,7 @@ const FAQS = [
   { q: "Por quanto tempo meus backups são mantidos?", a: "O período de retenção é configurável conforme sua política — dias, semanas, meses ou anos. Recomendamos no mínimo 30 dias com retenção GFS (Grandfather-Father-Son) para conformidade." },
   { q: "Vocês oferecem monitoramento 24/7?", a: "Sim. Monitoramos todos os backups em tempo real, 24 horas por dia, 7 dias por semana. Você recebe relatórios automatizados e alertas proativos caso algum backup apresente falha." },
   { q: "O serviço atende à LGPD?", a: "Sim. Toda nossa infraestrutura está em conformidade com a LGPD, além de SOC 2, ISO 27001 e HIPAA. Seus dados são criptografados com AES-256 em trânsito e em repouso." },
-  { q: "Como faço para começar?", a: "Simples: solicite uma auditoria gratuita. Nossa equipe avalia sua infraestrutura, desenha uma política de backup sob medida e envia uma proposta personalizada — sem custo e sem compromisso." },
+  { q: "Como faço para começar?", a: "Simples: solicite uma auditoria gratuita. Eu avalio sua infraestrutura, desenho uma política de backup sob medida e envio uma proposta personalizada — sem custo e sem compromisso." },
 ];
 
 export default function FAQ() {

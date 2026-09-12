@@ -197,7 +197,7 @@ export default function Servicos() {
             Precisa de uma solução sob medida?
           </h2>
           <p className="text-white/60 mb-8 max-w-xl mx-auto">
-            Nossa equipe avalia sua infraestrutura e desenha sua estratégia de cloud e
+            Eu avalio sua infraestrutura e desenho sua estratégia de cloud e
             backup para suas necessidades — sem custo, sem compromisso.
           </p>
           <a
