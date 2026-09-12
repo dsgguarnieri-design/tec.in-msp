@@ -13,9 +13,9 @@ const COMPLIANCE = [
 ];
 
 const INFRA_LOCATIONS = [
-  { region: "América do Sul", detail: "São Paulo · BR", status: "operational" },
-  { region: "América do Norte", detail: "Virginia · EUA", status: "operational" },
-  { region: "Europa", detail: "Frankfurt · DE", status: "operational" },
+  { region: "Brazil South", detail: "São Paulo · Brasil", status: "operational" },
+  { region: "East US", detail: "Virgínia · EUA", status: "operational" },
+  { region: "West Europe", detail: "Países Baixos · UE", status: "operational" },
 ];
 
 export default function ComplianceFooter() {
@@ -103,11 +103,15 @@ export default function ComplianceFooter() {
           {/* Infrastructure Map */}
           <div className="bg-white rounded-2xl border border-border p-8 shadow-sm">
             <div className="font-mono-tech text-xs text-primary tracking-widest mb-2">
-              // INFRAESTRUTURA GLOBAL
+              // INFRAESTRUTURA GLOBAL AZURE
             </div>
-            <h3 className="text-2xl font-heading font-bold mb-6 text-foreground">
-              Data centers redundantes.
+            <h3 className="text-2xl font-heading font-bold mb-2 text-foreground">
+              Regiões do Azure ao redor do mundo.
             </h3>
+            <p className="text-sm text-foreground/60 mb-6">
+              Mais de 60 regiões oficiais da Microsoft — a maior infraestrutura global
+              entre todos os provedores de nuvem.
+            </p>
 
             <div className="space-y-3">
               {INFRA_LOCATIONS.map((loc) => (
@@ -135,12 +139,12 @@ export default function ComplianceFooter() {
 
             <div className="mt-6 pt-6 border-t border-border">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-foreground/50">Latência média global</span>
-                <span className="font-mono-tech text-primary">12 ms</span>
+                <span className="text-foreground/50">Regiões oficiais da Microsoft</span>
+                <span className="font-mono-tech text-primary">60+</span>
               </div>
               <div className="flex items-center justify-between text-xs mt-2">
-                <span className="text-foreground/50">SLA garantido</span>
-                <span className="font-mono-tech text-primary">99.9%</span>
+                <span className="text-foreground/50">SLA garantido pelo Azure</span>
+                <span className="font-mono-tech text-primary">99.99%</span>
               </div>
             </div>
           </div>
