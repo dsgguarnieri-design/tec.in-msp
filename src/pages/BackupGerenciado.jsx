@@ -4,6 +4,7 @@ import { ArrowRight, ShieldCheck, Activity, Zap } from "lucide-react";
 import Navbar from "@/components/tecin/Navbar";
 import TrustBand from "@/components/tecin/TrustBand";
 import FeatureMatrix from "@/components/tecin/FeatureMatrix";
+import AzureBackupSection from "@/components/tecin/AzureBackupSection";
 import RecoverySimulator from "@/components/tecin/RecoverySimulator";
 import HowItWorks from "@/components/tecin/HowItWorks";
 import FAQ from "@/components/tecin/FAQ";
@@ -75,6 +76,7 @@ export default function BackupGerenciado() {
       <main id="main-content" tabIndex={-1}>
         <TrustBand />
         <FeatureMatrix />
+        <AzureBackupSection />
         <RecoverySimulator />
         <HowItWorks />
         <FAQ />
