@@ -32,6 +32,42 @@ const DATA_RANGES = [
   "Acima de 10 TB",
 ];
 
+const SERVICE_FIELDS = {
+  "Backup e DR": {
+    platforms: PLATFORMS,
+    platformLabel: "Plataforma para backup",
+    platformPlaceholder: "Selecione uma plataforma",
+    showVolume: true,
+    volumeLabel: "Volume de dados",
+    showHosts: true,
+    hostsLabel: "Número de hosts/dispositivos",
+    hostsPlaceholder: "Ex: 15",
+    detailsPlaceholder: "Conte-nos sobre sua infraestrutura, requisitos especiais, retenção desejada, etc.",
+  },
+  "Cloud Computing": {
+    platforms: ["Microsoft Azure", "Microsoft 365", "Proxmox VE", "Google Cloud", "AWS", "Ambiente híbrido"],
+    platformLabel: "Ambiente de interesse",
+    platformPlaceholder: "Selecione o ambiente",
+    showVolume: true,
+    volumeLabel: "Volume de dados / storage",
+    showHosts: true,
+    hostsLabel: "Número de servidores / usuários",
+    hostsPlaceholder: "Ex: 10 servidores ou 80 usuários",
+    detailsPlaceholder: "Conte-nos sobre seu ambiente atual, metas de migração e objetivos de custo.",
+  },
+  "Sentix AI": {
+    platforms: [],
+    platformLabel: "",
+    platformPlaceholder: "",
+    showVolume: false,
+    volumeLabel: "",
+    showHosts: true,
+    hostsLabel: "Número de ativos / máquinas a gerenciar",
+    hostsPlaceholder: "Ex: 20",
+    detailsPlaceholder: "Conte-nos sobre sua operação, sua equipe de TI e o que você deseja acompanhar com o Sentix AI.",
+  },
+};
+
 export default function QuoteForm() {
   const [form, setForm] = useState({
     service: "",
@@ -46,9 +82,15 @@ export default function QuoteForm() {
   });
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const fields = SERVICE_FIELDS[form.service];
 
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setForm((prev) => ({
+      ...prev,
+      [name]: value,
+      ...(name === "service" ? { platform: "", dataRange: "" } : {}),
+    }));
   };
 
   const handleSubmit = async (e) => {
@@ -79,7 +121,7 @@ export default function QuoteForm() {
 *E-mail:* ${form.email}
 *Telefone:* ${form.phone}
 
-*Plataforma para backup:* ${form.platform || "—"}
+*Plataforma / ambiente:* ${form.platform || "—"}
 *Volume de dados:* ${form.dataRange || "—"}
 *Número de hosts/dispositivos:* ${form.hosts || "—"}
 
@@ -232,55 +274,63 @@ ${form.details || "—"}`;
           </select>
         </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
-            Plataforma / ambiente
-          </label>
-          <select
-            name="platform"
-            value={form.platform}
-            onChange={handleChange}
-            className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-          >
-            <option value="">Selecione uma plataforma</option>
-            {PLATFORMS.map((p) => (
-              <option key={p} value={p}>{p}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="grid sm:grid-cols-2 gap-4">
+        {fields && fields.platforms.length > 0 && (
           <div>
             <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
-              Volume de dados *
+              {fields.platformLabel}
             </label>
             <select
-              name="dataRange"
-              value={form.dataRange}
+              name="platform"
+              value={form.platform}
               onChange={handleChange}
               className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
             >
-              <option value="">Selecione o volume</option>
-              {DATA_RANGES.map((r) => (
-                <option key={r} value={r}>{r}</option>
+              <option value="">{fields.platformPlaceholder}</option>
+              {fields.platforms.map((p) => (
+                <option key={p} value={p}>{p}</option>
               ))}
             </select>
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
-              Número de hosts/dispositivos *
-            </label>
-            <input
-              type="number"
-              name="hosts"
-              min="1"
-              value={form.hosts}
-              onChange={handleChange}
-              className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-              placeholder="Ex: 15"
-            />
+        )}
+
+        {fields && (fields.showVolume || fields.showHosts) && (
+          <div className={`grid gap-4 ${fields.showVolume && fields.showHosts ? "sm:grid-cols-2" : ""}`}>
+            {fields.showVolume && (
+              <div>
+                <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
+                  {fields.volumeLabel}
+                </label>
+                <select
+                  name="dataRange"
+                  value={form.dataRange}
+                  onChange={handleChange}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+                >
+                  <option value="">Selecione o volume</option>
+                  {DATA_RANGES.map((r) => (
+                    <option key={r} value={r}>{r}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {fields.showHosts && (
+              <div>
+                <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
+                  {fields.hostsLabel}
+                </label>
+                <input
+                  type="number"
+                  name="hosts"
+                  min="1"
+                  value={form.hosts}
+                  onChange={handleChange}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+                  placeholder={fields.hostsPlaceholder}
+                />
+              </div>
+            )}
           </div>
-        </div>
+        )}
 
         <div>
           <label className="block text-xs font-semibold text-foreground/70 mb-1.5">
@@ -292,7 +342,7 @@ ${form.details || "—"}`;
             onChange={handleChange}
             rows={3}
             className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none"
-            placeholder="Conte-nos sobre sua infraestrutura, requisitos especiais, retenção desejada, etc."
+            placeholder={fields?.detailsPlaceholder || "Conte-nos sobre sua infraestrutura, requisitos especiais, retenção desejada, etc."}
           />
         </div>
 
