@@ -915,7 +915,7 @@ export default function SentixIA() {
             </div>
 
             <div className="mt-7 text-center">
-              <Link to="/servicos" className="inline-flex items-center gap-2 text-sm font-bold text-primary hover:text-primary/80">
+              <Link to="/backup" className="inline-flex items-center gap-2 text-sm font-bold text-primary hover:text-primary/80">
                 Conhecer as soluções de backup <ArrowRight className="h-4 w-4" />
               </Link>
             </div>

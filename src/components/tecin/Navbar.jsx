@@ -5,7 +5,6 @@ import { useSiteTheme } from "@/hooks/useSiteTheme";
 
 const LOGO_URL = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 
-const HERO_SECTION_ID = "hero-backup";
 const HERO_HREF = "/backup";
 
 const SENTIX_LINK = { label: "Sentix AI", to: "/sentix-ia" };
@@ -21,26 +20,12 @@ const PAGE_LINKS = [
 export default function Navbar({ overlay = true }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState("");
   const location = useLocation();
   const { theme, toggleTheme } = useSiteTheme();
 
   useEffect(() => {
     const onScroll = () => {
       setScrolled(window.scrollY > 20);
-
-      const triggerLine = window.innerHeight * 0.4;
-      let current = "";
-      const trackedIds = [HERO_SECTION_ID, "plataforma", "seguranca", "recuperacao"];
-      for (const id of trackedIds) {
-        const el = document.getElementById(id);
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.top <= triggerLine) {
-          current = id;
-        }
-      }
-      setActiveSection(current);
     };
     window.addEventListener("scroll", onScroll);
     onScroll();
@@ -82,26 +67,26 @@ export default function Navbar({ overlay = true }) {
           <Link
             to={CLOUD_LINK.to}
             className={`relative inline-flex items-center gap-1.5 px-1 py-2 text-sm font-medium tracking-wide transition-colors ${
-              location.pathname === "/servicos" ? "text-primary" : "text-foreground/70 hover:text-primary"
+              location.pathname === CLOUD_LINK.to ? "text-primary" : "text-foreground/70 hover:text-primary"
             }`}
           >
             <Cloud className="w-3.5 h-3.5 text-primary" />
             {CLOUD_LINK.label}
             <span className={`absolute -bottom-1.5 left-0 h-0.5 bg-primary transition-all duration-300 ${
-              location.pathname === "/servicos" ? "w-full opacity-100" : "w-0 opacity-0"
+              location.pathname === CLOUD_LINK.to ? "w-full opacity-100" : "w-0 opacity-0"
             }`} />
           </Link>
           {/* Backup e DR */}
           <Link
             to={HERO_HREF}
             className={`relative inline-flex items-center gap-1.5 px-1 py-2 text-sm font-medium tracking-wide transition-colors ${
-              activeSection ? "text-primary" : "text-foreground/70 hover:text-primary"
+              location.pathname === HERO_HREF ? "text-primary" : "text-foreground/70 hover:text-primary"
             }`}
           >
             <HardDrive className="w-3.5 h-3.5 text-primary" />
             Backup e DR
             <span className={`absolute -bottom-1.5 left-0 h-0.5 bg-primary transition-all duration-300 ${
-              activeSection ? "w-full opacity-100" : "w-0 opacity-0"
+              location.pathname === HERO_HREF ? "w-full opacity-100" : "w-0 opacity-0"
             }`} />
           </Link>
           {PAGE_LINKS.map((link) => {
@@ -173,7 +158,7 @@ export default function Navbar({ overlay = true }) {
             to={CLOUD_LINK.to}
             onClick={() => setMobileOpen(false)}
             className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md text-sm font-semibold transition-colors ${
-              location.pathname === "/servicos"
+              location.pathname === CLOUD_LINK.to
                 ? "border border-border bg-secondary text-foreground"
                 : "bg-foreground/5 text-foreground hover:bg-foreground/10"
             }`}
@@ -185,7 +170,7 @@ export default function Navbar({ overlay = true }) {
             to={HERO_HREF}
             onClick={() => setMobileOpen(false)}
             className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md text-sm font-semibold transition-colors ${
-              activeSection
+              location.pathname === HERO_HREF
                 ? "border border-border bg-secondary text-foreground"
                 : "bg-foreground/5 text-foreground hover:bg-foreground/10"
             }`}
