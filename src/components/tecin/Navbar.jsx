@@ -43,7 +43,7 @@ export default function Navbar({ overlay = true }) {
           <img
             src={LOGO_URL}
             alt="TEC.IN MSP"
-            className={`h-32 sm:h-36 lg:h-44 w-auto transition-all duration-300 ${theme === "dark" ? "brightness-0 invert opacity-95" : ""}`}
+            className={`w-auto transition-all duration-300 ${scrolled ? "h-14 sm:h-16 lg:h-20" : "h-32 sm:h-36 lg:h-44"} ${theme === "dark" ? "brightness-0 invert opacity-95" : ""}`}
           />
         </Link>
 
