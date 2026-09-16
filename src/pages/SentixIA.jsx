@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import usePageMeta from "@/hooks/usePageMeta";
 import { Link } from "react-router-dom";
 import sentixLogo from "@/assets/sentixLogo";
 import {
@@ -332,6 +333,10 @@ function ProductPreview({ tab }) {
 }
 
 export default function SentixIA() {
+  usePageMeta({
+    title: "Sentix AI | Plataforma de Gestão de TI com IA | TEC.IN MSP",
+    description: "Inventário automático de ativos, monitoramento preditivo com IA e resiliência operacional para empresas. Conheça a plataforma Sentix AI da TEC.IN MSP.",
+  });
   const [activeTabId, setActiveTabId] = useState(PRODUCT_TABS[0].id);
   const [openFaq, setOpenFaq] = useState(0);
   const activeTab = PRODUCT_TABS.find((tab) => tab.id === activeTabId) || PRODUCT_TABS[0];
@@ -339,7 +344,7 @@ export default function SentixIA() {
   useEffect(() => {
     const previousTitle = document.title;
     const description = "SENTIX AI: gestão de ativos, monitoramento proativo, chamados, patches, agenda integrada, patrimônio, TI Verde, segurança, backup e cofre com acesso por perfil.";
-    document.title = "SENTIX AI | Plataforma integrada de gestão de TI";
+    document.title = "Sentix AI | Plataforma de Gestão de TI com IA | TEC.IN MSP";
 
     let metaDescription = document.querySelector('meta[name="description"]');
     const createdMetaDescription = !metaDescription;

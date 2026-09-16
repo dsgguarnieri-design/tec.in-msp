@@ -1,4 +1,5 @@
 import { BatteryCharging, Leaf, MonitorCog, Recycle, Route, ShieldCheck } from "lucide-react";
+import usePageMeta from "@/hooks/usePageMeta";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/tecin/Navbar";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
@@ -14,6 +15,10 @@ const practices = [
 ];
 
 export default function TIVerde() {
+  usePageMeta({
+    title: "TI Verde e Sustentabilidade em TI | TEC.IN MSP",
+    description: "Como sua empresa pode reduzir custos e impacto ambiental com TI: vida útil de ativos, descarte responsável e eficiência energética.",
+  });
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />

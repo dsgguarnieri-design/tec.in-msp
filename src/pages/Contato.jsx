@@ -1,4 +1,5 @@
 import React from "react";
+import usePageMeta from "@/hooks/usePageMeta";
 import { Mail, MessageCircle, MapPin, Instagram, Clock, ArrowRight } from "lucide-react";
 import Navbar from "@/components/tecin/Navbar";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
@@ -36,6 +37,10 @@ const CONTACT_METHODS = [
 ];
 
 export default function Contato() {
+  usePageMeta({
+    title: "Contato | TEC.IN MSP – Indaiatuba, São Paulo",
+    description: "Fale com a TEC.IN MSP: WhatsApp, e-mail, Instagram e LinkedIn. Diagnóstico gratuito de TI para empresas em Indaiatuba, região de Campinas e todo o Brasil.",
+  });
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />

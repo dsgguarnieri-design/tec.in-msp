@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import usePageMeta from "@/hooks/usePageMeta";
 import { Link } from "react-router-dom";
 import { ArrowRight, Briefcase, Cloud } from "lucide-react";
 import Navbar from "@/components/tecin/Navbar";
@@ -13,6 +14,10 @@ const TABS = [
 ];
 
 export default function CloudComputing() {
+  usePageMeta({
+    title: "Cloud Computing Microsoft 365 e Azure | TEC.IN MSP",
+    description: "Licenciamento Microsoft 365 (CSP), migração e gestão de infraestrutura Microsoft Azure: VMs, storage, Azure Backup e Azure Arc com consultoria especializada. Diagnóstico gratuito.",
+  });
   const [tab, setTab] = useState("azure");
 
   return (

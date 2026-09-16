@@ -1,4 +1,5 @@
 import { Accessibility, CheckCircle2, Keyboard, Mail, Monitor, Volume2 } from "lucide-react";
+import usePageMeta from "@/hooks/usePageMeta";
 import Navbar from "@/components/tecin/Navbar";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
 import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
@@ -11,6 +12,10 @@ const resources = [
 ];
 
 export default function Acessibilidade() {
+  usePageMeta({
+    title: "Acessibilidade Digital | TEC.IN MSP",
+    description: "Compromisso da TEC.IN MSP com acessibilidade digital: navegação por teclado, leitores de tela, alto contraste e ajustes de fonte.",
+  });
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />

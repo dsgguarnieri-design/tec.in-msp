@@ -1,4 +1,5 @@
 import React from "react";
+import usePageMeta from "@/hooks/usePageMeta";
 import { Link } from "react-router-dom";
 import { Calendar, ArrowRight, ArrowLeft } from "lucide-react";
 import { ARTICLES } from "@/lib/articles";
@@ -7,6 +8,10 @@ import ComplianceFooter from "@/components/tecin/ComplianceFooter";
 import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 
 export default function Artigos() {
+  usePageMeta({
+    title: "Artigos e Guias de TI para Empresas | TEC.IN MSP",
+    description: "Guias práticos sobre backup em nuvem, proteção contra ransomware, Microsoft 365 e recuperação de desastre para empresas.",
+  });
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />

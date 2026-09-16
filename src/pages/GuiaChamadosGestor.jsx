@@ -1,4 +1,5 @@
 import React from "react";
+import usePageMeta from "@/hooks/usePageMeta";
 import {
   Accessibility, Activity, Archive, Bell, BookOpenCheck, Building2,
   CalendarClock, CheckCircle, Download, Eye, FileBarChart, FileText,
@@ -48,6 +49,10 @@ const Resource = ({ icon: Icon, title, label, children }) => (
 );
 
 export default function GuiaChamadosGestor() {
+  usePageMeta({
+    title: "Guia de Chamados de Suporte para Gestores | TEC.IN MSP",
+    description: "Guia completo para gestores gerenciarem chamados, técnicos e relatórios no painel Sentix AI da TEC.IN MSP.",
+  });
   return (
     <div className="min-h-screen bg-secondary/30">
       <header className="bg-foreground text-white print:bg-white print:text-foreground print:border-b-2 print:border-blue-600">

@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import usePageMeta from "@/hooks/usePageMeta";
 import { useLocation } from "react-router-dom";
 import { ArrowRight, ShieldCheck, Activity, Zap } from "lucide-react";
 import Navbar from "@/components/tecin/Navbar";
@@ -12,6 +13,10 @@ import ComplianceFooter from "@/components/tecin/ComplianceFooter";
 import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 
 export default function BackupGerenciado() {
+  usePageMeta({
+    title: "Backup em Nuvem Corporativo e Recuperação de Desastre | TEC.IN MSP",
+    description: "Backup gerenciado para empresas com criptografia AES-256, proteção imutável contra ransomware e recuperação rápida. Windows Server, Linux, VMware, Hyper-V e Microsoft 365.",
+  });
   const location = useLocation();
 
   useEffect(() => {

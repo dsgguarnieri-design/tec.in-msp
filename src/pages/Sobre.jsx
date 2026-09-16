@@ -1,4 +1,5 @@
 import React from "react";
+import usePageMeta from "@/hooks/usePageMeta";
 import { Shield, Users, Target, Award, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/tecin/Navbar";
@@ -30,6 +31,10 @@ const VALUES = [
 ];
 
 export default function Sobre() {
+  usePageMeta({
+    title: "Sobre | Douglas Guarnieri, Consultor de TI e Cloud | TEC.IN MSP",
+    description: "Conheça Douglas de Souza Guarnieri: consultor de TI com 18 anos de experiência em cloud Microsoft, backup corporativo e gestão inteligente de TI pela TEC.IN MSP.",
+  });
   return (
     <div className="min-h-screen bg-background text-foreground">
       <Navbar />
