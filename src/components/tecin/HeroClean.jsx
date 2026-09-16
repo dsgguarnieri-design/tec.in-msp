@@ -17,15 +17,67 @@ export default function HeroClean() {
 
       <div className="relative z-10 max-w-7xl mx-auto px-6 w-full">
         <div className="lg:flex lg:items-center lg:gap-12">
-        <div className="max-w-3xl lg:flex-1">
-      ...
-        </div>
+          <div className="max-w-3xl lg:flex-1">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-secondary border border-border mb-6">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
+              </span>
+              <span className="font-mono-tech text-xs text-foreground/70 tracking-widest">
+                Cloud Computing · Sentix AI · Backup Gerenciável
+              </span>
+            </div>
+
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-heading font-extrabold tracking-tight leading-[1.08] text-foreground">
+              A nuvem que impulsiona.
+              <br />
+              <span className="text-primary text-glow-orange">A IA que organiza. O backup que protege.</span>
+            </h1>
+
+            <p className="mt-4 text-base sm:text-lg text-foreground/60 max-w-xl leading-relaxed">
+              Eu ajudo sua empresa a reduzir o custo e o risco da TI: migração e gestão
+              completa no Azure, operação monitorada 24/7 pela plataforma própria
+              Sentix AI e backup imutável que garante a recuperação dos seus dados —
+              para você focar no negócio, não na infraestrutura.
+            </p>
+
+            <div className="mt-7 flex flex-col sm:flex-row gap-3">
+              <a
+                href="#contato"
+                className="liquid-fill relative inline-flex items-center gap-2 px-7 py-3.5 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors orange-pulse"
+              >
+                Solicitar Diagnóstico Gratuito
+                <ArrowRight className="w-4 h-4" />
+              </a>
+              <a
+                href="#solucoes"
+                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-md border border-border text-foreground font-semibold hover:border-primary hover:text-primary transition-colors"
+              >
+                Conhecer os Pilares
+              </a>
+            </div>
+
+            <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-3 text-sm text-foreground/50">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-primary" />
+                <span>Criptografia AES-256</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Cloud className="w-4 h-4 text-primary" />
+                <span>Azure · Microsoft 365 · Nuvens privadas</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-primary" />
+                <span>Sentix AI · Gestão de TI própria</span>
+              </div>
+            </div>
+          </div>
 
           <div className="mt-10 lg:mt-0 lg:w-[360px] xl:w-[420px] shrink-0">
             <InstitutionalVideo />
           </div>
         </div>
       </div>
-      </section>
+    </section>
   );
 }
