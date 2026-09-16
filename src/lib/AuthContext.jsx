@@ -140,6 +140,11 @@ export const AuthProvider = ({ children }) => {
       setIsAuthenticated(true);
       setIsLoadingAuth(false);
       setAuthChecked(true);
+      // Aplica convite pendente (perfil e empresa vinculada) caso o cadastro
+      // tenha sido concluído fora da tela de registro interno
+      try {
+        await base44.functions.invoke('applyInvitedRole', {});
+      } catch (_) { /* não bloqueia a sessão */ }
     } catch (error) {
       console.error('User auth check failed:', error);
       setIsLoadingAuth(false);
