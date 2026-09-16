@@ -154,6 +154,13 @@ ${form.details || "—"}`;
     const whatsappUrl = `https://wa.me/551931991671?text=${encodeURIComponent(message)}`;
     window.open(whatsappUrl, "_blank");
     setSubmitted(true);
+    // Conversão REQUEST_QUOTE (Google Ads): dispara quando a solicitação de
+    // orçamento é enviada com sucesso
+    if (typeof window !== "undefined" && window.gtag) {
+      window.gtag("event", "conversion", {
+        send_to: "AW-18455806124/07kjCMzwjvocEKyBteBE",
+      });
+    }
     setLoading(false);
   };
 

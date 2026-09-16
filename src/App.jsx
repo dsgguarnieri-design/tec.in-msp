@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
@@ -67,7 +67,41 @@ const PageSpinner = () => (
 );
 
 const AuthenticatedApp = () => {
-  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
+  const { user, isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
+
+  // Conversão SIGNUP (Google Ads): dispara no primeiro render autenticado de
+  // um cadastro recém-criado — o cadastro conclui fora das páginas do app
+  // (OTP/Google redirecionam de volta autenticados), então este é o ponto
+  // confiável de disparo.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !user || !user.id) return;
+    // brand-new signup, not a returning login: created_date within the
+    // delayed OTP/resend window (Google/social signups are near-instant)
+    const createdDate = String(user.created_date || '');
+    const createdDateUtc = /(?:Z|[+-]\d{2}:?\d{2})$/.test(createdDate)
+      ? createdDate
+      : createdDate + 'Z';
+    const createdAtMs = Date.parse(createdDateUtc);
+    const isNewSignup = Number.isFinite(createdAtMs) &&
+      Date.now() - createdAtMs < 24 * 60 * 60 * 1000;
+    const key = '_aw_signup_fired_AW-18455806124/dsteCJ7sjvocEKyBteBE_' + user.id;
+    if (!isNewSignup || localStorage.getItem(key)) return;
+    // gtag may not exist yet (App's bootstrap effect runs after this child
+    // effect), so retry briefly rather than skipping for good
+    let tries = 0;
+    const fire = () => {
+      if (!window.gtag) { if (tries++ < 20) setTimeout(fire, 250); return; }
+      // re-check inside the callback: a remount can start a second
+      // retry loop that also passed the guard before gtag existed
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, '1');
+      window.gtag('event', 'conversion', {
+        send_to: 'AW-18455806124/dsteCJ7sjvocEKyBteBE',
+        transaction_id: user.id,
+      });
+    };
+    fire();
+  }, [user]);
 
   // Show loading spinner while checking app public settings or auth
   if (isLoadingPublicSettings || isLoadingAuth) {
@@ -160,6 +194,38 @@ const AuthenticatedApp = () => {
 
 
 function App() {
+  // Bootstrap do gtag (Google Ads) — instalado uma única vez por sessão
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.__gads_loaded) return;
+    window.__gads_loaded = true;
+    window.dataLayer = window.dataLayer || [];
+    const inIframe = (() => { try { return window.self !== window.top; } catch { return true; } })();
+    window.gtag = function gtag() {
+      window.dataLayer.push(arguments);
+      if (inIframe) {
+        try {
+          const args = Array.prototype.slice.call(arguments);
+          const cmd = args[0];
+          window.parent.postMessage({
+            type: 'base44_gtag_event',
+            event: {
+              source: 'gtag',
+              timestamp: new Date().toLocaleTimeString(),
+              command: cmd,
+              params: args.slice(1),
+              type: cmd === 'event' ? (args[1] || 'event') : cmd,
+            },
+          }, '*');
+        } catch (_e) { /* relay must not break gtag */ }
+      }
+    };
+    const s = document.createElement('script');
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=AW-18455806124';
+    s.async = true;
+    document.head.appendChild(s);
+    window.gtag('js', new Date());
+    window.gtag('config', 'AW-18455806124', { send_page_view: false });
+  }, []);
 
   return (
     <AccessibilityProvider>
