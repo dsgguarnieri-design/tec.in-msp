@@ -20,7 +20,7 @@ export default function CloudComputing() {
       <Navbar />
 
       {/* Hero */}
-      <section className="relative pt-40 pb-20 overflow-hidden">
+      <section className="relative pt-56 pb-20 overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-br from-white via-white to-secondary/40" />
         <div className="absolute inset-0 grid-bg-light opacity-60" />
 
