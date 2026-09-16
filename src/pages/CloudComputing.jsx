@@ -70,7 +70,7 @@ export default function CloudComputing() {
                 onClick={() => setTab(t.key)}
                 className={`group flex flex-col items-center gap-1 rounded-xl border p-4 sm:p-5 transition-all ${
                   active
-                    ? "border-primary bg-primary/5 shadow-md"
+                    ? "border-primary bg-white shadow-md"
                     : "border-border bg-white hover:border-primary/40"
                 }`}
               >

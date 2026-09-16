@@ -68,6 +68,12 @@
     background-color: hsl(var(--card)) !important;
   }
 
+  /* Faixas azuis (bg-foreground) devem permanecer escuras no modo dark,
+     mantendo o texto branco legivel em todas as paginas publicas. */
+  .site-dark .bg-foreground {
+    background-color: hsl(var(--tec-navy)) !important;
+  }
+
   .site-dark [class*="bg-white/"] {
     background-color: hsl(var(--card) / 0.92) !important;
   }
