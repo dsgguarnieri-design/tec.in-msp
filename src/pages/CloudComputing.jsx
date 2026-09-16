@@ -58,7 +58,7 @@ export default function CloudComputing() {
       </section>
 
       {/* Sub-tab selector */}
-      <div className="max-w-3xl mx-auto px-6 -mt-6 mb-4">
+      <div className="relative z-10 max-w-3xl mx-auto px-6 -mt-6 mb-4">
         <div className="grid grid-cols-2 gap-3" role="tablist" aria-label="Serviços de nuvem">
           {TABS.map((t) => {
             const active = tab === t.key;
