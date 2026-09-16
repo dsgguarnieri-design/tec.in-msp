@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import Navbar from "@/components/tecin/Navbar";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
 import ConsultantProfile from "@/components/tecin/ConsultantProfile";
+import InstitutionalVideo from "@/components/tecin/InstitutionalVideo";
 import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 
 const VALUES = [
@@ -92,6 +93,8 @@ export default function Sobre() {
           </div>
         </div>
       </section>
+
+      <InstitutionalVideo />
 
       <ConsultantProfile />
 
