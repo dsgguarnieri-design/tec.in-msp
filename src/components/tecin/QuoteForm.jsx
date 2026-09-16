@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   CheckCircle2,
   ClipboardList,
@@ -46,6 +46,11 @@ const SERVICE_FIELDS = {
   },
   "Cloud Computing": {
     platforms: [
+      "Licenciamento Microsoft 365 (CSP)",
+      "E-mail corporativo (Exchange Online)",
+      "Microsoft Teams",
+      "SharePoint / OneDrive",
+      "Microsoft 365 Copilot",
       "Máquinas Virtuais (Azure VMs)",
       "Azure Storage",
       "Azure SQL / Bancos de Dados",
@@ -53,7 +58,7 @@ const SERVICE_FIELDS = {
       "Migração completa para o Azure",
       "Ambiente híbrido (Azure Arc)",
     ],
-    platformLabel: "Recursos do Azure de interesse",
+    platformLabel: "Recursos de nuvem de interesse",
     platformPlaceholder: "Selecione o recurso",
     showVolume: true,
     volumeLabel: "Volume de dados / storage",
@@ -90,6 +95,17 @@ export default function QuoteForm() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const fields = SERVICE_FIELDS[form.service];
+
+  // Pré-seleciona o serviço quando o usuário clica em um CTA de uma sub-aba da página Cloud
+  useEffect(() => {
+    const applyQuoteContext = (e) => {
+      const { service, platform } = e.detail || {};
+      if (!service) return;
+      setForm((prev) => ({ ...prev, service, platform: platform || prev.platform }));
+    };
+    window.addEventListener("tecin:quote-context", applyQuoteContext);
+    return () => window.removeEventListener("tecin:quote-context", applyQuoteContext);
+  }, []);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
