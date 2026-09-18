@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo, useCallback, Suspense, lazy } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
-import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, ChevronLeft, ChevronRight, RefreshCw, Plus, MapPin, Monitor } from "lucide-react";
+import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, ChevronLeft, ChevronRight, RefreshCw, Plus, MapPin, Monitor, CalendarClock } from "lucide-react";
 import TicketTimer from "@/components/tecin/TicketTimer";
-import { toUTCTime } from "@/utils/formatDate";
-import { isTicketOverSla, getClientSlaMs } from "@/utils/ticketSla";
+import { toUTCTime, formatDate } from "@/utils/formatDate";
+import { isTicketOverSla, getClientSlaMs, isTicketScheduled } from "@/utils/ticketSla";
 import { useDemoFilter } from "@/contexts/DemoModeContext";
 
 const AdminCreateTicketForm = lazy(() => import("@/components/tecin/AdminCreateTicketForm"));
@@ -290,6 +290,17 @@ export default function ServiceQueuePanel() {
                   >
                     <ServiceTypeIcon className="w-3 h-3" />
                     {serviceType.label}
+                  </span>
+                )}
+
+                {/* Agendado badge */}
+                {isTicketScheduled(ticket) && (
+                  <span
+                    className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-semibold bg-indigo-100 text-indigo-700 border border-indigo-200 shrink-0"
+                    title={`Agendado para ${formatDate(ticket.scheduled_date)} — o SLA conta a partir desta data`}
+                  >
+                    <CalendarClock className="w-3 h-3" />
+                    Agendado
                   </span>
                 )}
 
