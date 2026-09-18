@@ -318,7 +318,7 @@ export default function ServiceQueuePanel() {
                     title={`Agendado para ${formatDate(ticket.scheduled_date)} — o SLA conta a partir desta data`}
                   >
                     <CalendarClock className="w-3 h-3" />
-                    Agendado
+                    {`${new Date(ticket.scheduled_date).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${new Date(ticket.scheduled_date).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`}
                   </span>
                 )}
 
