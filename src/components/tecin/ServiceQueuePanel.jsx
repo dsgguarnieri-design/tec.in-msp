@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, ChevronLeft, ChevronRight, RefreshCw, Plus, MapPin, Monitor, CalendarClock } from "lucide-react";
 import TicketTimer from "@/components/tecin/TicketTimer";
-import { toUTCTime, formatDate } from "@/utils/formatDate";
+import { toUTCTime, formatDate, formatDateTime } from "@/utils/formatDate";
 import { isTicketOverSla, getClientSlaMs, isTicketScheduled } from "@/utils/ticketSla";
 import { useDemoFilter } from "@/contexts/DemoModeContext";
 
@@ -315,10 +315,10 @@ export default function ServiceQueuePanel() {
                 {isTicketScheduled(ticket) && (
                   <span
                     className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-semibold bg-indigo-100 text-indigo-700 border border-indigo-200 shrink-0"
-                    title={`Agendado para ${formatDate(ticket.scheduled_date)} — o SLA conta a partir desta data`}
+                    title={`Agendado para ${formatDateTime(ticket.scheduled_date)} — o SLA conta a partir desta data`}
                   >
                     <CalendarClock className="w-3 h-3" />
-                    {`${new Date(ticket.scheduled_date).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${new Date(ticket.scheduled_date).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`}
+                    {new Date(ticket.scheduled_date).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}
                   </span>
                 )}
 
