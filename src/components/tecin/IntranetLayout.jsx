@@ -98,17 +98,23 @@ export default function IntranetLayout() {
     try {
       const start = new Date();
       const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
-      const [connectionsResponse, agendaCards] = await Promise.all([
+      const [connectionsResponse, agendaCards, scheduledTicketRows] = await Promise.all([
         base44.functions.invoke("calendarHub", { action: "listConnections" }).catch(() => ({ data: { connections: [] } })),
         base44.entities.AgendaCard.filter(demoFilter, "due_at", 200).catch(() => []),
+        base44.entities.SupportTicket.filter(demoFilter, "scheduled_date", 200).catch(() => []),
       ]);
+      const inNext24h = (event) => {
+        const eventStart = new Date(event.start).getTime();
+        return Number.isFinite(eventStart) && eventStart >= start.getTime() && eventStart <= end.getTime();
+      };
       const upcomingCards = agendaCards
         .filter(card => !["completed", "archived"].includes(card.status))
         .map(card => ({ id: `card:${card.id}`, subject: card.title, start: card.due_at || card.end_at, source: "sentix", source_name: "Agenda Sentix", source_color: "#ef4b3f" }))
-        .filter(event => {
-          const eventStart = new Date(event.start).getTime();
-          return Number.isFinite(eventStart) && eventStart >= start.getTime() && eventStart <= end.getTime();
-        });
+        .filter(inNext24h);
+      const upcomingTickets = scheduledTicketRows
+        .filter(ticket => ticket.scheduled_date && ["open", "in_progress", "reopened"].includes(ticket.status))
+        .map(ticket => ({ id: `ticket:${ticket.id}`, ticket_id: ticket.id, client_id: ticket.client_id, subject: `${ticket.ticket_number ? `${ticket.ticket_number} · ` : ""}${ticket.subject}`, start: ticket.scheduled_date, source: "ticket", source_name: "Chamado agendado", source_color: "#ea580c" }))
+        .filter(inNext24h);
       let upcomingEvents = [];
       if (!isDemoMode && (connectionsResponse.data?.connections || []).some(connection => connection.status === "connected" && connection.is_enabled !== false)) {
         const eventsResponse = await base44.functions.invoke("calendarHub", {
@@ -119,7 +125,7 @@ export default function IntranetLayout() {
         upcomingEvents = eventsResponse.data?.events || [];
       }
       const unique = new Map();
-      [...upcomingCards, ...upcomingEvents].forEach(event => unique.set(event.id || `${event.subject}:${event.start}:${event.source_name || event.source}`, event));
+      [...upcomingCards, ...upcomingTickets, ...upcomingEvents].forEach(event => unique.set(event.id || `${event.subject}:${event.start}:${event.source_name || event.source}`, event));
       setCalendarReminders([...unique.values()].sort((a, b) => new Date(a.start) - new Date(b.start)));
     } catch {
       setCalendarReminders([]);
@@ -274,8 +280,14 @@ export default function IntranetLayout() {
                     <div className="max-h-[320px] divide-y divide-border overflow-y-auto">
                       {calendarReminders.map((reminder) => {
                         const isSentixCard = reminder.source === "sentix" && String(reminder.id || "").startsWith("card:");
+                        const isTicket = String(reminder.id || "").startsWith("ticket:");
                         const cardId = isSentixCard ? String(reminder.id).replace(/^card:/, "") : "";
                         const handleOpen = () => {
+                          if (isTicket) {
+                            window.localStorage.setItem("sentix-open-ticket", reminder.ticket_id);
+                            if (reminder.client_id) navigate(`/intranet/clientes/${reminder.client_id}`);
+                            return;
+                          }
                           if (isSentixCard) window.localStorage.setItem("sentix-agenda-open-card", cardId);
                           navigate("/intranet/agenda");
                         };

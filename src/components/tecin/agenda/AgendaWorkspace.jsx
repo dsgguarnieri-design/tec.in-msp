@@ -800,6 +800,8 @@ export default function AgendaWorkspace({
   const selectedExternalEvents = visibleExternalEvents.filter((event) => event.start && isSameDay(new Date(event.start), selectedDay));
   const visibleHolidays = sourceFilters.holidays ? holidays : [];
   const selectedHolidays = visibleHolidays.filter((holiday) => holidaysForDate([holiday], selectedDay).length > 0);
+  const scheduledTicketItems = (sourceFilters.sentix ? tickets : []).filter((ticket) => ticket.scheduled_date && ["open", "in_progress", "reopened"].includes(ticket.status));
+  const selectedScheduledTickets = scheduledTicketItems.filter((ticket) => isSameDay(new Date(ticket.scheduled_date), selectedDay));
 
   return (
     <div className="space-y-4">
@@ -886,6 +888,7 @@ export default function AgendaWorkspace({
             <div className="flex items-center justify-between border-b border-border p-4"><button type="button" onClick={() => setCalendarMonth(subMonths(calendarMonth, 1))} className="rounded-md p-2 hover:bg-secondary"><ChevronLeft className="h-5 w-5" /></button><button type="button" onClick={() => { setCalendarMonth(new Date()); setSelectedDay(new Date()); }} className="font-heading text-lg font-bold capitalize text-foreground">{format(calendarMonth, "MMMM 'de' yyyy", { locale: ptBR })}</button><button type="button" onClick={() => setCalendarMonth(addMonths(calendarMonth, 1))} className="rounded-md p-2 hover:bg-secondary"><ChevronRight className="h-5 w-5" /></button></div>
             <div className="flex flex-wrap items-center gap-4 border-b border-border bg-secondary/10 px-4 py-2 text-[11px] text-foreground/50">
               {sourceFilters.sentix && <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-primary" />Agenda Sentix</span>}
+              {sourceFilters.sentix && <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-orange-600" />Chamados agendados</span>}
               {calendarConnections.filter((connection) => sourceFilters[connection.provider] !== false).map((connection) => <span key={connection.id} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: connection.color || (connection.provider === "google" ? "#16a34a" : "#2563eb") }} />{connection.connection_label || connection.account_name || connection.account_email}</span>)}
               {sourceFilters.holidays && <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-amber-600" />Feriados</span>}
               {externalLoading && <span className="ml-auto inline-flex items-center gap-1.5 text-blue-600"><Loader2 className="h-3.5 w-3.5 animate-spin" />Sincronizando...</span>}
@@ -896,8 +899,10 @@ export default function AgendaWorkspace({
                 const dayCards = filteredCards.filter((card) => card.start_at && isSameDay(new Date(card.start_at), day) || !card.start_at && card.due_at && isSameDay(new Date(card.due_at), day));
                 const dayExternalEvents = visibleExternalEvents.filter((event) => event.start && isSameDay(new Date(event.start), day));
                 const dayHolidays = visibleHolidays.filter((holiday) => holidaysForDate([holiday], day).length > 0);
+                const dayScheduledTickets = scheduledTicketItems.filter((ticket) => isSameDay(new Date(ticket.scheduled_date), day));
                 const visibleItems = [
                   ...dayCards.map((card) => ({ kind: "card", item: card, time: card.start_at || card.due_at })),
+                  ...dayScheduledTickets.map((ticket) => ({ kind: "ticket", item: ticket, time: ticket.scheduled_date })),
                   ...dayExternalEvents.map((event) => ({ kind: "external", item: event, time: event.start })),
                   ...dayHolidays.map((holiday) => ({ kind: "holiday", item: holiday, time: `${holiday.date}T00:00:00` })),
                 ].sort((a, b) => new Date(a.time || 0).getTime() - new Date(b.time || 0).getTime());
@@ -906,8 +911,8 @@ export default function AgendaWorkspace({
                     <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${isSameDay(day, new Date()) ? "bg-primary text-white" : isSameMonth(day, calendarMonth) ? "text-foreground" : "text-foreground/25"}`}>{format(day, "d")}</span>
                     <div className="mt-1 space-y-1">
                       {visibleItems.slice(0, 3).map(({ kind, item, time }) => (
-                        <div key={`${kind}:${item.id}`} className="truncate rounded px-1.5 py-0.5 text-[10px] font-semibold text-white" style={{ background: kind === "card" ? boardColumns.find((column) => column.id === item.column_id)?.color || "#2563eb" : kind === "holiday" ? item.color || "#d97706" : item.source_color || "#2563eb" }}>
-                          {kind === "holiday" ? "Feriado" : time ? format(new Date(time), "HH:mm") : "Prazo"} {kind === "external" ? "↻ " : kind === "holiday" ? "◆ " : ""}{item.title || item.subject || item.name}
+                        <div key={`${kind}:${item.id}`} className="truncate rounded px-1.5 py-0.5 text-[10px] font-semibold text-white" style={{ background: kind === "card" ? boardColumns.find((column) => column.id === item.column_id)?.color || "#2563eb" : kind === "holiday" ? item.color || "#d97706" : kind === "ticket" ? "#ea580c" : item.source_color || "#2563eb" }}>
+                          {kind === "holiday" ? "Feriado" : time ? format(new Date(time), "HH:mm") : "Prazo"} {kind === "external" ? "↻ " : kind === "ticket" ? "⚑ " : kind === "holiday" ? "◆ " : ""}{item.title || item.subject || item.name}
                         </div>
                       ))}
                       {visibleItems.length > 3 && <div className="px-1 text-[10px] text-foreground/40">+{visibleItems.length - 3} item(ns)</div>}
@@ -922,11 +927,12 @@ export default function AgendaWorkspace({
               <div><div className="text-xs text-foreground/40">Agenda de</div><h3 className="font-heading font-bold capitalize text-foreground">{format(selectedDay, "dd 'de' MMMM", { locale: ptBR })}</h3></div>
               {canEdit && <button type="button" onClick={() => setModal({ card: null, day: selectedDay })} className="rounded-md p-2 text-primary hover:bg-primary/10" title="Novo cartão Sentix"><Plus className="h-5 w-5" /></button>}
             </div>
-            {selectedCards.length === 0 && selectedExternalEvents.length === 0 && selectedHolidays.length === 0 ? (
+            {selectedCards.length === 0 && selectedExternalEvents.length === 0 && selectedHolidays.length === 0 && selectedScheduledTickets.length === 0 ? (
               <div className="py-12 text-center"><CalendarDays className="mx-auto mb-2 h-8 w-8 text-foreground/20" /><p className="text-sm text-foreground/40">Nenhuma atividade nesta data.</p></div>
             ) : (
               <div className="space-y-2">
                 {selectedCards.map((card) => <button type="button" key={card.id} onClick={() => setModal({ card })} className="w-full rounded-lg border border-border p-3 text-left hover:border-primary/40"><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold text-foreground">{card.title}</span><span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${PRIORITY[card.priority] || PRIORITY.Média}`}>{card.priority}</span></div>{card.start_at && <div className="mt-1 flex items-center gap-1 text-xs text-primary"><Clock3 className="h-3 w-3" />{format(new Date(card.start_at), "HH:mm")}{card.end_at ? ` – ${format(new Date(card.end_at), "HH:mm")}` : ""}</div>}{card.location && <div className="mt-1 flex items-center gap-1 text-xs text-foreground/40"><MapPin className="h-3 w-3" />{card.location}</div>}</button>)}
+                {selectedScheduledTickets.map((ticket) => <button type="button" key={ticket.id} onClick={() => openTicket(ticket.id)} className="w-full rounded-lg border border-orange-500/30 bg-orange-500/5 p-3 text-left hover:border-orange-500/60"><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold text-foreground">{ticket.subject}</span><span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${PRIORITY[ticket.priority] || PRIORITY.Média}`}>{ticket.priority}</span></div><div className="mt-1 flex items-center gap-1 text-xs text-orange-600"><LifeBuoy className="h-3 w-3" />{ticket.ticket_number || "Chamado"} · {format(new Date(ticket.scheduled_date), "HH:mm")}</div></button>)}
                 {selectedExternalEvents.map((event) => <button type="button" key={event.id} onClick={() => onExternalEventOpen?.(event)} className="w-full rounded-lg border bg-card p-3 text-left hover:shadow-sm" style={{ borderColor: `${event.source_color || "#2563eb"}66` }}><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold text-foreground">{event.subject}</span><span className="rounded-full px-2 py-0.5 text-[9px] font-bold text-white" style={{ backgroundColor: event.source_color || "#2563eb" }}>{event.source_name || (event.provider === "google" ? "Google" : "Outlook")}</span></div><div className="mt-1 flex items-center gap-1 text-xs" style={{ color: event.source_color || "#2563eb" }}><Clock3 className="h-3 w-3" />{format(new Date(event.start), "HH:mm")}{event.end ? ` – ${format(new Date(event.end), "HH:mm")}` : ""}</div>{event.location && <div className="mt-1 flex items-center gap-1 text-xs text-foreground/40"><MapPin className="h-3 w-3" />{event.location}</div>}</button>)}
                 {selectedHolidays.map((holiday) => <div key={holiday.id} className="w-full rounded-lg border border-amber-500/30 bg-amber-500/5 p-3"><div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold text-foreground">{holiday.name}</span><span className="rounded-full bg-amber-600 px-2 py-0.5 text-[9px] font-bold text-white">Feriado</span></div><div className="mt-1 flex items-center gap-1 text-xs text-amber-700"><Flag className="h-3 w-3" />{holidayScopeLabel(holiday)}</div></div>)}
               </div>
