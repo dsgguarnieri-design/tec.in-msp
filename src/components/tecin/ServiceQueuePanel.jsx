@@ -121,6 +121,12 @@ export default function ServiceQueuePanel() {
 
   const sorted = useMemo(() => {
     return [...tickets].sort((a, b) => {
+      // Chamados com execução agendada para o futuro ficam no fim da fila,
+      // ordenados pela data agendada — não disputam prioridade com os ativos.
+      const aScheduled = isTicketScheduled(a);
+      const bScheduled = isTicketScheduled(b);
+      if (aScheduled !== bScheduled) return aScheduled ? 1 : -1;
+      if (aScheduled) return new Date(a.scheduled_date) - new Date(b.scheduled_date);
       const aOrder = a.queue_order ?? Infinity;
       const bOrder = b.queue_order ?? Infinity;
       if (aOrder !== bOrder) return aOrder - bOrder;
@@ -244,6 +250,7 @@ export default function ServiceQueuePanel() {
           {pagedTickets.map((ticket, index) => {
             const client = clientMap[ticket.client_id];
             const overSLA = isOverSLA(ticket);
+            const ticketScheduled = isTicketScheduled(ticket);
             const globalIndex = clampedPage * pageSize + index;
             const serviceType = SERVICE_TYPE_CONFIG[String(ticket.service_type || "").toLowerCase()];
             const ServiceTypeIcon = serviceType?.icon;
@@ -255,6 +262,16 @@ export default function ServiceQueuePanel() {
                 }`}
               >
                 {/* Position + move buttons */}
+                {ticketScheduled ? (
+                  /* Chamados agendados não podem ser reordenados manualmente:
+                     a posição na fila segue a data agendada. */
+                  <div className="flex flex-col items-center gap-0.5 shrink-0" title="Posição definida pela data agendada">
+                    <CalendarClock className="w-3.5 h-3.5 text-indigo-500" />
+                    <span className="text-xs font-mono-tech font-bold text-foreground/60 w-5 text-center">
+                      {globalIndex + 1}
+                    </span>
+                  </div>
+                ) : (
                 <div className="flex flex-col items-center gap-0.5 shrink-0">
                   <button
                     onClick={() => handleMove(globalIndex, -1)}
@@ -276,6 +293,7 @@ export default function ServiceQueuePanel() {
                     <ArrowDown className="w-3.5 h-3.5" />
                   </button>
                 </div>
+                )}
 
                 {/* Priority badge */}
                 <span className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${PRIORITY_CONFIG[ticket.priority] || ""}`}>
