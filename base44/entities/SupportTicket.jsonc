@@ -40,6 +40,11 @@
       ],
       "default": "open"
     },
+    "scheduled_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Data agendada para execu\u00e7\u00e3o do chamado; o SLA s\u00f3 come\u00e7a a contar a partir desta data"
+    },
     "service_completed_at": {
       "type": "string",
       "format": "date-time"

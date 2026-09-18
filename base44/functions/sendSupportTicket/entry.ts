@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
     const {
       clientId, clientName, clientCompany, clientEmail, clientPhone,
       category, priority, subject, description,
-      userName, userEmail, userPhone, attachments, assetId,
+      userName, userEmail, userPhone, attachments, assetId, scheduledDate,
     } = await req.json();
 
     if (!subject || !description || !clientId) {
@@ -170,6 +170,13 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Data agendada para execução — o SLA só conta a partir dela
+    let scheduledDateIso = null;
+    if (scheduledDate) {
+      const parsed = new Date(scheduledDate);
+      if (!Number.isNaN(parsed.getTime())) scheduledDateIso = parsed.toISOString();
+    }
+
     // Generate unique ticket number: #YYYY-XXXXXX (last 6 chars of uuid)
     const year = new Date().toLocaleDateString("en-US", { timeZone: "America/Sao_Paulo", year: "numeric" });
     const seq = crypto.randomUUID().replace(/-/g, '').slice(-6).toUpperCase();
@@ -190,6 +197,7 @@ Deno.serve(async (req) => {
       attachments: processedAttachments,
       shared_with: managerEmails,
       asset_id: assetId || '',
+      scheduled_date: scheduledDateIso || '',
       // Chamado criado pelo admin → não lido para o cliente.
       // Chamado criado pelo cliente → não lido para admin E gestor/técnico.
       ...(isAdminCreated
@@ -241,6 +249,7 @@ Deno.serve(async (req) => {
             client_name: clientRecord.name,
             client_company: clientRecord.company,
             created_date: ticket.created_date,
+            scheduled_date: scheduledDateIso,
           },
         }),
       });
@@ -270,6 +279,7 @@ TELEFONE DO SOLICITANTE: ${userPhone || '—'}
 
 CATEGORIA: ${category || '—'}
 PRIORIDADE: ${priority || '—'}
+AGENDADO PARA: ${scheduledDateIso ? new Date(scheduledDateIso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—'}${scheduledDateIso ? ' (o SLA conta a partir desta data)' : ''}
 ASSUNTO: ${subject}
 
 DESCRIÇÃO:
@@ -309,6 +319,7 @@ TICKET: ${ticketNumber}
 ASSUNTO: ${subject}
 PRIORIDADE: ${priority || 'Média'}
 CATEGORIA: ${category || 'Outro'}
+AGENDADO PARA: ${scheduledDateIso ? new Date(scheduledDateIso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '— (atendimento o quanto antes)'}
 
 DESCRICAO:
 ${description}

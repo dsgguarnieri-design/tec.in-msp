@@ -49,12 +49,27 @@ export function isTicketIncludedInSla(ticket) {
   return Boolean(ticket) && !isAutomaticTicket(ticket);
 }
 
+// Início da contagem do SLA: data de abertura ou a data agendada, a que for maior
+export function getSlaStartMs(ticket) {
+  const candidates = [
+    new Date(ticket?.created_date).getTime(),
+    ticket?.scheduled_date ? new Date(ticket.scheduled_date).getTime() : NaN,
+  ].filter((ms) => Number.isFinite(ms));
+  if (candidates.length === 0) return NaN;
+  return Math.max(...candidates);
+}
+
+export function isTicketScheduled(ticket, now = Date.now()) {
+  const scheduledAt = ticket?.scheduled_date ? new Date(ticket.scheduled_date).getTime() : NaN;
+  return Number.isFinite(scheduledAt) && scheduledAt > now;
+}
+
 export function isTicketOverSla(ticket, clientSlaMs = undefined, now = Date.now()) {
   if (!isTicketIncludedInSla(ticket)) return false;
   if (clientSlaMs === null) return false;
   const threshold = clientSlaMs !== undefined ? clientSlaMs : (SLA_THRESHOLDS[ticket.priority] || DEFAULT_SLA_MS);
-  const createdAt = new Date(ticket.created_date).getTime();
-  if (!Number.isFinite(createdAt)) return false;
+  const slaStart = getSlaStartMs(ticket);
+  if (!Number.isFinite(slaStart)) return false;
 
-  return (now - createdAt) > threshold;
+  return (now - slaStart) > threshold;
 }

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
-import { X, LifeBuoy, Loader2, CheckCircle, Paperclip, Video, FileText, Trash2, Monitor } from "lucide-react";
+import { X, LifeBuoy, Loader2, CheckCircle, Paperclip, Video, FileText, Trash2, Monitor, CalendarClock } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useIsDemoMode } from "@/contexts/DemoModeContext";
@@ -40,6 +40,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
   const [uploadingFiles, setUploadingFiles] = useState(false);
   const [assets, setAssets] = useState([]);
   const [assetId, setAssetId] = useState("");
+  const [scheduledDate, setScheduledDate] = useState("");
   const [loadingAssets, setLoadingAssets] = useState(false);
   const fileInputRef = useRef(null);
   const dialogRef = useDialogAccessibility(open, () => !submitting && handleClose());
@@ -68,6 +69,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
     setTicketNumber("");
     setAttachments([]);
     setAssetId("");
+    setScheduledDate("");
   };
 
   const handleClose = () => {
@@ -127,6 +129,7 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
         userEmail: user?.email,
         attachments,
         assetId,
+        scheduledDate,
       });
       if (res.data?.error) throw new Error(res.data.error);
       setTicketNumber(res.data?.ticket_number || "");
@@ -219,6 +222,24 @@ export default function SupportTicketForm({ client, open, onOpenChange, onTicket
                     ))}
                   </select>
                 </div>
+              </div>
+
+              {/* Agendar execução (opcional) */}
+              <div>
+                <label htmlFor="ticket-scheduled-date" className="flex items-center gap-1 text-xs font-semibold text-foreground/70 mb-1.5">
+                  <CalendarClock className="w-3 h-3" /> Agendar execução
+                  <span className="text-foreground/40 font-normal">(opcional)</span>
+                </label>
+                <input
+                  id="ticket-scheduled-date"
+                  type="datetime-local"
+                  value={scheduledDate}
+                  onChange={(e) => setScheduledDate(e.target.value)}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
+                />
+                <p className="text-[11px] text-foreground/40 mt-1">
+                  Se o serviço tem data marcada, o prazo de SLA só começa a contar a partir dela.
+                </p>
               </div>
 
               {/* Máquina vinculada (opcional) */}

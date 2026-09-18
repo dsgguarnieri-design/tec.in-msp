@@ -2,11 +2,12 @@ import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
-import { LifeBuoy, Clock, Plus, Filter, X, Download, Loader2, FileText, ChevronDown, CheckSquare, Square, MessageCircle as WhatsAppIcon, Search, MapPin, Monitor } from "lucide-react";
+import { LifeBuoy, Clock, Plus, Filter, X, Download, Loader2, FileText, ChevronDown, CheckSquare, Square, MessageCircle as WhatsAppIcon, Search, MapPin, Monitor, CalendarClock } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import { exportTicketsPDF } from "@/utils/exportTicketPDF";
 import { formatDate, formatDateTime, toUTCTime } from "@/utils/formatDate";
 import { filterVisibleTickets } from "@/utils/ticketAccess";
+import { isTicketScheduled } from "@/utils/ticketSla";
 
 const STATUS_CONFIG = {
   open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -407,6 +408,12 @@ export default function MobileSupportTickets({ client, refreshTrigger, onOpenNew
                     </span>
                   </div>
                   <div className="flex items-center gap-1 mt-1.5 flex-wrap">
+                    {isTicketScheduled(ticket) && (
+                      <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full font-medium bg-indigo-100 text-indigo-700">
+                        <CalendarClock className="w-2.5 h-2.5" />
+                        Agendado {formatDate(ticket.scheduled_date)}
+                      </span>
+                    )}
                     {ticket.service_type && SERVICE_TYPE_CONFIG[ticket.service_type] && (
                       <span className={`inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full font-medium ${SERVICE_TYPE_CONFIG[ticket.service_type].className}`}>
                         {(() => { const Icon = SERVICE_TYPE_CONFIG[ticket.service_type].icon; return <Icon className="w-2.5 h-2.5" />; })()}

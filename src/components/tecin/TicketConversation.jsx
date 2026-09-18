@@ -2,11 +2,12 @@ import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
-import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Video, FileText, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon, AlertCircle, StickyNote, MessageSquareText, Columns3 } from "lucide-react";
+import { X, Send, Loader2, Lock, RotateCcw, Paperclip, Video, FileText, Trash2, MapPin, Monitor, Wrench, Timer as TimerIcon, AlertCircle, StickyNote, MessageSquareText, Columns3, CalendarClock } from "lucide-react";
 import TicketRatingModal from "@/components/tecin/TicketRatingModal";
 import TicketHistoryPanel from "@/components/tecin/TicketHistoryPanel";
 import TicketChecklist from "@/components/tecin/TicketChecklist";
 import { formatDateTime } from "@/utils/formatDate";
+import { isTicketScheduled } from "@/utils/ticketSla";
 import RemoteAccessButton from "@/components/tecin/RemoteAccessButton";
 import { RESPONSE_TEMPLATES } from "@/components/tecin/TicketResponseTemplates";
 import { useDialogAccessibility } from "@/hooks/useDialogAccessibility";
@@ -44,6 +45,14 @@ function formatBillable(ms) {
 
 const fmtDateTime = (d) => formatDateTime(d);
 
+const isoToLocalInput = (iso) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
 export default function TicketConversation({ ticket, client, onClose }) {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
@@ -69,6 +78,8 @@ export default function TicketConversation({ ticket, client, onClose }) {
   const [agendaCardLoading, setAgendaCardLoading] = useState(false);
   const [technicians, setTechnicians] = useState([]);
   const [assigningTech, setAssigningTech] = useState(false);
+  const [scheduledDateInput, setScheduledDateInput] = useState("");
+  const [savingSchedule, setSavingSchedule] = useState(false);
   const messagesEndRef = useRef(null);
   const msgFileInputRef = useRef(null);
   const dialogRef = useDialogAccessibility(true, onClose);
@@ -412,6 +423,29 @@ export default function TicketConversation({ ticket, client, onClose }) {
     }
   };
 
+  useEffect(() => {
+    setScheduledDateInput(isoToLocalInput(currentTicket?.scheduled_date));
+  }, [ticket.id, currentTicket?.scheduled_date]);
+
+  const handleSaveSchedule = async () => {
+    setSavingSchedule(true);
+    try {
+      const iso = scheduledDateInput ? new Date(scheduledDateInput).toISOString() : null;
+      await base44.entities.SupportTicket.update(ticket.id, { scheduled_date: iso });
+      setCurrentTicket((prev) => ({ ...prev, scheduled_date: iso }));
+      toast({
+        title: iso ? "Chamado agendado" : "Agendamento removido",
+        description: iso
+          ? `O SLA passa a contar a partir de ${fmtDateTime(iso)}.`
+          : "O SLA volta a contar desde a abertura do chamado.",
+      });
+    } catch (err) {
+      toast({ title: "Erro ao salvar agendamento", description: err.message || "Tente novamente.", variant: "destructive" });
+    } finally {
+      setSavingSchedule(false);
+    }
+  };
+
   const handleAgendaCard = async () => {
     setAgendaCardLoading(true);
     try {
@@ -482,6 +516,12 @@ export default function TicketConversation({ ticket, client, onClose }) {
                   {SERVICE_TYPE_CONFIG[currentTicket.service_type].label}
                 </span>
               )}
+              {currentTicket.scheduled_date && (
+                <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium ${isTicketScheduled(currentTicket, now) ? "bg-indigo-100 text-indigo-700 border border-indigo-200" : "bg-slate-100 text-slate-500"}`}>
+                  <CalendarClock className="w-3 h-3" />
+                  Agendado {fmtDateTime(currentTicket.scheduled_date)}
+                </span>
+              )}
             </div>
             <h3 id="ticket-conversation-title" className="text-lg font-heading font-bold text-foreground truncate">{currentTicket.subject}</h3>
           </div>
@@ -538,6 +578,25 @@ export default function TicketConversation({ ticket, client, onClose }) {
               ))}
             </select>
             {assigningTech && <Loader2 className="w-3 h-3 animate-spin text-foreground/40" />}
+            <div className="flex items-center gap-1.5">
+              <CalendarClock className="w-3 h-3 text-foreground/40" aria-hidden="true" />
+              <input
+                type="datetime-local"
+                value={scheduledDateInput}
+                onChange={(e) => setScheduledDateInput(e.target.value)}
+                className="text-xs px-2 py-1 rounded-md border border-border bg-background text-foreground/70 focus:outline-none focus:border-primary"
+                title="Agendar execução do chamado — o SLA conta a partir desta data"
+                aria-label="Data agendada para execução do chamado"
+              />
+              <button
+                type="button"
+                onClick={handleSaveSchedule}
+                disabled={savingSchedule}
+                className="text-xs px-2.5 py-1 rounded-md border border-border text-foreground/70 hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+              >
+                {savingSchedule ? <Loader2 className="w-3 h-3 animate-spin" /> : "Salvar agendamento"}
+              </button>
+            </div>
             <button onClick={handleAgendaCard} disabled={agendaCardLoading} className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-primary/30 text-primary hover:bg-primary/5 transition-colors disabled:opacity-50">
               {agendaCardLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Columns3 className="w-3 h-3" />}
               {currentTicket.agenda_card_id ? "Abrir cartão" : "Transformar em cartão"}

@@ -2,12 +2,13 @@ import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/components/ui/use-toast";
-import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon, Filter, X, MapPin, Monitor, Download, Loader2, FileText, ChevronDown, CheckSquare, Square, Search } from "lucide-react";
+import { LifeBuoy, MessageCircle, Clock, ChevronRight, Plus, MessageCircle as WhatsAppIcon, Filter, X, MapPin, Monitor, Download, Loader2, FileText, ChevronDown, CheckSquare, Square, Search, CalendarClock } from "lucide-react";
 import TicketConversation from "@/components/tecin/TicketConversation";
 import { exportTicketsPDF } from "@/utils/exportTicketPDF";
 import { formatDate, formatDateTime, toUTCTime } from "@/utils/formatDate";
 import { filterVisibleTickets } from "@/utils/ticketAccess";
 import { usePermission } from "@/hooks/usePermission";
+import { isTicketScheduled } from "@/utils/ticketSla";
 
 const STATUS_CONFIG = {
 open: { label: "Aberto", className: "bg-primary/10 text-primary" },
@@ -575,6 +576,12 @@ export default function SupportTicketsPanel({ client, refreshTrigger, onOpenNewT
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
+                {isTicketScheduled(ticket) && (
+                  <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium bg-indigo-100 text-indigo-700">
+                    <CalendarClock className="w-3 h-3" />
+                    Agendado {formatDate(ticket.scheduled_date)}
+                  </span>
+                )}
                 {ticket.service_type && SERVICE_TYPE_CONFIG[ticket.service_type] && (
                   <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium ${SERVICE_TYPE_CONFIG[ticket.service_type].className}`}>
                     {(() => { const Icon = SERVICE_TYPE_CONFIG[ticket.service_type].icon; return <Icon className="w-3 h-3" />; })()}
