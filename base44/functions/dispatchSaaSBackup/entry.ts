@@ -75,6 +75,9 @@ Deno.serve(async (req) => {
 
         // Modo incremental/diferencial: carrega o manifesto-base do bucket
         const isDriveProvider = source.provider === 'onedrive' || source.provider === 'sharepoint';
+        // Exchange usa manifesto sempre: cada execucao pula mensagens identicas
+        // ja copiadas, garantindo que a rotina conclua dentro do limite de tempo
+        const isExchange = source.provider === 'exchange_mail';
         let baseline = {};
         let hadLastfull = false;
         if (isDriveProvider && backupMode !== 'full') {
@@ -86,6 +89,9 @@ Deno.serve(async (req) => {
             baseline = m?.files || {};
             hadLastfull = !!m;
           }
+        } else if (isExchange) {
+          const m = await loadManifest(storage, source, 'manifest-latest');
+          baseline = m?.files || {};
         }
 
         await base44.asServiceRole.entities.SaaSSource.update(source.id, {
@@ -123,7 +129,7 @@ Deno.serve(async (req) => {
             backupResult = await backupOneDrive(base44, token, storage, source, secondaryStorage, deadline, baseline);
             break;
           case 'exchange_mail':
-            backupResult = await backupExchangeMail(token, storage, source, secondaryStorage, deadline);
+            backupResult = await backupExchangeMail(token, storage, source, secondaryStorage, deadline, baseline);
             break;
           case 'sharepoint':
             backupResult = await backupSharePoint(base44, token, storage, source, secondaryStorage, deadline, baseline);
@@ -142,21 +148,27 @@ Deno.serve(async (req) => {
 
         // Salva o manifesto de mudanças no bucket (incremental/diferencial).
         // Execução pausada por tempo mantém o manifesto anterior.
-        if (isDriveProvider && !backupResult.timedOut) {
+        // Exchange salva o manifesto mesmo em pausa por tempo (merge com o
+        // anterior): o progresso da execucao parcial nao se perde
+        const saveManifestNow = (isDriveProvider && !backupResult.timedOut) || isExchange;
+        if (saveManifestNow) {
           try {
             console.log('[manifest] modo:', backupMode, '| itens:', backupResult.items_count,
               '| entradas_manifesto:', Object.keys(backupResult.manifest || {}).length,
               '| inalterados:', backupResult.unchanged,
               '| baseline:', Object.keys(baseline || {}).length);
+            const files = isExchange
+              ? { ...(baseline || {}), ...(backupResult.manifest || {}) }
+              : (backupResult.manifest || {});
             const manifestData = {
               version: 1,
               updated_at: new Date().toISOString(),
               folder: backupResult.backup_path,
               mode: backupMode,
-              files: backupResult.manifest || {}
+              files
             };
             await saveManifest(storage, source, secondaryStorage, 'manifest-latest', manifestData);
-            if (backupMode === 'full' || !hadLastfull) {
+            if ((backupMode === 'full' || !hadLastfull) && !backupResult.timedOut) {
               await saveManifest(storage, source, secondaryStorage, 'manifest-lastfull', manifestData);
             }
           } catch (mErr) {
@@ -759,10 +771,10 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
 // ============================================================
 // Backup Exchange Mail (todos os usuarios, todas as pastas)
 // ============================================================
-async function backupExchangeMail(accessToken, storage, source, secondaryStorage, deadline) {
+async function backupExchangeMail(accessToken, storage, source, secondaryStorage, deadline, baseline) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/exchange_mail/${source.tenant_id}/${datePart}`;
-  const ctx = { items: 0, sizeBytes: 0, skipped: [], pendingNotes: [], timedOut: false };
+  const ctx = { items: 0, sizeBytes: 0, skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0 };
 
   const users = await graphGetAll(accessToken,
     `/users?$select=id,displayName,mail,userPrincipalName&$top=100`);
@@ -796,7 +808,9 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
     backup_path: basePath,
     skipped: ctx.skipped,
     pending_notes: ctx.pendingNotes || [],
-    timed_out: !!ctx.timedOut
+    timed_out: !!ctx.timedOut,
+    manifest: ctx.manifest,
+    unchanged: ctx.unchanged
   };
 }
 
@@ -831,6 +845,14 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
 
   for (const msg of messages) {
     if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) return;
+    // Pula mensagens identicas ja copiadas em execucoes anteriores
+    const mKey = `${userId}/${msg.id}`;
+    const base = (ctx.baseline || {})[mKey];
+    if (base && base.etag && msg.receivedDateTime && base.etag === msg.receivedDateTime) {
+      ctx.manifest[mKey] = base;
+      ctx.unchanged++;
+      continue;
+    }
     try {
       const mimeResp = await fetch(`https://graph.microsoft.com/v1.0/users/${userId}/messages/${msg.id}/$value`, {
         headers: { 'Authorization': `Bearer ${accessToken}` }
@@ -853,6 +875,7 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
       if (uploaded) {
         ctx.items++;
         ctx.sizeBytes += mimeData.byteLength;
+        ctx.manifest[mKey] = { etag: msg.receivedDateTime || '', size: mimeData.byteLength, key: objectKey };
       }
     } catch (e) {
       // skip individual message errors
