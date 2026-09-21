@@ -86,6 +86,7 @@ export default async function (req) {
       await base44.asServiceRole.entities.SaaSBackupTask
         .update(task.id, { next_run_at: computeNextRun(task) }).catch(() => {});
 
+      const dispatchStart = Date.now();
       try {
         const res = await base44.functions.invoke('dispatchSaaSBackup', { source_id: task.source_id });
         const data = res && res.data ? res.data : res;
@@ -97,11 +98,29 @@ export default async function (req) {
         }).catch(() => {});
         dispatched.push({ task_id: task.id, source_id: task.source_id, status });
       } catch (e) {
+        // 524/timeout do gateway: o backup continua executando no servidor.
+        // A função de backup registra o desfecho no BackupHistory —
+        // aguardamos esse registro por até 2 min em vez de marcar falha.
+        const isTimeout = e?.response?.status === 524 || /524|timeout/i.test(String(e?.message || ''));
+        let status = 'failed';
+        if (isTimeout) {
+          const pollEnd = Date.now() + 120 * 1000;
+          let resolved = false;
+          while (Date.now() < pollEnd) {
+            await new Promise(r => setTimeout(r, 20000));
+            const hist = await base44.asServiceRole.entities.BackupHistory
+              .filter({ backup_job_id: task.source_id }, '-created_date', 1).catch(() => []);
+            const h = hist[0];
+            if (!h || Date.parse(h.started_at) < dispatchStart - 5000) break; // backup não chegou a iniciar
+            if (h.status && h.status !== 'running') { status = h.status; resolved = true; break; }
+          }
+          if (!resolved) status = 'partial'; // ainda em andamento — resultado não confirmado
+        }
         await base44.asServiceRole.entities.SaaSBackupTask.update(task.id, {
           last_run_at: new Date().toISOString(),
-          last_run_status: 'failed'
+          last_run_status: status
         }).catch(() => {});
-        dispatched.push({ task_id: task.id, source_id: task.source_id, status: 'failed', error: String(e.message || '') });
+        dispatched.push({ task_id: task.id, source_id: task.source_id, status, ...(isTimeout ? {} : { error: String(e.message || '') }) });
       }
     }
 
