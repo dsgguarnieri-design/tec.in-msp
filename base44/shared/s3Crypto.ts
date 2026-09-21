@@ -96,7 +96,9 @@ export async function s3ListObjects(endpoint, region, bucket, accessKey, secretK
   if (!bucket) throw new Error('Bucket obrigatorio para S3');
 
   const emptyHash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
-  const encodedPrefix = encodeS3Path(prefix);
+  // Em query string o valor precisa de percent-encoding completo ('/' -> %2F),
+  // senao a assinatura recalculada pelo servidor difere (SignatureDoesNotMatch)
+  const encodedPrefix = encodeURIComponent(prefix);
   const canonicalQuery = `list-type=2&max-keys=10&prefix=${encodedPrefix}`;
   const { headers } = await signRequest('GET', epHost, bucket, `/${bucket}`, canonicalQuery, emptyHash, accessKey, secretKey, region);
 
