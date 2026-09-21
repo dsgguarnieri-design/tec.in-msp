@@ -30,6 +30,14 @@ export function bufToHex(buf) {
   return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+// Codificacao de caminho conforme SigV4: apenas A-Z a-z 0-9 - _ . ~ ficam
+// literais; todo o restante e percent-encoded (UTF-8). '/' separa segmentos.
+export function encodeS3Path(objectKey) {
+  const encodeSegment = (seg) =>
+    encodeURIComponent(seg).replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+  return String(objectKey || '').split('/').map(encodeSegment).join('/');
+}
+
 async function signRequest(method, epHost, bucket, canonicalUri, canonicalQuery, payloadHash, accessKey, secretKey, region) {
   const regionVal = String(region || 'us-east-1').toLowerCase() || 'us-east-1';
   const now = new Date();
@@ -67,7 +75,7 @@ export async function s3Upload(endpoint, region, bucket, accessKey, secretKey, o
   if (!bucket) throw new Error('Bucket obrigatorio para S3');
 
   const payloadHash = await sha256Hex(fileData);
-  const canonicalUri = `/${bucket}/${objectKey}`;
+  const canonicalUri = `/${bucket}/${encodeS3Path(objectKey)}`;
   const { headers } = await signRequest('PUT', epHost, bucket, canonicalUri, '', payloadHash, accessKey, secretKey, region);
 
   const resp = await fetch(`https://${epHost}${canonicalUri}`, {
@@ -88,7 +96,7 @@ export async function s3ListObjects(endpoint, region, bucket, accessKey, secretK
   if (!bucket) throw new Error('Bucket obrigatorio para S3');
 
   const emptyHash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
-  const encodedPrefix = encodeURIComponent(prefix);
+  const encodedPrefix = encodeS3Path(prefix);
   const canonicalQuery = `list-type=2&max-keys=10&prefix=${encodedPrefix}`;
   const { headers } = await signRequest('GET', epHost, bucket, `/${bucket}`, canonicalQuery, emptyHash, accessKey, secretKey, region);
 
@@ -116,7 +124,7 @@ export async function s3Download(endpoint, region, bucket, accessKey, secretKey,
   if (!bucket) throw new Error('Bucket obrigatorio para S3');
 
   const emptyHash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
-  const canonicalUri = `/${bucket}/${objectKey}`;
+  const canonicalUri = `/${bucket}/${encodeS3Path(objectKey)}`;
   const { headers } = await signRequest('GET', epHost, bucket, canonicalUri, '', emptyHash, accessKey, secretKey, region);
 
   const resp = await fetch(`https://${epHost}${canonicalUri}`, {

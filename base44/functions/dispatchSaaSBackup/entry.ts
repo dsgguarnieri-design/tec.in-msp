@@ -309,7 +309,9 @@ async function backupOneDrive(accessToken, storage, source, secondaryStorage) {
         `/users/${u.id}/drive/root/children`,
         `${basePath}/${userEmail}`, 0);
     } catch (e) {
-      // skip individual user errors
+      if (ctx.errors.length < 5) {
+        ctx.errors.push(`usuario ${u.userPrincipalName || u.id}: ${e.message}`);
+      }
     }
   }
 
@@ -338,7 +340,9 @@ async function walkDriveFolder(accessToken, storage, source, secondaryStorage, c
           `/drives/${driveId}/items/${item.id}/children`,
           `${objectKeyPrefix}/${safeSegment(item.name)}`, depth + 1);
       } catch (e) {
-        // skip subfolder errors
+        if (ctx.errors.length < 5) {
+          ctx.errors.push(`subpasta ${item.name}: ${e.message}`);
+        }
       }
       continue;
     }
@@ -346,6 +350,7 @@ async function walkDriveFolder(accessToken, storage, source, secondaryStorage, c
     if (!item.file) continue;
     if (item.size > MAX_FILE_BYTES) continue;
 
+    let objectKey = '';
     try {
       const fileResp = await fetch(`https://graph.microsoft.com/v1.0/drives/${driveId}/items/${item.id}/content`, {
         headers: { 'Authorization': `Bearer ${accessToken}` }
@@ -353,7 +358,7 @@ async function walkDriveFolder(accessToken, storage, source, secondaryStorage, c
       if (!fileResp.ok) continue;
 
       const fileData = await fileResp.arrayBuffer();
-      const objectKey = `${objectKeyPrefix}/${safeSegment(item.name)}`;
+      objectKey = `${objectKeyPrefix}/${safeSegment(item.name)}`;
 
       const uploaded = await uploadWithOptionalEncryption(storage, objectKey, fileData, source, secondaryStorage);
       if (uploaded) {
