@@ -81,3 +81,33 @@ export async function* graphDownloadRanges(accessToken, contentUrl, totalBytes, 
     offset += data.byteLength;
   }
 }
+
+// Baixa UM intervalo exato (Range request) de um arquivo do Graph.
+// Usado por transferências retomáveis (continuar do próximo byte).
+export async function graphDownloadRange(accessToken, contentUrl, startByte, endByte, totalBytes) {
+  let resp = await fetch(contentUrl, {
+    headers: { 'Authorization': `Bearer ${accessToken}`, 'Range': `bytes=${startByte}-${endByte}` }
+  });
+  // erro transitório do Graph (503/429): uma nova tentativa
+  if (resp.status === 503 || resp.status === 429) {
+    await new Promise(r => setTimeout(r, 2000));
+    resp = await fetch(contentUrl, {
+      headers: { 'Authorization': `Bearer ${accessToken}`, 'Range': `bytes=${startByte}-${endByte}` }
+    });
+  }
+  if (resp.status === 200) {
+    // servidor ignorou o Range — só é seguro aceitar para arquivos pequenos;
+    // para arquivos grandes o buffer inteiro estouraria a memória do worker
+    const contentLength = Number(resp.headers.get('Content-Length') || 0);
+    if ((totalBytes && totalBytes > 128 * 1024 * 1024) || contentLength > 128 * 1024 * 1024) {
+      await resp.body?.cancel();
+      throw new Error('Servidor Graph nao suportou Range para arquivo grande');
+    }
+    const data = await resp.arrayBuffer();
+    return startByte > 0 ? data.slice(startByte, Math.min(endByte + 1, data.byteLength)) : data;
+  }
+  if (!resp.ok) throw new Error(`Graph range download falhou (${resp.status}) no offset ${startByte}`);
+  const data = await resp.arrayBuffer();
+  if (data.byteLength === 0) throw new Error(`Graph range download: 0 bytes no offset ${startByte}`);
+  return data;
+}

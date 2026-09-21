@@ -1,0 +1,47 @@
+{
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "retomar_backups_grandes",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "resume_large_transfers": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "dispatchSaaSBackup",
+            "args": {
+              "resume_only": true
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Retomar transfer\u00eancias grandes",
+            "description": "Continua de onde parou"
+          }
+        }
+      }
+    ]
+  },
+  "name": "Retomar Backups de Arquivos Grandes",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/15 * * * *",
+      "one_time_date": null,
+      "timezone": "America/Sao_Paulo",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "description": "A cada 15 minutos continua transfer\u00eancias SaaS grandes (acima de 64 MB) pausadas pelo limite de 5 minutos de execu\u00e7\u00e3o, at\u00e9 complet\u00e1-las"
+}

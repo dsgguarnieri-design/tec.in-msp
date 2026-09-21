@@ -295,3 +295,32 @@ export async function decryptData(ciphertext, password) {
   const cryptoKey = await crypto.subtle.importKey('raw', keyHash, { name: 'AES-CBC' }, false, ['decrypt']);
   return crypto.subtle.decrypt({ name: 'AES-CBC', iv }, cryptoKey, encryptedData);
 }
+
+// ============================================================
+// Primitivas multipart S3 expostas para uploads RETOMAVEIS:
+// o estado (uploadId, ETags, próximo offset) vive na entidade
+// SaaSLargeTransfer e sobrevive entre execuções da função
+// ============================================================
+export async function s3MultipartInitiate(endpoint, region, bucket, accessKey, secretKey, objectKey) {
+  const epHost = assertPublicEndpoint(endpoint);
+  if (!bucket) throw new Error('Bucket obrigatorio para S3');
+  return await s3InitiateMultipart(epHost, region, bucket, accessKey, secretKey, `/${bucket}/${encodeS3Path(objectKey)}`);
+}
+
+export async function s3PartUpload(endpoint, region, bucket, accessKey, secretKey, objectKey, uploadId, partNumber, partData) {
+  const epHost = assertPublicEndpoint(endpoint);
+  if (!bucket) throw new Error('Bucket obrigatorio para S3');
+  return await s3UploadPart(epHost, region, bucket, accessKey, secretKey, `/${bucket}/${encodeS3Path(objectKey)}`, uploadId, partNumber, partData);
+}
+
+export async function s3MultipartComplete(endpoint, region, bucket, accessKey, secretKey, objectKey, uploadId, etags) {
+  const epHost = assertPublicEndpoint(endpoint);
+  if (!bucket) throw new Error('Bucket obrigatorio para S3');
+  await s3CompleteMultipart(epHost, region, bucket, accessKey, secretKey, `/${bucket}/${encodeS3Path(objectKey)}`, uploadId, etags);
+}
+
+export async function s3MultipartAbort(endpoint, region, bucket, accessKey, secretKey, objectKey, uploadId) {
+  const epHost = assertPublicEndpoint(endpoint);
+  if (!bucket) throw new Error('Bucket obrigatorio para S3');
+  await s3AbortMultipart(epHost, region, bucket, accessKey, secretKey, `/${bucket}/${encodeS3Path(objectKey)}`, uploadId);
+}

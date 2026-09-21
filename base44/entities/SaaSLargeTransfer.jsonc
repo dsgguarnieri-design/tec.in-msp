@@ -1,0 +1,125 @@
+{
+  "name": "SaaSLargeTransfer",
+  "type": "object",
+  "properties": {
+    "source_id": {
+      "type": "string",
+      "description": "ID da fonte SaaSSource da transfer\u00eancia"
+    },
+    "client_id": {
+      "type": "string",
+      "description": "ID do cliente vinculado"
+    },
+    "provider": {
+      "type": "string",
+      "description": "Servi\u00e7o SaaS de origem (onedrive, sharepoint, ...)"
+    },
+    "storage_id": {
+      "type": "string",
+      "description": "ID da StorageConnection de destino"
+    },
+    "drive_id": {
+      "type": "string",
+      "description": "ID do drive no Microsoft Graph"
+    },
+    "item_id": {
+      "type": "string",
+      "description": "ID do item (arquivo) no Microsoft Graph"
+    },
+    "file_name": {
+      "type": "string",
+      "description": "Nome do arquivo em transfer\u00eancia"
+    },
+    "object_key": {
+      "type": "string",
+      "description": "Chave S3 final (com sufixo .enc quando cifrado)"
+    },
+    "total_bytes": {
+      "type": "number",
+      "description": "Tamanho total do arquivo em bytes"
+    },
+    "next_offset": {
+      "type": "number",
+      "default": 0,
+      "description": "Pr\u00f3ximo byte a enviar (progresso da transfer\u00eancia)"
+    },
+    "part_count": {
+      "type": "number",
+      "default": 0,
+      "description": "N\u00famero de partes multipart j\u00e1 conclu\u00eddas"
+    },
+    "etags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "ETags das partes enviadas ao storage prim\u00e1rio (\u00edndice = parte-1)"
+    },
+    "secondary_upload_id": {
+      "type": "string",
+      "description": "UploadId do multipart no storage secund\u00e1rio (DR), se ativo"
+    },
+    "secondary_etags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "ETags das partes enviadas ao storage secund\u00e1rio"
+    },
+    "chain_iv": {
+      "type": "string",
+      "description": "IV da cadeia CBC em hex (\u00faltimos 16 bytes do ciphertext da \u00faltima parte)"
+    },
+    "encrypted": {
+      "type": "boolean",
+      "default": false,
+      "description": "Se a transfer\u00eancia usa criptografia AES-256-CBC"
+    },
+    "fail_count": {
+      "type": "number",
+      "default": 0,
+      "description": "Falhas consecutivas de retomada; ap\u00f3s 5 a transfer\u00eancia \u00e9 descartada"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "completed",
+        "failed"
+      ],
+      "default": "pending",
+      "description": "Situa\u00e7\u00e3o da transfer\u00eancia"
+    }
+  },
+  "required": [
+    "source_id",
+    "drive_id",
+    "item_id",
+    "object_key",
+    "total_bytes",
+    "next_offset",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
