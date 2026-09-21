@@ -714,6 +714,7 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
 
   for (const item of items) {
     if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) return;
+    if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
 
     if (item.folder) {
       try {
@@ -845,6 +846,9 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
 
   for (const msg of messages) {
     if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) return;
+    // checa o relogio a cada mensagem: uma pasta grande pode consumir
+    // minutos so no proprio loop, estourando o limite da funcao
+    if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
     // Pula mensagens identicas ja copiadas em execucoes anteriores
     const mKey = `${userId}/${msg.id}`;
     const base = (ctx.baseline || {})[mKey];
