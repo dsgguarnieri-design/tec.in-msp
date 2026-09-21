@@ -144,6 +144,10 @@ Deno.serve(async (req) => {
         // Execução pausada por tempo mantém o manifesto anterior.
         if (isDriveProvider && !backupResult.timedOut) {
           try {
+            console.log('[manifest] modo:', backupMode, '| itens:', backupResult.items_count,
+              '| entradas_manifesto:', Object.keys(backupResult.manifest || {}).length,
+              '| inalterados:', backupResult.unchanged,
+              '| baseline:', Object.keys(baseline || {}).length);
             const manifestData = {
               version: 1,
               updated_at: new Date().toISOString(),
@@ -645,7 +649,9 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
       errors: ctx.errors,
       skipped: ctx.skipped,
       pending_notes: ctx.pendingNotes,
-      timed_out: !!ctx.timedOut
+      timed_out: !!ctx.timedOut,
+      manifest: ctx.manifest,
+      unchanged: ctx.unchanged
     };
   }
 
