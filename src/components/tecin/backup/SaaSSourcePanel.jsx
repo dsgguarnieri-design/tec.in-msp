@@ -150,7 +150,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
           </Button>
         </Card>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
           {sources.map(source => {
             const cfg = PROVIDER_CONFIG[source.provider] || { label: source.provider, icon: Cloud, color: "" };
             return (
