@@ -26,9 +26,17 @@ export async function getM365Token(tenantId, clientId, clientSecret) {
 }
 
 export async function graphFetch(accessToken, url) {
-  const resp = await fetch(url, {
+  let resp = await fetch(url, {
     headers: { 'Authorization': `Bearer ${accessToken}` }
   });
+  // falha transitória do Graph (401/429/503 em pastas especiais, throttling):
+  // uma nova tentativa antes de propagar o erro
+  if (resp.status === 401 || resp.status === 429 || resp.status === 503) {
+    await new Promise(r => setTimeout(r, 1500));
+    resp = await fetch(url, {
+      headers: { 'Authorization': `Bearer ${accessToken}` }
+    });
+  }
   if (!resp.ok) {
     const errText = await resp.text();
     throw new Error(`Graph API ${resp.status}: ${errText.slice(0, 200)}`);

@@ -38,6 +38,10 @@
       "type": "number",
       "description": "Tamanho total do arquivo em bytes"
     },
+    "upload_id": {
+      "type": "string",
+      "description": "UploadId do multipart no storage prim\u00e1rio"
+    },
     "next_offset": {
       "type": "number",
       "default": 0,

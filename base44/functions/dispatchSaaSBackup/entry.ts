@@ -336,6 +336,7 @@ async function uploadLargeFileResumable(base44, storage, accessToken, driveId, i
       file_name: fileName || '',
       object_key: finalKey,
       total_bytes: totalBytes,
+      upload_id: uploadId,
       next_offset: 0,
       part_count: 0,
       etags: [],
@@ -615,9 +616,9 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
 
     if (item.folder) {
       try {
-        await walkDriveFolder(accessToken, storage, source, secondaryStorage, ctx, driveId,
+        await walkDriveFolder(base44, accessToken, storage, source, secondaryStorage, ctx, driveId,
           `/drives/${driveId}/items/${item.id}/children`,
-          `${objectKeyPrefix}/${safeSegment(item.name)}`, depth + 1);
+          `${objectKeyPrefix}/${safeSegment(item.name)}`, depth + 1, deadline);
       } catch (e) {
         if (ctx.errors.length < 5) {
           ctx.errors.push(`subpasta ${item.name}: ${e.message}`);
