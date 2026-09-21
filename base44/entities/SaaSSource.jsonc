@@ -43,6 +43,35 @@
       "default": false,
       "description": "Se a replicacao para storage secundario (DR multi-regiao) esta ativa"
     },
+    "folder_selection": {
+      "type": "array",
+      "description": "Pastas especificas do OneDrive selecionadas para backup (vazio = todas as pastas de todos os usuarios)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string"
+          },
+          "user_email": {
+            "type": "string"
+          },
+          "folder_id": {
+            "type": "string"
+          },
+          "folder_name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "folder_id",
+          "path"
+        ]
+      }
+    },
     "encryption_enabled": {
       "type": "boolean",
       "default": true,

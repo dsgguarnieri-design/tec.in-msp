@@ -1,10 +1,10 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 import { s3Upload, encryptData } from "../../shared/s3Crypto.ts";
+import { getM365Token, graphFetch, graphGet, graphGetAll } from "../../shared/m365Graph.ts";
 
 // Limites operacionais — evita estourar tempo/memória da função em tenants grandes
 const MAX_FILE_BYTES = 25 * 1024 * 1024; // arquivos individuais acima disso são pulados
 const MAX_USERS = 200;                    // usuários por tenant
-const MAX_PAGES = 50;                     // páginas de paginação Graph por recurso
 const MAX_DEPTH = 10;                     // profundidade de subpastas
 const MAX_ITEMS_PER_SOURCE = 5000;        // total de itens por fonte SaaS
 
@@ -191,65 +191,8 @@ Deno.serve(async (req) => {
   }
 });
 
-// ============================================================
-// M365 Token (Client Credentials Flow)
-// ============================================================
-async function getM365Token(tenantId, clientId, clientSecret) {
-  const tokenUrl = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
-  const params = new URLSearchParams({
-    client_id: clientId,
-    client_secret: clientSecret,
-    scope: 'https://graph.microsoft.com/.default',
-    grant_type: 'client_credentials'
-  });
-
-  const resp = await fetch(tokenUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: params
-  });
-
-  const data = await resp.json();
-  if (!data.access_token) {
-    throw new Error(`Falha ao obter token M365: ${data.error_description || data.error || 'erro desconhecido'}`);
-  }
-  return data.access_token;
-}
-
-// ============================================================
-// Graph API helpers (com paginação)
-// ============================================================
-async function graphFetch(accessToken, url) {
-  const resp = await fetch(url, {
-    headers: { 'Authorization': `Bearer ${accessToken}` }
-  });
-  if (!resp.ok) {
-    const errText = await resp.text();
-    throw new Error(`Graph API ${resp.status}: ${errText.slice(0, 200)}`);
-  }
-  const text = await resp.text();
-  return text ? JSON.parse(text) : null;
-}
-
-async function graphGet(accessToken, path) {
-  return graphFetch(accessToken, `https://graph.microsoft.com/v1.0${path}`);
-}
-
-// Percorre todas as páginas (@odata.nextLink) de uma coleção Graph
-async function graphGetAll(accessToken, path) {
-  const items = [];
-  let url = `https://graph.microsoft.com/v1.0${path}`;
-  let pages = 0;
-  while (url && pages < MAX_PAGES) {
-    const resp = await graphFetch(accessToken, url);
-    const value = resp?.value || [];
-    items.push(...value);
-    url = resp?.['@odata.nextLink'] || null;
-    pages++;
-    if (items.length >= MAX_ITEMS_PER_SOURCE) break;
-  }
-  return items;
-}
+// Helpers Graph (getM365Token, graphFetch, graphGet, graphGetAll)
+// importados de ../../shared/m365Graph.ts
 
 function safeSegment(segment) {
   return String(segment || '').replace(/[^a-zA-Z0-9@._\-\u00C0-\u017F ]/g, '_').trim().slice(0, 120) || 'sem_nome';
@@ -291,6 +234,39 @@ async function backupOneDrive(accessToken, storage, source, secondaryStorage) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/onedrive/${source.tenant_id}/${datePart}`;
   const ctx = { items: 0, sizeBytes: 0, errors: [] };
+
+  // Escopo: se houver pastas selecionadas, faz backup apenas delas
+  const selection = Array.isArray(source.folder_selection)
+    ? source.folder_selection.filter(s => s?.user_id && s?.folder_id)
+    : [];
+  if (selection.length > 0) {
+    const driveCache = new Map();
+    for (const sel of selection) {
+      if (ctx.items >= MAX_ITEMS_PER_SOURCE) break;
+      try {
+        if (!driveCache.has(sel.user_id)) {
+          const driveResp = await graphGet(accessToken, `/users/${sel.user_id}/drive`);
+          driveCache.set(sel.user_id, driveResp?.id || null);
+        }
+        const driveId = driveCache.get(sel.user_id);
+        if (!driveId) continue;
+
+        const safePath = String(sel.path || '').split('/').map(safeSegment).filter(Boolean).join('/');
+        const prefix = `${basePath}/${safeSegment(sel.user_email || sel.user_id)}` + (safePath ? `/${safePath}` : '');
+
+        await walkDriveFolder(accessToken, storage, source, secondaryStorage, ctx, driveId,
+          `/drives/${driveId}/items/${sel.folder_id}/children`, prefix, 0);
+      } catch (e) {
+        if (ctx.errors.length < 5) ctx.errors.push(`pasta ${sel.path || sel.folder_id}: ${e.message}`);
+      }
+    }
+    return {
+      items_count: ctx.items,
+      size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
+      backup_path: basePath,
+      errors: ctx.errors
+    };
+  }
 
   const users = await graphGetAll(accessToken,
     `/users?$select=id,displayName,mail,userPrincipalName&$top=100`);

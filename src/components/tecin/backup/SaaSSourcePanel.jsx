@@ -170,6 +170,14 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
                   <div><span className="font-medium">Cliente:</span> {getClientName(source.client_id)}</div>
                   <div><span className="font-medium">Tenant:</span> {source.tenant_id ? source.tenant_id.slice(0, 20) + "…" : "—"}</div>
                   <div><span className="font-medium">Destino:</span> {getStorageName(source.destination_storage_id)}</div>
+                  {source.provider === "onedrive" && (
+                    <div>
+                      <span className="font-medium">Escopo:</span>{" "}
+                      {Array.isArray(source.folder_selection) && source.folder_selection.length > 0
+                        ? `${source.folder_selection.length} pasta(s) específica(s)`
+                        : "todas as pastas"}
+                    </div>
+                  )}
                   {source.last_backup_at && (
                     <div><span className="font-medium">Último backup:</span> {new Date(source.last_backup_at).toLocaleString("pt-BR")}</div>
                   )}
