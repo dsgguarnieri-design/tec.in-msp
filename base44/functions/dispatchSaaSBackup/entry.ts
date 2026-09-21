@@ -44,14 +44,42 @@ Deno.serve(async (req) => {
     }
 
     const deadline = Date.now() + RUN_BUDGET_MS;
-    const filter = manualSourceId
-      ? { id: manualSourceId, status: 'connected' }
-      : { status: 'connected' };
-    const sources = await base44.asServiceRole.entities.SaaSSource.filter(filter, '-created_date', 50);
+
+    // Selecao de fontes: manual (uma fonte), todas conectadas, ou modo
+    // continuacao — fontes pausadas por limite de tempo sao reexecutadas em
+    // cadeia pelo workflow ate completar todo o volume
+    let sources;
+    let forcedMode = null;
+    if (body?.continue_paused) {
+      const recencyCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const runningSources = await base44.asServiceRole.entities.SaaSSource
+        .filter({ last_backup_status: 'running' }, '-last_backup_at', 20);
+      // Guarda de concorrencia: fonte com execucao iniciada ha menos de 5 min
+      // esta com outro worker ativo e nao deve ser despachada em paralelo
+      const activeHistories = await base44.asServiceRole.entities.BackupHistory
+        .filter({ status: 'running' }, '-started_at', 50).catch(() => []);
+      const activeSources = new Set((activeHistories || [])
+        .filter(h => h.backup_job_id && h.started_at &&
+          new Date(h.started_at).getTime() > Date.now() - 5 * 60 * 1000)
+        .map(h => h.backup_job_id));
+      sources = runningSources.filter(s =>
+        s.status === 'connected' && s.tenant_id &&
+        (s.last_backup_at || '') >= recencyCutoff &&
+        !activeSources.has(s.id));
+      // Retomada sempre incremental: pula pelo manifesto o que ja foi gravado
+      forcedMode = 'incremental';
+    } else {
+      const filter = manualSourceId
+        ? { id: manualSourceId, status: 'connected' }
+        : { status: 'connected' };
+      sources = await base44.asServiceRole.entities.SaaSSource.filter(filter, '-created_date', 50);
+    }
 
     const results = [];
 
     for (const source of sources) {
+      // Modo desta execucao: encadeamento forca incremental para nao reenviar
+      const mode = forcedMode || backupMode;
       let history = null;
       try {
         if (!source.tenant_id) {
@@ -80,8 +108,8 @@ Deno.serve(async (req) => {
         const isExchange = source.provider === 'exchange_mail';
         let baseline = {};
         let hadLastfull = false;
-        if (isDriveProvider && backupMode !== 'full') {
-          if (backupMode === 'incremental') {
+        if (isDriveProvider && mode !== 'full') {
+          if (mode === 'incremental') {
             const m = await loadManifest(storage, source, 'manifest-latest');
             baseline = m?.files || {};
           } else {
@@ -116,7 +144,7 @@ Deno.serve(async (req) => {
           backup_job_id: source.id,
           client_id: source.client_id,
           storage_connection_id: source.destination_storage_id,
-          run_type: backupMode === 'full' ? 'full' : backupMode,
+          run_type: mode === 'full' ? 'full' : mode,
           status: 'running',
           started_at: now.toISOString(),
         }).catch(() => null);
@@ -146,29 +174,26 @@ Deno.serve(async (req) => {
           throw new Error(`Backup gravou 0 itens. ${detail}`);
         }
 
-        // Salva o manifesto de mudanças no bucket (incremental/diferencial).
-        // Execução pausada por tempo mantém o manifesto anterior.
-        // Exchange salva o manifesto mesmo em pausa por tempo (merge com o
-        // anterior): o progresso da execucao parcial nao se perde
-        const saveManifestNow = (isDriveProvider && !backupResult.timedOut) || isExchange;
+        // Salva o manifesto de mudanças no bucket (merge com a base): mesmo em
+        // pausa por tempo o progresso fica persistido, para a retomada em
+        // cadeia nao reenviar o que ja foi gravado
+        const saveManifestNow = isDriveProvider || isExchange;
         if (saveManifestNow) {
           try {
-            console.log('[manifest] modo:', backupMode, '| itens:', backupResult.items_count,
+            console.log('[manifest] modo:', mode, '| itens:', backupResult.items_count,
               '| entradas_manifesto:', Object.keys(backupResult.manifest || {}).length,
               '| inalterados:', backupResult.unchanged,
               '| baseline:', Object.keys(baseline || {}).length);
-            const files = isExchange
-              ? { ...(baseline || {}), ...(backupResult.manifest || {}) }
-              : (backupResult.manifest || {});
+            const files = { ...(baseline || {}), ...(backupResult.manifest || {}) };
             const manifestData = {
               version: 1,
               updated_at: new Date().toISOString(),
               folder: backupResult.backup_path,
-              mode: backupMode,
+              mode,
               files
             };
             await saveManifest(storage, source, secondaryStorage, 'manifest-latest', manifestData);
-            if ((backupMode === 'full' || !hadLastfull) && !backupResult.timedOut) {
+            if ((mode === 'full' || !hadLastfull) && !backupResult.timedOut) {
               await saveManifest(storage, source, secondaryStorage, 'manifest-lastfull', manifestData);
             }
           } catch (mErr) {
@@ -203,8 +228,10 @@ Deno.serve(async (req) => {
           error_message: issueSummary.slice(0, 500)
         });
 
+        // Pausa por tempo mantem o status "running": o workflow de continuacao
+        // reexecuta esta fonte em cadeia ate completar todo o volume
         const sourceUpdate = {
-          last_backup_status: 'success',
+          last_backup_status: backupResult.timedOut ? 'running' : 'success',
           last_error: issueSummary.slice(0, 500)
         };
         if (backupResult.items_count > 0) {
@@ -231,6 +258,7 @@ Deno.serve(async (req) => {
           items_count: backupResult.items_count,
           size_mb: backupResult.size_mb,
           has_issues: hasIssues,
+          timed_out: !!backupResult.timedOut,
           issue_summary: issueSummary
         });
       } catch (error) {
@@ -267,6 +295,7 @@ Deno.serve(async (req) => {
     return Response.json({
       success: true,
       dispatched: results.length,
+      still_running: results.filter(r => r.timed_out).length,
       results
     }, { status: 200 });
   } catch (error) {
@@ -412,6 +441,11 @@ async function uploadLargeFileResumable(base44, storage, accessToken, driveId, i
     const found = await base44.asServiceRole.entities.SaaSLargeTransfer
       .filter({ source_id: source.id, item_id: itemId, status: 'pending' }, '-created_date', 1);
     state = found[0] || null;
+    // Guarda de concorrencia: estado atualizado ha menos de 25s indica outro
+    // worker ativo neste arquivo — nao disputa, apenas marca como pausado
+    if (state && Date.now() - new Date(state.updated_date || 0).getTime() < 25000) {
+      return { paused: true, file_name: state.file_name, progress_mb: Math.round((state.next_offset || 0) / (1024 * 1024)) };
+    }
   }
 
   if (!state) {
@@ -547,11 +581,15 @@ async function uploadLargeFileResumable(base44, storage, accessToken, driveId, i
 
 // Modo retomada (resume_only): continua transferências grandes pendentes
 async function resumePendingTransfers(base44, clientId, clientSecret) {
-  const states = await base44.asServiceRole.entities.SaaSLargeTransfer
+  const allStates = await base44.asServiceRole.entities.SaaSLargeTransfer
     .filter({ status: 'pending' }, 'created_date', 20);
-  if (!states.length) {
+  if (!allStates.length) {
     return { pending: 0, completed: 0, remaining: 0, time_up: false };
   }
+  // Guarda de concorrencia: estados atualizados ha menos de 25s estao com
+  // outro worker ativo (encadeamento continuo) e ficam para a proxima rodada
+  const states = allStates.filter(st =>
+    Date.now() - new Date(st.updated_date || 0).getTime() > 25000);
 
   const deadline = Date.now() + RUN_BUDGET_MS;
   let completed = 0;
