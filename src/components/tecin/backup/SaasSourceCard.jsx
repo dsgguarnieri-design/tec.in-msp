@@ -35,7 +35,11 @@ export default function SaasSourceCard({
     ? (Array.isArray(source.folder_selection) && source.folder_selection.length > 0
         ? `${source.folder_selection.length} pasta(s) específica(s)`
         : "todas as pastas")
-    : null;
+    : source.provider === "exchange_mail"
+      ? (Array.isArray(source.mailbox_selection) && source.mailbox_selection.length > 0
+          ? `${source.mailbox_selection.length} caixa(s) de e-mail específica(s)`
+          : "todas as contas de e-mail")
+      : null;
 
   return (
     <Card className="overflow-hidden">

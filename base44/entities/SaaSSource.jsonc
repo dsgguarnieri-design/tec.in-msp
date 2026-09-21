@@ -72,6 +72,24 @@
         ]
       }
     },
+    "mailbox_selection": {
+      "type": "array",
+      "description": "Caixas de e-mail especificas do Exchange selecionadas para backup (vazio = todas as caixas do tenant)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string"
+          },
+          "user_email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ]
+      }
+    },
     "encryption_enabled": {
       "type": "boolean",
       "default": true,
@@ -122,8 +140,7 @@
     },
     "last_verified_at": {
       "type": "string",
-      "format": "date-time",
-      "description": "Ultima verificacao de integridade"
+      "format": "date-time"
     },
     "last_verify_status": {
       "type": "string",
@@ -137,8 +154,7 @@
     },
     "last_ransomware_scan_at": {
       "type": "string",
-      "format": "date-time",
-      "description": "Ultima verificacao de ransomware"
+      "format": "date-time"
     },
     "last_ransomware_status": {
       "type": "string",
@@ -152,8 +168,7 @@
     },
     "last_dr_test_at": {
       "type": "string",
-      "format": "date-time",
-      "description": "Ultimo teste de disaster recovery"
+      "format": "date-time"
     },
     "last_dr_test_status": {
       "type": "string",
@@ -162,8 +177,7 @@
         "failed",
         "never"
       ],
-      "default": "never",
-      "description": "Status do ultimo teste de DR"
+      "default": "never"
     },
     "last_error": {
       "type": "string"

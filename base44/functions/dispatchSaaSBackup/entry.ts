@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
             backupResult = await backupOneDrive(base44, token, storage, source, secondaryStorage, deadline, baseline);
             break;
           case 'exchange_mail':
-            backupResult = await backupExchangeMail(token, storage, source, secondaryStorage);
+            backupResult = await backupExchangeMail(token, storage, source, secondaryStorage, deadline);
             break;
           case 'sharepoint':
             backupResult = await backupSharePoint(base44, token, storage, source, secondaryStorage, deadline, baseline);
@@ -759,23 +759,32 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
 // ============================================================
 // Backup Exchange Mail (todos os usuarios, todas as pastas)
 // ============================================================
-async function backupExchangeMail(accessToken, storage, source, secondaryStorage) {
+async function backupExchangeMail(accessToken, storage, source, secondaryStorage, deadline) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/exchange_mail/${source.tenant_id}/${datePart}`;
   const ctx = { items: 0, sizeBytes: 0, skipped: [], pendingNotes: [], timedOut: false };
 
   const users = await graphGetAll(accessToken,
     `/users?$select=id,displayName,mail,userPrincipalName&$top=100`);
-  const limitedUsers = users.slice(0, MAX_USERS);
+
+  // Escopo: se houver caixas selecionadas, faz backup apenas delas
+  const selection = Array.isArray(source.mailbox_selection)
+    ? source.mailbox_selection.filter(s => s?.user_id)
+    : [];
+  let limitedUsers = users.slice(0, MAX_USERS);
+  if (selection.length > 0) {
+    const selIds = new Set(selection.map(s => s.user_id));
+    limitedUsers = users.filter(u => selIds.has(u.id)).slice(0, MAX_USERS);
+  }
 
   for (const u of limitedUsers) {
     if (!u.mail && !u.userPrincipalName) continue;
-    if (ctx.items >= MAX_ITEMS_PER_SOURCE) break;
+    if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) break;
 
     try {
       const userEmail = safeSegment(u.mail || u.userPrincipalName || u.id);
       await walkMailFolder(accessToken, storage, source, secondaryStorage, ctx,
-        u.id, 'root', `${basePath}/${userEmail}`, 0);
+        u.id, 'root', `${basePath}/${userEmail}`, 0, deadline);
     } catch (e) {
       // skip individual user errors
     }
@@ -793,8 +802,12 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
 
 // Percorre recursivamente as pastas de e-mail de um usuario,
 // salvando cada mensagem como .eml
-async function walkMailFolder(accessToken, storage, source, secondaryStorage, ctx, userId, folderId, objectKeyPrefix, depth) {
+async function walkMailFolder(accessToken, storage, source, secondaryStorage, ctx, userId, folderId, objectKeyPrefix, depth, deadline) {
   if (depth > MAX_DEPTH || ctx.items >= MAX_ITEMS_PER_SOURCE) return;
+  // pausa antes do limite de tempo da funcao: o status e atualizado com
+  // pendencia em vez de ficar travado em "running" quando a plataforma
+  // mata a execucao
+  if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
 
   const folderPath = folderId === 'root'
     ? `/users/${userId}/mailFolders?$select=id,displayName,childFolderCount`
@@ -817,7 +830,7 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
   }
 
   for (const msg of messages) {
-    if (ctx.items >= MAX_ITEMS_PER_SOURCE) return;
+    if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) return;
     try {
       const mimeResp = await fetch(`https://graph.microsoft.com/v1.0/users/${userId}/messages/${msg.id}/$value`, {
         headers: { 'Authorization': `Bearer ${accessToken}` }
@@ -850,10 +863,10 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
   try {
     const childFolders = await graphGetAll(accessToken, folderPath);
     for (const child of childFolders) {
-      if (ctx.items >= MAX_ITEMS_PER_SOURCE) return;
+      if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) return;
       try {
         await walkMailFolder(accessToken, storage, source, secondaryStorage, ctx,
-          userId, child.id, `${objectKeyPrefix}/${safeSegment(child.displayName || child.id)}`, depth + 1);
+          userId, child.id, `${objectKeyPrefix}/${safeSegment(child.displayName || child.id)}`, depth + 1, deadline);
       } catch (e) {
         // skip subfolder errors
       }

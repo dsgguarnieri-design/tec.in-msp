@@ -9,6 +9,8 @@ import { Switch } from "@/components/ui/switch";
 import { FolderTree } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import SaasFolderPicker from "./SaasFolderPicker";
+import SaasMailboxPicker from "./SaasMailboxPicker";
+import { Mail } from "lucide-react";
 
 const PROVIDERS = [
   { value: "onedrive", label: "OneDrive (M365)" },
@@ -33,6 +35,7 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
     encryption_password: editItem.encryption_password || "",
     retention_days: editItem.retention_days ?? 30,
     folder_selection: Array.isArray(editItem.folder_selection) ? editItem.folder_selection : [],
+    mailbox_selection: Array.isArray(editItem.mailbox_selection) ? editItem.mailbox_selection : [],
   } : {
     client_id: "",
     provider: "onedrive",
@@ -46,9 +49,11 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
     encryption_password: "",
     retention_days: 30,
     folder_selection: [],
+    mailbox_selection: [],
   });
   const [saving, setSaving] = useState(false);
   const [showFolders, setShowFolders] = useState(false);
+  const [showMailboxes, setShowMailboxes] = useState(false);
   const { toast } = useToast();
 
   const filteredConnections = connections.filter(c => !form.client_id || c.client_id === form.client_id);
@@ -70,6 +75,7 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
         display_name: form.display_name || providerLabel,
       };
       if (sourceData.provider !== "onedrive") sourceData.folder_selection = [];
+      if (sourceData.provider !== "exchange_mail") sourceData.mailbox_selection = [];
       if (editItem) {
         await base44.entities.SaaSSource.update(editItem.id, sourceData);
         toast({ title: "Fonte SaaS atualizada" });
@@ -160,6 +166,41 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
                   ))}
                   {form.folder_selection.length > 8 && (
                     <div className="text-foreground/40">+ {form.folder_selection.length - 8} mais…</div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {form.provider === "exchange_mail" && (
+            <div className="rounded-lg border p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <Label className="text-xs">Escopo de Caixas de E-mail</Label>
+                  <p className="text-xs text-foreground/40">
+                    {form.mailbox_selection.length === 0
+                      ? "Sem seleção: todas as contas do tenant"
+                      : `${form.mailbox_selection.length} conta(s) selecionada(s)`}
+                  </p>
+                </div>
+                <div className="flex gap-1.5 shrink-0">
+                  {form.mailbox_selection.length > 0 && (
+                    <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setForm(f => ({ ...f, mailbox_selection: [] }))}>
+                      Limpar
+                    </Button>
+                  )}
+                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!form.tenant_id} onClick={() => setShowMailboxes(true)}>
+                    <Mail className="w-3 h-3 mr-1" /> Selecionar
+                  </Button>
+                </div>
+              </div>
+              {form.mailbox_selection.length > 0 && (
+                <div className="text-[11px] text-foreground/50 space-y-0.5 max-h-24 overflow-y-auto border-t pt-1.5">
+                  {form.mailbox_selection.slice(0, 8).map(s => (
+                    <div key={s.user_id} className="truncate">{s.user_email}</div>
+                  ))}
+                  {form.mailbox_selection.length > 8 && (
+                    <div className="text-foreground/40">+ {form.mailbox_selection.length - 8} mais…</div>
                   )}
                 </div>
               )}
@@ -267,6 +308,15 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
             selection={form.folder_selection}
             onClose={() => setShowFolders(false)}
             onConfirm={(sel) => { setForm(f => ({ ...f, folder_selection: sel })); setShowFolders(false); }}
+          />
+        )}
+
+        {showMailboxes && (
+          <SaasMailboxPicker
+            tenantId={form.tenant_id}
+            selection={form.mailbox_selection}
+            onClose={() => setShowMailboxes(false)}
+            onConfirm={(sel) => { setForm(f => ({ ...f, mailbox_selection: sel })); setShowMailboxes(false); }}
           />
         )}
 
