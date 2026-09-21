@@ -1,10 +1,11 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
-import { Cloud, Plus, Trash2, Play, Link2, Mail, Files, MessageSquare, HardDrive, ShieldCheck, Bug, Pencil } from "lucide-react";
+import { Cloud, Plus, Mail, Files, MessageSquare, HardDrive } from "lucide-react";
 import AddSaaSSourceDialog from "./AddSaaSSourceDialog";
+import SaasSourceCard from "./SaasSourceCard";
 
 const PROVIDER_CONFIG = {
   onedrive: { label: "OneDrive", icon: HardDrive, color: "text-blue-600" },
@@ -15,19 +16,6 @@ const PROVIDER_CONFIG = {
   gmail: { label: "Gmail", icon: Mail, color: "text-red-600" },
 };
 
-const STATUS_STYLES = {
-  connected: "bg-green-100 text-green-700",
-  error: "bg-red-100 text-red-700",
-  disconnected: "bg-gray-100 text-gray-500",
-};
-
-const BACKUP_STATUS_STYLES = {
-  success: "bg-green-100 text-green-700",
-  failed: "bg-red-100 text-red-700",
-  running: "bg-blue-100 text-blue-700 animate-pulse",
-  never: "bg-gray-100 text-gray-500",
-};
-
 export default function SaaSSourcePanel({ sources, clients, connections, onDataChange }) {
   const [showAdd, setShowAdd] = useState(false);
   const [editItem, setEditItem] = useState(null);
@@ -35,7 +23,18 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
   const [consenting, setConsenting] = useState(null);
   const [verifying, setVerifying] = useState(null);
   const [scanning, setScanning] = useState(null);
+  const [tasks, setTasks] = useState([]);
   const { toast } = useToast();
+
+  const loadTasks = useCallback(async () => {
+    try {
+      setTasks(await base44.entities.SaaSBackupTask.list('-created_date', 200));
+    } catch {
+      setTasks([]);
+    }
+  }, []);
+
+  useEffect(() => { loadTasks(); }, [loadTasks]);
 
   const getClientName = (clientId) => clients.find(c => c.id === clientId)?.name || "—";
   const getStorageName = (storageId) => connections.find(c => c.id === storageId)?.display_name || "—";
@@ -69,6 +68,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
           toast({ title: "Backup concluído", description: `${r?.items_count ?? 0} itens copiados` });
         }
         onDataChange();
+        loadTasks();
       } else {
         toast({ title: "Erro", description: resp.data?.error || "Falha no backup", variant: "destructive" });
       }
@@ -129,8 +129,6 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
     }
   };
 
-  const isM365 = (provider) => ["onedrive", "exchange_mail", "sharepoint", "teams"].includes(provider);
-
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
@@ -152,93 +150,31 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
           </Button>
         </Card>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {sources.map(source => {
             const cfg = PROVIDER_CONFIG[source.provider] || { label: source.provider, icon: Cloud, color: "" };
-            const Icon = cfg.icon;
             return (
-              <Card key={source.id} className="p-4 flex flex-col gap-3">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-2">
-                    <Icon className={`w-5 h-5 ${cfg.color}`} />
-                    <div>
-                      <p className="font-medium text-sm text-foreground">{source.display_name || cfg.label}</p>
-                      <p className="text-xs text-foreground/50">{cfg.label}</p>
-                    </div>
-                  </div>
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_STYLES[source.status] || ""}`}>
-                    {source.status}
-                  </span>
-                </div>
-
-                <div className="text-xs text-foreground/60 space-y-0.5">
-                  <div><span className="font-medium">Cliente:</span> {getClientName(source.client_id)}</div>
-                  <div><span className="font-medium">Tenant:</span> {source.tenant_id ? source.tenant_id.slice(0, 20) + "…" : "—"}</div>
-                  <div><span className="font-medium">Destino:</span> {getStorageName(source.destination_storage_id)}</div>
-                  {source.provider === "onedrive" && (
-                    <div>
-                      <span className="font-medium">Escopo:</span>{" "}
-                      {Array.isArray(source.folder_selection) && source.folder_selection.length > 0
-                        ? `${source.folder_selection.length} pasta(s) específica(s)`
-                        : "todas as pastas"}
-                    </div>
-                  )}
-                  {source.last_backup_at && (
-                    <div><span className="font-medium">Último backup:</span> {new Date(source.last_backup_at).toLocaleString("pt-BR")}</div>
-                  )}
-                  {source.items_backed_up > 0 && (
-                    <div><span className="font-medium">Itens:</span> {source.items_backed_up} • {source.storage_used_mb?.toFixed(1) || 0} MB</div>
-                  )}
-                  {source.last_verified_at && (
-                    <div><span className="font-medium">Verificação:</span> {new Date(source.last_verified_at).toLocaleString("pt-BR")}</div>
-                  )}
-                  {source.last_ransomware_scan_at && (
-                    <div><span className="font-medium">Scan ransomware:</span> {new Date(source.last_ransomware_scan_at).toLocaleString("pt-BR")}</div>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${BACKUP_STATUS_STYLES[source.last_backup_status] || ""}`}>
-                    {source.last_backup_status}
-                  </span>
-                  {source.last_verify_status && source.last_verify_status !== "never" && (
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${source.last_verify_status === "success" ? "bg-teal-100 text-teal-700" : "bg-red-100 text-red-700"}`}>
-                      {source.last_verify_status === "success" ? "íntegro" : "corrompido"}
-                    </span>
-                  )}
-                  {source.last_ransomware_status && source.last_ransomware_status !== "never" && (
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${source.last_ransomware_status === "clean" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
-                      {source.last_ransomware_status === "clean" ? "limpo" : "⚠ suspeito"}
-                    </span>
-                  )}
-                  {source.last_error && (
-                    <span className="text-xs text-red-500 truncate flex-1" title={source.last_error}>{source.last_error}</span>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-1.5 pt-1 border-t">
-                  {isM365(source.provider) && (
-                    <Button size="sm" variant="outline" className="h-7 text-xs" disabled={consenting === source.id} onClick={() => handleConsent(source)}>
-                      <Link2 className="w-3 h-3 mr-1" /> {consenting === source.id ? "…" : "Consentimento"}
-                    </Button>
-                  )}
-                  <Button size="sm" variant="default" className="h-7 text-xs" disabled={backing === source.id} onClick={() => handleBackup(source)}>
-                    <Play className="w-3 h-3 mr-1" /> {backing === source.id ? "Executando…" : "Backup agora"}
-                  </Button>
-                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={verifying === source.id} onClick={() => handleVerify(source)}>
-                    <ShieldCheck className="w-3 h-3 mr-1" /> {verifying === source.id ? "…" : "Verificar"}
-                  </Button>
-                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={scanning === source.id} onClick={() => handleScanRansomware(source)}>
-                    <Bug className="w-3 h-3 mr-1" /> {scanning === source.id ? "…" : "Scan"}
-                  </Button>
-                  <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setEditItem(source); setShowAdd(true); }}>
-                    <Pencil className="w-3 h-3" />
-                  </Button>
-                  <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto text-red-500" onClick={() => handleDelete(source)}>
-                    <Trash2 className="w-3 h-3" />
-                  </Button>
-                </div>
-              </Card>
+              <SaasSourceCard
+                key={source.id}
+                source={source}
+                cfg={cfg}
+                clientName={getClientName(source.client_id)}
+                storageName={getStorageName(source.destination_storage_id)}
+                tasks={tasks.filter(t => t.source_id === source.id)}
+                onTaskChanged={loadTasks}
+                onConsent={() => handleConsent(source)}
+                onBackup={() => handleBackup(source)}
+                onVerify={() => handleVerify(source)}
+                onScan={() => handleScanRansomware(source)}
+                onEdit={() => { setEditItem(source); setShowAdd(true); }}
+                onDelete={() => handleDelete(source)}
+                busy={{
+                  consenting: consenting === source.id,
+                  backing: backing === source.id,
+                  verifying: verifying === source.id,
+                  scanning: scanning === source.id,
+                }}
+              />
             );
           })}
         </div>

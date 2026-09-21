@@ -1,0 +1,133 @@
+import React, { useState } from "react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Link2, Play, ShieldCheck, Bug, Pencil, Trash2, ChevronDown, CircleAlert } from "lucide-react";
+import SaasTaskManager from "./SaasTaskManager";
+
+const STATUS_STYLES = {
+  connected: "bg-green-100 text-green-700",
+  error: "bg-red-100 text-red-700",
+  disconnected: "bg-gray-100 text-gray-500",
+};
+
+const BACKUP_STATUS_STYLES = {
+  success: "bg-green-100 text-green-700",
+  failed: "bg-red-100 text-red-700",
+  running: "bg-blue-100 text-blue-700 animate-pulse",
+  never: "bg-gray-100 text-gray-500",
+};
+
+const BACKUP_STATUS_LABEL = { success: "concluído", failed: "falhou", running: "executando", never: "nunca" };
+
+function formatSize(mb) {
+  if (!mb || mb <= 0) return "0 MB";
+  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb.toFixed(1)} MB`;
+}
+
+export default function SaasSourceCard({
+  source, cfg, clientName, storageName, tasks, onTaskChanged,
+  onConsent, onBackup, onVerify, onScan, onEdit, onDelete, busy,
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const Icon = cfg.icon;
+  const isM365 = ["onedrive", "exchange_mail", "sharepoint", "teams"].includes(source.provider);
+  const escopo = source.provider === "onedrive"
+    ? (Array.isArray(source.folder_selection) && source.folder_selection.length > 0
+        ? `${source.folder_selection.length} pasta(s) específica(s)`
+        : "todas as pastas")
+    : null;
+
+  return (
+    <Card className="overflow-hidden">
+      <button
+        type="button"
+        className="w-full text-left p-4 pb-2 flex items-center gap-3 hover:bg-secondary/40 transition-colors"
+        onClick={() => setExpanded(e => !e)}
+        aria-expanded={expanded}
+      >
+        <div className="w-9 h-9 rounded-lg bg-secondary flex items-center justify-center shrink-0">
+          <Icon className={`w-5 h-5 ${cfg.color}`} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="font-medium text-sm text-foreground truncate">{source.display_name || cfg.label}</p>
+          <p className="text-xs text-foreground/50 truncate">{clientName} • {cfg.label}</p>
+        </div>
+        <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium shrink-0 ${STATUS_STYLES[source.status] || ""}`}>
+          {source.status === "connected" ? "conectado" : source.status}
+        </span>
+        <ChevronDown className={`w-4 h-4 text-foreground/40 shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`} />
+      </button>
+
+      <div className="px-4 pb-3 flex items-center gap-2 text-xs text-foreground/50 flex-wrap">
+        <span className={`px-1.5 py-0.5 rounded font-medium ${BACKUP_STATUS_STYLES[source.last_backup_status] || "bg-gray-100 text-gray-500"}`}>
+          {BACKUP_STATUS_LABEL[source.last_backup_status] || source.last_backup_status}
+        </span>
+        {source.last_backup_at && <span>{new Date(source.last_backup_at).toLocaleString("pt-BR")}</span>}
+        {source.items_backed_up > 0 && (
+          <span>• {source.items_backed_up} itens • {formatSize(source.storage_used_mb)}</span>
+        )}
+        {tasks.length > 0 && (
+          <span className="text-primary font-medium">• {tasks.length} rotina{tasks.length > 1 ? "s" : ""}</span>
+        )}
+      </div>
+
+      {expanded && (
+        <div className="border-t p-4 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs text-foreground/70">
+            <div><span className="font-medium text-foreground">Cliente:</span> {clientName}</div>
+            <div><span className="font-medium text-foreground">Destino:</span> {storageName}</div>
+            <div className="sm:col-span-2"><span className="font-medium text-foreground">Tenant:</span> {source.tenant_id || "—"}</div>
+            {escopo && <div className="sm:col-span-2"><span className="font-medium text-foreground">Escopo:</span> {escopo}</div>}
+            <div>
+              <span className="font-medium text-foreground">Verificação:</span>{" "}
+              {source.last_verified_at
+                ? `${new Date(source.last_verified_at).toLocaleString("pt-BR")} (${source.last_verify_status === "success" ? "íntegro" : source.last_verify_status})`
+                : "nunca"}
+            </div>
+            <div>
+              <span className="font-medium text-foreground">Scan ransomware:</span>{" "}
+              {source.last_ransomware_scan_at
+                ? `${new Date(source.last_ransomware_scan_at).toLocaleString("pt-BR")} (${source.last_ransomware_status === "clean" ? "limpo" : source.last_ransomware_status})`
+                : "nunca"}
+            </div>
+            <div><span className="font-medium text-foreground">Replicação DR:</span> {source.dr_replication_enabled ? "ativa" : "desativada"}</div>
+            <div><span className="font-medium text-foreground">Criptografia:</span> {source.encryption_enabled ? "AES-256 ativa" : "desativada"}</div>
+          </div>
+
+          {source.last_error && (
+            <div className="flex items-start gap-1.5 text-xs text-red-600 bg-red-50 border border-red-100 rounded-md p-2">
+              <CircleAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+              <span className="break-all">{source.last_error}</span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isM365 && (
+              <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy.consenting} onClick={onConsent}>
+                <Link2 className="w-3 h-3 mr-1" /> {busy.consenting ? "…" : "Consentimento"}
+              </Button>
+            )}
+            <Button size="sm" className="h-7 text-xs" disabled={busy.backing} onClick={onBackup}>
+              <Play className="w-3 h-3 mr-1" /> {busy.backing ? "Executando…" : "Backup agora"}
+            </Button>
+            <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy.verifying} onClick={onVerify}>
+              <ShieldCheck className="w-3 h-3 mr-1" /> {busy.verifying ? "…" : "Verificar"}
+            </Button>
+            <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy.scanning} onClick={onScan}>
+              <Bug className="w-3 h-3 mr-1" /> {busy.scanning ? "…" : "Scan"}
+            </Button>
+            <div className="flex-1" />
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={onEdit} aria-label="Editar fonte">
+              <Pencil className="w-3.5 h-3.5" />
+            </Button>
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-500" onClick={onDelete} aria-label="Excluir fonte">
+              <Trash2 className="w-3.5 h-3.5" />
+            </Button>
+          </div>
+
+          <SaasTaskManager source={source} tasks={tasks} onChanged={onTaskChanged} />
+        </div>
+      )}
+    </Card>
+  );
+}

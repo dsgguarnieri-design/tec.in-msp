@@ -1,0 +1,106 @@
+{
+  "name": "SaaSBackupTask",
+  "type": "object",
+  "properties": {
+    "source_id": {
+      "type": "string",
+      "description": "ID da fonte SaaSSource da rotina"
+    },
+    "client_id": {
+      "type": "string",
+      "description": "ID do cliente vinculado"
+    },
+    "name": {
+      "type": "string",
+      "description": "Nome de identificacao da rotina"
+    },
+    "frequency": {
+      "type": "string",
+      "enum": [
+        "hourly",
+        "every_6h",
+        "daily",
+        "weekly"
+      ],
+      "default": "daily",
+      "description": "Frequencia de execucao do backup"
+    },
+    "run_at_time": {
+      "type": "string",
+      "description": "Horario de execucao HH:MM (horario de Brasilia) para rotinas diarias/semanais"
+    },
+    "day_of_week": {
+      "type": "number",
+      "description": "Dia da semana para rotinas semanais (0=domingo, 1=segunda, ... 6=sabado)"
+    },
+    "enabled": {
+      "type": "boolean",
+      "default": true,
+      "description": "Se a rotina esta ativa"
+    },
+    "next_run_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Proxima execucao agendada (calculada pelo despachante)"
+    },
+    "last_run_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Ultima execucao da rotina"
+    },
+    "last_run_status": {
+      "type": "string",
+      "enum": [
+        "success",
+        "partial",
+        "failed",
+        "never"
+      ],
+      "default": "never",
+      "description": "Status da ultima execucao"
+    },
+    "created_by": {
+      "type": "string",
+      "description": "E-mail de quem criou a rotina"
+    }
+  },
+  "required": [
+    "source_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "gestor"
+          }
+        },
+        {
+          "user_condition": {
+            "role": "tecnico"
+          }
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

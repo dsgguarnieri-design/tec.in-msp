@@ -1,0 +1,44 @@
+{
+  "name": "Rotinas de Backup SaaS",
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "rotinas_backup_saas",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "despachar_rotinas": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "runSaaSTasks"
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Despachar rotinas vencidas",
+            "description": "Verifica e executa a cada 15 minutos"
+          }
+        }
+      }
+    ]
+  },
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/15 * * * *",
+      "one_time_date": null,
+      "timezone": "America/Sao_Paulo",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "description": "Despacha as rotinas autom\u00e1ticas de backup SaaS configuradas por fonte (di\u00e1rias, semanais, a cada 6 horas ou hor\u00e1rias), executando o backup das fontes vencidas"
+}
