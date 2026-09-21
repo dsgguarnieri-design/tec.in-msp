@@ -58,3 +58,26 @@ export async function graphGetAll(accessToken, pathOrUrl, maxPages = 50) {
   }
   return items;
 }
+
+// Baixa o conteudo de um arquivo do Graph em partes (Range requests),
+// liberando a memoria a cada parte — para arquivos grandes (GB).
+// Yields { data: ArrayBuffer, start, end } por parte.
+export async function* graphDownloadRanges(accessToken, contentUrl, totalBytes, chunkBytes) {
+  let offset = 0;
+  while (offset < totalBytes) {
+    const end = Math.min(offset + chunkBytes - 1, totalBytes - 1);
+    const resp = await fetch(contentUrl, {
+      headers: { 'Authorization': `Bearer ${accessToken}`, 'Range': `bytes=${offset}-${end}` }
+    });
+    if (!resp.ok) throw new Error(`Graph range download falhou (${resp.status}) no offset ${offset}`);
+    const data = await resp.arrayBuffer();
+    if (data.byteLength === 0) throw new Error(`Graph range download: 0 bytes no offset ${offset}`);
+    // servidor ignorou o Range e devolveu o arquivo inteiro
+    if (resp.status === 200) {
+      yield { data, start: 0, end: data.byteLength - 1 };
+      return;
+    }
+    yield { data, start: offset, end: offset + data.byteLength - 1 };
+    offset += data.byteLength;
+  }
+}

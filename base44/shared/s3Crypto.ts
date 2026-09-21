@@ -138,6 +138,140 @@ export async function s3Download(endpoint, region, bucket, accessKey, secretKey,
 }
 
 // ============================================================
+// S3 Multipart Upload. `parts` e um async iterable de ArrayBuffer
+// (partes 1..N, em ordem); partes intermediarias >= 5 MB, a ultima
+// pode ser menor. Permite streaming de arquivos grandes sem
+// carrega-los inteiro na memoria do worker.
+// ============================================================
+const MULTIPART_CHUNK_BYTES = 8 * 1024 * 1024; // multiplo de 16 (AES-CBC)
+const EMPTY_PAYLOAD_HASH = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+
+async function s3InitiateMultipart(epHost, region, bucket, accessKey, secretKey, canonicalUri) {
+  const { headers } = await signRequest('POST', epHost, bucket, canonicalUri, 'uploads=', EMPTY_PAYLOAD_HASH, accessKey, secretKey, region);
+  const resp = await fetch(`https://${epHost}${canonicalUri}?uploads=`, { method: 'POST', headers });
+  if (!resp.ok) throw new Error(`S3 InitiateMultipart ${resp.status}: ${(await resp.text()).slice(0, 250)}`);
+  const xml = await resp.text();
+  const match = String(xml).match(/<UploadId>([^<]+)<\/UploadId>/);
+  if (!match) throw new Error('S3 InitiateMultipart: UploadId ausente');
+  return match[1];
+}
+
+async function s3UploadPart(epHost, region, bucket, accessKey, secretKey, canonicalUri, uploadId, partNumber, partData) {
+  const payloadHash = await sha256Hex(partData);
+  const canonicalQuery = `partNumber=${partNumber}&uploadId=${encodeURIComponent(uploadId)}`;
+  const { headers } = await signRequest('PUT', epHost, bucket, canonicalUri, canonicalQuery, payloadHash, accessKey, secretKey, region);
+  const resp = await fetch(`https://${epHost}${canonicalUri}?${canonicalQuery}`, { method: 'PUT', headers, body: partData });
+  if (!resp.ok) throw new Error(`S3 UploadPart ${partNumber} ${resp.status}: ${(await resp.text()).slice(0, 250)}`);
+  return resp.headers.get('ETag');
+}
+
+async function s3CompleteMultipart(epHost, region, bucket, accessKey, secretKey, canonicalUri, uploadId, etags) {
+  const partsXml = etags.map((etag, i) => `<Part><PartNumber>${i + 1}</PartNumber><ETag>${etag}</ETag></Part>`).join('');
+  const body = `<CompleteMultipartUpload>${partsXml}</CompleteMultipartUpload>`;
+  const payloadHash = await sha256Hex(body);
+  const canonicalQuery = `uploadId=${encodeURIComponent(uploadId)}`;
+  const { headers } = await signRequest('POST', epHost, bucket, canonicalUri, canonicalQuery, payloadHash, accessKey, secretKey, region);
+  const resp = await fetch(`https://${epHost}${canonicalUri}?${canonicalQuery}`, { method: 'POST', headers, body });
+  if (!resp.ok) throw new Error(`S3 CompleteMultipart ${resp.status}: ${(await resp.text()).slice(0, 250)}`);
+}
+
+async function s3AbortMultipart(epHost, region, bucket, accessKey, secretKey, canonicalUri, uploadId) {
+  try {
+    const canonicalQuery = `uploadId=${encodeURIComponent(uploadId)}`;
+    const { headers } = await signRequest('DELETE', epHost, bucket, canonicalUri, canonicalQuery, EMPTY_PAYLOAD_HASH, accessKey, secretKey, region);
+    await fetch(`https://${epHost}${canonicalUri}?${canonicalQuery}`, { method: 'DELETE', headers });
+  } catch (_e) { /* melhor esforco */ }
+}
+
+function concatBytes(a, b) {
+  const result = new Uint8Array(a.length + b.length);
+  result.set(a, 0);
+  result.set(b, a.length);
+  return result.buffer;
+}
+
+// secondary (opcional): { endpoint, region, bucket, access_key_id, secret_access_key }
+export async function s3MultipartUploadParts(endpoint, region, bucket, accessKey, secretKey, objectKey, parts, secondary = null) {
+  const epHost = assertPublicEndpoint(endpoint);
+  if (!bucket) throw new Error('Bucket obrigatorio para S3');
+  const canonicalUri = `/${bucket}/${encodeS3Path(objectKey)}`;
+  const uploadId = await s3InitiateMultipart(epHost, region, bucket, accessKey, secretKey, canonicalUri);
+
+  let sec = null;
+  if (secondary && secondary.endpoint && secondary.bucket) {
+    try {
+      const secHost = assertPublicEndpoint(secondary.endpoint);
+      const secUri = `/${secondary.bucket}/${encodeS3Path(objectKey)}`;
+      sec = {
+        host: secHost, region: secondary.region, bucket: secondary.bucket,
+        accessKey: secondary.access_key_id, secretKey: secondary.secret_access_key,
+        uri: secUri,
+        uploadId: await s3InitiateMultipart(secHost, secondary.region, secondary.bucket, secondary.access_key_id, secondary.secret_key || secondary.secretKey, secUri),
+      };
+    } catch (_e) { sec = null; }
+  }
+
+  try {
+    const etags = [];
+    const secEtags = [];
+    let partNumber = 0;
+    for await (const partData of parts) {
+      partNumber++;
+      etags.push(await s3UploadPart(epHost, region, bucket, accessKey, secretKey, canonicalUri, uploadId, partNumber, partData));
+      if (sec && sec.uploadId) {
+        secEtags.push(await s3UploadPart(sec.host, sec.region, sec.bucket, sec.accessKey, sec.secretKey, sec.uri, sec.uploadId, partNumber, partData).catch(() => null));
+      }
+    }
+    if (partNumber === 0) throw new Error('Nenhuma parte gerada para upload multipart');
+
+    await s3CompleteMultipart(epHost, region, bucket, accessKey, secretKey, canonicalUri, uploadId, etags);
+    if (sec && sec.uploadId) {
+      if (secEtags.length === partNumber && secEtags.every(t => t)) {
+        await s3CompleteMultipart(sec.host, sec.region, sec.bucket, sec.accessKey, sec.secretKey, sec.uri, sec.uploadId, secEtags).catch(() => {});
+      } else {
+        await s3AbortMultipart(sec.host, sec.region, sec.bucket, sec.accessKey, sec.secretKey, sec.uri, sec.uploadId);
+      }
+    }
+    return true;
+  } catch (error) {
+    await s3AbortMultipart(epHost, region, bucket, accessKey, secretKey, canonicalUri, uploadId);
+    if (sec && sec.uploadId) await s3AbortMultipart(sec.host, sec.region, sec.bucket, sec.accessKey, sec.secretKey, sec.uri, sec.uploadId);
+    throw error;
+  }
+}
+
+// Upload multipart cifrado de um buffer inteiro (arquivos medios que ja
+// estao em memoria, ex: e-mails). Resultado byte-a-byte identico ao
+// encryptData (iv 16 bytes || ciphertext, cadeia CBC preservada).
+export async function s3UploadEncryptedMultipart(endpoint, region, bucket, accessKey, secretKey, objectKey, plaintext, password, secondary = null) {
+  const encoder = new TextEncoder();
+  const keyHash = await crypto.subtle.digest('SHA-256', encoder.encode(password));
+  const cryptoKey = await crypto.subtle.importKey('raw', keyHash, { name: 'AES-CBC' }, false, ['encrypt']);
+  const fileIv = crypto.getRandomValues(new Uint8Array(16));
+  const total = plaintext.byteLength;
+
+  async function* parts() {
+    let chainIv = fileIv;
+    let partNumber = 0;
+    for (let offset = 0; offset < total; offset += MULTIPART_CHUNK_BYTES) {
+      partNumber++;
+      const isLast = offset + MULTIPART_CHUNK_BYTES >= total;
+      const len = isLast ? total - offset : MULTIPART_CHUNK_BYTES;
+      let ciphertext = await crypto.subtle.encrypt({ name: 'AES-CBC', iv: chainIv }, cryptoKey, plaintext.slice(offset, offset + len));
+      if (!isLast) {
+        // WebCrypto sempre adiciona padding; nos blocos intermediarios ele e
+        // descartado para manter a cadeia CBC identica ao encryptData
+        ciphertext = ciphertext.slice(0, len);
+        chainIv = new Uint8Array(ciphertext.slice(len - 16, len));
+      }
+      yield partNumber === 1 ? concatBytes(fileIv, new Uint8Array(ciphertext)) : ciphertext;
+    }
+  }
+
+  return await s3MultipartUploadParts(endpoint, region, bucket, accessKey, secretKey, objectKey, parts(), secondary);
+}
+
+// ============================================================
 // Criptografia AES-256-CBC (IV 16 bytes + ciphertext,
 // chave derivada via SHA-256 da senha) — mesmo padrao do agente
 // ============================================================

@@ -62,7 +62,12 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
     try {
       const resp = await base44.functions.invoke("dispatchSaaSBackup", { source_id: source.id });
       if (resp.data?.success) {
-        toast({ title: "Backup iniciado", description: `${resp.data.dispatched} fonte(s) processada(s)` });
+        const r = resp.data.results?.find(x => x.source_id === source.id);
+        if (r?.has_issues) {
+          toast({ title: "Backup concluído com pendências", description: r.issue_summary, variant: "destructive" });
+        } else {
+          toast({ title: "Backup concluído", description: `${r?.items_count ?? 0} itens copiados` });
+        }
         onDataChange();
       } else {
         toast({ title: "Erro", description: resp.data?.error || "Falha no backup", variant: "destructive" });

@@ -1,9 +1,9 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
-import { s3Upload, encryptData } from "../../shared/s3Crypto.ts";
-import { getM365Token, graphFetch, graphGet, graphGetAll } from "../../shared/m365Graph.ts";
+import { s3Upload, encryptData, s3UploadEncryptedMultipart, s3MultipartUploadParts } from "../../shared/s3Crypto.ts";
+import { getM365Token, graphFetch, graphGet, graphGetAll, graphDownloadRanges } from "../../shared/m365Graph.ts";
 
 // Limites operacionais — evita estourar tempo/memória da função em tenants grandes
-const MAX_FILE_BYTES = 25 * 1024 * 1024; // arquivos individuais acima disso são pulados
+const MAX_FILE_BYTES = 10 * 1024 * 1024 * 1024; // 10 GB — acima disso o arquivo é pulado e REPORTADO como pendência
 const MAX_USERS = 200;                    // usuários por tenant
 const MAX_DEPTH = 10;                     // profundidade de subpastas
 const MAX_ITEMS_PER_SOURCE = 5000;        // total de itens por fonte SaaS
@@ -109,27 +109,38 @@ Deno.serve(async (req) => {
             throw new Error(`Provider ${source.provider} nao suportado`);
         }
 
-        if (backupResult.items_count === 0 && backupResult.errors?.length) {
-          throw new Error(`Backup gravou 0 itens. Erros: ${backupResult.errors.join(' | ')}`);
+        if (backupResult.items_count === 0 && (backupResult.errors?.length || backupResult.skipped?.length)) {
+          const detail = [...(backupResult.errors || []), ...(backupResult.skipped || [])].join(' | ');
+          throw new Error(`Backup gravou 0 itens. ${detail}`);
         }
 
         const completedAt = new Date();
         const durationMs = completedAt.getTime() - now.getTime();
 
+        const issueMsgs = [
+          ...(backupResult.errors || []),
+          ...(backupResult.skipped || []).map(s => `Arquivo ignorado: ${s}`),
+        ];
+        const hasIssues = issueMsgs.length > 0;
+        const issueSummary = hasIssues
+          ? `${issueMsgs.length} pendência(s): ${issueMsgs.slice(0, 3).join(' | ')}${issueMsgs.length > 3 ? ' …' : ''}`
+          : '';
+
         await base44.asServiceRole.entities.BackupHistory.update(history?.id, {
-          status: 'success',
+          status: hasIssues ? 'partial' : 'success',
           completed_at: completedAt.toISOString(),
           duration_ms: durationMs,
           files_backed_up: backupResult.items_count,
           size_mb: backupResult.size_mb,
           backup_file_path: backupResult.backup_path,
+          error_message: issueSummary.slice(0, 500)
         });
 
         await base44.asServiceRole.entities.SaaSSource.update(source.id, {
           last_backup_status: 'success',
           items_backed_up: backupResult.items_count,
           storage_used_mb: backupResult.size_mb,
-          last_error: ''
+          last_error: issueSummary.slice(0, 500)
         });
 
         await base44.asServiceRole.entities.AuditLog.create({
@@ -148,7 +159,9 @@ Deno.serve(async (req) => {
           provider: source.provider,
           success: true,
           items_count: backupResult.items_count,
-          size_mb: backupResult.size_mb
+          size_mb: backupResult.size_mb,
+          has_issues: hasIssues,
+          issue_summary: issueSummary
         });
       } catch (error) {
         if (history) {
@@ -201,13 +214,27 @@ function safeSegment(segment) {
 // ============================================================
 // Upload com criptografia opcional + replicação DR
 // ============================================================
+const MULTIPART_THRESHOLD_BYTES = 16 * 1024 * 1024; // acima disso: multipart cifrado em blocos (limite de memoria)
+
 async function uploadWithOptionalEncryption(storage, objectKey, fileData, source, secondaryStorage) {
   let dataToUpload = fileData;
   let finalObjectKey = objectKey;
 
   if (source.encryption_enabled && source.encryption_password) {
-    dataToUpload = await encryptData(fileData, source.encryption_password);
     finalObjectKey = objectKey + '.enc';
+
+    // Arquivos grandes: cifra e envia em blocos de 8 MB — evita duplicar
+    // o arquivo inteiro na memoria do worker
+    if (fileData.byteLength > MULTIPART_THRESHOLD_BYTES) {
+      return await s3UploadEncryptedMultipart(
+        storage.endpoint, storage.region, storage.bucket,
+        storage.access_key_id, storage.secret_access_key,
+        finalObjectKey, fileData, source.encryption_password,
+        secondaryStorage
+      );
+    }
+
+    dataToUpload = await encryptData(fileData, source.encryption_password);
   }
 
   const primaryOk = await s3Upload(
@@ -228,12 +255,90 @@ async function uploadWithOptionalEncryption(storage, objectKey, fileData, source
 }
 
 // ============================================================
+// Upload de arquivo do drive direto para o S3.
+// Pequenos (<= 16 MB): baixa inteiro e usa o caminho em buffer.
+// Grandes: download em partes (Range) + cifra em blocos + multipart —
+// a memoria fica ~1 bloco, independente do tamanho do arquivo (GB).
+// ============================================================
+const STREAM_THRESHOLD_BYTES = 64 * 1024 * 1024; // abaixo disso: buffer em memoria (mais rapido); acima: streaming
+const STREAM_CHUNK_BYTES = 8 * 1024 * 1024; // >= 5 MB (minimo S3 por parte) e multiplo de 16 (AES-CBC)
+
+function concatU8(a, b) {
+  const result = new Uint8Array(a.byteLength + b.byteLength);
+  result.set(a, 0);
+  result.set(b, a.byteLength);
+  return result;
+}
+
+async function uploadDriveItem(storage, accessToken, contentUrl, totalBytes, objectKey, source, secondaryStorage) {
+  if (totalBytes <= STREAM_THRESHOLD_BYTES) {
+    const fileResp = await fetch(contentUrl, { headers: { 'Authorization': `Bearer ${accessToken}` } });
+    if (!fileResp.ok) throw new Error(`Graph download falhou (${fileResp.status})`);
+    const fileData = await fileResp.arrayBuffer();
+    return await uploadWithOptionalEncryption(storage, objectKey, fileData, source, secondaryStorage);
+  }
+
+  const encrypt = source.encryption_enabled && source.encryption_password;
+  const finalObjectKey = encrypt ? objectKey + '.enc' : objectKey;
+
+  async function* parts() {
+    if (!encrypt) {
+      for await (const c of graphDownloadRanges(accessToken, contentUrl, totalBytes, STREAM_CHUNK_BYTES)) {
+        yield c.data;
+      }
+      return;
+    }
+
+    const encoder = new TextEncoder();
+    const keyHash = await crypto.subtle.digest('SHA-256', encoder.encode(source.encryption_password));
+    const cryptoKey = await crypto.subtle.importKey('raw', keyHash, { name: 'AES-CBC' }, false, ['encrypt']);
+    const fileIv = crypto.getRandomValues(new Uint8Array(16));
+
+    let pending = new Uint8Array(0);
+    let chainIv = fileIv;
+    let partNumber = 0;
+    let emitted = 0;
+
+    // Cifra um bloco alinhado a 16 bytes; nos blocos intermediarios o padding
+    // do WebCrypto e descartado, mantendo a cadeia CBC identica ao encryptData
+    const cipherBlock = async (block, isLast) => {
+      partNumber++;
+      const len = block.byteLength;
+      let ciphertext = await crypto.subtle.encrypt({ name: 'AES-CBC', iv: chainIv }, cryptoKey, block);
+      if (!isLast) {
+        ciphertext = ciphertext.slice(0, len);
+        chainIv = new Uint8Array(ciphertext.slice(len - 16, len));
+      }
+      emitted += len;
+      return partNumber === 1 ? concatU8(fileIv, new Uint8Array(ciphertext)) : ciphertext;
+    };
+
+    for await (const chunk of graphDownloadRanges(accessToken, contentUrl, totalBytes, STREAM_CHUNK_BYTES)) {
+      pending = concatU8(pending, new Uint8Array(chunk.data));
+      // emite apenas blocos cheios enquanto ainda restam bytes a baixar
+      while (pending.byteLength >= STREAM_CHUNK_BYTES && totalBytes - emitted - pending.byteLength > 0) {
+        const block = pending.slice(0, STREAM_CHUNK_BYTES);
+        pending = pending.slice(STREAM_CHUNK_BYTES);
+        yield await cipherBlock(block, false);
+      }
+    }
+    yield await cipherBlock(pending, true);
+  }
+
+  return await s3MultipartUploadParts(
+    storage.endpoint, storage.region, storage.bucket,
+    storage.access_key_id, storage.secret_access_key,
+    finalObjectKey, parts(), secondaryStorage
+  );
+}
+
+// ============================================================
 // Backup OneDrive (todos os usuarios do tenant, com subpastas)
 // ============================================================
 async function backupOneDrive(accessToken, storage, source, secondaryStorage) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/onedrive/${source.tenant_id}/${datePart}`;
-  const ctx = { items: 0, sizeBytes: 0, errors: [] };
+  const ctx = { items: 0, sizeBytes: 0, errors: [], skipped: [] };
 
   // Escopo: se houver pastas selecionadas, faz backup apenas delas
   const selection = Array.isArray(source.folder_selection)
@@ -249,7 +354,11 @@ async function backupOneDrive(accessToken, storage, source, secondaryStorage) {
           driveCache.set(sel.user_id, driveResp?.id || null);
         }
         const driveId = driveCache.get(sel.user_id);
-        if (!driveId) continue;
+        if (!driveId) {
+          if (ctx.errors.length < 5) ctx.errors.push(`pasta ${sel.path || sel.folder_id}: drive do usuario ${sel.user_email || sel.user_id} inacessivel`);
+          continue;
+        }
+
 
         const safePath = String(sel.path || '').split('/').map(safeSegment).filter(Boolean).join('/');
         const prefix = `${basePath}/${safeSegment(sel.user_email || sel.user_id)}` + (safePath ? `/${safePath}` : '');
@@ -264,7 +373,8 @@ async function backupOneDrive(accessToken, storage, source, secondaryStorage) {
       items_count: ctx.items,
       size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
       backup_path: basePath,
-      errors: ctx.errors
+      errors: ctx.errors,
+      skipped: ctx.skipped
     };
   }
 
@@ -295,7 +405,8 @@ async function backupOneDrive(accessToken, storage, source, secondaryStorage) {
     items_count: ctx.items,
     size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
     backup_path: basePath,
-    errors: ctx.errors
+    errors: ctx.errors,
+    skipped: ctx.skipped
   };
 }
 
@@ -324,22 +435,22 @@ async function walkDriveFolder(accessToken, storage, source, secondaryStorage, c
     }
 
     if (!item.file) continue;
-    if (item.size > MAX_FILE_BYTES) continue;
+    if (item.size > MAX_FILE_BYTES) {
+      if (ctx.skipped.length < 20) {
+        ctx.skipped.push(`${objectKeyPrefix}/${item.name} (${Math.round(item.size / (1024 * 1024 * 1024) * 100) / 100} GB)`);
+      }
+      continue;
+    }
 
     let objectKey = '';
     try {
-      const fileResp = await fetch(`https://graph.microsoft.com/v1.0/drives/${driveId}/items/${item.id}/content`, {
-        headers: { 'Authorization': `Bearer ${accessToken}` }
-      });
-      if (!fileResp.ok) continue;
-
-      const fileData = await fileResp.arrayBuffer();
       objectKey = `${objectKeyPrefix}/${safeSegment(item.name)}`;
+      const contentUrl = `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${item.id}/content`;
 
-      const uploaded = await uploadWithOptionalEncryption(storage, objectKey, fileData, source, secondaryStorage);
+      const uploaded = await uploadDriveItem(storage, accessToken, contentUrl, item.size, objectKey, source, secondaryStorage);
       if (uploaded) {
         ctx.items++;
-        ctx.sizeBytes += fileData.byteLength;
+        ctx.sizeBytes += item.size;
       } else if (ctx.errors.length < 5) {
         ctx.errors.push(`Upload falhou (S3 rejeitou): ${objectKey}`);
       }
@@ -355,7 +466,7 @@ async function walkDriveFolder(accessToken, storage, source, secondaryStorage, c
 async function backupExchangeMail(accessToken, storage, source, secondaryStorage) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/exchange_mail/${source.tenant_id}/${datePart}`;
-  const ctx = { items: 0, sizeBytes: 0 };
+  const ctx = { items: 0, sizeBytes: 0, skipped: [] };
 
   const users = await graphGetAll(accessToken,
     `/users?$select=id,displayName,mail,userPrincipalName&$top=100`);
@@ -377,7 +488,8 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
   return {
     items_count: ctx.items,
     size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
-    backup_path: basePath
+    backup_path: basePath,
+    skipped: ctx.skipped
   };
 }
 
@@ -415,7 +527,12 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
       if (!mimeResp.ok) continue;
 
       const mimeData = await mimeResp.arrayBuffer();
-      if (mimeData.byteLength > MAX_FILE_BYTES) continue;
+      if (mimeData.byteLength > MAX_FILE_BYTES) {
+        if (ctx.skipped.length < 20) {
+          ctx.skipped.push(`${objectKeyPrefix}/${safeSubject} (${Math.round(mimeData.byteLength / (1024 * 1024))} MB)`);
+        }
+        continue;
+      }
 
       const safeSubject = safeSegment(msg.subject || 'sem_assunto');
       const fileName = `${safeSubject}_${String(msg.id).slice(-8)}.eml`;
@@ -454,7 +571,7 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
 async function backupSharePoint(accessToken, storage, source, secondaryStorage) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/sharepoint/${source.tenant_id}/${datePart}`;
-  const ctx = { items: 0, sizeBytes: 0 };
+  const ctx = { items: 0, sizeBytes: 0, skipped: [] };
 
   const sites = await graphGetAll(accessToken,
     `/sites?$select=id,displayName,webUrl&$top=100`);
@@ -484,7 +601,8 @@ async function backupSharePoint(accessToken, storage, source, secondaryStorage) 
   return {
     items_count: ctx.items,
     size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
-    backup_path: basePath
+    backup_path: basePath,
+    skipped: ctx.skipped
   };
 }
 
@@ -494,7 +612,7 @@ async function backupSharePoint(accessToken, storage, source, secondaryStorage) 
 async function backupTeams(accessToken, storage, source, secondaryStorage) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/teams/${source.tenant_id}/${datePart}`;
-  const ctx = { items: 0, sizeBytes: 0 };
+  const ctx = { items: 0, sizeBytes: 0, skipped: [] };
 
   const teams = await graphGetAll(accessToken,
     `/teams?$select=id,displayName&$top=100`);
@@ -546,6 +664,7 @@ async function backupTeams(accessToken, storage, source, secondaryStorage) {
   return {
     items_count: ctx.items,
     size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
-    backup_path: basePath
+    backup_path: basePath,
+    skipped: ctx.skipped
   };
 }
