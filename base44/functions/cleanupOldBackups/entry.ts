@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
+import { s3ListCommonPrefixes, s3ListKeys, s3DeleteObject, s3Download, decryptData } from "../../shared/s3Crypto.ts";
 
 Deno.serve(async (req) => {
   try {
@@ -112,7 +113,60 @@ Deno.serve(async (req) => {
       deleted++;
     }
 
-    return Response.json({ success: true, deleted, s3Errors, details: details.slice(0, 20) }, { status: 200 });
+    // ===== Retenção de cópias SaaS: pastas por data no bucket =====
+    const saas = { folders: 0, keys: 0, errors: 0 };
+    const retentionDeadline = Date.now() + 3.5 * 60 * 1000;
+    const saasSources = await base44.asServiceRole.entities.SaaSSource
+      .filter({ status: 'connected' }, '-created_date', 100).catch(() => []);
+
+    for (const source of saasSources) {
+      if (Date.now() > retentionDeadline) break;
+      const retentionDays = Number(source.retention_days ?? 30);
+      if (!retentionDays || !source.tenant_id) continue;
+      const storage = await base44.asServiceRole.entities.StorageConnection
+        .get(source.destination_storage_id).catch(() => null);
+      if (!storage || storage.storage_type !== 's3_compatible' || !storage.access_key_id) continue;
+      const s3 = [storage.endpoint || '', storage.region || '', storage.bucket || '',
+        storage.access_key_id || '', storage.secret_access_key || ''];
+
+      const basePrefix = `saas/${source.provider}/${source.tenant_id}/`;
+      let prefixes = [];
+      try { prefixes = await s3ListCommonPrefixes(...s3, basePrefix); } catch (_e) { saas.errors++; continue; }
+      const dateFolders = prefixes
+        .map(p => (p.split('/')[3] || ''))
+        .filter(seg => /^\d{4}-\d{2}-\d{2}$/.test(seg))
+        .sort();
+      if (dateFolders.length <= 1) continue;
+      const cutoff = new Date(Date.now() - retentionDays * 86400000).toISOString().slice(0, 10);
+
+      // Nunca apaga o completo mais recente — garante ao menos um restore viável
+      let protectedFolder = dateFolders[dateFolders.length - 1];
+      try {
+        const enc = !!(source.encryption_enabled && source.encryption_password);
+        const mKey = `${basePrefix}_manifests/manifest-lastfull.json${enc ? '.enc' : ''}`;
+        const data = await s3Download(...s3, mKey);
+        const json = enc
+          ? new TextDecoder().decode(await decryptData(data, source.encryption_password))
+          : new TextDecoder().decode(data);
+        const m = JSON.parse(json);
+        if (m?.folder) protectedFolder = m.folder.split('/')[3] || protectedFolder;
+      } catch (_e) { /* sem manifesto: protege a pasta mais recente */ }
+
+      for (const seg of dateFolders) {
+        if (Date.now() > retentionDeadline) break;
+        if (seg >= cutoff || seg === protectedFolder) continue;
+        const folderPrefix = `${basePrefix}${seg}/`;
+        let keys = [];
+        try { keys = await s3ListKeys(...s3, folderPrefix); } catch (_e) { saas.errors++; continue; }
+        for (const k of keys) {
+          try { await s3DeleteObject(...s3, k); saas.keys++; } catch (_e) { saas.errors++; }
+          if (Date.now() > retentionDeadline) break;
+        }
+        if (keys.length > 0) saas.folders++;
+      }
+    }
+
+    return Response.json({ success: true, deleted, s3Errors, saas, details: details.slice(0, 20) }, { status: 200 });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 200 });
   }

@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
-import { s3Upload, encryptData, s3UploadEncryptedMultipart, s3MultipartInitiate, s3PartUpload, s3MultipartComplete, s3MultipartAbort, bufToHex } from "../../shared/s3Crypto.ts";
+import { s3Upload, s3Download, encryptData, decryptData, s3UploadEncryptedMultipart, s3MultipartInitiate, s3PartUpload, s3MultipartComplete, s3MultipartAbort, bufToHex } from "../../shared/s3Crypto.ts";
 import { getM365Token, graphFetch, graphGet, graphGetAll, graphDownloadRange } from "../../shared/m365Graph.ts";
 
 // Limites operacionais — evita estourar tempo/memória da função em tenants grandes
@@ -23,6 +23,9 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const manualSourceId = body?.source_id;
+    // Modo da execução: completo (padrão), incremental ou diferencial
+    const backupMode = ['full', 'incremental', 'differential'].includes(body?.backup_mode)
+      ? body.backup_mode : 'full';
 
     const clientId = Deno.env.get('M365_CLIENT_ID');
     const clientSecret = Deno.env.get('M365_CLIENT_SECRET');
@@ -70,6 +73,21 @@ Deno.serve(async (req) => {
             .get(source.secondary_storage_connection_id).catch(() => null);
         }
 
+        // Modo incremental/diferencial: carrega o manifesto-base do bucket
+        const isDriveProvider = source.provider === 'onedrive' || source.provider === 'sharepoint';
+        let baseline = {};
+        let hadLastfull = false;
+        if (isDriveProvider && backupMode !== 'full') {
+          if (backupMode === 'incremental') {
+            const m = await loadManifest(storage, source, 'manifest-latest');
+            baseline = m?.files || {};
+          } else {
+            const m = await loadManifest(storage, source, 'manifest-lastfull');
+            baseline = m?.files || {};
+            hadLastfull = !!m;
+          }
+        }
+
         await base44.asServiceRole.entities.SaaSSource.update(source.id, {
           last_backup_status: 'running',
           last_backup_at: new Date().toISOString(),
@@ -92,7 +110,7 @@ Deno.serve(async (req) => {
           backup_job_id: source.id,
           client_id: source.client_id,
           storage_connection_id: source.destination_storage_id,
-          run_type: 'full',
+          run_type: backupMode === 'full' ? 'full' : backupMode,
           status: 'running',
           started_at: now.toISOString(),
         }).catch(() => null);
@@ -102,13 +120,13 @@ Deno.serve(async (req) => {
         let backupResult;
         switch (source.provider) {
           case 'onedrive':
-            backupResult = await backupOneDrive(base44, token, storage, source, secondaryStorage, deadline);
+            backupResult = await backupOneDrive(base44, token, storage, source, secondaryStorage, deadline, baseline);
             break;
           case 'exchange_mail':
             backupResult = await backupExchangeMail(token, storage, source, secondaryStorage);
             break;
           case 'sharepoint':
-            backupResult = await backupSharePoint(base44, token, storage, source, secondaryStorage, deadline);
+            backupResult = await backupSharePoint(base44, token, storage, source, secondaryStorage, deadline, baseline);
             break;
           case 'teams':
             backupResult = await backupTeams(token, storage, source, secondaryStorage);
@@ -120,6 +138,26 @@ Deno.serve(async (req) => {
         if (backupResult.items_count === 0 && (backupResult.errors?.length || backupResult.skipped?.length)) {
           const detail = [...(backupResult.errors || []), ...(backupResult.skipped || [])].join(' | ');
           throw new Error(`Backup gravou 0 itens. ${detail}`);
+        }
+
+        // Salva o manifesto de mudanças no bucket (incremental/diferencial).
+        // Execução pausada por tempo mantém o manifesto anterior.
+        if (isDriveProvider && !backupResult.timedOut) {
+          try {
+            const manifestData = {
+              version: 1,
+              updated_at: new Date().toISOString(),
+              folder: backupResult.backup_path,
+              mode: backupMode,
+              files: backupResult.manifest || {}
+            };
+            await saveManifest(storage, source, secondaryStorage, 'manifest-latest', manifestData);
+            if (backupMode === 'full' || !hadLastfull) {
+              await saveManifest(storage, source, secondaryStorage, 'manifest-lastfull', manifestData);
+            }
+          } catch (mErr) {
+            (backupResult.errors = backupResult.errors || []).push(`manifesto: ${mErr.message}`);
+          }
         }
 
         const completedAt = new Date();
@@ -149,12 +187,15 @@ Deno.serve(async (req) => {
           error_message: issueSummary.slice(0, 500)
         });
 
-        await base44.asServiceRole.entities.SaaSSource.update(source.id, {
+        const sourceUpdate = {
           last_backup_status: 'success',
-          items_backed_up: backupResult.items_count,
-          storage_used_mb: backupResult.size_mb,
           last_error: issueSummary.slice(0, 500)
-        });
+        };
+        if (backupResult.items_count > 0) {
+          sourceUpdate.items_backed_up = backupResult.items_count;
+          sourceUpdate.storage_used_mb = backupResult.size_mb;
+        }
+        await base44.asServiceRole.entities.SaaSSource.update(source.id, sourceUpdate);
 
         await base44.asServiceRole.entities.AuditLog.create({
           action: 'saas_backup_success',
@@ -219,6 +260,46 @@ Deno.serve(async (req) => {
 
 // Helpers Graph (getM365Token, graphFetch, graphGet, graphGetAll)
 // importados de ../../shared/m365Graph.ts
+
+// ============================================================
+// Manifesto de mudanças (modo incremental/diferencial): JSON salvo
+// junto dos backups no próprio bucket, cifrado quando a fonte usa
+// criptografia. Registra ETag/tamanho/local de cada item copiado.
+// ============================================================
+function manifestDir(source) {
+  return `saas/${source.provider}/${source.tenant_id}/_manifests`;
+}
+
+async function saveManifest(storage, source, secondaryStorage, name, manifest) {
+  const enc = !!(source.encryption_enabled && source.encryption_password);
+  const key = `${manifestDir(source)}/${name}.json${enc ? '.enc' : ''}`;
+  const json = JSON.stringify(manifest);
+  const bytes = enc
+    ? await encryptData(new TextEncoder().encode(json), source.encryption_password)
+    : new TextEncoder().encode(json);
+  const ok = await s3Upload(storage.endpoint, storage.region, storage.bucket,
+    storage.access_key_id, storage.secret_access_key, key, bytes);
+  if (ok && secondaryStorage) {
+    await s3Upload(secondaryStorage.endpoint, secondaryStorage.region, secondaryStorage.bucket,
+      secondaryStorage.access_key_id, secondaryStorage.secret_access_key, key, bytes).catch(() => {});
+  }
+}
+
+async function loadManifest(storage, source, name) {
+  const enc = !!(source.encryption_enabled && source.encryption_password);
+  const key = `${manifestDir(source)}/${name}.json${enc ? '.enc' : ''}`;
+  let data;
+  try {
+    data = await s3Download(storage.endpoint, storage.region, storage.bucket,
+      storage.access_key_id, storage.secret_access_key, key);
+  } catch (_e) { return null; }
+  try {
+    const json = enc
+      ? new TextDecoder().decode(await decryptData(data, source.encryption_password))
+      : new TextDecoder().decode(data);
+    return JSON.parse(json);
+  } catch (_e) { return null; }
+}
 
 function safeSegment(segment) {
   return String(segment || '').replace(/[^a-zA-Z0-9@._\-\u00C0-\u017F ]/g, '_').trim().slice(0, 120) || 'sem_nome';
@@ -523,10 +604,10 @@ async function resumePendingTransfers(base44, clientId, clientSecret) {
 // ============================================================
 // Backup OneDrive (todos os usuarios do tenant, com subpastas)
 // ============================================================
-async function backupOneDrive(base44, accessToken, storage, source, secondaryStorage, deadline) {
+async function backupOneDrive(base44, accessToken, storage, source, secondaryStorage, deadline, baseline) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/onedrive/${source.tenant_id}/${datePart}`;
-  const ctx = { items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [], timedOut: false };
+  const ctx = { items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0 };
 
   // Escopo: se houver pastas selecionadas, faz backup apenas delas
   const selection = Array.isArray(source.folder_selection)
@@ -598,7 +679,9 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
     errors: ctx.errors,
     skipped: ctx.skipped,
     pending_notes: ctx.pendingNotes,
-    timed_out: !!ctx.timedOut
+    timed_out: !!ctx.timedOut,
+    manifest: ctx.manifest,
+    unchanged: ctx.unchanged
   };
 }
 
@@ -609,7 +692,7 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
   if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
 
   const items = await graphGetAll(accessToken,
-    `${childrenPath}?$select=id,name,size,file,folder&$top=200`);
+    `${childrenPath}?$select=id,name,size,file,folder,eTag&$top=200`);
 
   for (const item of items) {
     if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) return;
@@ -628,6 +711,17 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
     }
 
     if (!item.file) continue;
+
+    // Modo incremental/diferencial: pula arquivos sem mudança desde a base
+    const mKey = `${driveId}/${item.id}`;
+    const itemEtag = item.eTag || item.etag || '';
+    const base = (ctx.baseline || {})[mKey];
+    if (base && base.etag && itemEtag && base.etag === itemEtag && base.size === item.size) {
+      ctx.manifest[mKey] = base;
+      ctx.unchanged++;
+      continue;
+    }
+
     if (item.size > MAX_FILE_BYTES) {
       if (ctx.skipped.length < 20) {
         ctx.skipped.push(`${objectKeyPrefix}/${item.name} (${Math.round(item.size / (1024 * 1024 * 1024) * 100) / 100} GB)`);
@@ -642,6 +736,7 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
       if (res === true) {
         ctx.items++;
         ctx.sizeBytes += item.size;
+        ctx.manifest[mKey] = { etag: itemEtag, size: item.size, key: objectKey };
       } else if (res && res.paused) {
         (ctx.pendingNotes = ctx.pendingNotes || []).push(item.name);
         ctx.timedOut = true;
@@ -765,10 +860,10 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
 // ============================================================
 // Backup SharePoint (todos os sites: bibliotecas de documentos)
 // ============================================================
-async function backupSharePoint(base44, accessToken, storage, source, secondaryStorage, deadline) {
+async function backupSharePoint(base44, accessToken, storage, source, secondaryStorage, deadline, baseline) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/sharepoint/${source.tenant_id}/${datePart}`;
-  const ctx = { items: 0, sizeBytes: 0, skipped: [], pendingNotes: [], timedOut: false };
+  const ctx = { items: 0, sizeBytes: 0, skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0 };
 
   const sites = await graphGetAll(accessToken,
     `/sites?$select=id,displayName,webUrl&$top=100`);
@@ -801,7 +896,9 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
     backup_path: basePath,
     skipped: ctx.skipped,
     pending_notes: ctx.pendingNotes || [],
-    timed_out: !!ctx.timedOut
+    timed_out: !!ctx.timedOut,
+    manifest: ctx.manifest,
+    unchanged: ctx.unchanged
   };
 }
 

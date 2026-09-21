@@ -25,6 +25,16 @@
       "default": "daily",
       "description": "Frequencia de execucao do backup"
     },
+    "backup_mode": {
+      "type": "string",
+      "enum": [
+        "full",
+        "incremental",
+        "differential"
+      ],
+      "default": "full",
+      "description": "Modo de backup da rotina: completo, incremental (desde a ultima execucao) ou diferencial (desde o ultimo completo)"
+    },
     "run_at_time": {
       "type": "string",
       "description": "Horario de execucao HH:MM (horario de Brasilia) para rotinas diarias/semanais"

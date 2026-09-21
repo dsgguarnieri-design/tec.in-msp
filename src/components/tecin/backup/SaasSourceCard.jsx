@@ -92,6 +92,7 @@ export default function SaasSourceCard({
             </div>
             <div><span className="font-medium text-foreground">Replicação DR:</span> {source.dr_replication_enabled ? "ativa" : "desativada"}</div>
             <div><span className="font-medium text-foreground">Criptografia:</span> {source.encryption_enabled ? "AES-256 ativa" : "desativada"}</div>
+            <div><span className="font-medium text-foreground">Retenção:</span> {source.retention_days > 0 ? `${source.retention_days} dias` : "sem limpeza automática"}</div>
           </div>
 
           {source.last_error && (

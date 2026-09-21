@@ -324,3 +324,76 @@ export async function s3MultipartAbort(endpoint, region, bucket, accessKey, secr
   if (!bucket) throw new Error('Bucket obrigatorio para S3');
   await s3AbortMultipart(epHost, region, bucket, accessKey, secretKey, `/${bucket}/${encodeS3Path(objectKey)}`, uploadId);
 }
+
+// ============================================================
+// Listagem paginada e DELETE — usados pela retencao de copias SaaS
+// ============================================================
+function decodeXmlEntities(s) {
+  return String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+}
+
+function buildListQuery(params) {
+  return Object.keys(params).sort()
+    .map(k => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`)
+    .join('&');
+}
+
+// Lista todas as chaves sob um prefixo (paginando via continuation-token)
+export async function s3ListKeys(endpoint, region, bucket, accessKey, secretKey, prefix, maxKeys = 1000) {
+  const epHost = assertPublicEndpoint(endpoint);
+  if (!bucket) throw new Error('Bucket obrigatorio para S3');
+  const keys = [];
+  let token = '';
+  for (;;) {
+    const params = { 'list-type': '2', 'max-keys': String(maxKeys), prefix: prefix || '' };
+    if (token) params['continuation-token'] = token;
+    const canonicalQuery = buildListQuery(params);
+    const { headers } = await signRequest('GET', epHost, bucket, `/${bucket}`, canonicalQuery, EMPTY_PAYLOAD_HASH, accessKey, secretKey, region);
+    const resp = await fetch(`https://${epHost}/${bucket}?${canonicalQuery}`, { method: 'GET', headers });
+    if (!resp.ok) throw new Error(`S3 ListKeys falhou: ${resp.status}`);
+    const xml = await resp.text();
+    const keyRegex = /<Key>([^<]+)<\/Key>/g;
+    let m;
+    while ((m = keyRegex.exec(xml)) !== null) keys.push(decodeXmlEntities(m[1]));
+    const tokMatch = xml.match(/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/);
+    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml) || !tokMatch) break;
+    token = tokMatch[1];
+  }
+  return keys;
+}
+
+// Lista as "pastas" (common prefixes) de primeiro nivel sob um prefixo
+export async function s3ListCommonPrefixes(endpoint, region, bucket, accessKey, secretKey, prefix) {
+  const epHost = assertPublicEndpoint(endpoint);
+  if (!bucket) throw new Error('Bucket obrigatorio para S3');
+  const prefixes = [];
+  let token = '';
+  for (;;) {
+    const params = { 'list-type': '2', 'max-keys': '1000', delimiter: '/', prefix: prefix || '' };
+    if (token) params['continuation-token'] = token;
+    const canonicalQuery = buildListQuery(params);
+    const { headers } = await signRequest('GET', epHost, bucket, `/${bucket}`, canonicalQuery, EMPTY_PAYLOAD_HASH, accessKey, secretKey, region);
+    const resp = await fetch(`https://${epHost}/${bucket}?${canonicalQuery}`, { method: 'GET', headers });
+    if (!resp.ok) throw new Error(`S3 ListCommonPrefixes falhou: ${resp.status}`);
+    const xml = await resp.text();
+    const cpRegex = /<CommonPrefixes><Prefix>([^<]+)<\/Prefix>/g;
+    let m;
+    while ((m = cpRegex.exec(xml)) !== null) prefixes.push(decodeXmlEntities(m[1]));
+    const tokMatch = xml.match(/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/);
+    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml) || !tokMatch) break;
+    token = tokMatch[1];
+  }
+  return prefixes;
+}
+
+// DELETE Object
+export async function s3DeleteObject(endpoint, region, bucket, accessKey, secretKey, objectKey) {
+  const epHost = assertPublicEndpoint(endpoint);
+  if (!bucket) throw new Error('Bucket obrigatorio para S3');
+  const canonicalUri = `/${bucket}/${encodeS3Path(objectKey)}`;
+  const { headers } = await signRequest('DELETE', epHost, bucket, canonicalUri, '', EMPTY_PAYLOAD_HASH, accessKey, secretKey, region);
+  const resp = await fetch(`https://${epHost}${canonicalUri}`, { method: 'DELETE', headers });
+  if (resp.status >= 200 && resp.status < 300) return true;
+  throw new Error(`S3 DELETE ${resp.status}`);
+}

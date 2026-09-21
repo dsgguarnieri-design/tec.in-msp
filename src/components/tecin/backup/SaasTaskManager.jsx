@@ -17,6 +17,13 @@ const FREQ = [
 ];
 const WEEKDAYS = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
 
+const MODES = [
+  { value: "full", label: "Completo" },
+  { value: "incremental", label: "Incremental" },
+  { value: "differential", label: "Diferencial" },
+];
+const modeLabel = (m) => MODES.find(x => x.value === m)?.label || "Completo";
+
 const LAST_RUN_LABEL = { success: "concluído", partial: "com pendências", failed: "falhou", never: "nunca executado" };
 const LAST_RUN_STYLES = { success: "text-green-600", partial: "text-orange-500", failed: "text-red-500", never: "text-foreground/40" };
 
@@ -35,7 +42,7 @@ export default function SaasTaskManager({ source, tasks, onChanged }) {
 
   const openNew = () => {
     setEditTask(null);
-    setForm({ name: "", frequency: "daily", run_at_time: "02:00", day_of_week: 1, enabled: true });
+    setForm({ name: "", frequency: "daily", backup_mode: "full", run_at_time: "02:00", day_of_week: 1, enabled: true });
     setShowDialog(true);
   };
 
@@ -44,6 +51,7 @@ export default function SaasTaskManager({ source, tasks, onChanged }) {
     setForm({
       name: t.name || "",
       frequency: t.frequency || "daily",
+      backup_mode: t.backup_mode || "full",
       run_at_time: t.run_at_time || "02:00",
       day_of_week: t.day_of_week ?? 1,
       enabled: t.enabled !== false,
@@ -63,6 +71,7 @@ export default function SaasTaskManager({ source, tasks, onChanged }) {
         client_id: source.client_id,
         name: form.name?.trim() || scheduleLabel(form),
         frequency: form.frequency,
+        backup_mode: form.backup_mode,
         run_at_time: ["daily", "weekly"].includes(form.frequency) ? form.run_at_time : "",
         day_of_week: form.frequency === "weekly" ? form.day_of_week : null,
         enabled: form.enabled,
@@ -125,7 +134,7 @@ export default function SaasTaskManager({ source, tasks, onChanged }) {
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-medium text-foreground truncate">{t.name}</p>
                 <p className="text-[11px] text-foreground/50 truncate">
-                  {scheduleLabel(t)} • próxima: {t.next_run_at ? new Date(t.next_run_at).toLocaleString("pt-BR") : "agendando…"}
+                  {scheduleLabel(t)} • {modeLabel(t.backup_mode)} • próxima: {t.next_run_at ? new Date(t.next_run_at).toLocaleString("pt-BR") : "agendando…"}
                 </p>
               </div>
               <span className={`text-[11px] shrink-0 ${LAST_RUN_STYLES[t.last_run_status] || ""}`}>
@@ -165,6 +174,18 @@ export default function SaasTaskManager({ source, tasks, onChanged }) {
                     {FREQ.map(f => <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
+              </div>
+              <div>
+                <Label className="text-xs">Modo de backup *</Label>
+                <Select value={form.backup_mode} onValueChange={v => setForm(f => ({ ...f, backup_mode: v }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {MODES.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-foreground/40 mt-1">
+                  Incremental/Diferencial copiam apenas o que mudou (OneDrive e SharePoint)
+                </p>
               </div>
               {["daily", "weekly"].includes(form.frequency) && (
                 <div>

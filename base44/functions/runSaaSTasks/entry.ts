@@ -88,7 +88,7 @@ export default async function (req) {
 
       const dispatchStart = Date.now();
       try {
-        const res = await base44.functions.invoke('dispatchSaaSBackup', { source_id: task.source_id });
+        const res = await base44.functions.invoke('dispatchSaaSBackup', { source_id: task.source_id, backup_mode: task.backup_mode || 'full' });
         const data = res && res.data ? res.data : res;
         const result = (data?.results || []).find(r => r.source_id === task.source_id);
         const status = !result ? 'failed' : (result.has_issues ? 'partial' : 'success');

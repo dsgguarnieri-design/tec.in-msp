@@ -81,6 +81,11 @@
       "type": "string",
       "description": "Senha de criptografia AES-256-CBC dos backups SaaS"
     },
+    "retention_days": {
+      "type": "number",
+      "default": 30,
+      "description": "Retencao em dias das copias por data no bucket (0 = sem limpeza automatica)"
+    },
     "status": {
       "type": "string",
       "enum": [

@@ -31,6 +31,7 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
     dr_replication_enabled: editItem.dr_replication_enabled || false,
     encryption_enabled: editItem.encryption_enabled ?? true,
     encryption_password: editItem.encryption_password || "",
+    retention_days: editItem.retention_days ?? 30,
     folder_selection: Array.isArray(editItem.folder_selection) ? editItem.folder_selection : [],
   } : {
     client_id: "",
@@ -43,6 +44,7 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
     dr_replication_enabled: false,
     encryption_enabled: true,
     encryption_password: "",
+    retention_days: 30,
     folder_selection: [],
   });
   const [saving, setSaving] = useState(false);
@@ -209,6 +211,19 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
               <p className="text-xs text-foreground/40 mt-1">Guarde esta senha em local seguro — sem ela, o restore é impossível</p>
             </div>
           )}
+
+          <div>
+            <Label className="text-xs">Retenção (dias)</Label>
+            <Input
+              type="number"
+              min="0"
+              value={form.retention_days}
+              onChange={e => setForm(f => ({ ...f, retention_days: Number(e.target.value) }))}
+            />
+            <p className="text-xs text-foreground/40 mt-1">
+              Cópias no bucket mais antigas que isso são apagadas pela limpeza diária. 0 = nunca apagar
+            </p>
+          </div>
 
           <div>
             <Label className="text-xs">Nome de Identificação (opcional)</Label>

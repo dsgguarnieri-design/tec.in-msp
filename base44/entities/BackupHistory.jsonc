@@ -22,6 +22,7 @@
       "enum": [
         "full",
         "incremental",
+        "differential",
         "manual",
         "restore"
       ],
