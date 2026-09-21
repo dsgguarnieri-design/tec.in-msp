@@ -70,8 +70,8 @@ Deno.serve(async (req) => {
       }, { status: 200 });
     }
 
-    const appBaseUrl = `https://base44.app/api/apps/${Deno.env.get('BASE44_APP_ID')}/functions/m365AdminConsent`;
-    const redirectUri = Deno.env.get('M365_REDIRECT_URL') || appBaseUrl;
+    const redirectUri = Deno.env.get('M365_REDIRECT_URL') ||
+      `https://tecinmsp.base44.app/functions/m365AdminConsent`;
 
     const consentUrl = `https://login.microsoftonline.com/${tenant_id}/adminconsent` +
       `?client_id=${clientId}` +
