@@ -30,7 +30,8 @@ export function bufToHex(buf) {
   return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function signRequest(method, epHost, bucket, canonicalUri, canonicalQuery, payloadHash, accessKey, secretKey) {
+async function signRequest(method, epHost, bucket, canonicalUri, canonicalQuery, payloadHash, accessKey, secretKey, region) {
+  const regionVal = String(region || 'us-east-1').toLowerCase() || 'us-east-1';
   const now = new Date();
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
   const dateStamp = amzDate.slice(0, 8);
@@ -39,12 +40,12 @@ async function signRequest(method, epHost, bucket, canonicalUri, canonicalQuery,
   const canonicalRequest = `${method}\n${canonicalUri}\n${canonicalQuery}\n${canonicalHeaders}\n${signedHeaders}\n${payloadHash}`;
 
   const crHash = await sha256Hex(canonicalRequest);
-  const scope = `${dateStamp}/us-east-1/s3/aws4_request`;
+  const scope = `${dateStamp}/${regionVal}/s3/aws4_request`;
   const stringToSign = `AWS4-HMAC-SHA256\n${amzDate}\n${scope}\n${crHash}`;
 
   const encoder = new TextEncoder();
   const kDate = await hmacSha256(encoder.encode('AWS4' + secretKey), dateStamp);
-  const kRegion = await hmacSha256(kDate, 'us-east-1');
+  const kRegion = await hmacSha256(kDate, regionVal);
   const kService = await hmacSha256(kRegion, 's3');
   const kSigning = await hmacSha256(kService, 'aws4_request');
   const signature = bufToHex(await hmacSha256(kSigning, stringToSign));
@@ -67,14 +68,16 @@ export async function s3Upload(endpoint, region, bucket, accessKey, secretKey, o
 
   const payloadHash = await sha256Hex(fileData);
   const canonicalUri = `/${bucket}/${objectKey}`;
-  const { headers } = await signRequest('PUT', epHost, bucket, canonicalUri, '', payloadHash, accessKey, secretKey);
+  const { headers } = await signRequest('PUT', epHost, bucket, canonicalUri, '', payloadHash, accessKey, secretKey, region);
 
   const resp = await fetch(`https://${epHost}${canonicalUri}`, {
     method: 'PUT',
     headers: { ...headers, 'Content-Type': 'application/octet-stream' },
     body: fileData,
   });
-  return resp.status >= 200 && resp.status < 300;
+  if (resp.status >= 200 && resp.status < 300) return true;
+  const errText = await resp.text().catch(() => '');
+  throw new Error(`S3 PUT ${resp.status}: ${errText.slice(0, 250)}`);
 }
 
 // ============================================================
@@ -87,7 +90,7 @@ export async function s3ListObjects(endpoint, region, bucket, accessKey, secretK
   const emptyHash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
   const encodedPrefix = encodeURIComponent(prefix);
   const canonicalQuery = `list-type=2&max-keys=10&prefix=${encodedPrefix}`;
-  const { headers } = await signRequest('GET', epHost, bucket, `/${bucket}`, canonicalQuery, emptyHash, accessKey, secretKey);
+  const { headers } = await signRequest('GET', epHost, bucket, `/${bucket}`, canonicalQuery, emptyHash, accessKey, secretKey, region);
 
   const resp = await fetch(`https://${epHost}/${bucket}?list-type=2&prefix=${encodedPrefix}&max-keys=10`, {
     method: 'GET',
@@ -114,7 +117,7 @@ export async function s3Download(endpoint, region, bucket, accessKey, secretKey,
 
   const emptyHash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
   const canonicalUri = `/${bucket}/${objectKey}`;
-  const { headers } = await signRequest('GET', epHost, bucket, canonicalUri, '', emptyHash, accessKey, secretKey);
+  const { headers } = await signRequest('GET', epHost, bucket, canonicalUri, '', emptyHash, accessKey, secretKey, region);
 
   const resp = await fetch(`https://${epHost}${canonicalUri}`, {
     method: 'GET',

@@ -41,6 +41,7 @@ Deno.serve(async (req) => {
     const results = [];
 
     for (const source of sources) {
+      let history = null;
       try {
         if (!source.tenant_id) {
           throw new Error('Tenant ID nao configurado para esta fonte SaaS');
@@ -79,14 +80,14 @@ Deno.serve(async (req) => {
         }).catch(() => {});
 
         const now = new Date();
-        const history = await base44.asServiceRole.entities.BackupHistory.create({
+        history = await base44.asServiceRole.entities.BackupHistory.create({
           backup_job_id: source.id,
           client_id: source.client_id,
           storage_connection_id: source.destination_storage_id,
           run_type: 'full',
           status: 'running',
           started_at: now.toISOString(),
-        });
+        }).catch(() => null);
 
         const token = await getM365Token(source.tenant_id, clientId, clientSecret);
 
@@ -108,10 +109,14 @@ Deno.serve(async (req) => {
             throw new Error(`Provider ${source.provider} nao suportado`);
         }
 
+        if (backupResult.items_count === 0 && backupResult.errors?.length) {
+          throw new Error(`Backup gravou 0 itens. Erros: ${backupResult.errors.join(' | ')}`);
+        }
+
         const completedAt = new Date();
         const durationMs = completedAt.getTime() - now.getTime();
 
-        await base44.asServiceRole.entities.BackupHistory.update(history.id, {
+        await base44.asServiceRole.entities.BackupHistory.update(history?.id, {
           status: 'success',
           completed_at: completedAt.toISOString(),
           duration_ms: durationMs,
@@ -146,6 +151,13 @@ Deno.serve(async (req) => {
           size_mb: backupResult.size_mb
         });
       } catch (error) {
+        if (history) {
+          await base44.asServiceRole.entities.BackupHistory.update(history.id, {
+            status: 'failed',
+            completed_at: new Date().toISOString(),
+            error_message: String(error.message || '').slice(0, 500)
+          }).catch(() => {});
+        }
         await base44.asServiceRole.entities.SaaSSource.update(source.id, {
           last_backup_status: 'failed',
           last_error: error.message
@@ -278,7 +290,7 @@ async function uploadWithOptionalEncryption(storage, objectKey, fileData, source
 async function backupOneDrive(accessToken, storage, source, secondaryStorage) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/onedrive/${source.tenant_id}/${datePart}`;
-  const ctx = { items: 0, sizeBytes: 0 };
+  const ctx = { items: 0, sizeBytes: 0, errors: [] };
 
   const users = await graphGetAll(accessToken,
     `/users?$select=id,displayName,mail,userPrincipalName&$top=100`);
@@ -293,7 +305,7 @@ async function backupOneDrive(accessToken, storage, source, secondaryStorage) {
       if (!driveResp?.id) continue;
 
       const userEmail = safeSegment(u.mail || u.userPrincipalName || u.id);
-      await walkDriveFolder(accessToken, storage, source, secondaryStorage, ctx,
+      await walkDriveFolder(accessToken, storage, source, secondaryStorage, ctx, driveResp.id,
         `/users/${u.id}/drive/root/children`,
         `${basePath}/${userEmail}`, 0);
     } catch (e) {
@@ -304,13 +316,14 @@ async function backupOneDrive(accessToken, storage, source, secondaryStorage) {
   return {
     items_count: ctx.items,
     size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
-    backup_path: basePath
+    backup_path: basePath,
+    errors: ctx.errors
   };
 }
 
 // Percorre recursivamente os filhos de uma pasta de drive (Graph),
 // baixando arquivos e descendo em subpastas.
-async function walkDriveFolder(accessToken, storage, source, secondaryStorage, ctx, childrenPath, objectKeyPrefix, depth) {
+async function walkDriveFolder(accessToken, storage, source, secondaryStorage, ctx, driveId, childrenPath, objectKeyPrefix, depth) {
   if (depth > MAX_DEPTH || ctx.items >= MAX_ITEMS_PER_SOURCE) return;
 
   const items = await graphGetAll(accessToken,
@@ -321,8 +334,8 @@ async function walkDriveFolder(accessToken, storage, source, secondaryStorage, c
 
     if (item.folder) {
       try {
-        await walkDriveFolder(accessToken, storage, source, secondaryStorage, ctx,
-          `/drives/${item.parentReference?.driveId || ''}/items/${item.id}/children`.replace('/drives//', '/drives/'),
+        await walkDriveFolder(accessToken, storage, source, secondaryStorage, ctx, driveId,
+          `/drives/${driveId}/items/${item.id}/children`,
           `${objectKeyPrefix}/${safeSegment(item.name)}`, depth + 1);
       } catch (e) {
         // skip subfolder errors
@@ -334,7 +347,6 @@ async function walkDriveFolder(accessToken, storage, source, secondaryStorage, c
     if (item.size > MAX_FILE_BYTES) continue;
 
     try {
-      const driveId = item.parentReference?.driveId;
       const fileResp = await fetch(`https://graph.microsoft.com/v1.0/drives/${driveId}/items/${item.id}/content`, {
         headers: { 'Authorization': `Bearer ${accessToken}` }
       });
@@ -347,9 +359,11 @@ async function walkDriveFolder(accessToken, storage, source, secondaryStorage, c
       if (uploaded) {
         ctx.items++;
         ctx.sizeBytes += fileData.byteLength;
+      } else if (ctx.errors.length < 5) {
+        ctx.errors.push(`Upload falhou (S3 rejeitou): ${objectKey}`);
       }
     } catch (e) {
-      // skip individual file errors
+      if (ctx.errors.length < 5) ctx.errors.push(`${objectKey || 'arquivo'}: ${e.message}`);
     }
   }
 }
@@ -474,7 +488,7 @@ async function backupSharePoint(accessToken, storage, source, secondaryStorage) 
         if (ctx.items >= MAX_ITEMS_PER_SOURCE) break;
         try {
           const drivePrefix = `${basePath}/${safeSegment(site.displayName || site.id)}/${safeSegment(drive.name || drive.id)}`;
-          await walkDriveFolder(accessToken, storage, source, secondaryStorage, ctx,
+          await walkDriveFolder(accessToken, storage, source, secondaryStorage, ctx, drive.id,
             `/drives/${drive.id}/root/children`,
             drivePrefix, 0);
         } catch (e) {
