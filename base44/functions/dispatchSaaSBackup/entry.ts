@@ -1,4 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
+import { s3Upload, encryptData } from "../../shared/s3Crypto.ts";
+
+// Limites operacionais — evita estourar tempo/memória da função em tenants grandes
+const MAX_FILE_BYTES = 25 * 1024 * 1024; // arquivos individuais acima disso são pulados
+const MAX_USERS = 200;                    // usuários por tenant
+const MAX_PAGES = 50;                     // páginas de paginação Graph por recurso
+const MAX_DEPTH = 10;                     // profundidade de subpastas
+const MAX_ITEMS_PER_SOURCE = 5000;        // total de itens por fonte SaaS
 
 Deno.serve(async (req) => {
   try {
@@ -21,7 +29,7 @@ Deno.serve(async (req) => {
     if (!clientId || !clientSecret) {
       return Response.json({
         success: false,
-        error: 'M365_CLIENT_ID e M365_CLIENT_SECRET nao configurados. Registre o app Azure AD e configure os secrets antes de executar backups SaaS.'
+        error: 'M365_CLIENT_ID e M365_CLIENT_SECRET nao configurados. Registre o app Azure AD, conceda o consentimento admin e configure os secrets antes de executar backups SaaS.'
       }, { status: 200 });
     }
 
@@ -42,6 +50,9 @@ Deno.serve(async (req) => {
           .get(source.destination_storage_id).catch(() => null);
         if (!storage) {
           throw new Error('Storage de destino nao encontrado');
+        }
+        if (storage.storage_type !== 's3_compatible') {
+          throw new Error('O destino de backups SaaS deve ser um storage S3-Compatible (Wasabi, B2, AWS)');
         }
 
         let secondaryStorage = null;
@@ -88,9 +99,11 @@ Deno.serve(async (req) => {
             backupResult = await backupExchangeMail(token, storage, source, secondaryStorage);
             break;
           case 'sharepoint':
-            throw new Error('Backup SharePoint sera implementado na proxima fase');
+            backupResult = await backupSharePoint(token, storage, source, secondaryStorage);
+            break;
           case 'teams':
-            throw new Error('Backup Teams sera implementado na proxima fase');
+            backupResult = await backupTeams(token, storage, source, secondaryStorage);
+            break;
           default:
             throw new Error(`Provider ${source.provider} nao suportado`);
         }
@@ -192,211 +205,47 @@ async function getM365Token(tenantId, clientId, clientSecret) {
 }
 
 // ============================================================
-// Graph API helper
+// Graph API helpers (com paginação)
 // ============================================================
-async function graphGet(accessToken, path) {
-  const resp = await fetch(`https://graph.microsoft.com/v1.0${path}`, {
+async function graphFetch(accessToken, url) {
+  const resp = await fetch(url, {
     headers: { 'Authorization': `Bearer ${accessToken}` }
   });
   if (!resp.ok) {
     const errText = await resp.text();
-    throw new Error(`Graph API ${resp.status}: ${errText}`);
+    throw new Error(`Graph API ${resp.status}: ${errText.slice(0, 200)}`);
   }
   const text = await resp.text();
   return text ? JSON.parse(text) : null;
 }
 
-// ============================================================
-// Backup OneDrive (todos os usuarios do tenant)
-// ============================================================
-async function backupOneDrive(accessToken, storage, source, secondaryStorage) {
-  const datePart = new Date().toISOString().slice(0, 10);
-  const basePath = `saas/onedrive/${source.tenant_id}/${datePart}`;
-  let itemsCount = 0;
-  let totalSizeBytes = 0;
+async function graphGet(accessToken, path) {
+  return graphFetch(accessToken, `https://graph.microsoft.com/v1.0${path}`);
+}
 
-  const usersResp = await graphGet(accessToken, '/users?$select=id,displayName,mail,userPrincipalName&$top=50');
-  const users = usersResp?.value || [];
-
-  for (const u of users) {
-    if (!u.mail && !u.userPrincipalName) continue;
-
-    try {
-      const driveResp = await graphGet(accessToken, `/users/${u.id}/drive`);
-      if (!driveResp?.id) continue;
-
-      const itemsResp = await graphGet(accessToken, `/users/${u.id}/drive/root/children?$top=100&$select=id,name,size,file,folder`);
-      const items = itemsResp?.value || [];
-
-      for (const item of items) {
-        if (!item.file) continue;
-        if (item.size > 25 * 1024 * 1024) continue;
-
-        try {
-          const fileResp = await fetch(`https://graph.microsoft.com/v1.0/users/${u.id}/drive/items/${item.id}/content`, {
-            headers: { 'Authorization': `Bearer ${accessToken}` }
-          });
-          if (!fileResp.ok) continue;
-
-          const fileData = await fileResp.arrayBuffer();
-          const userEmail = (u.mail || u.userPrincipalName || u.id).replace(/[^a-zA-Z0-9@._-]/g, '_');
-          const objectKey = `${basePath}/${userEmail}/${item.name}`;
-
-          const uploaded = await uploadWithOptionalEncryption(storage, objectKey, fileData, source, secondaryStorage);
-
-          if (uploaded) {
-            itemsCount++;
-            totalSizeBytes += fileData.byteLength;
-          }
-        } catch (e) {
-          // skip individual file errors
-        }
-      }
-    } catch (e) {
-      // skip individual user errors
-    }
+// Percorre todas as páginas (@odata.nextLink) de uma coleção Graph
+async function graphGetAll(accessToken, path) {
+  const items = [];
+  let url = `https://graph.microsoft.com/v1.0${path}`;
+  let pages = 0;
+  while (url && pages < MAX_PAGES) {
+    const resp = await graphFetch(accessToken, url);
+    const value = resp?.value || [];
+    items.push(...value);
+    url = resp?.['@odata.nextLink'] || null;
+    pages++;
+    if (items.length >= MAX_ITEMS_PER_SOURCE) break;
   }
+  return items;
+}
 
-  return {
-    items_count: itemsCount,
-    size_mb: Math.round(totalSizeBytes / (1024 * 1024) * 100) / 100,
-    backup_path: basePath
-  };
+function safeSegment(segment) {
+  return String(segment || '').replace(/[^a-zA-Z0-9@._\-\u00C0-\u017F ]/g, '_').trim().slice(0, 120) || 'sem_nome';
 }
 
 // ============================================================
-// Backup Exchange Mail (todos os usuarios do tenant)
+// Upload com criptografia opcional + replicação DR
 // ============================================================
-async function backupExchangeMail(accessToken, storage, source, secondaryStorage) {
-  const datePart = new Date().toISOString().slice(0, 10);
-  const basePath = `saas/exchange_mail/${source.tenant_id}/${datePart}`;
-  let itemsCount = 0;
-  let totalSizeBytes = 0;
-
-  const usersResp = await graphGet(accessToken, '/users?$select=id,displayName,mail,userPrincipalName&$top=50');
-  const users = usersResp?.value || [];
-
-  for (const u of users) {
-    if (!u.mail && !u.userPrincipalName) continue;
-
-    try {
-      const msgsResp = await graphGet(accessToken,
-        `/users/${u.id}/mailFolders/inbox/messages?$top=50&$select=id,subject,receivedDateTime`);
-      const messages = msgsResp?.value || [];
-
-      for (const msg of messages) {
-        try {
-          const mimeResp = await fetch(`https://graph.microsoft.com/v1.0/users/${u.id}/messages/${msg.id}/$value`, {
-            headers: { 'Authorization': `Bearer ${accessToken}` }
-          });
-          if (!mimeResp.ok) continue;
-
-          const mimeData = await mimeResp.arrayBuffer();
-          const userEmail = (u.mail || u.userPrincipalName || u.id).replace(/[^a-zA-Z0-9@._-]/g, '_');
-          const safeSubject = (msg.subject || 'sem_assunto').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60);
-          const fileName = `${safeSubject}_${msg.id.slice(-8)}.eml`;
-          const objectKey = `${basePath}/${userEmail}/${fileName}`;
-
-          const uploaded = await uploadWithOptionalEncryption(storage, objectKey, mimeData, source);
-
-          if (uploaded) {
-            itemsCount++;
-            totalSizeBytes += mimeData.byteLength;
-          }
-        } catch (e) {
-          // skip individual message errors
-        }
-      }
-    } catch (e) {
-      // skip individual user errors
-    }
-  }
-
-  return {
-    items_count: itemsCount,
-    size_mb: Math.round(totalSizeBytes / (1024 * 1024) * 100) / 100,
-    backup_path: basePath
-  };
-}
-
-// ============================================================
-// S3 Upload (AWS Signature V4)
-// ============================================================
-async function s3Upload(endpoint, region, bucket, accessKey, secretKey, objectKey, fileData) {
-  const service = 's3';
-  const regionVal = region || 'us-east-1';
-  const epHost = (endpoint || '').replace(/^https?:\/\//, '').replace(/\/.*$/, '');
-  if (!epHost || !bucket) throw new Error('Endpoint e bucket sao obrigatorios para S3');
-
-  const now = new Date();
-  const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
-  const dateStamp = amzDate.slice(0, 8);
-
-  const payloadHash = await sha256Hex(fileData);
-  const canonicalUri = `/${bucket}/${objectKey}`;
-  const canonicalHeaders = `host:${epHost}\nx-amz-content-sha256:${payloadHash}\nx-amz-date:${amzDate}\n`;
-  const signedHeaders = 'host;x-amz-content-sha256;x-amz-date';
-  const canonicalRequest = `PUT\n${canonicalUri}\n\n${canonicalHeaders}\n${signedHeaders}\n${payloadHash}`;
-
-  const crHash = await sha256Hex(canonicalRequest);
-  const scope = `${dateStamp}/${regionVal}/${service}/aws4_request`;
-  const stringToSign = `AWS4-HMAC-SHA256\n${amzDate}\n${scope}\n${crHash}`;
-
-  const encoder = new TextEncoder();
-  const kDate = await hmacSha256(encoder.encode('AWS4' + secretKey), dateStamp);
-  const kRegion = await hmacSha256(kDate, regionVal);
-  const kService = await hmacSha256(kRegion, service);
-  const kSigning = await hmacSha256(kService, 'aws4_request');
-  const signature = bufToHex(await hmacSha256(kSigning, stringToSign));
-
-  const authHeader = `AWS4-HMAC-SHA256 Credential=${accessKey}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
-  const uploadUrl = `https://${epHost}/${bucket}/${objectKey}`;
-
-  const resp = await fetch(uploadUrl, {
-    method: 'PUT',
-    headers: {
-      'Authorization': authHeader,
-      'x-amz-content-sha256': payloadHash,
-      'x-amz-date': amzDate,
-      'Content-Type': 'application/octet-stream'
-    },
-    body: fileData
-  });
-
-  return resp.status >= 200 && resp.status < 300;
-}
-
-async function sha256Hex(data) {
-  const buf = typeof data === 'string' ? new TextEncoder().encode(data) : data;
-  const hash = await crypto.subtle.digest('SHA-256', buf);
-  return bufToHex(hash);
-}
-
-async function hmacSha256(key, data) {
-  const cryptoKey = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return crypto.subtle.sign('HMAC', cryptoKey, new TextEncoder().encode(data));
-}
-
-function bufToHex(buf) {
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
-// ============================================================
-// Criptografia AES-256-CBC (mesmo padrao do agente Windows)
-// IV (16 bytes) + ciphertext, chave derivada via SHA-256 da senha
-// ============================================================
-async function encryptData(plaintext, password) {
-  const encoder = new TextEncoder();
-  const keyHash = await crypto.subtle.digest('SHA-256', encoder.encode(password));
-  const iv = crypto.getRandomValues(new Uint8Array(16));
-  const cryptoKey = await crypto.subtle.importKey('raw', keyHash, { name: 'AES-CBC' }, false, ['encrypt']);
-  const ciphertext = await crypto.subtle.encrypt({ name: 'AES-CBC', iv }, cryptoKey, plaintext);
-  const result = new Uint8Array(iv.length + ciphertext.byteLength);
-  result.set(iv, 0);
-  result.set(new Uint8Array(ciphertext), iv.length);
-  return result.buffer;
-}
-
 async function uploadWithOptionalEncryption(storage, objectKey, fileData, source, secondaryStorage) {
   let dataToUpload = fileData;
   let finalObjectKey = objectKey;
@@ -421,4 +270,287 @@ async function uploadWithOptionalEncryption(storage, objectKey, fileData, source
   }
 
   return primaryOk;
+}
+
+// ============================================================
+// Backup OneDrive (todos os usuarios do tenant, com subpastas)
+// ============================================================
+async function backupOneDrive(accessToken, storage, source, secondaryStorage) {
+  const datePart = new Date().toISOString().slice(0, 10);
+  const basePath = `saas/onedrive/${source.tenant_id}/${datePart}`;
+  const ctx = { items: 0, sizeBytes: 0 };
+
+  const users = await graphGetAll(accessToken,
+    `/users?$select=id,displayName,mail,userPrincipalName&$top=100`);
+  const limitedUsers = users.slice(0, MAX_USERS);
+
+  for (const u of limitedUsers) {
+    if (!u.mail && !u.userPrincipalName) continue;
+    if (ctx.items >= MAX_ITEMS_PER_SOURCE) break;
+
+    try {
+      const driveResp = await graphGet(accessToken, `/users/${u.id}/drive`);
+      if (!driveResp?.id) continue;
+
+      const userEmail = safeSegment(u.mail || u.userPrincipalName || u.id);
+      await walkDriveFolder(accessToken, storage, source, secondaryStorage, ctx,
+        `/users/${u.id}/drive/root/children`,
+        `${basePath}/${userEmail}`, 0);
+    } catch (e) {
+      // skip individual user errors
+    }
+  }
+
+  return {
+    items_count: ctx.items,
+    size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
+    backup_path: basePath
+  };
+}
+
+// Percorre recursivamente os filhos de uma pasta de drive (Graph),
+// baixando arquivos e descendo em subpastas.
+async function walkDriveFolder(accessToken, storage, source, secondaryStorage, ctx, childrenPath, objectKeyPrefix, depth) {
+  if (depth > MAX_DEPTH || ctx.items >= MAX_ITEMS_PER_SOURCE) return;
+
+  const items = await graphGetAll(accessToken,
+    `${childrenPath}?$select=id,name,size,file,folder&$top=200`);
+
+  for (const item of items) {
+    if (ctx.items >= MAX_ITEMS_PER_SOURCE) return;
+
+    if (item.folder) {
+      try {
+        await walkDriveFolder(accessToken, storage, source, secondaryStorage, ctx,
+          `/drives/${item.parentReference?.driveId || ''}/items/${item.id}/children`.replace('/drives//', '/drives/'),
+          `${objectKeyPrefix}/${safeSegment(item.name)}`, depth + 1);
+      } catch (e) {
+        // skip subfolder errors
+      }
+      continue;
+    }
+
+    if (!item.file) continue;
+    if (item.size > MAX_FILE_BYTES) continue;
+
+    try {
+      const driveId = item.parentReference?.driveId;
+      const fileResp = await fetch(`https://graph.microsoft.com/v1.0/drives/${driveId}/items/${item.id}/content`, {
+        headers: { 'Authorization': `Bearer ${accessToken}` }
+      });
+      if (!fileResp.ok) continue;
+
+      const fileData = await fileResp.arrayBuffer();
+      const objectKey = `${objectKeyPrefix}/${safeSegment(item.name)}`;
+
+      const uploaded = await uploadWithOptionalEncryption(storage, objectKey, fileData, source, secondaryStorage);
+      if (uploaded) {
+        ctx.items++;
+        ctx.sizeBytes += fileData.byteLength;
+      }
+    } catch (e) {
+      // skip individual file errors
+    }
+  }
+}
+
+// ============================================================
+// Backup Exchange Mail (todos os usuarios, todas as pastas)
+// ============================================================
+async function backupExchangeMail(accessToken, storage, source, secondaryStorage) {
+  const datePart = new Date().toISOString().slice(0, 10);
+  const basePath = `saas/exchange_mail/${source.tenant_id}/${datePart}`;
+  const ctx = { items: 0, sizeBytes: 0 };
+
+  const users = await graphGetAll(accessToken,
+    `/users?$select=id,displayName,mail,userPrincipalName&$top=100`);
+  const limitedUsers = users.slice(0, MAX_USERS);
+
+  for (const u of limitedUsers) {
+    if (!u.mail && !u.userPrincipalName) continue;
+    if (ctx.items >= MAX_ITEMS_PER_SOURCE) break;
+
+    try {
+      const userEmail = safeSegment(u.mail || u.userPrincipalName || u.id);
+      await walkMailFolder(accessToken, storage, source, secondaryStorage, ctx,
+        u.id, 'root', `${basePath}/${userEmail}`, 0);
+    } catch (e) {
+      // skip individual user errors
+    }
+  }
+
+  return {
+    items_count: ctx.items,
+    size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
+    backup_path: basePath
+  };
+}
+
+// Percorre recursivamente as pastas de e-mail de um usuario,
+// salvando cada mensagem como .eml
+async function walkMailFolder(accessToken, storage, source, secondaryStorage, ctx, userId, folderId, objectKeyPrefix, depth) {
+  if (depth > MAX_DEPTH || ctx.items >= MAX_ITEMS_PER_SOURCE) return;
+
+  const folderPath = folderId === 'root'
+    ? `/users/${userId}/mailFolders?$select=id,displayName,childFolderCount`
+    : `/users/${userId}/mailFolders/${folderId}/childFolders?$select=id,displayName,childFolderCount`;
+
+  let folderName = 'root';
+  let messages = [];
+  if (folderId !== 'root') {
+    try {
+      const folder = await graphGet(accessToken, `/users/${userId}/mailFolders/${folderId}?$select=displayName`);
+      folderName = folder?.displayName || folderId;
+    } catch (e) { /* keep fallback name */ }
+  }
+
+  try {
+    messages = await graphGetAll(accessToken,
+      `/users/${userId}/mailFolders/${folderId}/messages?$top=100&$select=id,subject,receivedDateTime`);
+  } catch (e) {
+    messages = [];
+  }
+
+  for (const msg of messages) {
+    if (ctx.items >= MAX_ITEMS_PER_SOURCE) return;
+    try {
+      const mimeResp = await fetch(`https://graph.microsoft.com/v1.0/users/${userId}/messages/${msg.id}/$value`, {
+        headers: { 'Authorization': `Bearer ${accessToken}` }
+      });
+      if (!mimeResp.ok) continue;
+
+      const mimeData = await mimeResp.arrayBuffer();
+      if (mimeData.byteLength > MAX_FILE_BYTES) continue;
+
+      const safeSubject = safeSegment(msg.subject || 'sem_assunto');
+      const fileName = `${safeSubject}_${String(msg.id).slice(-8)}.eml`;
+      const objectKey = `${objectKeyPrefix}/${safeSegment(folderName)}/${fileName}`;
+
+      const uploaded = await uploadWithOptionalEncryption(storage, objectKey, mimeData, source, secondaryStorage);
+      if (uploaded) {
+        ctx.items++;
+        ctx.sizeBytes += mimeData.byteLength;
+      }
+    } catch (e) {
+      // skip individual message errors
+    }
+  }
+
+  // Descende nas subpastas
+  try {
+    const childFolders = await graphGetAll(accessToken, folderPath);
+    for (const child of childFolders) {
+      if (ctx.items >= MAX_ITEMS_PER_SOURCE) return;
+      try {
+        await walkMailFolder(accessToken, storage, source, secondaryStorage, ctx,
+          userId, child.id, `${objectKeyPrefix}/${safeSegment(child.displayName || child.id)}`, depth + 1);
+      } catch (e) {
+        // skip subfolder errors
+      }
+    }
+  } catch (e) {
+    // skip folder listing errors
+  }
+}
+
+// ============================================================
+// Backup SharePoint (todos os sites: bibliotecas de documentos)
+// ============================================================
+async function backupSharePoint(accessToken, storage, source, secondaryStorage) {
+  const datePart = new Date().toISOString().slice(0, 10);
+  const basePath = `saas/sharepoint/${source.tenant_id}/${datePart}`;
+  const ctx = { items: 0, sizeBytes: 0 };
+
+  const sites = await graphGetAll(accessToken,
+    `/sites?$select=id,displayName,webUrl&$top=100`);
+
+  for (const site of sites) {
+    if (ctx.items >= MAX_ITEMS_PER_SOURCE) break;
+    try {
+      const drives = await graphGetAll(accessToken,
+        `/sites/${site.id}/drives?$select=id,name,driveType`);
+
+      for (const drive of drives) {
+        if (ctx.items >= MAX_ITEMS_PER_SOURCE) break;
+        try {
+          const drivePrefix = `${basePath}/${safeSegment(site.displayName || site.id)}/${safeSegment(drive.name || drive.id)}`;
+          await walkDriveFolder(accessToken, storage, source, secondaryStorage, ctx,
+            `/drives/${drive.id}/root/children`,
+            drivePrefix, 0);
+        } catch (e) {
+          // skip drive errors
+        }
+      }
+    } catch (e) {
+      // skip site errors
+    }
+  }
+
+  return {
+    items_count: ctx.items,
+    size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
+    backup_path: basePath
+  };
+}
+
+// ============================================================
+// Backup Teams (mensagens dos canais de cada equipe)
+// ============================================================
+async function backupTeams(accessToken, storage, source, secondaryStorage) {
+  const datePart = new Date().toISOString().slice(0, 10);
+  const basePath = `saas/teams/${source.tenant_id}/${datePart}`;
+  const ctx = { items: 0, sizeBytes: 0 };
+
+  const teams = await graphGetAll(accessToken,
+    `/teams?$select=id,displayName&$top=100`);
+
+  for (const team of teams) {
+    if (ctx.items >= MAX_ITEMS_PER_SOURCE) break;
+    try {
+      const channels = await graphGetAll(accessToken,
+        `/teams/${team.id}/channels?$select=id,displayName&$top=100`);
+
+      for (const channel of channels) {
+        if (ctx.items >= MAX_ITEMS_PER_SOURCE) break;
+        try {
+          const messages = await graphGetAll(accessToken,
+            `/teams/${team.id}/channels/${channel.id}/messages?$top=50&$select=id,createdDateTime,from,body`);
+
+          if (messages.length === 0) continue;
+
+          const channelData = {
+            team: team.displayName || team.id,
+            channel: channel.displayName || channel.id,
+            exported_at: new Date().toISOString(),
+            messages: messages.map(m => ({
+              id: m.id,
+              created_at: m.createdDateTime,
+              author: m.from?.user?.displayName || m.from?.application?.displayName || 'desconhecido',
+              author_email: m.from?.user?.email || '',
+              body: m.body?.content || '',
+            })),
+          };
+
+          const jsonBytes = new TextEncoder().encode(JSON.stringify(channelData, null, 2)).buffer;
+          const objectKey = `${basePath}/${safeSegment(team.displayName || team.id)}/${safeSegment(channel.displayName || channel.id)}.json`;
+
+          const uploaded = await uploadWithOptionalEncryption(storage, objectKey, jsonBytes, source, secondaryStorage);
+          if (uploaded) {
+            ctx.items++;
+            ctx.sizeBytes += jsonBytes.byteLength;
+          }
+        } catch (e) {
+          // skip channel errors
+        }
+      }
+    } catch (e) {
+      // skip team errors
+    }
+  }
+
+  return {
+    items_count: ctx.items,
+    size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
+    backup_path: basePath
+  };
 }
