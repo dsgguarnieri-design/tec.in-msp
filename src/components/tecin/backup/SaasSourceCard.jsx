@@ -33,7 +33,7 @@ export default function SaasSourceCard({
   const isM365 = ["onedrive", "exchange_mail", "sharepoint", "teams"].includes(source.provider);
   const escopo = source.provider === "onedrive"
     ? (Array.isArray(source.folder_selection) && source.folder_selection.length > 0
-        ? `${source.folder_selection.length} pasta(s) específica(s)`
+        ? `${source.folder_selection.length} pasta(s) + arquivos avulsos da raiz`
         : "todas as pastas")
     : source.provider === "exchange_mail"
       ? (Array.isArray(source.mailbox_selection) && source.mailbox_selection.length > 0

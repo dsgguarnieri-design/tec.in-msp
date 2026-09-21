@@ -617,6 +617,33 @@ async function resumePendingTransfers(base44, clientId, clientSecret) {
   return { pending: states.length, completed, remaining: after.length, time_up: timeUp };
 }
 
+// Copia um arquivo de drive novo/alterado (respeitando o manifesto
+// incremental) e atualiza o contexto da execucao.
+// Retorna 'unchanged' | 'uploaded' | 'paused' | 'failed'.
+async function copyDriveFileItem(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, item, objectKey, deadline) {
+  const mKey = `${driveId}/${item.id}`;
+  const itemEtag = item.eTag || item.etag || '';
+  const base = (ctx.baseline || {})[mKey];
+  if (base && base.etag && itemEtag && base.etag === itemEtag && base.size === item.size) {
+    ctx.manifest[mKey] = base;
+    ctx.unchanged++;
+    return 'unchanged';
+  }
+  const res = await uploadDriveItem(base44, storage, accessToken, driveId, item.id, item.name, item.size, objectKey, source, secondaryStorage, deadline);
+  if (res === true) {
+    ctx.items++;
+    ctx.sizeBytes += item.size;
+    ctx.manifest[mKey] = { etag: itemEtag, size: item.size, key: objectKey };
+    return 'uploaded';
+  }
+  if (res && res.paused) {
+    (ctx.pendingNotes = ctx.pendingNotes || []).push(item.name);
+    ctx.timedOut = true;
+    return 'paused';
+  }
+  return 'failed';
+}
+
 // ============================================================
 // Backup OneDrive (todos os usuarios do tenant, com subpastas)
 // ============================================================
@@ -631,14 +658,58 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
     : [];
   if (selection.length > 0) {
     const driveCache = new Map();
+    const getDrive = async (userId) => {
+      if (!driveCache.has(userId)) {
+        const driveResp = await graphGet(accessToken, `/users/${userId}/drive`);
+        driveCache.set(userId, driveResp?.id || null);
+      }
+      return driveCache.get(userId);
+    };
+
+    // Arquivos soltos na raiz do drive tambem entram no backup
+    // (pastas nao selecionadas continuam fora do escopo)
+    const rootUsers = new Map();
+    for (const sel of selection) rootUsers.set(sel.user_id, sel.user_email);
+    for (const [selUserId, selUserEmail] of rootUsers) {
+      if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) break;
+      try {
+        const driveId = await getDrive(selUserId);
+        if (!driveId) {
+          if (ctx.errors.length < 5) ctx.errors.push(`raiz: drive do usuario ${selUserEmail || selUserId} inacessivel`);
+          continue;
+        }
+        const rootPrefix = `${basePath}/${safeSegment(selUserEmail || selUserId)}`;
+        const rootItems = await graphGetAll(accessToken,
+          `/drives/${driveId}/root/children?$select=id,name,size,file,folder,eTag&$top=200`);
+        for (const item of rootItems) {
+          if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) break;
+          if (!item.file) continue;
+          if (item.size > MAX_FILE_BYTES) {
+            if (ctx.skipped.length < 20) {
+              ctx.skipped.push(`${rootPrefix}/${item.name} (${Math.round(item.size / (1024 * 1024 * 1024) * 100) / 100} GB)`);
+            }
+            continue;
+          }
+          const objectKey = `${rootPrefix}/${safeSegment(item.name)}`;
+          try {
+            const st = await copyDriveFileItem(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, item, objectKey, deadline);
+            if (st === 'paused') break;
+            if (st === 'failed' && ctx.errors.length < 5) {
+              ctx.errors.push(`Upload falhou (S3 rejeitou): ${objectKey}`);
+            }
+          } catch (e) {
+            if (ctx.errors.length < 5) ctx.errors.push(`${objectKey}: ${e.message}`);
+          }
+        }
+      } catch (e) {
+        if (ctx.errors.length < 5) ctx.errors.push(`raiz ${selUserEmail || selUserId}: ${e.message}`);
+      }
+    }
+
     for (const sel of selection) {
       if (ctx.items >= MAX_ITEMS_PER_SOURCE) break;
       try {
-        if (!driveCache.has(sel.user_id)) {
-          const driveResp = await graphGet(accessToken, `/users/${sel.user_id}/drive`);
-          driveCache.set(sel.user_id, driveResp?.id || null);
-        }
-        const driveId = driveCache.get(sel.user_id);
+        const driveId = await getDrive(sel.user_id);
         if (!driveId) {
           if (ctx.errors.length < 5) ctx.errors.push(`pasta ${sel.path || sel.folder_id}: drive do usuario ${sel.user_email || sel.user_id} inacessivel`);
           continue;
@@ -712,6 +783,11 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
   const items = await graphGetAll(accessToken,
     `${childrenPath}?$select=id,name,size,file,folder,eTag&$top=200`);
 
+  // Pasta vazia: grava um marcador de 0 bytes para preservar a estrutura
+  if (items.length === 0) {
+    await uploadWithOptionalEncryption(storage, `${objectKeyPrefix}/`, new Uint8Array(0), source, secondaryStorage).catch(() => {});
+  }
+
   for (const item of items) {
     if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) return;
     if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
@@ -731,16 +807,6 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
 
     if (!item.file) continue;
 
-    // Modo incremental/diferencial: pula arquivos sem mudança desde a base
-    const mKey = `${driveId}/${item.id}`;
-    const itemEtag = item.eTag || item.etag || '';
-    const base = (ctx.baseline || {})[mKey];
-    if (base && base.etag && itemEtag && base.etag === itemEtag && base.size === item.size) {
-      ctx.manifest[mKey] = base;
-      ctx.unchanged++;
-      continue;
-    }
-
     if (item.size > MAX_FILE_BYTES) {
       if (ctx.skipped.length < 20) {
         ctx.skipped.push(`${objectKeyPrefix}/${item.name} (${Math.round(item.size / (1024 * 1024 * 1024) * 100) / 100} GB)`);
@@ -748,23 +814,16 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
       continue;
     }
 
-    let objectKey = '';
+    const objectKey = `${objectKeyPrefix}/${safeSegment(item.name)}`;
     try {
-      objectKey = `${objectKeyPrefix}/${safeSegment(item.name)}`;
-      const res = await uploadDriveItem(base44, storage, accessToken, driveId, item.id, item.name, item.size, objectKey, source, secondaryStorage, deadline);
-      if (res === true) {
-        ctx.items++;
-        ctx.sizeBytes += item.size;
-        ctx.manifest[mKey] = { etag: itemEtag, size: item.size, key: objectKey };
-      } else if (res && res.paused) {
-        (ctx.pendingNotes = ctx.pendingNotes || []).push(item.name);
-        ctx.timedOut = true;
-        return;
-      } else if (ctx.errors.length < 5) {
+      // pula arquivos sem mudanca desde a base (manifesto incremental)
+      const st = await copyDriveFileItem(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, item, objectKey, deadline);
+      if (st === 'paused') return;
+      if (st === 'failed' && ctx.errors.length < 5) {
         ctx.errors.push(`Upload falhou (S3 rejeitou): ${objectKey}`);
       }
     } catch (e) {
-      if (ctx.errors.length < 5) ctx.errors.push(`${objectKey || 'arquivo'}: ${e.message}`);
+      if (ctx.errors.length < 5) ctx.errors.push(`${objectKey}: ${e.message}`);
     }
   }
 }
