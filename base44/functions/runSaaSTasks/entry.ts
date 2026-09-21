@@ -8,9 +8,9 @@ const RUN_BUDGET_MS = 4 * 60 * 1000;
 // Próxima ocorrência no horário de Brasília (UTC-3, sem DST desde 2019).
 function computeNextRun(task) {
   const nowMs = Date.now();
-  const BRT_OFFSET_MS = 3 * 60 * 60 * 1000;
-  const brtNow = new Date(nowMs + BRT_OFFSET_MS);
-  const dayStartUtc = Date.UTC(brtNow.getUTCFullYear(), brtNow.getUTCMonth(), brtNow.getUTCDate()) - BRT_OFFSET_MS;
+  const BRT_OFFSET_MS = 3 * 60 * 60 * 1000; // Brasília = UTC-3 (sem DST)
+  const brtNow = new Date(nowMs - BRT_OFFSET_MS); // relógio de Brasília lido nos getters UTC
+  const dayStartUtc = Date.UTC(brtNow.getUTCFullYear(), brtNow.getUTCMonth(), brtNow.getUTCDate()) + BRT_OFFSET_MS; // 00:00 BRT em UTC
 
   if (task.frequency === 'hourly') {
     return new Date((Math.floor(nowMs / 3600000) + 1) * 3600000).toISOString();
@@ -62,11 +62,21 @@ export default async function (req) {
     const seenSources = new Set();
 
     for (const task of due) {
-      // Rotina nova: apenas agenda a primeira execução
+      // Rotina nova: agenda a primeira execução. Se o horário de hoje
+      // (desta semana) passou há menos de 10 minutos, despacha em seguida
+      // em vez de pular direto para o próximo ciclo.
       if (!task.next_run_at) {
+        const next = computeNextRun(task);
+        let initNext = next;
+        if (task.frequency === 'daily' || task.frequency === 'weekly') {
+          const period = task.frequency === 'daily' ? 24 * 3600000 : 7 * 24 * 3600000;
+          const lastSlot = Date.parse(next) - period;
+          if (now - lastSlot <= 10 * 60000) initNext = new Date(lastSlot).toISOString();
+        }
         await base44.asServiceRole.entities.SaaSBackupTask
-          .update(task.id, { next_run_at: computeNextRun(task) }).catch(() => {});
-        continue;
+          .update(task.id, { next_run_at: initNext }).catch(() => {});
+        if (initNext === next) continue;
+        // cai no despacho abaixo e re-agenda o próximo ciclo após executar
       }
       if (seenSources.has(task.source_id)) continue;
       if (Date.now() > deadline - 60 * 1000) break;
