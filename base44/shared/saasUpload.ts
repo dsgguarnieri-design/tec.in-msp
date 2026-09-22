@@ -5,8 +5,9 @@ import { graphDownloadRange } from "./m365Graph.ts";
 export const MAX_FILE_BYTES = 10 * 1024 * 1024 * 1024; // 10 GB — acima disso o arquivo é pulado e REPORTADO como pendência
 
 // Aceleração de cópia: partes multipart simultâneas nos arquivos grandes
-// (sem criptografia: a cadeia CBC é sequencial)
-export const PARALLEL_PARTS = 3;
+// (sem criptografia: a cadeia CBC é sequencial). 2 partes: mais que isso,
+// com N arquivos grandes na fila em paralelo, estoura a memória do worker.
+export const PARALLEL_PARTS = 2;
 
 // ============================================================
 // Manifesto de mudanças (modo incremental/diferencial): JSON salvo
@@ -103,7 +104,10 @@ export async function uploadWithOptionalEncryption(storage, objectKey, fileData,
 // partes, entao a transferencia sobrevive ao limite de 5 min da
 // funcao e continua na proxima execucao ate completar (10 GB/arquivo)
 // ============================================================
-const STREAM_THRESHOLD_BYTES = 64 * 1024 * 1024; // abaixo disso: buffer em memoria (mais rapido); acima: multipart retomavel
+// 8 MB: acima disso o buffer integral do arquivo (x2 com criptografia, xN com
+// uploads paralelos) estourava a memoria do worker — a execucao morria antes
+// de salvar o manifesto incremental e a seguinte recopiava tudo
+const STREAM_THRESHOLD_BYTES = 8 * 1024 * 1024; // abaixo disso: buffer em memoria (mais rapido); acima: multipart retomavel
 const STREAM_CHUNK_BYTES = 8 * 1024 * 1024; // >= 5 MB (minimo S3 por parte) e multiplo de 16 (AES-CBC)
 
 function concatU8(a, b) {
