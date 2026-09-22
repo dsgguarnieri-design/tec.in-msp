@@ -33,10 +33,7 @@ export default function SaasRestoreDialog({ source, onClose }) {
       });
       if (!resp.data?.success) throw new Error(resp.data?.error || "Falha ao validar senha");
       const d = resp.data.dates || [];
-      // Retroativo das datas originais dos arquivos no manifesto (uma vez por abertura)
-      await base44.functions.invoke("restoreSaaSBackup", {
-        source_id: source.id, action: "backfill", password
-      }).catch(() => {});
+      // Abrir a restauração é somente leitura. Metadados históricos não são regravados.
       setDates(d);
       if (d.length > 0) setDate(d[0].date);
       setAuthed(true);
