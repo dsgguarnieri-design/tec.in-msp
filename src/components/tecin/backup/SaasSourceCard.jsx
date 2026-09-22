@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Link2, Play, ShieldCheck, Bug, Pencil, Trash2, ChevronDown, CircleAlert, CloudUpload } from "lucide-react";
+import { Link2, Play, ShieldCheck, Bug, Pencil, Trash2, ChevronDown, CircleAlert, CloudUpload, HardDriveDownload } from "lucide-react";
 import SaasTaskManager from "./SaasTaskManager";
+import SaasRestoreDialog from "./SaasRestoreDialog";
 
 const STATUS_STYLES = {
   connected: "bg-green-100 text-green-700",
@@ -29,6 +30,7 @@ export default function SaasSourceCard({
   onConsent, onBackup, onVerify, onScan, onEdit, onDelete, busy,
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [showRestore, setShowRestore] = useState(false);
   const Icon = cfg.icon;
   const isM365 = ["onedrive", "exchange_mail", "sharepoint", "teams"].includes(source.provider);
   const escopo = source.provider === "onedrive"
@@ -189,6 +191,9 @@ export default function SaasSourceCard({
             <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy.scanning} onClick={onScan}>
               <Bug className="w-3 h-3 mr-1" /> {busy.scanning ? "…" : "Scan"}
             </Button>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setShowRestore(true)}>
+              <HardDriveDownload className="w-3 h-3 mr-1" /> Restaurar
+            </Button>
             <div className="flex-1" />
             <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={onEdit} aria-label="Editar fonte">
               <Pencil className="w-3.5 h-3.5" />
@@ -197,6 +202,10 @@ export default function SaasSourceCard({
               <Trash2 className="w-3.5 h-3.5" />
             </Button>
           </div>
+
+          {showRestore && (
+            <SaasRestoreDialog source={source} onClose={() => setShowRestore(false)} />
+          )}
 
           <SaasTaskManager source={source} tasks={tasks} onChanged={onTaskChanged} />
         </div>

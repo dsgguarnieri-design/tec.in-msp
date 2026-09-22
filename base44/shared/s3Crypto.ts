@@ -387,6 +387,35 @@ export async function s3ListCommonPrefixes(endpoint, region, bucket, accessKey, 
   return prefixes;
 }
 
+// Lista chaves + tamanhos sob um prefixo (paginado via continuation-token)
+// — usado pelo restore SaaS para exibir os arquivos de cada copia por data
+export async function s3ListKeysWithSizes(endpoint, region, bucket, accessKey, secretKey, prefix, maxKeys = 1000) {
+  const epHost = assertPublicEndpoint(endpoint);
+  if (!bucket) throw new Error('Bucket obrigatorio para S3');
+  const items = [];
+  let token = '';
+  for (;;) {
+    const params = { 'list-type': '2', 'max-keys': String(maxKeys), prefix: prefix || '' };
+    if (token) params['continuation-token'] = token;
+    const canonicalQuery = buildListQuery(params);
+    const { headers } = await signRequest('GET', epHost, bucket, `/${bucket}`, canonicalQuery, EMPTY_PAYLOAD_HASH, accessKey, secretKey, region);
+    const resp = await fetch(`https://${epHost}/${bucket}?${canonicalQuery}`, { method: 'GET', headers });
+    if (!resp.ok) throw new Error(`S3 ListKeys falhou: ${resp.status}`);
+    const xml = await resp.text();
+    const blockRegex = /<Contents>([\s\S]*?)<\/Contents>/g;
+    let m;
+    while ((m = blockRegex.exec(xml)) !== null) {
+      const keyM = m[1].match(/<Key>([^<]+)<\/Key>/);
+      const sizeM = m[1].match(/<Size>(\d+)<\/Size>/);
+      if (keyM) items.push({ key: decodeXmlEntities(keyM[1]), size: sizeM ? parseInt(sizeM[1], 10) : 0 });
+    }
+    const tokMatch = xml.match(/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/);
+    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml) || !tokMatch) break;
+    token = tokMatch[1];
+  }
+  return items;
+}
+
 // Calcula o total de bytes usados no bucket sob um prefixo (ListObjectsV2),
 // somando o tamanho de cada objeto — usado para exibir o uso real do storage
 export async function s3BucketUsageBytes(endpoint, region, bucket, accessKey, secretKey, prefix) {
