@@ -422,20 +422,31 @@ async function resumePendingTransfers(base44, clientId, clientSecret) {
       token = await getM365Token(source.tenant_id, clientId, clientSecret);
     } catch (_e) { continue; }
 
-    for (const st of list) {
+    // Transferências grandes em paralelo (lotes de 2): antes uma por vez
+    // deixava o arquivo maior monopolizar o orçamento de tempo e os demais
+    // congelados no mesmo offset, sem nunca avançar entre as execuções
+    const BATCH_TRANSFERS = 2;
+    for (let i = 0; i < list.length; i += BATCH_TRANSFERS) {
       if (Date.now() > deadline) { timeUp = true; break outer; }
-      try {
-        const res = await uploadLargeFileResumable(base44, storage, token, st.drive_id, st.item_id,
-          st.file_name, st.total_bytes, st.object_key, source, secondaryStorage, deadline, st);
+      const batch = list.slice(i, i + BATCH_TRANSFERS);
+      const outcomes = await Promise.all(batch.map(async (st) => {
+        try {
+          return await uploadLargeFileResumable(base44, storage, token, st.drive_id, st.item_id,
+            st.file_name, st.total_bytes, st.object_key, source, secondaryStorage, deadline, st);
+        } catch (_e) {
+          // falha contabilizada no fail_count do estado
+          return null;
+        }
+      }));
+      let batchCompleted = 0;
+      let batchBytes = 0;
+      for (let j = 0; j < outcomes.length; j++) {
+        const res = outcomes[j];
         if (res === true) {
+          const st = batch[j];
           completed++;
-          await base44.asServiceRole.entities.SaaSSource.update(source.id, {
-            items_backed_up: (source.items_backed_up || 0) + 1,
-            storage_used_mb: Math.round(((source.storage_used_mb || 0) + st.total_bytes / (1024 * 1024)) * 100) / 100,
-            last_backup_status: 'success',
-            last_error: '',
-            last_backup_at: new Date().toISOString()
-          }).catch(() => {});
+          batchCompleted++;
+          batchBytes += st.total_bytes || 0;
           await base44.asServiceRole.entities.AuditLog.create({
             action: 'saas_large_file_completed',
             entity_type: 'SaaSSource',
@@ -448,10 +459,16 @@ async function resumePendingTransfers(base44, clientId, clientSecret) {
           }).catch(() => {});
         } else if (res && res.paused) {
           timeUp = true;
-          break outer;
         }
-      } catch (_e) {
-        // falha contabilizada no fail_count do estado; segue para a próxima
+      }
+      if (batchCompleted > 0) {
+        await base44.asServiceRole.entities.SaaSSource.update(source.id, {
+          items_backed_up: (source.items_backed_up || 0) + batchCompleted,
+          storage_used_mb: Math.round(((source.storage_used_mb || 0) + batchBytes / (1024 * 1024)) * 100) / 100,
+          last_backup_status: 'success',
+          last_error: '',
+          last_backup_at: new Date().toISOString()
+        }).catch(() => {});
       }
     }
   }
