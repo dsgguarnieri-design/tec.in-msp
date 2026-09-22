@@ -54,7 +54,10 @@ export default function SaasSourceCard({
   const backupStatus = transfers.length > 0 || runProgress ? "running" : source.last_backup_status;
   // Progresso geral da execucao atual: bytes copiados vs total medido no scan
   const runTotalBytes = runProgress?.total_bytes || 0;
-  const runDoneBytes = (runProgress?.size_mb || 0) * 1048576;
+  // Bytes dos arquivos grandes vem do registro de transferencia (multipart),
+  // nao do size_mb da execucao: soma os dois para a barra geral nao travar em 0%
+  const transfersDoneBytes = transfers.reduce((acc, t) => acc + Math.min(t.next_offset || 0, t.total_bytes || 0), 0);
+  const runDoneBytes = (runProgress?.size_mb || 0) * 1048576 + transfersDoneBytes;
   const progressPct = runTotalBytes > 0 ? Math.min(100, Math.round((runDoneBytes / runTotalBytes) * 100)) : null;
   const progressLabel = progressPct !== null
     ? `${progressPct}% • ${formatSize(runDoneBytes / 1048576)} de ${formatSize(runTotalBytes / 1048576)}`
