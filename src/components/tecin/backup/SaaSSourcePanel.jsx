@@ -81,6 +81,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
       });
       if (resp.data?.success) {
         const r = resp.data.results?.find(x => x.source_id === source.id);
+        if (!r || r.success !== true) throw new Error(r?.error || "Backup não confirmou sucesso para esta fonte");
         if (r?.timed_out) {
           toast({ title: "Backup em andamento", description: "Arquivos grandes continuam sendo transferidos automaticamente — acompanhe o progresso no cartão da fonte." });
         } else if (r?.has_issues) {
