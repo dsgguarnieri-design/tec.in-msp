@@ -327,9 +327,12 @@ Deno.serve(async (req) => {
           last_backup_status: (backupResult.timed_out || pendingNotes.length > 0) ? 'running' : 'success',
           last_error: errorSummary.slice(0, 500)
         };
+        // Contadores CUMULATIVOS: a cadeia incremental copia um lote por
+        // execucao (limite de tempo) e sobrescrever faria o cartao mostrar
+        // apenas o lote final, escondendo o total ja copiado da caixa
         if (backupResult.items_count > 0) {
-          sourceUpdate.items_backed_up = backupResult.items_count;
-          sourceUpdate.storage_used_mb = backupResult.size_mb;
+          sourceUpdate.items_backed_up = (source.items_backed_up || 0) + backupResult.items_count;
+          sourceUpdate.storage_used_mb = Math.round(((source.storage_used_mb || 0) + (backupResult.size_mb || 0)) * 100) / 100;
         }
         await base44.asServiceRole.entities.SaaSSource.update(source.id, sourceUpdate);
 
