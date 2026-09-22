@@ -50,6 +50,16 @@
       "type": "number",
       "default": 0
     },
+    "total_items": {
+      "type": "number",
+      "default": 0,
+      "description": "Total de itens identificados no scan pre-backup desta execucao (base da barra de progresso)"
+    },
+    "total_bytes": {
+      "type": "number",
+      "default": 0,
+      "description": "Tamanho total em bytes identificado no scan pre-backup desta execucao (base da barra de progresso)"
+    },
     "files_backed_up": {
       "type": "number",
       "default": 0

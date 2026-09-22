@@ -673,9 +673,21 @@ async function resumePendingTransfers(base44, clientId, clientSecret) {
   return { pending: states.length, completed, remaining: after.length, time_up: timeUp };
 }
 
+// Atualiza (com throttle de 5s) o registro de progresso do backup em curso
+async function maybeUpdateProgress(ctx) {
+  if (!ctx.progress?.update) return;
+  const now = Date.now();
+  if (now - (ctx.progress.lastUpdate || 0) < 5000) return;
+  ctx.progress.lastUpdate = now;
+  await ctx.progress.update({
+    files_backed_up: ctx.items,
+    size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100
+  });
+}
+
 // Copia um arquivo de drive novo/alterado (respeitando o manifesto
 // incremental) e atualiza o contexto da execucao.
-// Retorna 'unchanged' | 'uploaded' | 'paused' | 'failed'.
+// Retorna 'unchanged' | 'uploaded' | 'paused' | 'failed' | 'scanned'.
 async function copyDriveFileItem(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, item, objectKey, deadline) {
   const mKey = `${driveId}/${item.id}`;
   const itemEtag = item.eTag || item.etag || '';
