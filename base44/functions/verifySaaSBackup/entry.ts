@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
-import { s3ListObjects, s3Download, decryptData } from "../../shared/s3Crypto.ts";
+import { s3ListObjects, s3Download, decryptData, gunzipData } from "../../shared/s3Crypto.ts";
 
 Deno.serve(async (req) => {
   try {
@@ -56,16 +56,24 @@ Deno.serve(async (req) => {
         );
 
         let verified = false;
+        let payload = fileData;
         if (randomKey.endsWith('.enc') && source.encryption_enabled && source.encryption_password) {
           try {
-            const decrypted = await decryptData(fileData, source.encryption_password);
-            verified = decrypted.byteLength > 0;
+            payload = await decryptData(fileData, source.encryption_password);
           } catch (e) {
             throw new Error(`Falha na descriptografia - backup possivelmente corrompido: ${e.message}`);
           }
-        } else {
-          verified = fileData.byteLength > 0;
         }
+        // Copias gzipadas (.eml/.json comprimidos antes do S3): a
+        // descompressao valida o conteudo de ponta a ponta
+        if (randomKey.endsWith('.gz') || randomKey.endsWith('.gz.enc')) {
+          try {
+            payload = await gunzipData(payload);
+          } catch (e) {
+            throw new Error(`Falha na descompressao gzip - backup possivelmente corrompido: ${e.message}`);
+          }
+        }
+        verified = payload.byteLength > 0;
 
         await base44.asServiceRole.entities.SaaSSource.update(source.id, {
           last_verified_at: new Date().toISOString(),

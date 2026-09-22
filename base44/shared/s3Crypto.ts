@@ -423,3 +423,20 @@ export async function s3DeleteObject(endpoint, region, bucket, accessKey, secret
   if (resp.status >= 200 && resp.status < 300) return true;
   throw new Error(`S3 DELETE ${resp.status}`);
 }
+
+// ============================================================
+// Compressao gzip (CompressionStream nativo do runtime) — usada
+// antes do upload de conteudo textual gerado pelo backup SaaS
+// (.eml do Exchange, .json do Teams). Reduz ~70% do trafego.
+// A leitura (verificacao de integridade / scan ransomware)
+// descomprime com gunzipData antes de analisar o conteudo.
+// ============================================================
+export async function gzipCompress(data) {
+  const stream = new Blob([data]).stream().pipeThrough(new CompressionStream('gzip'));
+  return await new Response(stream).arrayBuffer();
+}
+
+export async function gunzipData(data) {
+  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return await new Response(stream).arrayBuffer();
+}

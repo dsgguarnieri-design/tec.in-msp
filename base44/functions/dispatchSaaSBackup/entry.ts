@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
-import { s3Upload, s3Download, encryptData, decryptData, s3UploadEncryptedMultipart, s3MultipartInitiate, s3PartUpload, s3MultipartComplete, s3MultipartAbort, bufToHex } from "../../shared/s3Crypto.ts";
-import { getM365Token, graphFetch, graphGet, graphGetAll, graphDownloadRange } from "../../shared/m365Graph.ts";
+import { s3Upload, s3Download, encryptData, decryptData, s3UploadEncryptedMultipart, s3MultipartInitiate, s3PartUpload, s3MultipartComplete, s3MultipartAbort, bufToHex, gzipCompress } from "../../shared/s3Crypto.ts";
+import { getM365Token, graphFetch, graphGet, graphGetAll, graphDownloadRange, graphGetDelta } from "../../shared/m365Graph.ts";
 
 // Limites operacionais — evita estourar tempo/memória da função em tenants grandes
 const MAX_FILE_BYTES = 10 * 1024 * 1024 * 1024; // 10 GB — acima disso o arquivo é pulado e REPORTADO como pendência
@@ -8,6 +8,11 @@ const MAX_USERS = 200;                    // usuários por tenant
 const MAX_DEPTH = 10;                     // profundidade de subpastas
 const MAX_ITEMS_PER_SOURCE = 5000;        // total de itens por fonte SaaS
 const RUN_BUDGET_MS = 4 * 60 * 1000;       // margem antes do limite de 5 min: pausa e persiste para retomar
+
+// Aceleração de cópia: uploads simultâneos (a latência Graph->S3 domina
+// o tempo total; paralelismo multiplica a vazão sem multiplicar o custo)
+const PARALLEL_UPLOADS = 4;               // arquivos/e-mails copiados simultaneamente
+const PARALLEL_PARTS = 3;                 // partes multipart simultâneas nos arquivos grandes (sem criptografia: a cadeia CBC é sequencial)
 
 Deno.serve(async (req) => {
   try {
@@ -108,10 +113,14 @@ Deno.serve(async (req) => {
         const isExchange = source.provider === 'exchange_mail';
         let baseline = {};
         let hadLastfull = false;
+        // Tokens delta do Graph (incremental forever): por drive, no manifesto
+        // latest — permitem enumerar apenas as mudancas desde a ultima execucao
+        let deltaBaseline = null;
         if (isDriveProvider && mode !== 'full') {
           if (mode === 'incremental') {
             const m = await loadManifest(storage, source, 'manifest-latest');
             baseline = m?.files || {};
+            deltaBaseline = m?.delta || {};
           } else {
             const m = await loadManifest(storage, source, 'manifest-lastfull');
             baseline = m?.files || {};
@@ -121,6 +130,11 @@ Deno.serve(async (req) => {
           const m = await loadManifest(storage, source, 'manifest-latest');
           baseline = m?.files || {};
         }
+        // Delta so na cadeia incremental (latest): diferencial compara contra o
+        // ultimo completo e a varredura completa continua sendo a base correta
+        const driveDeltaMap = (isDriveProvider && mode === 'incremental')
+          ? (deltaBaseline || {})
+          : null;
 
         await base44.asServiceRole.entities.SaaSSource.update(source.id, {
           last_backup_status: 'running',
@@ -159,13 +173,13 @@ Deno.serve(async (req) => {
             const scanCtx = {
               items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [],
               timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0,
-              scanOnly: true, totalItems: 0, totalBytes: 0
+              scanOnly: true, totalItems: 0, totalBytes: 0, queue: [], removed: []
             };
             const scanDeadline = Date.now() + 90 * 1000;
             if (source.provider === 'onedrive') {
-              await backupOneDrive(base44, token, storage, source, secondaryStorage, scanDeadline, baseline, scanCtx);
+              await backupOneDrive(base44, token, storage, source, secondaryStorage, scanDeadline, baseline, scanCtx, null, driveDeltaMap);
             } else if (source.provider === 'sharepoint') {
-              await backupSharePoint(base44, token, storage, source, secondaryStorage, scanDeadline, baseline, scanCtx);
+              await backupSharePoint(base44, token, storage, source, secondaryStorage, scanDeadline, baseline, scanCtx, null, driveDeltaMap);
             } else {
               await backupExchangeMail(token, storage, source, secondaryStorage, scanDeadline, baseline, scanCtx);
             }
@@ -191,13 +205,13 @@ Deno.serve(async (req) => {
         let backupResult;
         switch (source.provider) {
           case 'onedrive':
-            backupResult = await backupOneDrive(base44, token, storage, source, secondaryStorage, deadline, baseline, null, progress);
+            backupResult = await backupOneDrive(base44, token, storage, source, secondaryStorage, deadline, baseline, null, progress, driveDeltaMap);
             break;
           case 'exchange_mail':
             backupResult = await backupExchangeMail(token, storage, source, secondaryStorage, deadline, baseline, null, progress);
             break;
           case 'sharepoint':
-            backupResult = await backupSharePoint(base44, token, storage, source, secondaryStorage, deadline, baseline, null, progress);
+            backupResult = await backupSharePoint(base44, token, storage, source, secondaryStorage, deadline, baseline, null, progress, driveDeltaMap);
             break;
           case 'teams':
             backupResult = await backupTeams(token, storage, source, secondaryStorage);
@@ -222,6 +236,9 @@ Deno.serve(async (req) => {
               '| inalterados:', backupResult.unchanged,
               '| baseline:', Object.keys(baseline || {}).length);
             const files = { ...(baseline || {}), ...(backupResult.manifest || {}) };
+            // Itens removidos no tenant (delta): saem do manifesto para a
+            // cadeia incremental nao carregar fantasmas para sempre
+            (backupResult.removed || []).forEach(k => { delete files[k]; });
             const manifestData = {
               version: 1,
               updated_at: new Date().toISOString(),
@@ -229,9 +246,16 @@ Deno.serve(async (req) => {
               mode,
               files
             };
+            // Tokens delta por drive: apenas na cadeia incremental (latest);
+            // execucao pausada NAO avanca o token — o que ficou na fila precisa
+            // ser enumerado de novo na retomada
+            if (driveDeltaMap) {
+              manifestData.delta = { ...(driveDeltaMap || {}), ...(backupResult.delta_links || {}) };
+            }
             await saveManifest(storage, source, secondaryStorage, 'manifest-latest', manifestData);
-            if ((mode === 'full' || !hadLastfull) && !backupResult.timedOut) {
-              await saveManifest(storage, source, secondaryStorage, 'manifest-lastfull', manifestData);
+            if ((mode === 'full' || !hadLastfull) && !backupResult.timed_out) {
+              // A base diferencial nunca herda tokens da cadeia incremental
+              await saveManifest(storage, source, secondaryStorage, 'manifest-lastfull', { ...manifestData, delta: undefined });
             }
           } catch (mErr) {
             (backupResult.errors = backupResult.errors || []).push(`manifesto: ${mErr.message}`);
@@ -350,7 +374,7 @@ Deno.serve(async (req) => {
   }
 });
 
-// Helpers Graph (getM365Token, graphFetch, graphGet, graphGetAll)
+// Helpers Graph (getM365Token, graphFetch, graphGet, graphGetAll, graphGetDelta)
 // importados de ../../shared/m365Graph.ts
 
 // ============================================================
@@ -444,9 +468,9 @@ async function uploadWithOptionalEncryption(storage, objectKey, fileData, source
 // Upload de arquivo do drive direto para o S3.
 // Ate 64 MB: baixa inteiro e usa o caminho em buffer (mais rapido).
 // Acima disso: multipart RETOMAVEL — o progresso (offset, ETags,
-// cadeia CBC) e persistido em SaaSLargeTransfer a cada parte, entao a
-// transferencia sobrevive ao limite de 5 min da funcao e continua na
-// proxima execucao ate completar o arquivo (limite de 10 GB por arquivo)
+// cadeia CBC) e persistido em SaaSLargeTransfer a cada janela de
+// partes, entao a transferencia sobrevive ao limite de 5 min da
+// funcao e continua na proxima execucao ate completar (10 GB/arquivo)
 // ============================================================
 const STREAM_THRESHOLD_BYTES = 64 * 1024 * 1024; // abaixo disso: buffer em memoria (mais rapido); acima: multipart retomavel
 const STREAM_CHUNK_BYTES = 8 * 1024 * 1024; // >= 5 MB (minimo S3 por parte) e multiplo de 16 (AES-CBC)
@@ -480,6 +504,10 @@ async function uploadDriveItem(base44, storage, accessToken, driveId, itemId, fi
 
 // Upload multipart retomavel de arquivo grande (Graph -> S3), com a
 // cadeia de criptografia AES-256-CBC preservada entre execucoes.
+// Sem criptografia as partes sao enviadas em janelas paralelas de 3
+// (download Graph + upload S3 simultaneos); com criptografia a cadeia
+// CBC exige sequencia e a janela e de 1 parte. O estado e persistido
+// a cada janela concluida — worker morto no meio reenvia so a janela.
 async function uploadLargeFileResumable(base44, storage, accessToken, driveId, itemId, fileName, totalBytes, plainObjectKey, source, secondaryStorage, deadline, existingState) {
   const encrypt = !!(source.encryption_enabled && source.encryption_password);
   let state = existingState || null;
@@ -558,37 +586,56 @@ async function uploadLargeFileResumable(base44, storage, accessToken, driveId, i
         // progresso ja persistido: a retomada continua do proximo byte
         return { paused: true, file_name: state.file_name, progress_mb: Math.round(offset / (1024 * 1024)) };
       }
-      const len = Math.min(STREAM_CHUNK_BYTES, totalBytes - offset);
-      const isLast = offset + len >= totalBytes;
-      const chunk = await graphDownloadRange(accessToken, contentUrl, offset, offset + len - 1, totalBytes);
 
-      let partData;
-      if (encrypt) {
-        let ciphertext = await crypto.subtle.encrypt({ name: 'AES-CBC', iv: chainIv }, cryptoKey, chunk);
-        if (!isLast) {
-          // blocos intermediarios descartam o padding do WebCrypto,
-          // mantendo a cadeia CBC identica ao encryptData
-          ciphertext = ciphertext.slice(0, len);
-          chainIv = new Uint8Array(ciphertext.slice(len - 16, len));
+      // Janela de partes: sem criptografia varias partes sao baixadas do
+      // Graph e enviadas ao S3 em paralelo; com criptografia a cadeia CBC
+      // e sequencial e a janela tem uma unica parte
+      const windowSize = encrypt ? 1 : PARALLEL_PARTS;
+      const batch = [];
+      let winOffset = offset;
+      while (batch.length < windowSize && winOffset < totalBytes) {
+        const len = Math.min(STREAM_CHUNK_BYTES, totalBytes - winOffset);
+        batch.push({ start: winOffset, len, idx: partNumber + batch.length });
+        winOffset += len;
+      }
+
+      const uploadedParts = await Promise.all(batch.map(async (b) => {
+        const isLast = b.start + b.len >= totalBytes;
+        const chunk = await graphDownloadRange(accessToken, contentUrl, b.start, b.start + b.len - 1, totalBytes);
+
+        let partData;
+        if (encrypt) {
+          let ciphertext = await crypto.subtle.encrypt({ name: 'AES-CBC', iv: chainIv }, cryptoKey, chunk);
+          if (!isLast) {
+            // blocos intermediarios descartam o padding do WebCrypto,
+            // mantendo a cadeia CBC identica ao encryptData
+            ciphertext = ciphertext.slice(0, b.len);
+            chainIv = new Uint8Array(ciphertext.slice(b.len - 16, b.len));
+          }
+          partData = b.idx === 0
+            ? concatU8(prefixIv, new Uint8Array(ciphertext))
+            : new Uint8Array(ciphertext);
+        } else {
+          partData = new Uint8Array(chunk);
         }
-        partData = partNumber === 0
-          ? concatU8(prefixIv, new Uint8Array(ciphertext))
-          : new Uint8Array(ciphertext);
-      } else {
-        partData = new Uint8Array(chunk);
-      }
 
-      const etag = await s3PartUpload(storage.endpoint, storage.region, storage.bucket,
-        storage.access_key_id, storage.secret_access_key, state.object_key, state.upload_id, partNumber + 1, partData);
-      etags.push(etag);
-      if (secActive) {
-        const secEtag = await s3PartUpload(secondaryStorage.endpoint, secondaryStorage.region,
-          secondaryStorage.bucket, secondaryStorage.access_key_id, secondaryStorage.secret_access_key,
-          state.object_key, state.secondary_upload_id, partNumber + 1, partData).catch(() => null);
-        secEtags.push(secEtag);
+        const etag = await s3PartUpload(storage.endpoint, storage.region, storage.bucket,
+          storage.access_key_id, storage.secret_access_key, state.object_key, state.upload_id, b.idx + 1, partData);
+        let secEtag = null;
+        if (secActive) {
+          secEtag = await s3PartUpload(secondaryStorage.endpoint, secondaryStorage.region,
+            secondaryStorage.bucket, secondaryStorage.access_key_id, secondaryStorage.secret_access_key,
+            state.object_key, state.secondary_upload_id, b.idx + 1, partData).catch(() => null);
+        }
+        return { etag, secEtag };
+      }));
+
+      for (const p of uploadedParts) {
+        etags.push(p.etag);
+        if (secActive) secEtags.push(p.secEtag);
       }
-      offset += len;
-      partNumber++;
+      offset = winOffset;
+      partNumber += batch.length;
       await base44.asServiceRole.entities.SaaSLargeTransfer.update(state.id, {
         next_offset: offset,
         part_count: partNumber,
@@ -757,12 +804,95 @@ async function copyDriveFileItem(base44, accessToken, storage, source, secondary
 }
 
 // ============================================================
+// Fila de copias paralelas: a varredura (walk/delta) empilha tarefas
+// e workers drenam com N uploads simultaneos. Cada tarefa captura o
+// proprio item/erro; a fila pertence ao contexto da execucao.
+// ============================================================
+async function drainCopyQueue(ctx, deadline) {
+  const worker = async () => {
+    while (ctx.queue && ctx.queue.length > 0) {
+      if (ctx.timedOut) return;
+      if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) return;
+      if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
+      const task = ctx.queue.shift();
+      try {
+        await task();
+      } catch (e) {
+        if (ctx.errors && ctx.errors.length < 5) ctx.errors.push(e.message);
+      }
+    }
+  };
+  const n = Math.min(PARALLEL_UPLOADS, Math.max(1, ctx.queue.length));
+  await Promise.all(Array.from({ length: n }, worker));
+}
+
+// Caminho relativo de um item vindo da consulta delta, derivado do
+// parentReference.path do Graph (ex: "/drive/root:/Docs/Projeto")
+function deltaItemRelPath(item) {
+  const p = String(item?.parentReference?.path || '');
+  const idx = p.indexOf('root:');
+  if (idx === -1) return '';
+  const rel = p.slice(idx + 5).replace(/^\//, '');
+  return rel.split('/').map(safeSegment).filter(Boolean).join('/');
+}
+
+// Enumera as mudancas de um drive via delta do Graph (incremental
+// forever): em vez de varrer todas as pastas, o token devolve apenas
+// itens criados/alterados/removidos desde a ultima execucao.
+// Retorna o novo deltaLink (string), ou null quando a consulta falhou
+// e o chamador deve cair para a varredura completa. Itens removidos
+// saem do manifesto (ctx.removed).
+async function copyDriveDelta(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, deltaLink, userPrefix, deadline) {
+  const startUrl = deltaLink
+    || `/drives/${driveId}/root/delta?$select=id,name,size,file,folder,eTag,parentReference,deleted&$top=200`;
+  let delta;
+  try {
+    delta = await graphGetDelta(accessToken, startUrl);
+  } catch (_e) {
+    // token expirado/invalido: a varredura completa cobre este drive
+    return null;
+  }
+
+  for (const item of delta.items) {
+    if (ctx.timedOut) break;
+    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) + ctx.queue.length >= MAX_ITEMS_PER_SOURCE) break;
+    if (deadline && Date.now() > deadline) { ctx.timedOut = true; break; }
+
+    const mKey = `${driveId}/${item.id}`;
+    // Item excluido no tenant: sai do manifesto incremental
+    if (item.deleted) {
+      (ctx.removed = ctx.removed || []).push(mKey);
+      continue;
+    }
+    if (!item.file) continue;
+    if ((item.size || 0) > MAX_FILE_BYTES) {
+      if (ctx.skipped && ctx.skipped.length < 20) {
+        ctx.skipped.push(`${userPrefix}/${item.name} (${Math.round(item.size / (1024 * 1024 * 1024) * 100) / 100} GB)`);
+      }
+      continue;
+    }
+
+    const relPath = deltaItemRelPath(item);
+    const objectKey = `${userPrefix}${relPath ? '/' + relPath : ''}/${safeSegment(item.name)}`;
+    // ETag-skip e contagem do scan acontecem dentro de copyDriveFileItem;
+    // a copia em si entra na fila paralela
+    ctx.queue.push(async () => {
+      const st = await copyDriveFileItem(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, item, objectKey, deadline);
+      if (st === 'failed' && ctx.errors.length < 5) {
+        ctx.errors.push(`Upload falhou (S3 rejeitou): ${objectKey}`);
+      }
+    });
+  }
+  return delta.deltaLink;
+}
+
+// ============================================================
 // Backup OneDrive (todos os usuarios do tenant, com subpastas)
 // ============================================================
-async function backupOneDrive(base44, accessToken, storage, source, secondaryStorage, deadline, baseline, inCtx, progress) {
+async function backupOneDrive(base44, accessToken, storage, source, secondaryStorage, deadline, baseline, inCtx, progress, deltaMap) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/onedrive/${source.tenant_id}/${datePart}`;
-  const ctx = inCtx || { items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null };
+  const ctx = inCtx || { items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null, queue: [], removed: [] };
 
   // Escopo: se houver pastas selecionadas, faz backup apenas delas
   const selection = Array.isArray(source.folder_selection)
@@ -822,7 +952,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
     }
 
     for (const sel of selection) {
-      if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) break;
+      if ((ctx.scanOnly ? ctx.totalItems : ctx.items) + ctx.queue.length >= MAX_ITEMS_PER_SOURCE) break;
       try {
         const driveId = await getDrive(sel.user_id);
         if (!driveId) {
@@ -856,6 +986,8 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
         if (ctx.errors.length < 5) ctx.errors.push(`pasta ${sel.path || sel.folder_id}: ${e.message}`);
       }
     }
+    // Pastas selecionadas empilham copias na fila: drena em paralelo
+    await drainCopyQueue(ctx, deadline);
     return {
       items_count: ctx.items,
       size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
@@ -865,32 +997,52 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
       pending_notes: ctx.pendingNotes,
       timed_out: !!ctx.timedOut,
       manifest: ctx.manifest,
-      unchanged: ctx.unchanged
+      unchanged: ctx.unchanged,
+      removed: ctx.removed
     };
   }
 
   const users = await graphGetAll(accessToken,
     `/users?$select=id,displayName,mail,userPrincipalName&$top=100`);
   const limitedUsers = users.slice(0, MAX_USERS);
+  // Novos tokens delta capturados nesta execucao (por drive)
+  const newDelta = {};
 
   for (const u of limitedUsers) {
     if (!u.mail && !u.userPrincipalName) continue;
-    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) break;
+    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) + ctx.queue.length >= MAX_ITEMS_PER_SOURCE) break;
 
     try {
       const driveResp = await graphGet(accessToken, `/users/${u.id}/drive`);
       if (!driveResp?.id) continue;
 
       const userEmail = safeSegment(u.mail || u.userPrincipalName || u.id);
-      await walkDriveFolder(base44, accessToken, storage, source, secondaryStorage, ctx, driveResp.id,
-        `/users/${u.id}/drive/root/children`,
-        `${basePath}/${userEmail}`, 0, deadline);
+      const userPrefix = `${basePath}/${userEmail}`;
+
+      // Delta (incremental forever): com token salvo, enumera apenas as
+      // mudancas desde a ultima execucao; primeira incremental enumera tudo
+      // (delta inicial) e captura o token para as proximas
+      let usedDelta = null;
+      if (deltaMap) {
+        usedDelta = await copyDriveDelta(base44, accessToken, storage, source, secondaryStorage, ctx,
+          driveResp.id, deltaMap[driveResp.id] || null, userPrefix, deadline);
+      }
+      if (usedDelta !== null) {
+        if (usedDelta) newDelta[driveResp.id] = usedDelta;
+      } else {
+        await walkDriveFolder(base44, accessToken, storage, source, secondaryStorage, ctx, driveResp.id,
+          `/users/${u.id}/drive/root/children`,
+          userPrefix, 0, deadline);
+      }
     } catch (e) {
       if (ctx.errors.length < 5) {
         ctx.errors.push(`usuario ${u.userPrincipalName || u.id}: ${e.message}`);
       }
     }
   }
+
+  // Drena a fila de copias com uploads simultaneos
+  await drainCopyQueue(ctx, deadline);
 
   return {
     items_count: ctx.items,
@@ -901,14 +1053,20 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
     pending_notes: ctx.pendingNotes,
     timed_out: !!ctx.timedOut,
     manifest: ctx.manifest,
-    unchanged: ctx.unchanged
+    unchanged: ctx.unchanged,
+    // Pausa por tempo NAO avanca os tokens: o que ficou na fila precisa
+    // reaparecer na retomada (a mesma consulta delta e reexecutada)
+    delta_links: ctx.timedOut ? {} : newDelta,
+    removed: ctx.removed
   };
 }
 
 // Percorre recursivamente os filhos de uma pasta de drive (Graph),
-// baixando arquivos e descendo em subpastas.
+// empilhando arquivos na fila de copias paralelas e descendo em subpastas.
 async function walkDriveFolder(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, childrenPath, objectKeyPrefix, depth, deadline) {
-  if (depth > MAX_DEPTH || (ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) return;
+  const done = () =>
+    ((ctx.scanOnly ? ctx.totalItems : ctx.items) + ctx.queue.length) >= MAX_ITEMS_PER_SOURCE;
+  if (depth > MAX_DEPTH || done() || ctx.timedOut) return;
   if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
 
   const items = await graphGetAll(accessToken,
@@ -920,7 +1078,7 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
   }
 
   for (const item of items) {
-    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) return;
+    if (done() || ctx.timedOut) return;
     if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
 
     if (item.folder) {
@@ -946,16 +1104,13 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
     }
 
     const objectKey = `${objectKeyPrefix}/${safeSegment(item.name)}`;
-    try {
-      // pula arquivos sem mudanca desde a base (manifesto incremental)
+    // Copias empilhadas na fila: workers drenam em paralelo
+    ctx.queue.push(async () => {
       const st = await copyDriveFileItem(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, item, objectKey, deadline);
-      if (st === 'paused') return;
       if (st === 'failed' && ctx.errors.length < 5) {
         ctx.errors.push(`Upload falhou (S3 rejeitou): ${objectKey}`);
       }
-    } catch (e) {
-      if (ctx.errors.length < 5) ctx.errors.push(`${objectKey}: ${e.message}`);
-    }
+    });
   }
 }
 
@@ -965,7 +1120,7 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
 async function backupExchangeMail(accessToken, storage, source, secondaryStorage, deadline, baseline, inCtx, progress) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/exchange_mail/${source.tenant_id}/${datePart}`;
-  const ctx = inCtx || { items: 0, sizeBytes: 0, skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null };
+  const ctx = inCtx || { items: 0, sizeBytes: 0, skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null, queue: [] };
 
   const users = await graphGetAll(accessToken,
     `/users?$select=id,displayName,mail,userPrincipalName&$top=100`);
@@ -982,7 +1137,7 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
 
   for (const u of limitedUsers) {
     if (!u.mail && !u.userPrincipalName) continue;
-    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) break;
+    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) + ctx.queue.length >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) break;
 
     try {
       const userEmail = safeSegment(u.mail || u.userPrincipalName || u.id);
@@ -992,6 +1147,9 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
       // skip individual user errors
     }
   }
+
+  // Mensagens .eml empilhadas na fila: downloads/uploads simultaneos
+  await drainCopyQueue(ctx, deadline);
 
   return {
     items_count: ctx.items,
@@ -1006,9 +1164,11 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
 }
 
 // Percorre recursivamente as pastas de e-mail de um usuario,
-// salvando cada mensagem como .eml
+// empilhando cada mensagem como .eml comprimido na fila paralela
 async function walkMailFolder(accessToken, storage, source, secondaryStorage, ctx, userId, folderId, objectKeyPrefix, depth, deadline) {
-  if (depth > MAX_DEPTH || (ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) return;
+  const done = () =>
+    ((ctx.scanOnly ? ctx.totalItems : ctx.items) + ctx.queue.length) >= MAX_ITEMS_PER_SOURCE;
+  if (depth > MAX_DEPTH || done()) return;
   // pausa antes do limite de tempo da funcao: o status e atualizado com
   // pendencia em vez de ficar travado em "running" quando a plataforma
   // mata a execucao
@@ -1035,7 +1195,7 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
   }
 
   for (const msg of messages) {
-    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) return;
+    if (done() || ctx.timedOut) return;
     // checa o relogio a cada mensagem: uma pasta grande pode consumir
     // minutos so no proprio loop, estourando o limite da funcao
     if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
@@ -1049,41 +1209,46 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
     }
     // Modo scan (pre-backup): conta a mensagem no total sem baixa-la
     if (ctx.scanOnly) { ctx.totalItems++; continue; }
-    try {
-      const mimeResp = await fetch(`https://graph.microsoft.com/v1.0/users/${userId}/messages/${msg.id}/$value`, {
-        headers: { 'Authorization': `Bearer ${accessToken}` }
-      });
-      if (!mimeResp.ok) continue;
+    // Copia na fila paralela: download Graph + gzip + upload S3
+    ctx.queue.push(async () => {
+      try {
+        const mimeResp = await fetch(`https://graph.microsoft.com/v1.0/users/${userId}/messages/${msg.id}/$value`, {
+          headers: { 'Authorization': `Bearer ${accessToken}` }
+        });
+        if (!mimeResp.ok) return;
 
-      const mimeData = await mimeResp.arrayBuffer();
-      if (mimeData.byteLength > MAX_FILE_BYTES) {
-        if (ctx.skipped.length < 20) {
-          ctx.skipped.push(`${objectKeyPrefix}/${safeSubject} (${Math.round(mimeData.byteLength / (1024 * 1024))} MB)`);
+        const mimeData = await mimeResp.arrayBuffer();
+        const safeSubject = safeSegment(msg.subject || 'sem_assunto');
+        if (mimeData.byteLength > MAX_FILE_BYTES) {
+          if (ctx.skipped.length < 20) {
+            ctx.skipped.push(`${objectKeyPrefix}/${safeSubject} (${Math.round(mimeData.byteLength / (1024 * 1024))} MB)`);
+          }
+          return;
         }
-        continue;
-      }
 
-      const safeSubject = safeSegment(msg.subject || 'sem_assunto');
-      const fileName = `${safeSubject}_${String(msg.id).slice(-8)}.eml`;
-      const objectKey = `${objectKeyPrefix}/${safeSegment(folderName)}/${fileName}`;
-
-      const uploaded = await uploadWithOptionalEncryption(storage, objectKey, mimeData, source, secondaryStorage);
-      if (uploaded) {
-        ctx.items++;
-        ctx.sizeBytes += mimeData.byteLength;
-        ctx.manifest[mKey] = { etag: msg.receivedDateTime || '', size: mimeData.byteLength, key: objectKey };
-        await maybeUpdateProgress(ctx);
+        const fileName = `${safeSubject}_${String(msg.id).slice(-8)}.eml`;
+        const objectKey = `${objectKeyPrefix}/${safeSegment(folderName)}/${fileName}`;
+        // .eml e texto puro: gzip antes do S3 corta ~70% do trafego; a
+        // descompressao acontece na leitura (verificacao/scan ransomware)
+        const compressed = await gzipCompress(mimeData);
+        const uploaded = await uploadWithOptionalEncryption(storage, objectKey + '.gz', compressed, source, secondaryStorage);
+        if (uploaded) {
+          ctx.items++;
+          ctx.sizeBytes += mimeData.byteLength;
+          ctx.manifest[mKey] = { etag: msg.receivedDateTime || '', size: mimeData.byteLength, key: objectKey + '.gz' };
+          await maybeUpdateProgress(ctx);
+        }
+      } catch (e) {
+        // skip individual message errors
       }
-    } catch (e) {
-      // skip individual message errors
-    }
+    });
   }
 
   // Descende nas subpastas
   try {
     const childFolders = await graphGetAll(accessToken, folderPath);
     for (const child of childFolders) {
-      if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) return;
+      if (done() || ctx.timedOut) return;
       try {
         await walkMailFolder(accessToken, storage, source, secondaryStorage, ctx,
           userId, child.id, `${objectKeyPrefix}/${safeSegment(child.displayName || child.id)}`, depth + 1, deadline);
@@ -1099,27 +1264,38 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
 // ============================================================
 // Backup SharePoint (todos os sites: bibliotecas de documentos)
 // ============================================================
-async function backupSharePoint(base44, accessToken, storage, source, secondaryStorage, deadline, baseline, inCtx, progress) {
+async function backupSharePoint(base44, accessToken, storage, source, secondaryStorage, deadline, baseline, inCtx, progress, deltaMap) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/sharepoint/${source.tenant_id}/${datePart}`;
-  const ctx = inCtx || { items: 0, sizeBytes: 0, skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null };
+  const ctx = inCtx || { items: 0, sizeBytes: 0, skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null, queue: [], removed: [] };
 
   const sites = await graphGetAll(accessToken,
     `/sites?$select=id,displayName,webUrl&$top=100`);
+  const newDelta = {};
 
   for (const site of sites) {
-    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) break;
+    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) + ctx.queue.length >= MAX_ITEMS_PER_SOURCE) break;
     try {
       const drives = await graphGetAll(accessToken,
         `/sites/${site.id}/drives?$select=id,name,driveType`);
 
       for (const drive of drives) {
-        if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) break;
+        if ((ctx.scanOnly ? ctx.totalItems : ctx.items) + ctx.queue.length >= MAX_ITEMS_PER_SOURCE) break;
         try {
           const drivePrefix = `${basePath}/${safeSegment(site.displayName || site.id)}/${safeSegment(drive.name || drive.id)}`;
-          await walkDriveFolder(base44, accessToken, storage, source, secondaryStorage, ctx, drive.id,
-            `/drives/${drive.id}/root/children`,
-            drivePrefix, 0, deadline);
+          // Delta (incremental forever): mudancas desde o ultimo token
+          let usedDelta = null;
+          if (deltaMap) {
+            usedDelta = await copyDriveDelta(base44, accessToken, storage, source, secondaryStorage, ctx,
+              drive.id, deltaMap[drive.id] || null, drivePrefix, deadline);
+          }
+          if (usedDelta !== null) {
+            if (usedDelta) newDelta[drive.id] = usedDelta;
+          } else {
+            await walkDriveFolder(base44, accessToken, storage, source, secondaryStorage, ctx, drive.id,
+              `/drives/${drive.id}/root/children`,
+              drivePrefix, 0, deadline);
+          }
         } catch (e) {
           // skip drive errors
         }
@@ -1129,15 +1305,21 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
     }
   }
 
+  // Drena a fila de copias com uploads simultaneos
+  await drainCopyQueue(ctx, deadline);
+
   return {
     items_count: ctx.items,
     size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
     backup_path: basePath,
+    errors: ctx.errors || [],
     skipped: ctx.skipped,
     pending_notes: ctx.pendingNotes || [],
     timed_out: !!ctx.timedOut,
     manifest: ctx.manifest,
-    unchanged: ctx.unchanged
+    unchanged: ctx.unchanged,
+    delta_links: ctx.timedOut ? {} : newDelta,
+    removed: ctx.removed
   };
 }
 
@@ -1182,7 +1364,9 @@ async function backupTeams(accessToken, storage, source, secondaryStorage) {
           const jsonBytes = new TextEncoder().encode(JSON.stringify(channelData, null, 2)).buffer;
           const objectKey = `${basePath}/${safeSegment(team.displayName || team.id)}/${safeSegment(channel.displayName || channel.id)}.json`;
 
-          const uploaded = await uploadWithOptionalEncryption(storage, objectKey, jsonBytes, source, secondaryStorage);
+          // JSON e texto puro: gzip antes do S3 corta ~70% do trafego
+          const compressed = await gzipCompress(jsonBytes);
+          const uploaded = await uploadWithOptionalEncryption(storage, objectKey + '.gz', compressed, source, secondaryStorage);
           if (uploaded) {
             ctx.items++;
             ctx.sizeBytes += jsonBytes.byteLength;

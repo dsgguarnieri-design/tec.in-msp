@@ -119,3 +119,26 @@ export async function graphDownloadRange(accessToken, contentUrl, startByte, end
   if (data.byteLength === 0) throw new Error(`Graph range download: 0 bytes no offset ${startByte}`);
   return data;
 }
+
+// Itera as paginas de uma consulta delta do Graph (itens de drive).
+// O deltaLink retornado na ultima pagina deve ser persistido para a
+// proxima execucao incremental enumerar APENAS as mudancas do tenant.
+// Retorna { items, deltaLink } — deltaLink null se a paginacao nao
+// terminou dentro do limite de paginas (nao persistir nesse caso).
+export async function graphGetDelta(accessToken, pathOrUrl, maxPages = 500) {
+  const items = [];
+  let next = pathOrUrl.startsWith('http')
+    ? pathOrUrl
+    : `https://graph.microsoft.com/v1.0${pathOrUrl}`;
+  let pages = 0;
+  while (next && pages < maxPages) {
+    const resp = await graphFetch(accessToken, next);
+    items.push(...(resp?.value || []));
+    if (resp?.['@odata.deltaLink']) {
+      return { items, deltaLink: resp['@odata.deltaLink'] };
+    }
+    next = resp?.['@odata.nextLink'] || null;
+    pages++;
+  }
+  return { items, deltaLink: null };
+}

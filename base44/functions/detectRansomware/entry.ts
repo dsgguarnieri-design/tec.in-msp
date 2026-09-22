@@ -60,6 +60,7 @@ Deno.serve(async (req) => {
         let totalEntropy = 0;
         let analyzedFiles = 0;
         let decryptionFailures = 0;
+        let decompressionFailures = 0;
 
         for (const key of sampledKeys) {
           try {
@@ -77,6 +78,18 @@ Deno.serve(async (req) => {
                 // Falha na descriptografia = muito suspeito
                 maxEntropy = 8.0;
                 decryptionFailures++;
+                analyzedFiles++;
+                continue;
+              }
+            }
+            // Copias gzipadas tem entropia alta por natureza: descomprime
+            // antes da analise para nao gerar falso positivo de ransomware
+            if (key.endsWith('.gz') || key.endsWith('.gz.enc')) {
+              try {
+                dataToAnalyze = await gunzipData(dataToAnalyze);
+              } catch (e) {
+                maxEntropy = 8.0;
+                decompressionFailures++;
                 analyzedFiles++;
                 continue;
               }
@@ -119,6 +132,11 @@ Deno.serve(async (req) => {
         // Falhas de descriptografia
         if (decryptionFailures > 0) {
           threats.push(`${decryptionFailures} arquivo(s) com falha de descriptografia - possivel corrupcao`);
+        }
+
+        // Falhas de descompressao (copias gzipadas corrompidas)
+        if (decompressionFailures > 0) {
+          threats.push(`${decompressionFailures} arquivo(s) com falha de descompressao gzip - possivel corrupcao`);
         }
 
         const isSuspicious = threats.length > 0;
@@ -288,6 +306,12 @@ async function decryptData(ciphertext, password) {
   const encryptedData = ciphertext.slice(16);
   const cryptoKey = await crypto.subtle.importKey('raw', keyHash, { name: 'AES-CBC' }, false, ['decrypt']);
   return crypto.subtle.decrypt({ name: 'AES-CBC', iv }, cryptoKey, encryptedData);
+}
+
+// Descompressao gzip de copias comprimidas antes do upload
+async function gunzipData(data) {
+  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return await new Response(stream).arrayBuffer();
 }
 
 async function sha256Hex(data) {
