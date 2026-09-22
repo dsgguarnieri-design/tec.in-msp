@@ -52,16 +52,20 @@ export default function SaasSourceCard({
       : null;
   // Com transferencias grandes pendentes, o backup esta em andamento — nunca "concluído"
   const backupStatus = transfers.length > 0 || runProgress ? "running" : source.last_backup_status;
-  // Progresso geral da execucao atual: bytes copiados vs total medido no scan
-  const runTotalBytes = runProgress?.total_bytes || 0;
+  // Progresso geral: a barra geral permanece enquanto houver execucao ativa OU
+  // transferencia grande pendente — apos a pausa por limite de tempo so os
+  // registros de transferencia carregam o progresso, a barra nao pode sumir
+  const transfersTotalBytes = transfers.reduce((acc, t) => acc + (t.total_bytes || 0), 0);
   // Bytes dos arquivos grandes vem do registro de transferencia (multipart),
   // nao do size_mb da execucao: soma os dois para a barra geral nao travar em 0%
   const transfersDoneBytes = transfers.reduce((acc, t) => acc + Math.min(t.next_offset || 0, t.total_bytes || 0), 0);
+  const runTotalBytes = (runProgress?.total_bytes || 0) > 0 ? runProgress.total_bytes : transfersTotalBytes;
   const runDoneBytes = (runProgress?.size_mb || 0) * 1048576 + transfersDoneBytes;
+  const showRunProgress = !!runProgress || transfers.length > 0;
   const progressPct = runTotalBytes > 0 ? Math.min(100, Math.round((runDoneBytes / runTotalBytes) * 100)) : null;
   const progressLabel = progressPct !== null
     ? `${progressPct}% • ${formatSize(runDoneBytes / 1048576)} de ${formatSize(runTotalBytes / 1048576)}`
-    : `${runProgress?.files_backed_up || 0} itens • ${formatSize(runDoneBytes / 1048576)} copiados`;
+    : `${runProgress?.files_backed_up ? `${runProgress.files_backed_up} itens • ` : ""}${formatSize(runDoneBytes / 1048576)} copiados`;
 
   return (
     <Card className="overflow-hidden">
@@ -97,7 +101,7 @@ export default function SaasSourceCard({
         )}
       </div>
 
-      {runProgress && (
+      {showRunProgress && (
         <div className="px-4 pb-3">
           <div className="flex items-center justify-between text-[11px] text-foreground/60 mb-0.5">
             <span className="font-medium text-foreground">Backup em andamento</span>
