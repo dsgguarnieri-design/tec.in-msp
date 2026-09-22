@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { saveBackupConfiguration } from "./configurationApi";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -136,9 +137,9 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
       };
       let storageId = editItem?.id || savedStorageId;
       if (storageId) {
-        await base44.entities.StorageConnection.update(storageId, payload);
+        await saveBackupConfiguration("storage", storageId, payload);
       } else {
-        const created = await base44.entities.StorageConnection.create(payload);
+        const created = await saveBackupConfiguration("storage", null, payload);
         storageId = created.id;
         setSavedStorageId(storageId);
       }
@@ -193,9 +194,9 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
       }
       const existingId = editItem?.id || savedStorageId;
       if (existingId) {
-        await base44.entities.StorageConnection.update(existingId, payload);
+        await saveBackupConfiguration("storage", existingId, payload);
       } else {
-        await base44.entities.StorageConnection.create(payload);
+        await saveBackupConfiguration("storage", null, payload);
       }
       onCreated();
       onOpenChange(false);
@@ -273,7 +274,7 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
               </div>
               <div>
                 <Label>Secret Access Key</Label>
-                <Input type="password" value={form.secret_access_key} onChange={e => setForm({ ...form, secret_access_key: e.target.value })} />
+                <Input type="password" placeholder={editItem ? "Deixe em branco para manter a chave atual" : "Secret key"} value={form.secret_access_key} onChange={e => setForm({ ...form, secret_access_key: e.target.value })} />
               </div>
             </>
           )}
