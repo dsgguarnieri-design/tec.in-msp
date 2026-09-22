@@ -33,7 +33,17 @@ export default function SaasSourceCard({
   const isM365 = ["onedrive", "exchange_mail", "sharepoint", "teams"].includes(source.provider);
   const escopo = source.provider === "onedrive"
     ? (Array.isArray(source.folder_selection) && source.folder_selection.length > 0
-        ? `${source.folder_selection.length} pasta(s) + arquivos avulsos da raiz`
+        ? (() => {
+            const sel = source.folder_selection;
+            const whole = sel.filter(s => s.folder_id === "root").length;
+            const files = sel.filter(s => String(s.folder_id || "").startsWith("file:")).length;
+            const folders = sel.length - whole - files;
+            const parts = [];
+            if (whole) parts.push(`${whole} usuário(s) inteiro(s)`);
+            if (folders) parts.push(`${folders} pasta(s)`);
+            if (files) parts.push(`${files} arquivo(s)`);
+            return parts.join(", ");
+          })()
         : "todas as pastas")
     : source.provider === "exchange_mail"
       ? (Array.isArray(source.mailbox_selection) && source.mailbox_selection.length > 0

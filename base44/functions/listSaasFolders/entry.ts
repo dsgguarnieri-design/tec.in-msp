@@ -57,8 +57,8 @@ export default async function(req: Request): Promise<Response> {
     }
 
     const childrenUrl = folderId
-      ? `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${folderId}/children?$select=id,name,folder&$top=200`
-      : `https://graph.microsoft.com/v1.0/drives/${driveId}/root/children?$select=id,name,folder&$top=200`;
+      ? `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${folderId}/children?$select=id,name,size,folder,file&$top=200`
+      : `https://graph.microsoft.com/v1.0/drives/${driveId}/root/children?$select=id,name,size,folder,file&$top=200`;
     const children = await graphGetAll(token, childrenUrl, 10);
 
     const folders = children
@@ -69,7 +69,15 @@ export default async function(req: Request): Promise<Response> {
         child_count: c.folder?.childCount || 0,
       }));
 
-    return Response.json({ success: true, folders }, { status: 200 });
+    const files = children
+      .filter(c => c.file)
+      .map(c => ({
+        id: c.id,
+        name: c.name || 'sem_nome',
+        size: c.size || 0,
+      }));
+
+    return Response.json({ success: true, folders, files }, { status: 200 });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 200 });
   }

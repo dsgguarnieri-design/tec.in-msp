@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { FolderTree } from "lucide-react";
+import { FolderTree, Link2 } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import SaasFolderPicker from "./SaasFolderPicker";
 import SaasMailboxPicker from "./SaasMailboxPicker";
@@ -54,9 +54,29 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
   const [saving, setSaving] = useState(false);
   const [showFolders, setShowFolders] = useState(false);
   const [showMailboxes, setShowMailboxes] = useState(false);
+  const [consenting, setConsenting] = useState(false);
+  const [consentRequested, setConsentRequested] = useState(false);
   const { toast } = useToast();
 
   const filteredConnections = connections.filter(c => !form.client_id || c.client_id === form.client_id);
+
+  const handleRequestConsent = async () => {
+    setConsenting(true);
+    try {
+      const resp = await base44.functions.invoke("m365AdminConsent", { tenant_id: form.tenant_id });
+      if (resp.data?.success && resp.data?.consent_url) {
+        window.open(resp.data.consent_url, "_blank");
+        setConsentRequested(true);
+        toast({ title: "Consentimento solicitado", description: "Conclua o login como admin do tenant na aba que foi aberta." });
+      } else {
+        toast({ title: "Erro", description: resp.data?.error || "Falha ao gerar URL de consentimento", variant: "destructive" });
+      }
+    } catch (e) {
+      toast({ title: "Erro", description: e.message, variant: "destructive" });
+    } finally {
+      setConsenting(false);
+    }
+  };
 
   const handleSubmit = async () => {
     if (!form.client_id || !form.provider || !form.destination_storage_id || !form.tenant_id) {
@@ -93,12 +113,12 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg max-h-[85vh] grid-rows-[auto_minmax(0,1fr)_auto]">
         <DialogHeader>
           <DialogTitle>{editItem ? "Editar Fonte SaaS" : "Adicionar Fonte SaaS"}</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-3">
+        <div className="space-y-3 min-h-0 overflow-y-auto pr-1">
           <div>
             <Label className="text-xs">Cliente *</Label>
             <Select value={form.client_id} onValueChange={v => setForm(f => ({ ...f, client_id: v }))}>
@@ -133,6 +153,25 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
                 ? "Domínio do Google Workspace do cliente"
                 : "Encontrado em Azure AD → Overview → Tenant ID"}
             </p>
+            {!form.provider?.startsWith("g") && (
+              <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  disabled={!form.tenant_id || consenting}
+                  onClick={handleRequestConsent}
+                >
+                  <Link2 className="w-3 h-3 mr-1" />
+                  {consenting ? "Abrindo…" : "Solicitar consentimento"}
+                </Button>
+                {consentRequested && (
+                  <span className="text-[11px] text-green-600">
+                    Solicitado — conclua o login como admin na aba aberta
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           {form.provider === "onedrive" && (
@@ -161,7 +200,12 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
                 <div className="text-[11px] text-foreground/50 space-y-0.5 max-h-24 overflow-y-auto border-t pt-1.5">
                   {form.folder_selection.slice(0, 8).map(s => (
                     <div key={`${s.user_id}-${s.folder_id}`} className="truncate">
-                      {s.user_email} → /{s.path}
+                      {s.user_email} →{" "}
+                      {s.folder_id === "root"
+                        ? "OneDrive inteiro"
+                        : String(s.folder_id || "").startsWith("file:")
+                          ? `arquivo: ${s.folder_name}`
+                          : `/${s.path}`}
                     </div>
                   ))}
                   {form.folder_selection.length > 8 && (

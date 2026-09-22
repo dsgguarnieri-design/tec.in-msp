@@ -708,7 +708,10 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
     // (pastas nao selecionadas continuam fora do escopo)
     const rootUsers = new Map();
     for (const sel of selection) rootUsers.set(sel.user_id, sel.user_email);
+    // Usuarios marcados como "inteiro" ja tem a raiz coberta pela varredura completa
+    const wholeUsers = new Set(selection.filter(s => s.folder_id === 'root').map(s => s.user_id));
     for (const [selUserId, selUserEmail] of rootUsers) {
+      if (wholeUsers.has(selUserId)) continue;
       if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) break;
       try {
         const driveId = await getDrive(selUserId);
@@ -756,6 +759,22 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
 
         const safePath = String(sel.path || '').split('/').map(safeSegment).filter(Boolean).join('/');
         const prefix = `${basePath}/${safeSegment(sel.user_email || sel.user_id)}` + (safePath ? `/${safePath}` : '');
+
+        // Arquivo avulso selecionado individualmente: copia direto, sem varrer filhos
+        if (String(sel.folder_id || '').startsWith('file:')) {
+          const itemId = String(sel.folder_id).slice(5);
+          const item = await graphGet(accessToken,
+            `/drives/${driveId}/items/${itemId}?$select=id,name,size,file,eTag`);
+          if (item?.file && (item.size || 0) <= MAX_FILE_BYTES) {
+            const objectKey = `${prefix}/${safeSegment(item.name)}`;
+            const st = await copyDriveFileItem(base44, accessToken, storage, source, secondaryStorage,
+              ctx, driveId, item, objectKey, deadline);
+            if (st === 'failed' && ctx.errors.length < 5) {
+              ctx.errors.push(`Upload falhou (S3 rejeitou): ${objectKey}`);
+            }
+          }
+          continue;
+        }
 
         await walkDriveFolder(base44, accessToken, storage, source, secondaryStorage, ctx, driveId,
           `/drives/${driveId}/items/${sel.folder_id}/children`, prefix, 0, deadline);
