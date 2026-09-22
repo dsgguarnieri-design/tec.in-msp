@@ -2,10 +2,12 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
 import { s3ListCommonPrefixes, s3ListKeysWithSizes, s3Download, decryptData, gunzipData } from "../../shared/s3Crypto.ts";
 
 // Restore de backups SaaS (OneDrive, Exchange, SharePoint, Teams):
-// navega pelas copias por data no bucket e devolve o arquivo original
-// (descriptografado e descomprimido) para download pelo painel.
+// copias por data, listagem completa da estrutura de pastas (o cliente monta
+// a arvore) e download do arquivo original descriptografado.
+// Fontes com criptografia exigem a senha de descriptografia em TODA acao —
+// o restore so abre com a senha correta.
 const MAX_RESTORE_BYTES = 25 * 1024 * 1024; // limite por arquivo no restore via painel
-const MAX_LIST_FILES = 500;                // arquivos retornados por busca (o total vem completo)
+const MAX_LIST_KEYS = 20000;                // chaves retornadas por copia (seguranca de payload)
 
 function bytesToBase64(buf) {
   const bytes = new Uint8Array(buf);
@@ -15,6 +17,15 @@ function bytesToBase64(buf) {
     binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
   }
   return btoa(binary);
+}
+
+// Porta de seguranca: sem a senha de descriptografia correta nenhuma acao
+// de restore e executada (listar ou baixar)
+function checkPassword(source, password) {
+  if (!source.encryption_enabled) return;
+  if (!password || password !== source.encryption_password) {
+    throw new Error('Senha de descriptografia incorreta');
+  }
 }
 
 export default async function(req) {
@@ -39,6 +50,13 @@ export default async function(req) {
     if (!storage || storage.storage_type !== 's3_compatible') {
       return Response.json({ success: false, error: 'Storage de destino invalido para restore' }, { status: 200 });
     }
+
+    try {
+      checkPassword(source, body?.password);
+    } catch (e) {
+      return Response.json({ success: false, error: e.message }, { status: 200 });
+    }
+
     const s3 = { endpoint: storage.endpoint, region: storage.region, bucket: storage.bucket, ak: storage.access_key_id, sk: storage.secret_access_key };
     // Raiz das copias desta fonte no bucket — todo restore fica restrito a ela
     const root = `saas/${source.provider}/${source.tenant_id}/`;
@@ -47,7 +65,7 @@ export default async function(req) {
       const prefixes = await s3ListCommonPrefixes(s3.endpoint, s3.region, s3.bucket, s3.ak, s3.sk, root);
       const dates = prefixes
         .map(p => p.slice(root.length).replace(/\/$/, ''))
-        .filter(Boolean)
+        .filter(d => d && d !== '_manifests')
         .sort()
         .reverse();
       return Response.json({ success: true, dates }, { status: 200 });
@@ -55,20 +73,24 @@ export default async function(req) {
 
     if (action === 'files') {
       const date = String(body?.date || '').replace(/[^0-9\-]/g, '');
-      const search = String(body?.search || '').toLowerCase();
-      const prefix = root + (date ? date + '/' : '');
+      if (!date) return Response.json({ success: false, error: 'Data da copia obrigatoria' }, { status: 200 });
+      const prefix = root + date + '/';
       const all = await s3ListKeysWithSizes(s3.endpoint, s3.region, s3.bucket, s3.ak, s3.sk, prefix);
       const files = all
-        .filter(f => !f.key.includes('/_manifests/') && !f.key.endsWith('/'))
-        .map(f => ({ key: f.key, name: f.key.split('/').pop(), size: f.size }))
-        // ".enc" de 32 bytes sao marcadores de pasta vazia (estrutura), nao arquivos
-        .filter(f => !(f.name === '.enc' && f.size <= 64))
-        .filter(f => !search || f.name.toLowerCase().includes(search));
+        .filter(f => {
+          const name = f.key.split('/').pop();
+          // "_manifests" sao controle interno; ".enc" de 32 bytes sao marcadores
+          // de pasta vazia (estrutura); "/" final sao prefixos de pasta
+          return !f.key.includes('/_manifests/') && !f.key.endsWith('/') &&
+            !(name === '.enc' && f.size <= 64);
+        })
+        .map(f => ({ key: f.key, size: f.size }))
+        .slice(0, MAX_LIST_KEYS);
       return Response.json({
         success: true,
         total: files.length,
-        files: files.slice(0, MAX_LIST_FILES),
-        truncated: files.length > MAX_LIST_FILES
+        files,
+        truncated: all.length > MAX_LIST_KEYS
       }, { status: 200 });
     }
 

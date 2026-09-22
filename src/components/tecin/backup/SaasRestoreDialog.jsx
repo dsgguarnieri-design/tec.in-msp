@@ -1,171 +1,259 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/use-toast";
-import { Download, HardDriveDownload, Loader2, Search } from "lucide-react";
+import { HardDriveDownload, KeyRound, Loader2, Lock } from "lucide-react";
+import SaasRestoreBrowser, { stripStorageSuffix, formatBytes } from "./SaasRestoreBrowser";
 
-function formatBytes(b) {
-  if (!b || b <= 0) return "0 B";
-  if (b >= 1024 * 1024 * 1024) return `${(b / 1024 / 1024 / 1024).toFixed(2)} GB`;
-  if (b >= 1024 * 1024) return `${(b / 1024 / 1024).toFixed(1)} MB`;
-  return `${(b / 1024).toFixed(1)} KB`;
-}
-
-// Restauração de backups SaaS: navega pelas cópias por data no bucket,
-// busca arquivos e baixa o arquivo original (descriptografado) localmente
+// Restauracao de backups SaaS em etapas: (1) senha de descriptografia abre o
+// restore, (2) navegacao pela estrutura de pastas identica ao backup com
+// selecao por checkbox, (3) download dos arquivos originais selecionados
 export default function SaasRestoreDialog({ source, onClose }) {
+  const needsPassword = !!source.encryption_enabled;
+  const [password, setPassword] = useState("");
+  const [authed, setAuthed] = useState(!needsPassword);
+  const [authError, setAuthError] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
   const [dates, setDates] = useState(null);
   const [date, setDate] = useState("");
   const [files, setFiles] = useState(null);
-  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
-  const [downloading, setDownloading] = useState(null);
-  const firstSearch = useRef(true);
+  const [restoreList, setRestoreList] = useState(null); // selecao confirmada
+  const [progress, setProgress] = useState(null); // { done, total, current, errors, finished }
   const { toast } = useToast();
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        const resp = await base44.functions.invoke("restoreSaaSBackup", { source_id: source.id, action: "dates" });
-        if (!alive) return;
-        const d = resp.data?.dates || [];
-        setDates(d);
-        if (d.length > 0) setDate(d[0]);
-      } catch (_e) {
-        if (alive) setDates([]);
-      }
-    })();
-    return () => { alive = false; };
-  }, [source.id]);
-
-  const loadFiles = useCallback(async (d, s) => {
-    setLoading(true);
+  const handleAuth = async () => {
+    setAuthBusy(true);
+    setAuthError("");
     try {
       const resp = await base44.functions.invoke("restoreSaaSBackup", {
-        source_id: source.id, action: "files", date: d, search: s
+        source_id: source.id, action: "dates", password
       });
-      setFiles(resp.data || { total: 0, files: [] });
-    } catch (_e) {
-      setFiles({ total: 0, files: [] });
-    } finally {
-      setLoading(false);
-    }
-  }, [source.id]);
-
-  useEffect(() => {
-    if (date) loadFiles(date, "");
-  }, [date, loadFiles]);
-
-  // Busca com atraso: cada teclado dispara uma nova listagem no bucket
-  useEffect(() => {
-    if (firstSearch.current) { firstSearch.current = false; return; }
-    if (!date) return;
-    const t = setTimeout(() => loadFiles(date, search), 400);
-    return () => clearTimeout(t);
-  }, [search, date, loadFiles]);
-
-  const handleDownload = async (file) => {
-    setDownloading(file.key);
-    try {
-      const resp = await base44.functions.invoke("restoreSaaSBackup", {
-        source_id: source.id, action: "download", object_key: file.key
-      });
-      const d = resp.data;
-      if (!d?.success) {
-        toast({ title: "Erro no restore", description: d?.error || "Falha ao restaurar", variant: "destructive" });
-        return;
-      }
-      // Download via blob (arquivo descriptografado pronto para uso)
-      const byteStr = atob(d.content_base64);
-      const bytes = new Uint8Array(byteStr.length);
-      for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
-      const url = URL.createObjectURL(new Blob([bytes]));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = d.file_name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      toast({ title: "Arquivo restaurado", description: `${d.file_name} baixado do backup` });
+      if (!resp.data?.success) throw new Error(resp.data?.error || "Falha ao validar senha");
+      const d = resp.data.dates || [];
+      setDates(d);
+      if (d.length > 0) setDate(d[0]);
+      setAuthed(true);
     } catch (e) {
-      toast({ title: "Erro no restore", description: e.message, variant: "destructive" });
+      setAuthError(e.message);
     } finally {
-      setDownloading(null);
+      setAuthBusy(false);
     }
   };
 
+  // Sem criptografia nao ha senha: carrega as datas diretamente
+  useEffect(() => {
+    if (authed && !needsPassword && dates === null) handleAuth();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authed, needsPassword]);
+
+  // Carrega a estrutura completa da copia selecionada
+  useEffect(() => {
+    if (!authed || !date) return;
+    let alive = true;
+    setLoading(true);
+    setFiles(null);
+    (async () => {
+      try {
+        const resp = await base44.functions.invoke("restoreSaaSBackup", {
+          source_id: source.id, action: "files", date, password
+        });
+        if (!alive) return;
+        setFiles(resp.data?.files || []);
+      } catch (_e) {
+        if (alive) setFiles([]);
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, [authed, date, password, source.id]);
+
+  const saveBlob = (data) => {
+    const byteStr = atob(data.content_base64);
+    const bytes = new Uint8Array(byteStr.length);
+    for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes]));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = data.file_name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleConfirm = (selFiles) => {
+    setRestoreList(selFiles);
+    setProgress({ done: 0, total: selFiles.length, current: null, errors: [], finished: false });
+  };
+
+  const handleRestore = async () => {
+    const errors = [];
+    for (let i = 0; i < restoreList.length; i++) {
+      const f = restoreList[i];
+      setProgress(p => ({ ...p, done: i, current: stripStorageSuffix(f.name) }));
+      try {
+        const resp = await base44.functions.invoke("restoreSaaSBackup", {
+          source_id: source.id, action: "download", object_key: f.key, password
+        });
+        if (!resp.data?.success) throw new Error(resp.data?.error || "Falha ao restaurar");
+        saveBlob(resp.data);
+      } catch (e) {
+        errors.push(`${stripStorageSuffix(f.name)}: ${e.message}`);
+      }
+      // pequeno intervalo: navegadores bloqueiam downloads em rajada
+      await new Promise(r => setTimeout(r, 300));
+    }
+    setProgress({ done: restoreList.length, total: restoreList.length, current: null, errors, finished: true });
+    if (errors.length === 0) {
+      toast({ title: "Restauração concluída", description: `${restoreList.length} arquivo(s) restaurado(s) do backup` });
+    }
+  };
+
+  const backToBrowser = () => { setRestoreList(null); setProgress(null); };
+
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
             <HardDriveDownload className="w-4 h-4 text-primary" /> Restaurar backup — {source.display_name}
           </DialogTitle>
-          <DialogDescription>
-            Escolha a data da cópia e baixe os arquivos originais (descriptografados).{" "}
-            {source.provider === "exchange_mail" && "Arquivos .eml podem ser abertos no Outlook."}
-          </DialogDescription>
+          {!authed && (
+            <DialogDescription>
+              Esta cópia é protegida com criptografia AES-256. Digite a senha de descriptografia para abrir a restauração.
+            </DialogDescription>
+          )}
+          {authed && !restoreList && (
+            <DialogDescription>
+              Navegue pela mesma estrutura de pastas do backup, selecione o que deseja restaurar e avance.
+            </DialogDescription>
+          )}
         </DialogHeader>
 
-        <div className="flex flex-col gap-2">
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-foreground/40" />
-              <Input
-                className="h-8 pl-8 text-xs"
-                placeholder="Buscar arquivo pelo nome…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
+        {/* Etapa 1: senha de descriptografia */}
+        {!authed && (
+          <div className="flex flex-col items-center gap-3 py-6">
+            <div className="w-11 h-11 rounded-full bg-secondary flex items-center justify-center">
+              <Lock className="w-5 h-5 text-primary" />
             </div>
-            <select
-              className="h-8 rounded-md border border-input bg-background px-2 text-xs"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              aria-label="Data da cópia"
-            >
-              {(dates || []).map(d => <option key={d} value={d}>Cópia de {d.split("-").reverse().join("/")}</option>)}
-            </select>
-          </div>
-          {dates === null && <p className="text-xs text-foreground/50">Carregando cópias disponíveis…</p>}
-          {dates?.length === 0 && <p className="text-xs text-foreground/50">Nenhuma cópia encontrada no bucket. Execute um backup primeiro.</p>}
-        </div>
-
-        <div className="flex-1 overflow-y-auto border rounded-md min-h-[200px]">
-          {loading && (
-            <div className="flex items-center justify-center gap-2 py-8 text-xs text-foreground/50">
-              <Loader2 className="w-4 h-4 animate-spin" /> Listando arquivos do bucket…
-            </div>
-          )}
-          {!loading && files && files.files.length === 0 && (
-            <p className="py-8 text-center text-xs text-foreground/50">
-              {files.total === 0 ? "Nenhum arquivo nesta cópia" : "Nenhum arquivo corresponde à busca"}
-            </p>
-          )}
-          {!loading && files?.files.map(f => (
-            <div key={f.key} className="flex items-center gap-2 px-3 py-2 border-b last:border-0 text-xs hover:bg-secondary/40">
-              <span className="flex-1 truncate text-foreground/80" title={f.name}>{f.name}</span>
-              <span className="text-foreground/40 shrink-0">{formatBytes(f.size)}</span>
-              <Button
-                size="sm" variant="outline" className="h-7 text-xs shrink-0"
-                disabled={downloading === f.key}
-                onClick={() => handleDownload(f)}
-              >
-                {downloading === f.key ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Download className="w-3 h-3 mr-1" />}
-                {downloading === f.key ? "Baixando…" : "Baixar"}
+            <div className="flex gap-2 w-full max-w-sm">
+              <div className="relative flex-1">
+                <KeyRound className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-foreground/40" />
+                <Input
+                  type="password"
+                  autoFocus
+                  className="h-9 pl-8 text-sm"
+                  placeholder="Senha de descriptografia"
+                  value={password}
+                  onChange={(e) => { setPassword(e.target.value); setAuthError(""); }}
+                  onKeyDown={(e) => { if (e.key === "Enter" && password) handleAuth(); }}
+                />
+              </div>
+              <Button className="h-9" disabled={authBusy || !password} onClick={handleAuth}>
+                {authBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : "Abrir restauração"}
               </Button>
             </div>
-          ))}
-        </div>
+            {authError && <p className="text-xs text-red-600">{authError}</p>}
+          </div>
+        )}
 
-        {files?.total > 0 && (
-          <p className="text-[11px] text-foreground/40">
-            {files.total} arquivo(s) na cópia{files.truncated ? ` — exibindo os primeiros ${files.files.length}, refine a busca` : ""}. Arquivos acima de 25 MB não são restauráveis pelo painel.
-          </p>
+        {/* Etapa 2: navegador de pastas + selecao */}
+        {authed && !restoreList && (
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-2 text-xs text-foreground/60">
+              <span className="font-medium">Cópia de</span>
+              <select
+                className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                aria-label="Data da cópia"
+              >
+                {(dates || []).map(d => (
+                  <option key={d} value={d}>{d.split("-").reverse().join("/")}</option>
+                ))}
+              </select>
+              {files?.length > 0 && <span>• {files.length} arquivo(s) no backup</span>}
+            </div>
+            {loading || files === null ? (
+              <div className="flex items-center justify-center gap-2 py-16 text-xs text-foreground/50">
+                <Loader2 className="w-4 h-4 animate-spin" /> Carregando estrutura de pastas da cópia…
+              </div>
+            ) : files.length === 0 ? (
+              <p className="py-12 text-center text-xs text-foreground/50">
+                Nenhum arquivo nesta cópia. Execute um backup primeiro.
+              </p>
+            ) : (
+              <SaasRestoreBrowser
+                files={files}
+                rootPrefix={`saas/${source.provider}/${source.tenant_id}/${date}/`}
+                onConfirm={handleConfirm}
+              />
+            )}
+          </div>
+        )}
+
+        {/* Etapa 3: confirmar e restaurar */}
+        {authed && restoreList && (
+          <div className="flex flex-col gap-3">
+            <div className="border rounded-md p-4 bg-secondary/30">
+              <p className="text-sm font-medium text-foreground">
+                {restoreList.length} arquivo(s) selecionado(s) • {formatBytes(restoreList.reduce((a, f) => a + (f.size || 0), 0))}
+              </p>
+              <p className="text-xs text-foreground/50 mt-0.5">
+                Os arquivos originais (descriptografados) serão baixados para o seu computador, um a um.
+              </p>
+            </div>
+
+            {!progress.finished ? (
+              <>
+                <div className="flex items-center justify-between text-xs text-foreground/60 mb-1">
+                  <span className="font-medium text-foreground">Restauração em andamento</span>
+                  <span>{progress.done} de {progress.total}{progress.current ? ` • ${progress.current}` : ""}</span>
+                </div>
+                <div className="h-2 rounded-full bg-secondary overflow-hidden" role="progressbar" aria-valuenow={progress.done} aria-valuemin={0} aria-valuemax={progress.total}>
+                  <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
+                </div>
+                {progress.current && (
+                  <p className="text-xs text-foreground/50 truncate">Baixando: {progress.current}</p>
+                )}
+                <Button
+                  size="sm"
+                  className="h-9 text-sm self-start"
+                  disabled={progress.done > 0}
+                  onClick={handleRestore}
+                >
+                  {progress.done > 0 ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : null}
+                  {progress.done > 0 ? "Restaurando…" : `Restaurar ${restoreList.length} arquivo(s)`}
+                </Button>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-2 text-sm font-medium text-green-700">
+                  <HardDriveDownload className="w-4 h-4" />
+                  Restauração concluída — {progress.total - progress.errors.length} de {progress.total} arquivo(s)
+                </div>
+                {progress.errors.length > 0 && (
+                  <div className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-md p-2 space-y-1">
+                    {progress.errors.slice(0, 5).map((e, i) => <p key={i} className="break-all">{e}</p>)}
+                    {progress.errors.length > 5 && <p>… e mais {progress.errors.length - 5}</p>}
+                  </div>
+                )}
+              </>
+            )}
+
+            <div className="flex justify-between">
+              <Button size="sm" variant="ghost" className="h-8 text-xs" disabled={!progress.finished && progress.done > 0} onClick={backToBrowser}>
+                Voltar
+              </Button>
+              {progress.finished && (
+                <Button size="sm" className="h-8 text-xs" onClick={onClose}>Concluir</Button>
+              )}
+            </div>
+          </div>
         )}
       </DialogContent>
     </Dialog>
