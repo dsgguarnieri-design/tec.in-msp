@@ -3,7 +3,7 @@ import { s3Upload, s3Download, encryptData, decryptData, s3UploadEncryptedMultip
 import { getM365Token, graphFetch, graphGet, graphGetAll, graphDownloadRange, graphGetDelta } from "../../shared/m365Graph.ts";
 
 // Limites operacionais — evita estourar tempo/memória da função em tenants grandes
-const MAX_FILE_BYTES = 10 * 1024 * 1024 * 1024; // 10 GB — acima disso o arquivo é pulado e REPORTADO como pendência
+// (MAX_FILE_BYTES vem de ../../shared/saasUpload.ts)
 const MAX_USERS = 200;                    // usuários por tenant
 const MAX_DEPTH = 10;                     // profundidade de subpastas
 const MAX_ITEMS_PER_SOURCE = 5000;        // total de itens por fonte SaaS
@@ -12,7 +12,6 @@ const RUN_BUDGET_MS = 4 * 60 * 1000;       // margem antes do limite de 5 min: p
 // Aceleração de cópia: uploads simultâneos (a latência Graph->S3 domina
 // o tempo total; paralelismo multiplica a vazão sem multiplicar o custo)
 const PARALLEL_UPLOADS = 4;               // arquivos/e-mails copiados simultaneamente
-const PARALLEL_PARTS = 3;                 // partes multipart simultâneas nos arquivos grandes (sem criptografia: a cadeia CBC é sequencial)
 
 Deno.serve(async (req) => {
   try {
@@ -374,304 +373,8 @@ Deno.serve(async (req) => {
   }
 });
 
-// Helpers Graph (getM365Token, graphFetch, graphGet, graphGetAll, graphGetDelta)
-// importados de ../../shared/m365Graph.ts
-
-// ============================================================
-// Manifesto de mudanças (modo incremental/diferencial): JSON salvo
-// junto dos backups no próprio bucket, cifrado quando a fonte usa
-// criptografia. Registra ETag/tamanho/local de cada item copiado.
-// ============================================================
-function manifestDir(source) {
-  return `saas/${source.provider}/${source.tenant_id}/_manifests`;
-}
-
-async function saveManifest(storage, source, secondaryStorage, name, manifest) {
-  const enc = !!(source.encryption_enabled && source.encryption_password);
-  const key = `${manifestDir(source)}/${name}.json${enc ? '.enc' : ''}`;
-  const json = JSON.stringify(manifest);
-  const bytes = enc
-    ? await encryptData(new TextEncoder().encode(json), source.encryption_password)
-    : new TextEncoder().encode(json);
-  const ok = await s3Upload(storage.endpoint, storage.region, storage.bucket,
-    storage.access_key_id, storage.secret_access_key, key, bytes);
-  if (ok && secondaryStorage) {
-    await s3Upload(secondaryStorage.endpoint, secondaryStorage.region, secondaryStorage.bucket,
-      secondaryStorage.access_key_id, secondaryStorage.secret_access_key, key, bytes).catch(() => {});
-  }
-}
-
-async function loadManifest(storage, source, name) {
-  const enc = !!(source.encryption_enabled && source.encryption_password);
-  const key = `${manifestDir(source)}/${name}.json${enc ? '.enc' : ''}`;
-  let data;
-  try {
-    data = await s3Download(storage.endpoint, storage.region, storage.bucket,
-      storage.access_key_id, storage.secret_access_key, key);
-  } catch (_e) { return null; }
-  try {
-    const json = enc
-      ? new TextDecoder().decode(await decryptData(data, source.encryption_password))
-      : new TextDecoder().decode(data);
-    return JSON.parse(json);
-  } catch (_e) { return null; }
-}
-
-function safeSegment(segment) {
-  return String(segment || '').replace(/[^a-zA-Z0-9@._\-\u00C0-\u017F ]/g, '_').trim().slice(0, 120) || 'sem_nome';
-}
-
-// ============================================================
-// Upload com criptografia opcional + replicação DR
-// ============================================================
-const MULTIPART_THRESHOLD_BYTES = 16 * 1024 * 1024; // acima disso: multipart cifrado em blocos (limite de memoria)
-
-async function uploadWithOptionalEncryption(storage, objectKey, fileData, source, secondaryStorage) {
-  let dataToUpload = fileData;
-  let finalObjectKey = objectKey;
-
-  if (source.encryption_enabled && source.encryption_password) {
-    finalObjectKey = objectKey + '.enc';
-
-    // Arquivos grandes: cifra e envia em blocos de 8 MB — evita duplicar
-    // o arquivo inteiro na memoria do worker
-    if (fileData.byteLength > MULTIPART_THRESHOLD_BYTES) {
-      return await s3UploadEncryptedMultipart(
-        storage.endpoint, storage.region, storage.bucket,
-        storage.access_key_id, storage.secret_access_key,
-        finalObjectKey, fileData, source.encryption_password,
-        secondaryStorage
-      );
-    }
-
-    dataToUpload = await encryptData(fileData, source.encryption_password);
-  }
-
-  const primaryOk = await s3Upload(
-    storage.endpoint, storage.region, storage.bucket,
-    storage.access_key_id, storage.secret_access_key,
-    finalObjectKey, dataToUpload
-  );
-
-  if (secondaryStorage && primaryOk) {
-    await s3Upload(
-      secondaryStorage.endpoint, secondaryStorage.region, secondaryStorage.bucket,
-      secondaryStorage.access_key_id, secondaryStorage.secret_access_key,
-      finalObjectKey, dataToUpload
-    ).catch(() => {});
-  }
-
-  return primaryOk;
-}
-
-// ============================================================
-// Upload de arquivo do drive direto para o S3.
-// Ate 64 MB: baixa inteiro e usa o caminho em buffer (mais rapido).
-// Acima disso: multipart RETOMAVEL — o progresso (offset, ETags,
-// cadeia CBC) e persistido em SaaSLargeTransfer a cada janela de
-// partes, entao a transferencia sobrevive ao limite de 5 min da
-// funcao e continua na proxima execucao ate completar (10 GB/arquivo)
-// ============================================================
-const STREAM_THRESHOLD_BYTES = 64 * 1024 * 1024; // abaixo disso: buffer em memoria (mais rapido); acima: multipart retomavel
-const STREAM_CHUNK_BYTES = 8 * 1024 * 1024; // >= 5 MB (minimo S3 por parte) e multiplo de 16 (AES-CBC)
-
-function concatU8(a, b) {
-  const result = new Uint8Array(a.byteLength + b.byteLength);
-  result.set(a, 0);
-  result.set(b, a.byteLength);
-  return result;
-}
-
-function hexToU8(hex) {
-  const clean = String(hex || '');
-  const out = new Uint8Array(clean.length / 2);
-  for (let i = 0; i < out.length; i++) {
-    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
-  }
-  return out;
-}
-
-async function uploadDriveItem(base44, storage, accessToken, driveId, itemId, fileName, totalBytes, objectKey, source, secondaryStorage, deadline) {
-  if (totalBytes <= STREAM_THRESHOLD_BYTES) {
-    const contentUrl = `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${itemId}/content`;
-    const fileResp = await fetch(contentUrl, { headers: { 'Authorization': `Bearer ${accessToken}` } });
-    if (!fileResp.ok) throw new Error(`Graph download falhou (${fileResp.status})`);
-    const fileData = await fileResp.arrayBuffer();
-    return await uploadWithOptionalEncryption(storage, objectKey, fileData, source, secondaryStorage);
-  }
-  return await uploadLargeFileResumable(base44, storage, accessToken, driveId, itemId, fileName, totalBytes, objectKey, source, secondaryStorage, deadline, null);
-}
-
-// Upload multipart retomavel de arquivo grande (Graph -> S3), com a
-// cadeia de criptografia AES-256-CBC preservada entre execucoes.
-// Sem criptografia as partes sao enviadas em janelas paralelas de 3
-// (download Graph + upload S3 simultaneos); com criptografia a cadeia
-// CBC exige sequencia e a janela e de 1 parte. O estado e persistido
-// a cada janela concluida — worker morto no meio reenvia so a janela.
-async function uploadLargeFileResumable(base44, storage, accessToken, driveId, itemId, fileName, totalBytes, plainObjectKey, source, secondaryStorage, deadline, existingState) {
-  const encrypt = !!(source.encryption_enabled && source.encryption_password);
-  let state = existingState || null;
-
-  if (!state) {
-    const found = await base44.asServiceRole.entities.SaaSLargeTransfer
-      .filter({ source_id: source.id, item_id: itemId, status: 'pending' }, '-created_date', 1);
-    state = found[0] || null;
-    // Guarda de concorrencia: estado atualizado ha menos de 25s indica outro
-    // worker ativo neste arquivo — nao disputa, apenas marca como pausado
-    if (state && Date.now() - new Date(state.updated_date || 0).getTime() < 25000) {
-      return { paused: true, file_name: state.file_name, progress_mb: Math.round((state.next_offset || 0) / (1024 * 1024)) };
-    }
-  }
-
-  if (!state) {
-    const finalKey = encrypt ? plainObjectKey + '.enc' : plainObjectKey;
-    const uploadId = await s3MultipartInitiate(storage.endpoint, storage.region, storage.bucket,
-      storage.access_key_id, storage.secret_access_key, finalKey);
-    let secondaryUploadId = null;
-    if (secondaryStorage) {
-      secondaryUploadId = await s3MultipartInitiate(secondaryStorage.endpoint, secondaryStorage.region,
-        secondaryStorage.bucket, secondaryStorage.access_key_id, secondaryStorage.secret_access_key, finalKey).catch(() => null);
-    }
-    state = await base44.asServiceRole.entities.SaaSLargeTransfer.create({
-      source_id: source.id,
-      client_id: source.client_id,
-      provider: source.provider,
-      storage_id: storage.id,
-      drive_id: driveId,
-      item_id: itemId,
-      file_name: fileName || '',
-      object_key: finalKey,
-      total_bytes: totalBytes,
-      upload_id: uploadId,
-      next_offset: 0,
-      part_count: 0,
-      etags: [],
-      secondary_upload_id: secondaryUploadId,
-      secondary_etags: [],
-      chain_iv: null,
-      encrypted: encrypt,
-      fail_count: 0,
-      status: 'pending'
-    });
-  }
-
-  const etags = Array.isArray(state.etags) ? [...state.etags] : [];
-  const secEtags = Array.isArray(state.secondary_etags) ? [...state.secondary_etags] : [];
-  const secActive = !!(state.secondary_upload_id && secondaryStorage);
-  const resuming = (state.part_count || 0) > 0;
-
-  let cryptoKey = null;
-  let chainIv = null;
-  if (encrypt) {
-    const keyHash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source.encryption_password));
-    cryptoKey = await crypto.subtle.importKey('raw', keyHash, { name: 'AES-CBC' }, false, ['encrypt']);
-    if (state.chain_iv) {
-      chainIv = hexToU8(state.chain_iv);
-    } else if (resuming) {
-      throw new Error('Estado de retomada sem IV da cadeia de criptografia — transferência corrompida');
-    } else {
-      chainIv = crypto.getRandomValues(new Uint8Array(16));
-    }
-  }
-  // IV do arquivo: prefixo da primeira parte cifrada
-  const prefixIv = chainIv;
-
-  const contentUrl = `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${itemId}/content`;
-  let offset = state.next_offset || 0;
-  let partNumber = state.part_count || 0;
-
-  try {
-    while (offset < totalBytes) {
-      if (deadline && Date.now() > deadline) {
-        // progresso ja persistido: a retomada continua do proximo byte
-        return { paused: true, file_name: state.file_name, progress_mb: Math.round(offset / (1024 * 1024)) };
-      }
-
-      // Janela de partes: sem criptografia varias partes sao baixadas do
-      // Graph e enviadas ao S3 em paralelo; com criptografia a cadeia CBC
-      // e sequencial e a janela tem uma unica parte
-      const windowSize = encrypt ? 1 : PARALLEL_PARTS;
-      const batch = [];
-      let winOffset = offset;
-      while (batch.length < windowSize && winOffset < totalBytes) {
-        const len = Math.min(STREAM_CHUNK_BYTES, totalBytes - winOffset);
-        batch.push({ start: winOffset, len, idx: partNumber + batch.length });
-        winOffset += len;
-      }
-
-      const uploadedParts = await Promise.all(batch.map(async (b) => {
-        const isLast = b.start + b.len >= totalBytes;
-        const chunk = await graphDownloadRange(accessToken, contentUrl, b.start, b.start + b.len - 1, totalBytes);
-
-        let partData;
-        if (encrypt) {
-          let ciphertext = await crypto.subtle.encrypt({ name: 'AES-CBC', iv: chainIv }, cryptoKey, chunk);
-          if (!isLast) {
-            // blocos intermediarios descartam o padding do WebCrypto,
-            // mantendo a cadeia CBC identica ao encryptData
-            ciphertext = ciphertext.slice(0, b.len);
-            chainIv = new Uint8Array(ciphertext.slice(b.len - 16, b.len));
-          }
-          partData = b.idx === 0
-            ? concatU8(prefixIv, new Uint8Array(ciphertext))
-            : new Uint8Array(ciphertext);
-        } else {
-          partData = new Uint8Array(chunk);
-        }
-
-        const etag = await s3PartUpload(storage.endpoint, storage.region, storage.bucket,
-          storage.access_key_id, storage.secret_access_key, state.object_key, state.upload_id, b.idx + 1, partData);
-        let secEtag = null;
-        if (secActive) {
-          secEtag = await s3PartUpload(secondaryStorage.endpoint, secondaryStorage.region,
-            secondaryStorage.bucket, secondaryStorage.access_key_id, secondaryStorage.secret_access_key,
-            state.object_key, state.secondary_upload_id, b.idx + 1, partData).catch(() => null);
-        }
-        return { etag, secEtag };
-      }));
-
-      for (const p of uploadedParts) {
-        etags.push(p.etag);
-        if (secActive) secEtags.push(p.secEtag);
-      }
-      offset = winOffset;
-      partNumber += batch.length;
-      await base44.asServiceRole.entities.SaaSLargeTransfer.update(state.id, {
-        next_offset: offset,
-        part_count: partNumber,
-        etags,
-        secondary_etags: secEtags,
-        chain_iv: encrypt ? bufToHex(chainIv) : null,
-        fail_count: 0
-      });
-    }
-
-    await s3MultipartComplete(storage.endpoint, storage.region, storage.bucket,
-      storage.access_key_id, storage.secret_access_key, state.object_key, state.upload_id, etags);
-    if (secActive && secEtags.length === partNumber && secEtags.every(t => t)) {
-      await s3MultipartComplete(secondaryStorage.endpoint, secondaryStorage.region,
-        secondaryStorage.bucket, secondaryStorage.access_key_id, secondaryStorage.secret_access_key,
-        state.object_key, state.secondary_upload_id, secEtags).catch(() => {});
-    }
-    await base44.asServiceRole.entities.SaaSLargeTransfer.delete(state.id).catch(() => {});
-    return true;
-  } catch (e) {
-    const failCount = (state.fail_count || 0) + 1;
-    await base44.asServiceRole.entities.SaaSLargeTransfer.update(state.id, { fail_count: failCount }).catch(() => {});
-    if (failCount >= 5) {
-      await s3MultipartAbort(storage.endpoint, storage.region, storage.bucket,
-        storage.access_key_id, storage.secret_access_key, state.object_key, state.upload_id).catch(() => {});
-      if (secActive) {
-        await s3MultipartAbort(secondaryStorage.endpoint, secondaryStorage.region,
-          secondaryStorage.bucket, secondaryStorage.access_key_id, secondaryStorage.secret_access_key,
-          state.object_key, state.secondary_upload_id).catch(() => {});
-      }
-      await base44.asServiceRole.entities.SaaSLargeTransfer.delete(state.id).catch(() => {});
-      throw new Error(`Transferência de ${state.file_name || 'arquivo'} descartada após ${failCount} falhas: ${e.message}`);
-    }
-    throw e;
-  }
-}
+// Manifesto, uploads cifrados/multipart retomáveis e helpers de cópia:
+// extraídos para ../../shared/saasUpload.ts (importados no topo)
 
 // Modo retomada (resume_only): continua transferências grandes pendentes
 async function resumePendingTransfers(base44, clientId, clientSecret) {
@@ -1120,7 +823,7 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
 async function backupExchangeMail(accessToken, storage, source, secondaryStorage, deadline, baseline, inCtx, progress) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/exchange_mail/${source.tenant_id}/${datePart}`;
-  const ctx = inCtx || { items: 0, sizeBytes: 0, skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null, queue: [] };
+  const ctx = inCtx || { items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null, queue: [] };
 
   const users = await graphGetAll(accessToken,
     `/users?$select=id,displayName,mail,userPrincipalName&$top=100`);
@@ -1151,10 +854,17 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
   // Mensagens .eml empilhadas na fila: downloads/uploads simultaneos
   await drainCopyQueue(ctx, deadline);
 
+  // Limite de itens por execucao atingido: trata como pausa, nao como
+  // conclusao — a cadeia continua na proxima execucao e o manifesto
+  // (manifest-latest) pula as mensagens ja copiadas
+  if (ctx.limitReached) ctx.timedOut = true;
+
   return {
     items_count: ctx.items,
     size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
     backup_path: basePath,
+    errors: ctx.errors || [],
+    failed_count: ctx.failed || 0,
     skipped: ctx.skipped,
     pending_notes: ctx.pendingNotes || [],
     timed_out: !!ctx.timedOut,
@@ -1166,8 +876,15 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
 // Percorre recursivamente as pastas de e-mail de um usuario,
 // empilhando cada mensagem como .eml comprimido na fila paralela
 async function walkMailFolder(accessToken, storage, source, secondaryStorage, ctx, userId, folderId, objectKeyPrefix, depth, deadline) {
-  const done = () =>
-    ((ctx.scanOnly ? ctx.totalItems : ctx.items) + ctx.queue.length) >= MAX_ITEMS_PER_SOURCE;
+  const done = () => {
+    // Limite de itens por execucao: pausa a varredura — NAO e conclusao; as
+    // mensagens restantes continuam na proxima execucao via manifesto
+    if (((ctx.scanOnly ? ctx.totalItems : ctx.items) + ctx.queue.length) >= MAX_ITEMS_PER_SOURCE) {
+      ctx.limitReached = true;
+      return true;
+    }
+    return false;
+  };
   if (depth > MAX_DEPTH || done()) return;
   // pausa antes do limite de tempo da funcao: o status e atualizado com
   // pendencia em vez de ficar travado em "running" quando a plataforma
@@ -1212,10 +929,23 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
     // Copia na fila paralela: download Graph + gzip + upload S3
     ctx.queue.push(async () => {
       try {
-        const mimeResp = await fetch(`https://graph.microsoft.com/v1.0/users/${userId}/messages/${msg.id}/$value`, {
-          headers: { 'Authorization': `Bearer ${accessToken}` }
-        });
-        if (!mimeResp.ok) return;
+        // Retry em 429/5xx: downloads paralelos esbarram no throttle do Graph
+        let mimeResp = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          if (attempt > 0) await new Promise(r => setTimeout(r, 1500 * attempt));
+          mimeResp = await fetch(`https://graph.microsoft.com/v1.0/users/${userId}/messages/${msg.id}/$value`, {
+            headers: { 'Authorization': `Bearer ${accessToken}` }
+          });
+          if (mimeResp.ok || (mimeResp.status !== 429 && mimeResp.status < 500)) break;
+        }
+        if (!mimeResp || !mimeResp.ok) {
+          // Falha de download e PENDENCIA, nao sucesso silencioso
+          ctx.failed = (ctx.failed || 0) + 1;
+          if (ctx.errors && ctx.errors.length < 5) {
+            ctx.errors.push(`Mensagem não copiada (Graph ${mimeResp?.status || 'erro'}): ${msg.subject || String(msg.id).slice(-8)}`);
+          }
+          return;
+        }
 
         const mimeData = await mimeResp.arrayBuffer();
         const safeSubject = safeSegment(msg.subject || 'sem_assunto');
@@ -1239,7 +969,11 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
           await maybeUpdateProgress(ctx);
         }
       } catch (e) {
-        // skip individual message errors
+        // Falha de copia e PENDENCIA, nao sucesso silencioso
+        ctx.failed = (ctx.failed || 0) + 1;
+        if (ctx.errors && ctx.errors.length < 5) {
+          ctx.errors.push(`Mensagem não copiada: ${msg.subject || String(msg.id).slice(-8)} — ${e.message}`);
+        }
       }
     });
   }

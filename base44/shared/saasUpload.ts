@@ -1,0 +1,305 @@
+import { s3Upload, s3Download, encryptData, decryptData, s3UploadEncryptedMultipart, s3MultipartInitiate, s3PartUpload, s3MultipartComplete, s3MultipartAbort, bufToHex } from "./s3Crypto.ts";
+import { graphDownloadRange } from "./m365Graph.ts";
+
+// Limites operacionais compartilhados entre o despachante e os helpers
+export const MAX_FILE_BYTES = 10 * 1024 * 1024 * 1024; // 10 GB — acima disso o arquivo é pulado e REPORTADO como pendência
+
+// Aceleração de cópia: partes multipart simultâneas nos arquivos grandes
+// (sem criptografia: a cadeia CBC é sequencial)
+export const PARALLEL_PARTS = 3;
+
+// ============================================================
+// Manifesto de mudanças (modo incremental/diferencial): JSON salvo
+// junto dos backups no próprio bucket, cifrado quando a fonte usa
+// criptografia. Registra ETag/tamanho/local de cada item copiado.
+// ============================================================
+export function manifestDir(source) {
+  return `saas/${source.provider}/${source.tenant_id}/_manifests`;
+}
+
+export async function saveManifest(storage, source, secondaryStorage, name, manifest) {
+  const enc = !!(source.encryption_enabled && source.encryption_password);
+  const key = `${manifestDir(source)}/${name}.json${enc ? '.enc' : ''}`;
+  const json = JSON.stringify(manifest);
+  const bytes = enc
+    ? await encryptData(new TextEncoder().encode(json), source.encryption_password)
+    : new TextEncoder().encode(json);
+  const ok = await s3Upload(storage.endpoint, storage.region, storage.bucket,
+    storage.access_key_id, storage.secret_access_key, key, bytes);
+  if (ok && secondaryStorage) {
+    await s3Upload(secondaryStorage.endpoint, secondaryStorage.region, secondaryStorage.bucket,
+      secondaryStorage.access_key_id, secondaryStorage.secret_access_key, key, bytes).catch(() => {});
+  }
+}
+
+export async function loadManifest(storage, source, name) {
+  const enc = !!(source.encryption_enabled && source.encryption_password);
+  const key = `${manifestDir(source)}/${name}.json${enc ? '.enc' : ''}`;
+  let data;
+  try {
+    data = await s3Download(storage.endpoint, storage.region, storage.bucket,
+      storage.access_key_id, storage.secret_access_key, key);
+  } catch (_e) { return null; }
+  try {
+    const json = enc
+      ? new TextDecoder().decode(await decryptData(data, source.encryption_password))
+      : new TextDecoder().decode(data);
+    return JSON.parse(json);
+  } catch (_e) { return null; }
+}
+
+export function safeSegment(segment) {
+  return String(segment || '').replace(/[^a-zA-Z0-9@._\-\u00C0-\u017F ]/g, '_').trim().slice(0, 120) || 'sem_nome';
+}
+
+// ============================================================
+// Upload com criptografia opcional + replicação DR
+// ============================================================
+const MULTIPART_THRESHOLD_BYTES = 16 * 1024 * 1024; // acima disso: multipart cifrado em blocos (limite de memoria)
+
+export async function uploadWithOptionalEncryption(storage, objectKey, fileData, source, secondaryStorage) {
+  let dataToUpload = fileData;
+  let finalObjectKey = objectKey;
+
+  if (source.encryption_enabled && source.encryption_password) {
+    finalObjectKey = objectKey + '.enc';
+
+    // Arquivos grandes: cifra e envia em blocos de 8 MB — evita duplicar
+    // o arquivo inteiro na memoria do worker
+    if (fileData.byteLength > MULTIPART_THRESHOLD_BYTES) {
+      return await s3UploadEncryptedMultipart(
+        storage.endpoint, storage.region, storage.bucket,
+        storage.access_key_id, storage.secret_access_key,
+        finalObjectKey, fileData, source.encryption_password,
+        secondaryStorage
+      );
+    }
+
+    dataToUpload = await encryptData(fileData, source.encryption_password);
+  }
+
+  const primaryOk = await s3Upload(
+    storage.endpoint, storage.region, storage.bucket,
+    storage.access_key_id, storage.secret_access_key,
+    finalObjectKey, dataToUpload
+  );
+
+  if (secondaryStorage && primaryOk) {
+    await s3Upload(
+      secondaryStorage.endpoint, secondaryStorage.region, secondaryStorage.bucket,
+      secondaryStorage.access_key_id, secondaryStorage.secret_access_key,
+      finalObjectKey, dataToUpload
+    ).catch(() => {});
+  }
+
+  return primaryOk;
+}
+
+// ============================================================
+// Upload de arquivo do drive direto para o S3.
+// Ate 64 MB: baixa inteiro e usa o caminho em buffer (mais rapido).
+// Acima disso: multipart RETOMAVEL — o progresso (offset, ETags,
+// cadeia CBC) e persistido em SaaSLargeTransfer a cada janela de
+// partes, entao a transferencia sobrevive ao limite de 5 min da
+// funcao e continua na proxima execucao ate completar (10 GB/arquivo)
+// ============================================================
+const STREAM_THRESHOLD_BYTES = 64 * 1024 * 1024; // abaixo disso: buffer em memoria (mais rapido); acima: multipart retomavel
+const STREAM_CHUNK_BYTES = 8 * 1024 * 1024; // >= 5 MB (minimo S3 por parte) e multiplo de 16 (AES-CBC)
+
+function concatU8(a, b) {
+  const result = new Uint8Array(a.byteLength + b.byteLength);
+  result.set(a, 0);
+  result.set(b, a.byteLength);
+  return result;
+}
+
+function hexToU8(hex) {
+  const clean = String(hex || '');
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+export async function uploadDriveItem(base44, storage, accessToken, driveId, itemId, fileName, totalBytes, objectKey, source, secondaryStorage, deadline) {
+  if (totalBytes <= STREAM_THRESHOLD_BYTES) {
+    const contentUrl = `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${itemId}/content`;
+    const fileResp = await fetch(contentUrl, { headers: { 'Authorization': `Bearer ${accessToken}` } });
+    if (!fileResp.ok) throw new Error(`Graph download falhou (${fileResp.status})`);
+    const fileData = await fileResp.arrayBuffer();
+    return await uploadWithOptionalEncryption(storage, objectKey, fileData, source, secondaryStorage);
+  }
+  return await uploadLargeFileResumable(base44, storage, accessToken, driveId, itemId, fileName, totalBytes, objectKey, source, secondaryStorage, deadline, null);
+}
+
+// Upload multipart retomavel de arquivo grande (Graph -> S3), com a
+// cadeia de criptografia AES-256-CBC preservada entre execucoes.
+// Sem criptografia as partes sao enviadas em janelas paralelas de 3
+// (download Graph + upload S3 simultaneos); com criptografia a cadeia
+// CBC exige sequencia e a janela e de 1 parte. O estado e persistido
+// a cada janela concluida — worker morto no meio reenvia so a janela.
+export async function uploadLargeFileResumable(base44, storage, accessToken, driveId, itemId, fileName, totalBytes, plainObjectKey, source, secondaryStorage, deadline, existingState) {
+  const encrypt = !!(source.encryption_enabled && source.encryption_password);
+  let state = existingState || null;
+
+  if (!state) {
+    const found = await base44.asServiceRole.entities.SaaSLargeTransfer
+      .filter({ source_id: source.id, item_id: itemId, status: 'pending' }, '-created_date', 1);
+    state = found[0] || null;
+    // Guarda de concorrencia: estado atualizado ha menos de 25s indica outro
+    // worker ativo neste arquivo — nao disputa, apenas marca como pausado
+    if (state && Date.now() - new Date(state.updated_date || 0).getTime() < 25000) {
+      return { paused: true, file_name: state.file_name, progress_mb: Math.round((state.next_offset || 0) / (1024 * 1024)) };
+    }
+  }
+
+  if (!state) {
+    const finalKey = encrypt ? plainObjectKey + '.enc' : plainObjectKey;
+    const uploadId = await s3MultipartInitiate(storage.endpoint, storage.region, storage.bucket,
+      storage.access_key_id, storage.secret_access_key, finalKey);
+    let secondaryUploadId = null;
+    if (secondaryStorage) {
+      secondaryUploadId = await s3MultipartInitiate(secondaryStorage.endpoint, secondaryStorage.region,
+        secondaryStorage.bucket, secondaryStorage.access_key_id, secondaryStorage.secret_access_key, finalKey).catch(() => null);
+    }
+    state = await base44.asServiceRole.entities.SaaSLargeTransfer.create({
+      source_id: source.id,
+      client_id: source.client_id,
+      provider: source.provider,
+      storage_id: storage.id,
+      drive_id: driveId,
+      item_id: itemId,
+      file_name: fileName || '',
+      object_key: finalKey,
+      total_bytes: totalBytes,
+      upload_id: uploadId,
+      next_offset: 0,
+      part_count: 0,
+      etags: [],
+      secondary_upload_id: secondaryUploadId,
+      secondary_etags: [],
+      chain_iv: null,
+      encrypted: encrypt,
+      fail_count: 0,
+      status: 'pending'
+    });
+  }
+
+  const etags = Array.isArray(state.etags) ? [...state.etags] : [];
+  const secEtags = Array.isArray(state.secondary_etags) ? [...state.secondary_etags] : [];
+  const secActive = !!(state.secondary_upload_id && secondaryStorage);
+  const resuming = (state.part_count || 0) > 0;
+
+  let cryptoKey = null;
+  let chainIv = null;
+  if (encrypt) {
+    const keyHash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source.encryption_password));
+    cryptoKey = await crypto.subtle.importKey('raw', keyHash, { name: 'AES-CBC' }, false, ['encrypt']);
+    if (state.chain_iv) {
+      chainIv = hexToU8(state.chain_iv);
+    } else if (resuming) {
+      throw new Error('Estado de retomada sem IV da cadeia de criptografia — transferência corrompida');
+    } else {
+      chainIv = crypto.getRandomValues(new Uint8Array(16));
+    }
+  }
+  // IV do arquivo: prefixo da primeira parte cifrada
+  const prefixIv = chainIv;
+
+  const contentUrl = `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${itemId}/content`;
+  let offset = state.next_offset || 0;
+  let partNumber = state.part_count || 0;
+
+  try {
+    while (offset < totalBytes) {
+      if (deadline && Date.now() > deadline) {
+        // progresso ja persistido: a retomada continua do proximo byte
+        return { paused: true, file_name: state.file_name, progress_mb: Math.round(offset / (1024 * 1024)) };
+      }
+
+      // Janela de partes: sem criptografia varias partes sao baixadas do
+      // Graph e enviadas ao S3 em paralelo; com criptografia a cadeia CBC
+      // e sequencial e a janela tem uma unica parte
+      const windowSize = encrypt ? 1 : PARALLEL_PARTS;
+      const batch = [];
+      let winOffset = offset;
+      while (batch.length < windowSize && winOffset < totalBytes) {
+        const len = Math.min(STREAM_CHUNK_BYTES, totalBytes - winOffset);
+        batch.push({ start: winOffset, len, idx: partNumber + batch.length });
+        winOffset += len;
+      }
+
+      const uploadedParts = await Promise.all(batch.map(async (b) => {
+        const isLast = b.start + b.len >= totalBytes;
+        const chunk = await graphDownloadRange(accessToken, contentUrl, b.start, b.start + b.len - 1, totalBytes);
+
+        let partData;
+        if (encrypt) {
+          let ciphertext = await crypto.subtle.encrypt({ name: 'AES-CBC', iv: chainIv }, cryptoKey, chunk);
+          if (!isLast) {
+            // blocos intermediarios descartam o padding do WebCrypto,
+            // mantendo a cadeia CBC identica ao encryptData
+            ciphertext = ciphertext.slice(0, b.len);
+            chainIv = new Uint8Array(ciphertext.slice(b.len - 16, b.len));
+          }
+          partData = b.idx === 0
+            ? concatU8(prefixIv, new Uint8Array(ciphertext))
+            : new Uint8Array(ciphertext);
+        } else {
+          partData = new Uint8Array(chunk);
+        }
+
+        const etag = await s3PartUpload(storage.endpoint, storage.region, storage.bucket,
+          storage.access_key_id, storage.secret_access_key, state.object_key, state.upload_id, b.idx + 1, partData);
+        let secEtag = null;
+        if (secActive) {
+          secEtag = await s3PartUpload(secondaryStorage.endpoint, secondaryStorage.region,
+            secondaryStorage.bucket, secondaryStorage.access_key_id, secondaryStorage.secret_access_key,
+            state.object_key, state.secondary_upload_id, b.idx + 1, partData).catch(() => null);
+        }
+        return { etag, secEtag };
+      }));
+
+      for (const p of uploadedParts) {
+        etags.push(p.etag);
+        if (secActive) secEtags.push(p.secEtag);
+      }
+      offset = winOffset;
+      partNumber += batch.length;
+      await base44.asServiceRole.entities.SaaSLargeTransfer.update(state.id, {
+        next_offset: offset,
+        part_count: partNumber,
+        etags,
+        secondary_etags: secEtags,
+        chain_iv: encrypt ? bufToHex(chainIv) : null,
+        fail_count: 0
+      });
+    }
+
+    await s3MultipartComplete(storage.endpoint, storage.region, storage.bucket,
+      storage.access_key_id, storage.secret_access_key, state.object_key, state.upload_id, etags);
+    if (secActive && secEtags.length === partNumber && secEtags.every(t => t)) {
+      await s3MultipartComplete(secondaryStorage.endpoint, secondaryStorage.region,
+        secondaryStorage.bucket, secondaryStorage.access_key_id, secondaryStorage.secret_access_key,
+        state.object_key, state.secondary_upload_id, secEtags).catch(() => {});
+    }
+    await base44.asServiceRole.entities.SaaSLargeTransfer.delete(state.id).catch(() => {});
+    return true;
+  } catch (e) {
+    const failCount = (state.fail_count || 0) + 1;
+    await base44.asServiceRole.entities.SaaSLargeTransfer.update(state.id, { fail_count: failCount }).catch(() => {});
+    if (failCount >= 5) {
+      await s3MultipartAbort(storage.endpoint, storage.region, storage.bucket,
+        storage.access_key_id, storage.secret_access_key, state.object_key, state.upload_id).catch(() => {});
+      if (secActive) {
+        await s3MultipartAbort(secondaryStorage.endpoint, secondaryStorage.region,
+          secondaryStorage.bucket, secondaryStorage.access_key_id, secondaryStorage.secret_access_key,
+          state.object_key, state.secondary_upload_id).catch(() => {});
+      }
+      await base44.asServiceRole.entities.SaaSLargeTransfer.delete(state.id).catch(() => {});
+      throw new Error(`Transferência de ${state.file_name || 'arquivo'} descartada após ${failCount} falhas: ${e.message}`);
+    }
+    throw e;
+  }
+}
