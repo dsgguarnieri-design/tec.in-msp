@@ -27,6 +27,14 @@ export function formatDateTime(iso) {
   return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
+// Ordem cronologica (mais recentes primeiro), igual ao cliente de e-mail —
+// resolve a listagem "fora de ordem" e agrupa as mensagens por conversa
+function byDateDesc(a, b) {
+  const ta = a.date ? Date.parse(a.date) : 0;
+  const tb = b.date ? Date.parse(b.date) : 0;
+  return (tb - ta) || a.name.localeCompare(b.name);
+}
+
 // Constroi a arvore de pastas a partir das chaves S3 da copia — a restauracao
 // replica exatamente a estrutura de pastas na qual o backup foi gravado
 function buildTree(files, rootPrefix) {
@@ -200,6 +208,7 @@ export default function SaasRestoreBrowser({ files, rootPrefix, onConfirm }) {
       walk(tree, "");
       return all
         .filter(f => stripStorageSuffix(f.name).toLowerCase().includes(searchLower))
+        .sort(byDateDesc)
         .slice(0, 300);
     }
     // Pasta sem arquivos proprios (ex.: so subpastas de e-mail): lista os
@@ -211,9 +220,9 @@ export default function SaasRestoreBrowser({ files, rootPrefix, onConfirm }) {
         n.children.values().forEach(c => walk(c, rel ? `${rel}/${c.name}` : c.name));
       };
       walk(currentNode, "");
-      return list;
+      return list.sort(byDateDesc);
     }
-    return currentNode.files;
+    return [...currentNode.files].sort(byDateDesc);
   }, [searchLower, currentNode, currentFolder, tree]);
 
   const selectedBytes = [...selected.values()].reduce((a, f) => a + (f.size || 0), 0);

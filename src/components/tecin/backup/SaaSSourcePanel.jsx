@@ -20,7 +20,6 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
   const [showAdd, setShowAdd] = useState(false);
   const [editItem, setEditItem] = useState(null);
   const [backing, setBacking] = useState(null);
-  const [consenting, setConsenting] = useState(null);
   const [verifying, setVerifying] = useState(null);
   const [scanning, setScanning] = useState(null);
   const [tasks, setTasks] = useState([]);
@@ -69,23 +68,6 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
 
   const getClientName = (clientId) => clients.find(c => c.id === clientId)?.name || "—";
   const getStorageName = (storageId) => connections.find(c => c.id === storageId)?.display_name || "—";
-
-  const handleConsent = async (source) => {
-    setConsenting(source.id);
-    try {
-      const resp = await base44.functions.invoke("m365AdminConsent", { tenant_id: source.tenant_id });
-      if (resp.data?.success && resp.data?.consent_url) {
-        window.open(resp.data.consent_url, "_blank");
-        toast({ title: "Consentimento solicitado", description: "Abra o link e faça login como admin do tenant do cliente." });
-      } else {
-        toast({ title: "Erro", description: resp.data?.error || "Falha ao gerar URL", variant: "destructive" });
-      }
-    } catch (e) {
-      toast({ title: "Erro", description: e.message, variant: "destructive" });
-    } finally {
-      setConsenting(null);
-    }
-  };
 
   const handleBackup = async (source) => {
     setBacking(source.id);
@@ -220,14 +202,12 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
                 transfers={transfers.filter(t => t.source_id === source.id)}
                 runProgress={running.find(h => h.backup_job_id === source.id)}
                 onTaskChanged={loadTasks}
-                onConsent={() => handleConsent(source)}
                 onBackup={() => handleBackup(source)}
                 onVerify={() => handleVerify(source)}
                 onScan={() => handleScanRansomware(source)}
                 onEdit={() => { setEditItem(source); setShowAdd(true); }}
                 onDelete={() => handleDelete(source)}
                 busy={{
-                  consenting: consenting === source.id,
                   backing: backing === source.id,
                   verifying: verifying === source.id,
                   scanning: scanning === source.id,

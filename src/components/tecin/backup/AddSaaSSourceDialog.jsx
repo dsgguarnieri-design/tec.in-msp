@@ -51,6 +51,9 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
     folder_selection: [],
     mailbox_selection: [],
   });
+  // Troca da senha de criptografia: so e aceita mediante a senha atual
+  const originalPassword = editItem?.encryption_password || "";
+  const [currentPassword, setCurrentPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [showFolders, setShowFolders] = useState(false);
   const [showMailboxes, setShowMailboxes] = useState(false);
@@ -106,6 +109,14 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
     }
     if (form.encryption_enabled && !form.encryption_password) {
       toast({ title: "Defina a senha de criptografia", variant: "destructive" });
+      return;
+    }
+    if (editItem && form.encryption_password !== originalPassword && currentPassword !== originalPassword) {
+      toast({
+        title: "Troca de senha negada",
+        description: "Informe a senha de criptografia atual para alterá-la.",
+        variant: "destructive",
+      });
       return;
     }
     setSaving(true);
@@ -315,6 +326,18 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
                 onChange={e => setForm(f => ({ ...f, encryption_password: e.target.value }))}
               />
               <p className="text-xs text-foreground/40 mt-1">Guarde esta senha em local seguro — sem ela, o restore é impossível</p>
+              {editItem && form.encryption_password !== originalPassword && (
+                <div className="mt-2">
+                  <Label className="text-xs">Senha Atual *</Label>
+                  <Input
+                    type="password"
+                    placeholder="Confirme a senha atual para autorizar a troca"
+                    value={currentPassword}
+                    onChange={e => setCurrentPassword(e.target.value)}
+                  />
+                  <p className="text-xs text-amber-600 mt-1">Troca de senha exige a senha atual — sem ela a alteração é negada</p>
+                </div>
+              )}
             </div>
           )}
 

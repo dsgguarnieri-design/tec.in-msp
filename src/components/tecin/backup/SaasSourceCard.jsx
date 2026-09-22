@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Link2, Play, ShieldCheck, Bug, Pencil, Trash2, ChevronDown, CircleAlert, CloudUpload, HardDriveDownload } from "lucide-react";
+import { Play, ShieldCheck, Bug, Pencil, Trash2, ChevronDown, CircleAlert, CloudUpload, HardDriveDownload } from "lucide-react";
 import SaasTaskManager from "./SaasTaskManager";
 import SaasRestoreDialog from "./SaasRestoreDialog";
 
@@ -27,12 +27,11 @@ function formatSize(mb) {
 
 export default function SaasSourceCard({
   source, cfg, clientName, storageName, tasks, transfers = [], runProgress = null, onTaskChanged,
-  onConsent, onBackup, onVerify, onScan, onEdit, onDelete, busy,
+  onBackup, onVerify, onScan, onEdit, onDelete, busy,
 }) {
   const [expanded, setExpanded] = useState(false);
   const [showRestore, setShowRestore] = useState(false);
   const Icon = cfg.icon;
-  const isM365 = ["onedrive", "exchange_mail", "sharepoint", "teams"].includes(source.provider);
   const escopo = source.provider === "onedrive"
     ? (Array.isArray(source.folder_selection) && source.folder_selection.length > 0
         ? (() => {
@@ -177,11 +176,6 @@ export default function SaasSourceCard({
           )}
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {isM365 && (
-              <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy.consenting} onClick={onConsent}>
-                <Link2 className="w-3 h-3 mr-1" /> {busy.consenting ? "…" : "Consentimento"}
-              </Button>
-            )}
             <Button size="sm" className="h-7 text-xs" disabled={busy.backing} onClick={onBackup}>
               <Play className="w-3 h-3 mr-1" /> {busy.backing ? "Executando…" : "Backup agora"}
             </Button>
