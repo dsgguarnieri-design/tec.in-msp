@@ -387,6 +387,32 @@ export async function s3ListCommonPrefixes(endpoint, region, bucket, accessKey, 
   return prefixes;
 }
 
+// Calcula o total de bytes usados no bucket sob um prefixo (ListObjectsV2),
+// somando o tamanho de cada objeto — usado para exibir o uso real do storage
+export async function s3BucketUsageBytes(endpoint, region, bucket, accessKey, secretKey, prefix) {
+  const epHost = assertPublicEndpoint(endpoint);
+  if (!bucket) throw new Error('Bucket obrigatorio para S3');
+  let total = 0;
+  let token = '';
+  for (;;) {
+    const params = { 'list-type': '2', 'max-keys': '1000' };
+    if (prefix) params['prefix'] = prefix;
+    if (token) params['continuation-token'] = token;
+    const canonicalQuery = buildListQuery(params);
+    const { headers } = await signRequest('GET', epHost, bucket, `/${bucket}`, canonicalQuery, EMPTY_PAYLOAD_HASH, accessKey, secretKey, region);
+    const resp = await fetch(`https://${epHost}/${bucket}?${canonicalQuery}`, { method: 'GET', headers });
+    if (!resp.ok) throw new Error(`S3 ListObjects falhou: ${resp.status}`);
+    const xml = await resp.text();
+    let m;
+    const sizeRegex = /<Size>(\d+)<\/Size>/g;
+    while ((m = sizeRegex.exec(xml)) !== null) total += parseInt(m[1], 10);
+    const tokMatch = xml.match(/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/);
+    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml) || !tokMatch) break;
+    token = tokMatch[1];
+  }
+  return total;
+}
+
 // DELETE Object
 export async function s3DeleteObject(endpoint, region, bucket, accessKey, secretKey, objectKey) {
   const epHost = assertPublicEndpoint(endpoint);

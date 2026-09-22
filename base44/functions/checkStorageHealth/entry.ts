@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
+import { s3BucketUsageBytes } from "../../shared/s3Crypto.ts";
 
 Deno.serve(async (req) => {
   try {
@@ -7,7 +8,14 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
-    const connections = await base44.asServiceRole.entities.StorageConnection.list('-created_date', 500);
+    const body = await req.json().catch(() => ({}));
+    // Modo individual: testa uma conexao especifica (botao "Testar") e
+    // calcula o uso real do bucket; sem connection_id = verificacao geral
+    const onlyId = body?.connection_id || null;
+
+    let connections = await base44.asServiceRole.entities.StorageConnection.list('-created_date', 500);
+    if (onlyId) connections = connections.filter(c => c.id === onlyId);
+
     const demoClients = await base44.asServiceRole.entities.Client.filter({ is_demo: true }, '-created_date', 500).catch(() => []);
     const demoClientIds = new Set((demoClients || []).map((client) => client.id));
 
@@ -15,6 +23,7 @@ Deno.serve(async (req) => {
     let healthy = 0;
     let unhealthy = 0;
     const details = [];
+    let singleUsedGb = null;
 
     for (const conn of connections) {
       // Conexões e empresas de demonstração são apenas visuais e não participam do health check externo.
@@ -34,14 +43,24 @@ Deno.serve(async (req) => {
 
       if (isHealthy) {
         healthy++;
-        if (conn.status !== 'connected' || conn.last_test_status !== 'success') {
-          await base44.asServiceRole.entities.StorageConnection.update(conn.id, {
-            status: 'connected',
-            last_test_at: new Date().toISOString(),
-            last_test_status: 'success',
-            last_error: '',
-          }).catch(() => {});
-        }
+        // Uso real do bucket: soma o tamanho de todos os objetos
+        let usedGb = null;
+        try {
+          const bytes = await s3BucketUsageBytes(
+            conn.endpoint || '', conn.region || '', conn.bucket || '',
+            conn.access_key_id || '', conn.secret_access_key || '', '');
+          usedGb = Math.round((bytes / (1024 * 1024 * 1024)) * 100) / 100;
+        } catch (_e) { /* uso é informativo; não falha o teste */ }
+        if (onlyId) singleUsedGb = usedGb;
+
+        const update = {
+          status: 'connected',
+          last_test_at: new Date().toISOString(),
+          last_test_status: 'success',
+          last_error: '',
+        };
+        if (usedGb !== null) update.storage_used_gb = usedGb;
+        await base44.asServiceRole.entities.StorageConnection.update(conn.id, update).catch(() => {});
       } else {
         unhealthy++;
         const errMsg = `Storage inacessível em ${new Date().toISOString()}`;
@@ -55,7 +74,21 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Enviar alerta se houver storages com erro
+    // Modo individual: resposta direta para o botão "Testar"
+    if (onlyId) {
+      if (checked === 0) {
+        return Response.json({
+          success: false,
+          error: 'Conexão inválida para teste: apenas storages S3-Compatible com chave de acesso podem ser verificados.'
+        }, { status: 200 });
+      }
+      if (unhealthy > 0) {
+        return Response.json({ success: false, error: 'Bucket inacessível — verifique as credenciais e o endpoint.' }, { status: 200 });
+      }
+      return Response.json({ success: true, checked, used_gb: singleUsedGb }, { status: 200 });
+    }
+
+    // Enviar alerta se houver storages com erro (apenas na verificação geral)
     if (unhealthy > 0) {
       try {
         const users = await base44.asServiceRole.entities.User.list('-created_date', 50);

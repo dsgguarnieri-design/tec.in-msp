@@ -25,16 +25,16 @@ export default function StorageConnectionPanel({ connections, clients, assets, o
   const handleTest = async (conn) => {
     setTesting(conn.id);
     try {
-      await base44.entities.StorageConnection.update(conn.id, {
-        last_test_at: new Date().toISOString(),
-        last_test_status: "success",
-        last_error: "",
-        status: "connected",
+      const res = await base44.functions.invoke("checkStorageHealth", { connection_id: conn.id });
+      if (res?.success === false) throw new Error(res.error || "Bucket inacessível");
+      toast({
+        title: "Conexão testada com sucesso",
+        description: res?.used_gb != null ? `Uso do bucket: ${res.used_gb.toFixed(1)} GB` : undefined,
       });
-      toast({ title: "Conexão testada com sucesso" });
       onDataChange();
     } catch (err) {
       toast({ title: "Erro no teste", description: err.message, variant: "destructive" });
+      onDataChange();
     } finally {
       setTesting(null);
     }
