@@ -302,7 +302,7 @@ Deno.serve(async (req) => {
         // Pausa por tempo mantem o status "running": o workflow de continuacao
         // reexecuta esta fonte em cadeia ate completar todo o volume
         const sourceUpdate = {
-          last_backup_status: (backupResult.timedOut || pendingNotes.length > 0) ? 'running' : 'success',
+          last_backup_status: (backupResult.timed_out || pendingNotes.length > 0) ? 'running' : 'success',
           last_error: errorSummary.slice(0, 500)
         };
         if (backupResult.items_count > 0) {
@@ -329,7 +329,7 @@ Deno.serve(async (req) => {
           items_count: backupResult.items_count,
           size_mb: backupResult.size_mb,
           has_issues: hasIssues,
-          timed_out: !!backupResult.timedOut,
+          timed_out: !!backupResult.timed_out,
           issue_summary: issueSummary
         });
       } catch (error) {
