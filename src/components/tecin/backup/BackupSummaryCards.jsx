@@ -11,8 +11,11 @@ export default function BackupSummaryCards({ connections, jobs, history }) {
     return h.started_at && new Date(h.started_at) > yesterday;
   }).length;
 
-  const totalSize = jobs.reduce((sum, j) => sum + (j.total_backup_size_mb || 0), 0);
-  const totalSizeGB = (totalSize / 1024).toFixed(1);
+  // Total geral: soma o uso real de todos os buckets conectados
+  const totalSizeGB = connections
+    .filter(c => c.status === "connected")
+    .reduce((sum, c) => sum + (c.storage_used_gb || 0), 0)
+    .toFixed(1);
 
   const cards = [
     { label: "Storages Conectados", value: activeConnections, icon: Cloud, color: "text-blue-600", bg: "bg-blue-50" },
