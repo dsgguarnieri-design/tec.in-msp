@@ -85,10 +85,14 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
       const resp = await base44.functions.invoke("detectRansomware", { source_id: source.id });
       if (resp.data?.success) {
         const result = resp.data.results?.find(r => r.source_id === source.id);
-        if (result?.suspicious) {
+        if (!result) {
+          toast({ title: "Scan não executado", description: "Só é possível escanear fontes com pelo menos um backup concluído com sucesso. Execute um backup primeiro.", variant: "destructive" });
+        } else if (result.suspicious) {
           toast({ title: "⚠️ Ransomware suspeito!", description: result.threats?.join("; "), variant: "destructive" });
+        } else if (result.error) {
+          toast({ title: "Scan falhou", description: result.error, variant: "destructive" });
         } else {
-          toast({ title: "Scan concluído", description: "Nenhuma anomalia detectada" });
+          toast({ title: "Scan concluído", description: `Nenhuma anomalia detectada — entropia máx. ${result.max_entropy?.toFixed(2) ?? "—"} bits/byte em ${result.files_analyzed ?? 0} arquivo(s)` });
         }
         onDataChange();
       } else {
@@ -106,7 +110,14 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
     try {
       const resp = await base44.functions.invoke("verifySaaSBackup", { source_id: source.id });
       if (resp.data?.success) {
-        toast({ title: "Verificação concluída", description: `${resp.data.verified} fonte(s) verificada(s)` });
+        const r = resp.data.results?.find(x => x.source_id === source.id);
+        if (!r) {
+          toast({ title: "Verificação não executada", description: "Só é possível verificar fontes com pelo menos um backup concluído com sucesso. Execute um backup primeiro.", variant: "destructive" });
+        } else if (r.verified) {
+          toast({ title: "Backup íntegro", description: `Arquivo verificado no bucket: ${r.file_checked || "—"}` });
+        } else {
+          toast({ title: "Verificação falhou", description: r.error || "Backup possivelmente corrompido", variant: "destructive" });
+        }
         onDataChange();
       } else {
         toast({ title: "Erro", description: resp.data?.error || "Falha na verificação", variant: "destructive" });
