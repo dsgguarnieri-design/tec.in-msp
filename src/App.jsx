@@ -16,6 +16,7 @@ import AccessibilityToolbar from './components/accessibility/AccessibilityToolba
 import { AccessibilityProvider } from './contexts/AccessibilityContext';
 // Landing page loads eagerly — it's the most visited route
 import LandingV2 from './pages/LandingV2';
+import { CONSENT_EVENT, updateMarketingConsent, trackConfirmedSignup } from './lib/marketingConsent';
 import AssinaturaEmail from './pages/AssinaturaEmail';
 const GuiaChamadosUsuario = lazy(() => import('./pages/GuiaChamadosUsuario'));
 const GuiaChamadosGestor = lazy(() => import('./pages/GuiaChamadosGestor'));
@@ -69,38 +70,12 @@ const PageSpinner = () => (
 const AuthenticatedApp = () => {
   const { user, isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
 
-  // Conversão SIGNUP (Google Ads): dispara no primeiro render autenticado de
-  // um cadastro recém-criado — o cadastro conclui fora das páginas do app
-  // (OTP/Google redirecionam de volta autenticados), então este é o ponto
-  // confiável de disparo.
+  // Somente cadastro confirmado nesta sessão; nunca inferir por idade da conta.
   useEffect(() => {
-    if (typeof window === 'undefined' || !user || !user.id) return;
-    // brand-new signup, not a returning login: created_date within the
-    // delayed OTP/resend window (Google/social signups are near-instant)
-    const createdDate = String(user.created_date || '');
-    const createdDateUtc = /(?:Z|[+-]\d{2}:?\d{2})$/.test(createdDate)
-      ? createdDate
-      : createdDate + 'Z';
-    const createdAtMs = Date.parse(createdDateUtc);
-    const isNewSignup = Number.isFinite(createdAtMs) &&
-      Date.now() - createdAtMs < 24 * 60 * 60 * 1000;
-    const key = '_aw_signup_fired_AW-18455806124/dsteCJ7sjvocEKyBteBE_' + user.id;
-    if (!isNewSignup || localStorage.getItem(key)) return;
-    // gtag may not exist yet (App's bootstrap effect runs after this child
-    // effect), so retry briefly rather than skipping for good
-    let tries = 0;
-    const fire = () => {
-      if (!window.gtag) { if (tries++ < 20) setTimeout(fire, 250); return; }
-      // re-check inside the callback: a remount can start a second
-      // retry loop that also passed the guard before gtag existed
-      if (localStorage.getItem(key)) return;
-      localStorage.setItem(key, '1');
-      window.gtag('event', 'conversion', {
-        send_to: 'AW-18455806124/dsteCJ7sjvocEKyBteBE',
-        transaction_id: user.id,
-      });
-    };
-    fire();
+    const track = () => trackConfirmedSignup(user);
+    track();
+    window.addEventListener(CONSENT_EVENT, track);
+    return () => window.removeEventListener(CONSENT_EVENT, track);
   }, [user]);
 
   // Show loading spinner while checking app public settings or auth
@@ -194,37 +169,14 @@ const AuthenticatedApp = () => {
 
 
 function App() {
-  // Bootstrap do gtag (Google Ads) — instalado uma única vez por sessão
   useEffect(() => {
-    if (typeof window === 'undefined' || window.__gads_loaded) return;
-    window.__gads_loaded = true;
-    window.dataLayer = window.dataLayer || [];
-    const inIframe = (() => { try { return window.self !== window.top; } catch { return true; } })();
-    window.gtag = function gtag() {
-      window.dataLayer.push(arguments);
-      if (inIframe) {
-        try {
-          const args = Array.prototype.slice.call(arguments);
-          const cmd = args[0];
-          window.parent.postMessage({
-            type: 'base44_gtag_event',
-            event: {
-              source: 'gtag',
-              timestamp: new Date().toLocaleTimeString(),
-              command: cmd,
-              params: args.slice(1),
-              type: cmd === 'event' ? (args[1] || 'event') : cmd,
-            },
-          }, '*');
-        } catch (_e) { /* relay must not break gtag */ }
-      }
+    updateMarketingConsent();
+    window.addEventListener(CONSENT_EVENT, updateMarketingConsent);
+    window.addEventListener("storage", updateMarketingConsent);
+    return () => {
+      window.removeEventListener(CONSENT_EVENT, updateMarketingConsent);
+      window.removeEventListener("storage", updateMarketingConsent);
     };
-    const s = document.createElement('script');
-    s.src = 'https://www.googletagmanager.com/gtag/js?id=AW-18455806124';
-    s.async = true;
-    document.head.appendChild(s);
-    window.gtag('js', new Date());
-    window.gtag('config', 'AW-18455806124', { send_page_view: false });
   }, []);
 
   return (
