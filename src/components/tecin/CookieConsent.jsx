@@ -23,6 +23,7 @@ export default function CookieConsent() {
 
   const save = (consent) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...consent, timestamp: Date.now() }));
+    window.dispatchEvent(new Event("tecin:consent-changed"));
     setVisible(false);
   };
 
@@ -49,7 +50,7 @@ export default function CookieConsent() {
                 Cookies & Privacidade
               </h3>
               <p className="text-xs text-foreground/55 leading-relaxed mt-1">
-                Usamos cookies essenciais e, com seu consentimento, analíticos.
+                Usamos recursos essenciais e, somente com sua autorização de marketing, o Google Ads. Preferências analíticas não ativam rastreamento nesta versão.
                {" "}
                 <Link to="/sobre" className="text-primary underline-offset-2 hover:underline">
                   Saiba mais
