@@ -60,7 +60,20 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
 
   const filteredConnections = connections.filter(c => !form.client_id || c.client_id === form.client_id);
 
+  const isM365 = !form.provider?.startsWith("g");
+  const tenantTrim = (form.tenant_id || "").trim();
+  const tenantValid = /^[0-9a-fA-F-]{36}$/.test(tenantTrim) ||
+    (!tenantTrim.includes("@") && /^[a-zA-Z0-9][a-zA-Z0-9.-]*\.[a-zA-Z]{2,}$/.test(tenantTrim));
+
   const handleRequestConsent = async () => {
+    if (!tenantValid) {
+      toast({
+        title: "Tenant ID inválido",
+        description: "Informe o GUID do tenant ou o domínio (ex: empresa.onmicrosoft.com) — não o e-mail do admin.",
+        variant: "destructive",
+      });
+      return;
+    }
     setConsenting(true);
     try {
       const resp = await base44.functions.invoke("m365AdminConsent", { tenant_id: form.tenant_id });
@@ -81,6 +94,14 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
   const handleSubmit = async () => {
     if (!form.client_id || !form.provider || !form.destination_storage_id || !form.tenant_id) {
       toast({ title: "Preencha todos os campos obrigatórios", variant: "destructive" });
+      return;
+    }
+    if (isM365 && !tenantValid) {
+      toast({
+        title: "Tenant ID inválido",
+        description: "Informe o GUID do tenant ou o domínio (ex: empresa.onmicrosoft.com) — não o e-mail do admin.",
+        variant: "destructive",
+      });
       return;
     }
     if (form.encryption_enabled && !form.encryption_password) {
@@ -159,7 +180,7 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
                   size="sm"
                   variant="outline"
                   className="h-7 text-xs"
-                  disabled={!form.tenant_id || consenting}
+                  disabled={!tenantValid || consenting}
                   onClick={handleRequestConsent}
                 >
                   <Link2 className="w-3 h-3 mr-1" />

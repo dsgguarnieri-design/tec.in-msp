@@ -58,8 +58,17 @@ Deno.serve(async (req) => {
     }
 
     const { tenant_id } = await req.json();
-    if (!tenant_id) {
-      return Response.json({ success: false, error: 'tenant_id e obrigatorio' }, { status: 200 });
+    const tenant = String(tenant_id || '').trim();
+    // Tenant valido = GUID ou dominio DNS (ex: empresa.onmicrosoft.com).
+    // E-mail (admin@...) nao e aceito pela Microsoft aqui.
+    const isGuid = /^[0-9a-fA-F-]{36}$/.test(tenant);
+    const isDomain = !tenant.includes('@') &&
+      /^[a-zA-Z0-9][a-zA-Z0-9.-]*\.[a-zA-Z]{2,}$/.test(tenant);
+    if (!isGuid && !isDomain) {
+      return Response.json({
+        success: false,
+        error: 'Tenant inválido: informe o Tenant ID (GUID, ex: 76d9c57d-d495-4852-bd60-bad1020dc675) ou o domínio do tenant (ex: empresa.onmicrosoft.com). E-mail não é aceito neste campo — o e-mail do admin vai no campo próprio.'
+      }, { status: 200 });
     }
 
     const clientId = Deno.env.get('M365_CLIENT_ID');
@@ -73,7 +82,7 @@ Deno.serve(async (req) => {
     const redirectUri = Deno.env.get('M365_REDIRECT_URL') ||
       `https://tecinmsp.base44.app/functions/m365AdminConsent`;
 
-    const consentUrl = `https://login.microsoftonline.com/${tenant_id}/adminconsent` +
+    const consentUrl = `https://login.microsoftonline.com/${tenant}/adminconsent` +
       `?client_id=${clientId}` +
       `&redirect_uri=${encodeURIComponent(redirectUri)}` +
       `&scope=https://graph.microsoft.com/.default`;
