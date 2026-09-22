@@ -91,7 +91,7 @@ export default async function (req) {
         const res = await base44.functions.invoke('dispatchSaaSBackup', { source_id: task.source_id, backup_mode: task.backup_mode || 'full' });
         const data = res && res.data ? res.data : res;
         const result = (data?.results || []).find(r => r.source_id === task.source_id);
-        const status = !result ? 'failed' : (result.has_issues ? 'partial' : 'success');
+        const status = !result || result.success !== true ? 'failed' : ((result.has_issues || result.timed_out) ? 'partial' : 'success');
         await base44.asServiceRole.entities.SaaSBackupTask.update(task.id, {
           last_run_at: new Date().toISOString(),
           last_run_status: status
