@@ -151,16 +151,53 @@ Deno.serve(async (req) => {
 
         const token = await getM365Token(source.tenant_id, clientId, clientSecret);
 
+        // Scan pre-backup (so metadados, sem download): mede o volume total
+        // desta execucao para alimentar a barra de progresso no painel
+        let totals = null;
+        if (isDriveProvider || isExchange) {
+          try {
+            const scanCtx = {
+              items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [],
+              timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0,
+              scanOnly: true, totalItems: 0, totalBytes: 0
+            };
+            const scanDeadline = Date.now() + 90 * 1000;
+            if (source.provider === 'onedrive') {
+              await backupOneDrive(base44, token, storage, source, secondaryStorage, scanDeadline, baseline, scanCtx);
+            } else if (source.provider === 'sharepoint') {
+              await backupSharePoint(base44, token, storage, source, secondaryStorage, scanDeadline, baseline, scanCtx);
+            } else {
+              await backupExchangeMail(token, storage, source, secondaryStorage, scanDeadline, baseline, scanCtx);
+            }
+            if (!scanCtx.timedOut) totals = { items: scanCtx.totalItems, bytes: scanCtx.totalBytes };
+          } catch (_e) { totals = null; }
+          if (history?.id) {
+            await base44.asServiceRole.entities.BackupHistory.update(history.id, {
+              total_items: totals?.items || 0,
+              total_bytes: totals?.bytes || 0
+            }).catch(() => {});
+          }
+        }
+
+        // Progresso ao vivo: callback com throttle atualiza o registro running
+        const progress = history?.id
+          ? {
+              lastUpdate: 0,
+              update: (fields) => base44.asServiceRole.entities.BackupHistory
+                .update(history.id, fields).catch(() => {})
+            }
+          : null;
+
         let backupResult;
         switch (source.provider) {
           case 'onedrive':
-            backupResult = await backupOneDrive(base44, token, storage, source, secondaryStorage, deadline, baseline);
+            backupResult = await backupOneDrive(base44, token, storage, source, secondaryStorage, deadline, baseline, null, progress);
             break;
           case 'exchange_mail':
-            backupResult = await backupExchangeMail(token, storage, source, secondaryStorage, deadline, baseline);
+            backupResult = await backupExchangeMail(token, storage, source, secondaryStorage, deadline, baseline, null, progress);
             break;
           case 'sharepoint':
-            backupResult = await backupSharePoint(base44, token, storage, source, secondaryStorage, deadline, baseline);
+            backupResult = await backupSharePoint(base44, token, storage, source, secondaryStorage, deadline, baseline, null, progress);
             break;
           case 'teams':
             backupResult = await backupTeams(token, storage, source, secondaryStorage);
@@ -697,11 +734,18 @@ async function copyDriveFileItem(base44, accessToken, storage, source, secondary
     ctx.unchanged++;
     return 'unchanged';
   }
+  // Modo scan (pre-backup): conta no total sem copiar
+  if (ctx.scanOnly) {
+    ctx.totalItems++;
+    ctx.totalBytes += item.size || 0;
+    return 'scanned';
+  }
   const res = await uploadDriveItem(base44, storage, accessToken, driveId, item.id, item.name, item.size, objectKey, source, secondaryStorage, deadline);
   if (res === true) {
     ctx.items++;
     ctx.sizeBytes += item.size;
     ctx.manifest[mKey] = { etag: itemEtag, size: item.size, key: objectKey };
+    await maybeUpdateProgress(ctx);
     return 'uploaded';
   }
   if (res && res.paused) {
@@ -715,10 +759,10 @@ async function copyDriveFileItem(base44, accessToken, storage, source, secondary
 // ============================================================
 // Backup OneDrive (todos os usuarios do tenant, com subpastas)
 // ============================================================
-async function backupOneDrive(base44, accessToken, storage, source, secondaryStorage, deadline, baseline) {
+async function backupOneDrive(base44, accessToken, storage, source, secondaryStorage, deadline, baseline, inCtx, progress) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/onedrive/${source.tenant_id}/${datePart}`;
-  const ctx = { items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0 };
+  const ctx = inCtx || { items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null };
 
   // Escopo: se houver pastas selecionadas, faz backup apenas delas
   const selection = Array.isArray(source.folder_selection)
@@ -742,7 +786,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
     const wholeUsers = new Set(selection.filter(s => s.folder_id === 'root').map(s => s.user_id));
     for (const [selUserId, selUserEmail] of rootUsers) {
       if (wholeUsers.has(selUserId)) continue;
-      if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) break;
+      if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) break;
       try {
         const driveId = await getDrive(selUserId);
         if (!driveId) {
@@ -753,7 +797,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
         const rootItems = await graphGetAll(accessToken,
           `/drives/${driveId}/root/children?$select=id,name,size,file,folder,eTag&$top=200`);
         for (const item of rootItems) {
-          if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) break;
+          if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) break;
           if (!item.file) continue;
           if (item.size > MAX_FILE_BYTES) {
             if (ctx.skipped.length < 20) {
@@ -778,7 +822,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
     }
 
     for (const sel of selection) {
-      if (ctx.items >= MAX_ITEMS_PER_SOURCE) break;
+      if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) break;
       try {
         const driveId = await getDrive(sel.user_id);
         if (!driveId) {
@@ -831,7 +875,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
 
   for (const u of limitedUsers) {
     if (!u.mail && !u.userPrincipalName) continue;
-    if (ctx.items >= MAX_ITEMS_PER_SOURCE) break;
+    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) break;
 
     try {
       const driveResp = await graphGet(accessToken, `/users/${u.id}/drive`);
@@ -864,19 +908,19 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
 // Percorre recursivamente os filhos de uma pasta de drive (Graph),
 // baixando arquivos e descendo em subpastas.
 async function walkDriveFolder(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, childrenPath, objectKeyPrefix, depth, deadline) {
-  if (depth > MAX_DEPTH || ctx.items >= MAX_ITEMS_PER_SOURCE) return;
+  if (depth > MAX_DEPTH || (ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) return;
   if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
 
   const items = await graphGetAll(accessToken,
     `${childrenPath}?$select=id,name,size,file,folder,eTag&$top=200`);
 
   // Pasta vazia: grava um marcador de 0 bytes para preservar a estrutura
-  if (items.length === 0) {
+  if (!ctx.scanOnly && items.length === 0) {
     await uploadWithOptionalEncryption(storage, `${objectKeyPrefix}/`, new Uint8Array(0), source, secondaryStorage).catch(() => {});
   }
 
   for (const item of items) {
-    if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) return;
+    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) return;
     if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
 
     if (item.folder) {
@@ -918,10 +962,10 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
 // ============================================================
 // Backup Exchange Mail (todos os usuarios, todas as pastas)
 // ============================================================
-async function backupExchangeMail(accessToken, storage, source, secondaryStorage, deadline, baseline) {
+async function backupExchangeMail(accessToken, storage, source, secondaryStorage, deadline, baseline, inCtx, progress) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/exchange_mail/${source.tenant_id}/${datePart}`;
-  const ctx = { items: 0, sizeBytes: 0, skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0 };
+  const ctx = inCtx || { items: 0, sizeBytes: 0, skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null };
 
   const users = await graphGetAll(accessToken,
     `/users?$select=id,displayName,mail,userPrincipalName&$top=100`);
@@ -938,7 +982,7 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
 
   for (const u of limitedUsers) {
     if (!u.mail && !u.userPrincipalName) continue;
-    if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) break;
+    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) break;
 
     try {
       const userEmail = safeSegment(u.mail || u.userPrincipalName || u.id);
@@ -964,7 +1008,7 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
 // Percorre recursivamente as pastas de e-mail de um usuario,
 // salvando cada mensagem como .eml
 async function walkMailFolder(accessToken, storage, source, secondaryStorage, ctx, userId, folderId, objectKeyPrefix, depth, deadline) {
-  if (depth > MAX_DEPTH || ctx.items >= MAX_ITEMS_PER_SOURCE) return;
+  if (depth > MAX_DEPTH || (ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) return;
   // pausa antes do limite de tempo da funcao: o status e atualizado com
   // pendencia em vez de ficar travado em "running" quando a plataforma
   // mata a execucao
@@ -991,7 +1035,7 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
   }
 
   for (const msg of messages) {
-    if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) return;
+    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) return;
     // checa o relogio a cada mensagem: uma pasta grande pode consumir
     // minutos so no proprio loop, estourando o limite da funcao
     if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
@@ -1003,6 +1047,8 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
       ctx.unchanged++;
       continue;
     }
+    // Modo scan (pre-backup): conta a mensagem no total sem baixa-la
+    if (ctx.scanOnly) { ctx.totalItems++; continue; }
     try {
       const mimeResp = await fetch(`https://graph.microsoft.com/v1.0/users/${userId}/messages/${msg.id}/$value`, {
         headers: { 'Authorization': `Bearer ${accessToken}` }
@@ -1026,6 +1072,7 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
         ctx.items++;
         ctx.sizeBytes += mimeData.byteLength;
         ctx.manifest[mKey] = { etag: msg.receivedDateTime || '', size: mimeData.byteLength, key: objectKey };
+        await maybeUpdateProgress(ctx);
       }
     } catch (e) {
       // skip individual message errors
@@ -1036,7 +1083,7 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
   try {
     const childFolders = await graphGetAll(accessToken, folderPath);
     for (const child of childFolders) {
-      if (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) return;
+      if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) return;
       try {
         await walkMailFolder(accessToken, storage, source, secondaryStorage, ctx,
           userId, child.id, `${objectKeyPrefix}/${safeSegment(child.displayName || child.id)}`, depth + 1, deadline);
@@ -1052,22 +1099,22 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
 // ============================================================
 // Backup SharePoint (todos os sites: bibliotecas de documentos)
 // ============================================================
-async function backupSharePoint(base44, accessToken, storage, source, secondaryStorage, deadline, baseline) {
+async function backupSharePoint(base44, accessToken, storage, source, secondaryStorage, deadline, baseline, inCtx, progress) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/sharepoint/${source.tenant_id}/${datePart}`;
-  const ctx = { items: 0, sizeBytes: 0, skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0 };
+  const ctx = inCtx || { items: 0, sizeBytes: 0, skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null };
 
   const sites = await graphGetAll(accessToken,
     `/sites?$select=id,displayName,webUrl&$top=100`);
 
   for (const site of sites) {
-    if (ctx.items >= MAX_ITEMS_PER_SOURCE) break;
+    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) break;
     try {
       const drives = await graphGetAll(accessToken,
         `/sites/${site.id}/drives?$select=id,name,driveType`);
 
       for (const drive of drives) {
-        if (ctx.items >= MAX_ITEMS_PER_SOURCE) break;
+        if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) break;
         try {
           const drivePrefix = `${basePath}/${safeSegment(site.displayName || site.id)}/${safeSegment(drive.name || drive.id)}`;
           await walkDriveFolder(base44, accessToken, storage, source, secondaryStorage, ctx, drive.id,
@@ -1106,13 +1153,13 @@ async function backupTeams(accessToken, storage, source, secondaryStorage) {
     `/teams?$select=id,displayName&$top=100`);
 
   for (const team of teams) {
-    if (ctx.items >= MAX_ITEMS_PER_SOURCE) break;
+    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) break;
     try {
       const channels = await graphGetAll(accessToken,
         `/teams/${team.id}/channels?$select=id,displayName&$top=100`);
 
       for (const channel of channels) {
-        if (ctx.items >= MAX_ITEMS_PER_SOURCE) break;
+        if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) break;
         try {
           const messages = await graphGetAll(accessToken,
             `/teams/${team.id}/channels/${channel.id}/messages?$top=50&$select=id,createdDateTime,from,body`);

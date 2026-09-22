@@ -25,6 +25,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
   const [scanning, setScanning] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [transfers, setTransfers] = useState([]);
+  const [running, setRunning] = useState([]);
   const { toast } = useToast();
 
   const loadTasks = useCallback(async () => {
@@ -44,13 +45,27 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
     }
   }, []);
 
+  // Execucoes de backup em curso (progresso geral do cartao)
+  const loadRunning = useCallback(async () => {
+    try {
+      const list = await base44.entities.BackupHistory.filter({ status: "running" }, "-started_at", 50);
+      // Execucoes "running" ha mais de 15 min sao residuais (run morto): ignora
+      const fresh = Date.now() - 15 * 60 * 1000;
+      setRunning(list.filter(h => h.started_at && new Date(h.started_at).getTime() > fresh));
+    } catch {
+      setRunning([]);
+    }
+  }, []);
+
   useEffect(() => {
     loadTasks();
     loadTransfers();
-    // Cada parte enviada atualiza o registro: o progresso avanca em tempo real
-    const unsub = base44.entities.SaaSLargeTransfer.subscribe(() => { loadTransfers(); });
-    return unsub;
-  }, [loadTasks, loadTransfers]);
+    loadRunning();
+    // Progresso ao vivo: cada item copiado / parte enviada atualiza os registros
+    const unsubT = base44.entities.SaaSLargeTransfer.subscribe(() => { loadTransfers(); });
+    const unsubH = base44.entities.BackupHistory.subscribe(() => { loadRunning(); });
+    return () => { unsubT(); unsubH(); };
+  }, [loadTasks, loadTransfers, loadRunning]);
 
   const getClientName = (clientId) => clients.find(c => c.id === clientId)?.name || "—";
   const getStorageName = (storageId) => connections.find(c => c.id === storageId)?.display_name || "—";
@@ -88,6 +103,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
         onDataChange();
         loadTasks();
         loadTransfers();
+        loadRunning();
       } else {
         toast({ title: "Erro", description: resp.data?.error || "Falha no backup", variant: "destructive" });
       }
@@ -192,6 +208,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
                 storageName={getStorageName(source.destination_storage_id)}
                 tasks={tasks.filter(t => t.source_id === source.id)}
                 transfers={transfers.filter(t => t.source_id === source.id)}
+                runProgress={running.find(h => h.backup_job_id === source.id)}
                 onTaskChanged={loadTasks}
                 onConsent={() => handleConsent(source)}
                 onBackup={() => handleBackup(source)}

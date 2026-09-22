@@ -25,7 +25,7 @@ function formatSize(mb) {
 }
 
 export default function SaasSourceCard({
-  source, cfg, clientName, storageName, tasks, transfers = [], onTaskChanged,
+  source, cfg, clientName, storageName, tasks, transfers = [], runProgress = null, onTaskChanged,
   onConsent, onBackup, onVerify, onScan, onEdit, onDelete, busy,
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -51,7 +51,14 @@ export default function SaasSourceCard({
           : "todas as contas de e-mail")
       : null;
   // Com transferencias grandes pendentes, o backup esta em andamento — nunca "concluído"
-  const backupStatus = transfers.length > 0 ? "running" : source.last_backup_status;
+  const backupStatus = transfers.length > 0 || runProgress ? "running" : source.last_backup_status;
+  // Progresso geral da execucao atual: bytes copiados vs total medido no scan
+  const runTotalBytes = runProgress?.total_bytes || 0;
+  const runDoneBytes = (runProgress?.size_mb || 0) * 1048576;
+  const progressPct = runTotalBytes > 0 ? Math.min(100, Math.round((runDoneBytes / runTotalBytes) * 100)) : null;
+  const progressLabel = progressPct !== null
+    ? `${progressPct}% • ${formatSize(runDoneBytes / 1048576)} de ${formatSize(runTotalBytes / 1048576)}`
+    : `${runProgress?.files_backed_up || 0} itens • ${formatSize(runDoneBytes / 1048576)} copiados`;
 
   return (
     <Card className="overflow-hidden">
@@ -86,6 +93,22 @@ export default function SaasSourceCard({
           <span className="text-primary font-medium">• {tasks.length} rotina{tasks.length > 1 ? "s" : ""}</span>
         )}
       </div>
+
+      {runProgress && (
+        <div className="px-4 pb-3">
+          <div className="flex items-center justify-between text-[11px] text-foreground/60 mb-0.5">
+            <span className="font-medium text-foreground">Backup em andamento</span>
+            <span className="font-medium">{progressLabel}</span>
+          </div>
+          <div className="h-1.5 rounded-full bg-secondary overflow-hidden" role="progressbar" aria-valuenow={progressPct ?? undefined} aria-valuemin={0} aria-valuemax={100}>
+            {progressPct !== null ? (
+              <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${progressPct}%` }} />
+            ) : (
+              <div className="h-full w-1/3 bg-primary rounded-full animate-pulse" />
+            )}
+          </div>
+        </div>
+      )}
 
       {transfers.length > 0 && (
         <div className="px-4 pb-3 space-y-2">
