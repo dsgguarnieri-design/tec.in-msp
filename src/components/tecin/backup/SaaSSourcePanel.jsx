@@ -90,7 +90,13 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
   const handleBackup = async (source) => {
     setBacking(source.id);
     try {
-      const resp = await base44.functions.invoke("dispatchSaaSBackup", { source_id: source.id });
+      // Respeita o modo programado na rotina da fonte (incremental etc.);
+      // sem rotina ativa, executa o modo completo
+      const routine = tasks.find(t => t.source_id === source.id && t.enabled !== false);
+      const resp = await base44.functions.invoke("dispatchSaaSBackup", {
+        source_id: source.id,
+        backup_mode: routine?.backup_mode || "full"
+      });
       if (resp.data?.success) {
         const r = resp.data.results?.find(x => x.source_id === source.id);
         if (r?.timed_out) {

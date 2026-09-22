@@ -197,8 +197,16 @@ Deno.serve(async (req) => {
         const progress = history?.id
           ? {
               lastUpdate: 0,
+              lastManifestSave: 0,
               update: (fields) => base44.asServiceRole.entities.BackupHistory
-                .update(history.id, fields).catch(() => {})
+                .update(history.id, fields).catch(() => {}),
+              // Persistencia periodica do manifesto incremental: um crash/OOM
+              // no meio da execucao nao perde o progresso ja copiado — a
+              // proxima execucao pula o que ja foi gravado em vez de recopiar
+              saveManifest: (data) => {
+                if (driveDeltaMap) data.delta = { ...driveDeltaMap };
+                return saveManifest(storage, source, secondaryStorage, 'manifest-latest', data);
+              }
             }
           : null;
 
@@ -471,6 +479,20 @@ async function maybeUpdateProgress(ctx) {
     files_backed_up: ctx.items,
     size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100
   });
+  // Checkpoint do manifesto a cada 60s (merge com a base): sobrevive a
+  // crashes e deixa a retomada incremental consistente
+  if (ctx.progress.saveManifest && !ctx.scanOnly &&
+      Object.keys(ctx.manifest || {}).length > 0 &&
+      now - (ctx.progress.lastManifestSave || 0) >= 60000) {
+    ctx.progress.lastManifestSave = now;
+    const files = { ...(ctx.baseline || {}), ...(ctx.manifest || {}) };
+    (ctx.removed || []).forEach(k => { delete files[k]; });
+    await ctx.progress.saveManifest({
+      version: 1,
+      updated_at: new Date().toISOString(),
+      files
+    }).catch(() => {});
+  }
 }
 
 // Copia um arquivo de drive novo/alterado (respeitando o manifesto
