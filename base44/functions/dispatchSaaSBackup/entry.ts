@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
-import { s3Upload, s3Download, encryptData, decryptData, s3UploadEncryptedMultipart, s3MultipartInitiate, s3PartUpload, s3MultipartComplete, s3MultipartAbort, bufToHex, gzipCompress } from "../../shared/s3Crypto.ts";
+import { s3Upload, gzipCompress } from "../../shared/s3Crypto.ts";
+import { MAX_FILE_BYTES, saveManifest, loadManifest, safeSegment, uploadWithOptionalEncryption, uploadDriveItem, uploadLargeFileResumable } from "../../shared/saasUpload.ts";
 import { getM365Token, graphFetch, graphGet, graphGetAll, graphDownloadRange, graphGetDelta } from "../../shared/m365Graph.ts";
 
 // Limites operacionais — evita estourar tempo/memória da função em tenants grandes
