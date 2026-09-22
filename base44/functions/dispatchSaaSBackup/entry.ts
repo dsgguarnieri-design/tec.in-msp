@@ -478,14 +478,15 @@ async function resumePendingTransfers(base44, clientId, clientSecret) {
           // execução reenumera o arquivo (sem baseline) e recopia os GBs do
           // zero — o arquivo "concluído" voltava a ser copiado infinitamente
           try {
-            const meta = await graphGet(token, `/drives/${st.drive_id}/items/${st.item_id}?$select=id,eTag,size`);
+            const meta = await graphGet(token, `/drives/${st.drive_id}/items/${st.item_id}?$select=id,eTag,size,lastModifiedDateTime`);
             if (meta?.eTag && (meta.size || 0) === (st.total_bytes || 0)) {
               const m = (await loadManifest(storage, source, 'manifest-latest').catch(() => null)) || {};
               const files = { ...(m.files || {}) };
               files[`${st.drive_id}/${st.item_id}`] = {
                 etag: meta.eTag,
                 size: meta.size,
-                key: String(st.object_key || '').replace(/\.enc$/, '')
+                key: String(st.object_key || '').replace(/\.enc$/, ''),
+                mtime: meta.lastModifiedDateTime || ''
               };
               await saveManifest(storage, source, secondaryStorage, 'manifest-latest', {
                 ...m, updated_at: new Date().toISOString(), files
@@ -569,7 +570,7 @@ async function copyDriveFileItem(base44, accessToken, storage, source, secondary
   if (res === true) {
     ctx.items++;
     ctx.sizeBytes += item.size;
-    ctx.manifest[mKey] = { etag: itemEtag, size: item.size, key: objectKey };
+    ctx.manifest[mKey] = { etag: itemEtag, size: item.size, key: objectKey, mtime: item.lastModifiedDateTime || '' };
     await maybeUpdateProgress(ctx);
     return 'uploaded';
   }
@@ -622,7 +623,7 @@ function deltaItemRelPath(item) {
 // saem do manifesto (ctx.removed).
 async function copyDriveDelta(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, deltaLink, userPrefix, deadline) {
   const startUrl = deltaLink
-    || `/drives/${driveId}/root/delta?$select=id,name,size,file,folder,eTag,parentReference,deleted&$top=200`;
+    || `/drives/${driveId}/root/delta?$select=id,name,size,file,folder,eTag,lastModifiedDateTime,parentReference,deleted,lastModifiedDateTime&$top=200`;
   let delta;
   try {
     delta = await graphGetDelta(accessToken, startUrl);
@@ -703,7 +704,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
         }
         const rootPrefix = `${basePath}/${safeSegment(selUserEmail || selUserId)}`;
         const rootItems = await graphGetAll(accessToken,
-          `/drives/${driveId}/root/children?$select=id,name,size,file,folder,eTag&$top=200`);
+          `/drives/${driveId}/root/children?$select=id,name,size,file,folder,eTag,lastModifiedDateTime&$top=200`);
         for (const item of rootItems) {
           if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) break;
           if (!item.file) continue;
@@ -739,14 +740,16 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
         }
 
 
-        const safePath = String(sel.path || '').split('/').map(safeSegment).filter(Boolean).join('/');
+        // filter ANTES do safeSegment: caminho vazio ("usuario inteiro") nao
+        // pode virar pasta "sem_nome" na raiz da copia
+        const safePath = String(sel.path || '').split('/').filter(Boolean).map(safeSegment).join('/');
         const prefix = `${basePath}/${safeSegment(sel.user_email || sel.user_id)}` + (safePath ? `/${safePath}` : '');
 
         // Arquivo avulso selecionado individualmente: copia direto, sem varrer filhos
         if (String(sel.folder_id || '').startsWith('file:')) {
           const itemId = String(sel.folder_id).slice(5);
           const item = await graphGet(accessToken,
-            `/drives/${driveId}/items/${itemId}?$select=id,name,size,file,eTag`);
+            `/drives/${driveId}/items/${itemId}?$select=id,name,size,file,eTag,lastModifiedDateTime`);
           if (item?.file && (item.size || 0) <= MAX_FILE_BYTES) {
             const objectKey = `${prefix}/${safeSegment(item.name)}`;
             const st = await copyDriveFileItem(base44, accessToken, storage, source, secondaryStorage,
@@ -848,7 +851,7 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
   if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
 
   const items = await graphGetAll(accessToken,
-    `${childrenPath}?$select=id,name,size,file,folder,eTag&$top=200`);
+    `${childrenPath}?$select=id,name,size,file,folder,eTag,lastModifiedDateTime&$top=200`);
 
   // Pasta vazia: grava um marcador de 0 bytes para preservar a estrutura
   if (!ctx.scanOnly && items.length === 0) {

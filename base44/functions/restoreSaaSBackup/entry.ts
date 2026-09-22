@@ -1,11 +1,14 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
 import { s3ListCommonPrefixes, s3ListKeysWithSizes, s3Download, decryptData, gunzipData } from "../../shared/s3Crypto.ts";
+import { loadManifest, saveManifest } from "../../shared/saasUpload.ts";
+import { getM365Token, graphGet, graphGetAll, graphGetDelta } from "../../shared/m365Graph.ts";
 
 // Restore de backups SaaS (OneDrive, Exchange, SharePoint, Teams):
-// copias por data, listagem completa da estrutura de pastas (o cliente monta
-// a arvore) e download do arquivo original descriptografado.
-// Fontes com criptografia exigem a senha de descriptografia em TODA acao —
-// o restore so abre com a senha correta.
+// copias por data E HORARIO da execucao, listagem completa da estrutura de
+// pastas (o cliente monta a arvore) com a DATA ORIGINAL de cada arquivo
+// (modificacao/recebimento — nunca a data do backup) e download do arquivo
+// original descriptografado.
+// Fontes com criptografia exigem a senha de descriptografia em TODA acao.
 const MAX_RESTORE_BYTES = 25 * 1024 * 1024; // limite por arquivo no restore via painel
 const MAX_LIST_KEYS = 20000;                // chaves retornadas por copia (seguranca de payload)
 
@@ -63,11 +66,22 @@ export default async function(req) {
 
     if (action === 'dates') {
       const prefixes = await s3ListCommonPrefixes(s3.endpoint, s3.region, s3.bucket, s3.ak, s3.sk, root);
-      const dates = prefixes
+      const dateFolders = prefixes
         .map(p => p.slice(root.length).replace(/\/$/, ''))
         .filter(d => d && d !== '_manifests')
         .sort()
         .reverse();
+      // Horario da copia: ultima execucao registrada em cada data (mesmo
+      // criterio UTC dos nomes de pasta) — distingue varias execucoes por dia
+      const histories = await base44.entities.BackupHistory
+        .filter({ backup_job_id: source.id }, '-started_at', 50).catch(() => []);
+      const lastByDate = new Map();
+      for (const h of histories || []) {
+        if (!h.started_at) continue;
+        const day = String(h.started_at).slice(0, 10);
+        if (!lastByDate.has(day)) lastByDate.set(day, h.started_at);
+      }
+      const dates = dateFolders.map(d => ({ date: d, last_started_at: lastByDate.get(d) || null }));
       return Response.json({ success: true, dates }, { status: 200 });
     }
 
@@ -76,15 +90,24 @@ export default async function(req) {
       if (!date) return Response.json({ success: false, error: 'Data da copia obrigatoria' }, { status: 200 });
       const prefix = root + date + '/';
       const all = await s3ListKeysWithSizes(s3.endpoint, s3.region, s3.bucket, s3.ak, s3.sk, prefix);
+      // Datas ORIGINAIS dos arquivos (modificacao no OneDrive / recebimento no
+      // e-mail): vem do manifesto do backup — nunca a data da execucao
+      const manifest = await loadManifest(storage, source, 'manifest-latest').catch(() => null);
+      const dateByKey = new Map();
+      for (const e of Object.values(manifest?.files || {})) {
+        if (e?.key) dateByKey.set(e.key, e.mtime || e.etag || null);
+      }
       const files = all
         .filter(f => {
           const name = f.key.split('/').pop();
-          // "_manifests" sao controle interno; ".enc" de 32 bytes sao marcadores
-          // de pasta vazia (estrutura); "/" final sao prefixos de pasta
           return !f.key.includes('/_manifests/') && !f.key.endsWith('/') &&
             !(name === '.enc' && f.size <= 64);
         })
-        .map(f => ({ key: f.key, size: f.size }))
+        .map(f => ({
+          key: f.key,
+          size: f.size,
+          date: dateByKey.get(f.key.replace(/\.enc$/, '')) || null
+        }))
         .slice(0, MAX_LIST_KEYS);
       return Response.json({
         success: true,
@@ -92,6 +115,64 @@ export default async function(req) {
         files,
         truncated: all.length > MAX_LIST_KEYS
       }, { status: 200 });
+    }
+
+    if (action === 'backfill') {
+      // Retroativo das datas originais: itens copiados por versoes antigas nao
+      // tem lastModifiedDateTime no manifesto — reenumera os metadados no
+      // Graph e grava a data original de cada item ja backupeado
+      const clientId = Deno.env.get('M365_CLIENT_ID');
+      const clientSecret = Deno.env.get('M365_CLIENT_SECRET');
+      const isDriveProvider = source.provider === 'onedrive' || source.provider === 'sharepoint';
+      if (!clientId || !clientSecret || !source.tenant_id || !isDriveProvider) {
+        return Response.json({ success: true, updated: 0 }, { status: 200 });
+      }
+      let secondaryStorage = null;
+      if (source.dr_replication_enabled && source.secondary_storage_connection_id) {
+        secondaryStorage = await base44.entities.StorageConnection
+          .get(source.secondary_storage_connection_id).catch(() => null);
+      }
+      const token = await getM365Token(source.tenant_id, clientId, clientSecret);
+      const m = (await loadManifest(storage, source, 'manifest-latest').catch(() => null)) ||
+        { version: 1, files: {} };
+
+      const mtimeByKey = new Map();
+      const scanDrive = async (driveId) => {
+        try {
+          const delta = await graphGetDelta(token,
+            `/drives/${driveId}/root/delta?$select=id,lastModifiedDateTime&$top=200`);
+          for (const it of delta.items || []) {
+            if (it.lastModifiedDateTime) mtimeByKey.set(`${driveId}/${it.id}`, it.lastModifiedDateTime);
+          }
+        } catch (_e) { /* drive inacessivel: mantem as datas existentes */ }
+      };
+      if (source.provider === 'onedrive') {
+        const users = await graphGetAll(token, '/users?$select=id&$top=100');
+        for (const u of users.slice(0, 200)) {
+          const drive = await graphGet(token, `/users/${u.id}/drive?$select=id`).catch(() => null);
+          if (drive?.id) await scanDrive(drive.id);
+        }
+      } else {
+        const sites = await graphGetAll(token, '/sites?$select=id&$top=100');
+        for (const site of sites.slice(0, 100)) {
+          const drives = await graphGetAll(token, `/sites/${site.id}/drives?$select=id`).catch(() => []);
+          for (const d of drives) await scanDrive(d.id);
+        }
+      }
+
+      const files = { ...(m.files || {}) };
+      let updated = 0;
+      for (const [mk, e] of Object.entries(files)) {
+        if (!e || e.mtime) continue;
+        const mt = mtimeByKey.get(mk);
+        if (mt) { files[mk] = { ...e, mtime: mt }; updated++; }
+      }
+      if (updated > 0) {
+        await saveManifest(storage, source, secondaryStorage, 'manifest-latest', {
+          ...m, files, updated_at: new Date().toISOString()
+        });
+      }
+      return Response.json({ success: true, updated }, { status: 200 });
     }
 
     if (action === 'download') {

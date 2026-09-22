@@ -33,8 +33,12 @@ export default function SaasRestoreDialog({ source, onClose }) {
       });
       if (!resp.data?.success) throw new Error(resp.data?.error || "Falha ao validar senha");
       const d = resp.data.dates || [];
+      // Retroativo das datas originais dos arquivos no manifesto (uma vez por abertura)
+      await base44.functions.invoke("restoreSaaSBackup", {
+        source_id: source.id, action: "backfill", password
+      }).catch(() => {});
       setDates(d);
-      if (d.length > 0) setDate(d[0]);
+      if (d.length > 0) setDate(d[0].date);
       setAuthed(true);
     } catch (e) {
       setAuthError(e.message);
@@ -172,8 +176,13 @@ export default function SaasRestoreDialog({ source, onClose }) {
                 onChange={(e) => setDate(e.target.value)}
                 aria-label="Data da cópia"
               >
-                {(dates || []).map(d => (
-                  <option key={d} value={d}>{d.split("-").reverse().join("/")}</option>
+                {(dates || []).map(c => (
+                  <option key={c.date} value={c.date}>
+                    {c.date.split("-").reverse().join("/")}
+                    {c.last_started_at
+                      ? ` ${new Date(c.last_started_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+                      : ""}
+                  </option>
                 ))}
               </select>
               {files?.length > 0 && <span>• {files.length} arquivo(s) no backup</span>}

@@ -5,6 +5,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ChevronRight, ChevronDown, Folder, Search, ArrowRight } from "lucide-react";
 
 const MAX_RESTORE_BYTES = 25 * 1024 * 1024;
+const MAX_VISIBLE = 500;
 
 // Remove os sufixos de armazenamento para exibir o nome original do arquivo
 export function stripStorageSuffix(name) {
@@ -18,6 +19,14 @@ export function formatBytes(b) {
   return `${(b / 1024).toFixed(1)} KB`;
 }
 
+// Data ORIGINAL do arquivo (modificacao/recebimento) — nunca a data do backup
+export function formatDateTime(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "—";
+  return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
 // Constroi a arvore de pastas a partir das chaves S3 da copia — a restauracao
 // replica exatamente a estrutura de pastas na qual o backup foi gravado
 function buildTree(files, rootPrefix) {
@@ -28,19 +37,29 @@ function buildTree(files, rootPrefix) {
     let node = root;
     for (const seg of parts) {
       if (!node.children.has(seg)) {
-        node.children.set(seg, {
-          name: seg,
-          path: node.path ? `${node.path}/${seg}` : seg,
-          children: new Map(),
-          files: [],
-          count: 0,
-          size: 0,
-        });
+        node.children.set(seg, { name: seg, path: "", children: new Map(), files: [], count: 0, size: 0 });
       }
       node = node.children.get(seg);
     }
-    node.files.push({ key: f.key, name: fileName, size: f.size });
+    node.files.push({ key: f.key, name: fileName, size: f.size, date: f.date || null });
   }
+  // Achata o wrapper "sem_nome" deixado por versoes antigas do backup: o
+  // conteudo que estava na raiz do OneDrive aparece na raiz da copia
+  const flatten = (n) => {
+    n.children.values().forEach(flatten);
+    const w = n.children.get("sem_nome");
+    if (w && n.children.size === 1 && n.files.length === 0) {
+      n.files = w.files;
+      n.children = w.children;
+    }
+  };
+  flatten(root);
+  // Recalcula os caminhos apos o achatamento (navegacao consistente)
+  const rebuild = (n, parentPath) => {
+    n.path = parentPath;
+    for (const c of n.children.values()) rebuild(c, parentPath ? `${parentPath}/${c.name}` : c.name);
+  };
+  rebuild(root, "");
   const compute = (n) => {
     n.count = n.files.length;
     n.size = n.files.reduce((a, f) => a + (f.size || 0), 0);
@@ -54,7 +73,7 @@ function buildTree(files, rootPrefix) {
   return root;
 }
 
-// Lista todos os arquivos (elegíveis ao restore) abaixo de um no da arvore
+// Lista todos os arquivos (elegiveis ao restore) abaixo de um no da arvore
 function descendantFiles(node) {
   const list = [...node.files];
   for (const c of node.children.values()) list.push(...descendantFiles(c));
@@ -118,8 +137,8 @@ function TreeNode({ node, depth, expanded, toggleExpand, currentFolder, onSelect
   );
 }
 
-// Navegacao de restauracao: arvore de pastas a esquerda, arquivos da pasta
-// selecionada a direita, com checkboxes de selecao (arquivo ou pasta inteira)
+// Navegacao de restauracao: arvore de pastas a esquerda, arquivos (com a data
+// original) a direita, com checkboxes de selecao (arquivo ou pasta inteira)
 export default function SaasRestoreBrowser({ files, rootPrefix, onConfirm }) {
   const tree = useMemo(() => buildTree(files, rootPrefix), [files, rootPrefix]);
   const [expanded, setExpanded] = useState(() => {
@@ -174,17 +193,28 @@ export default function SaasRestoreBrowser({ files, rootPrefix, onConfirm }) {
     if (searchLower) {
       // Busca global: atravessa todas as pastas da copia
       const all = [];
-      const walk = (n) => {
-        n.files.forEach(f => all.push(f));
-        n.children.values().forEach(walk);
+      const walk = (n, rel) => {
+        n.files.forEach(f => all.push({ ...f, relPath: rel }));
+        n.children.values().forEach(c => walk(c, rel ? `${rel}/${c.name}` : c.name));
       };
-      walk(tree);
+      walk(tree, "");
       return all
         .filter(f => stripStorageSuffix(f.name).toLowerCase().includes(searchLower))
         .slice(0, 300);
     }
+    // Pasta sem arquivos proprios (ex.: so subpastas de e-mail): lista os
+    // itens das subpastas tambem, com o caminho relativo de cada um
+    if (currentNode.files.length === 0 && currentFolder !== "" && currentNode.children.size > 0) {
+      const list = [];
+      const walk = (n, rel) => {
+        n.files.forEach(f => list.push({ ...f, relPath: rel }));
+        n.children.values().forEach(c => walk(c, rel ? `${rel}/${c.name}` : c.name));
+      };
+      walk(currentNode, "");
+      return list;
+    }
     return currentNode.files;
-  }, [searchLower, currentNode, tree]);
+  }, [searchLower, currentNode, currentFolder, tree]);
 
   const selectedBytes = [...selected.values()].reduce((a, f) => a + (f.size || 0), 0);
 
@@ -231,19 +261,24 @@ export default function SaasRestoreBrowser({ files, rootPrefix, onConfirm }) {
 
         {/* Painel direito: arquivos da pasta / resultado da busca */}
         <div className="flex-1 overflow-y-auto" aria-label="Arquivos">
-          <div className="sticky top-0 bg-background border-b grid grid-cols-[1fr_auto] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-foreground/40 z-10">
-            <span>Nome{searchLower && " (resultado da busca em todas as pastas)"}</span>
+          <div className="sticky top-0 bg-background border-b grid grid-cols-[1fr_auto_auto] gap-3 px-3 py-1.5 pl-[46px] text-[10px] font-semibold uppercase tracking-wide text-foreground/40 z-10">
+            <span>Nome{searchLower ? " (busca em todas as pastas)" : ""}</span>
+            <span>Data</span>
             <span>Tamanho</span>
           </div>
           {visibleFiles.length === 0 && (
-            <p className="py-8 text-center text-xs text-foreground/50">Nenhum arquivo nesta pasta</p>
+            <p className="py-8 text-center text-xs text-foreground/50">
+              {currentFolder === "" && !searchLower
+                ? "Selecione uma pasta à esquerda para ver os arquivos"
+                : "Nenhum arquivo nesta pasta"}
+            </p>
           )}
-          {visibleFiles.map(f => {
+          {visibleFiles.slice(0, MAX_VISIBLE).map(f => {
             const tooBig = (f.size || 0) > MAX_RESTORE_BYTES;
             return (
               <label
                 key={f.key}
-                className={`grid grid-cols-[auto_1fr_auto] gap-2 items-center px-3 py-1.5 text-xs border-b last:border-0 hover:bg-secondary/40 ${tooBig ? "opacity-50" : "cursor-pointer"}`}
+                className={`grid grid-cols-[auto_1fr_auto_auto] gap-3 items-center px-3 py-1.5 text-xs border-b last:border-0 hover:bg-secondary/40 ${tooBig ? "opacity-50" : "cursor-pointer"}`}
                 title={tooBig ? "Acima de 25 MB — não restaurável pelo painel" : f.key}
               >
                 <Checkbox
@@ -252,11 +287,20 @@ export default function SaasRestoreBrowser({ files, rootPrefix, onConfirm }) {
                   onCheckedChange={() => toggleFile(f)}
                   aria-label={`Selecionar ${stripStorageSuffix(f.name)}`}
                 />
-                <span className="truncate text-foreground/80">{stripStorageSuffix(f.name)}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-foreground/80">{stripStorageSuffix(f.name)}</span>
+                  {f.relPath && <span className="block truncate text-[10px] text-foreground/35">{f.relPath}</span>}
+                </span>
+                <span className="text-foreground/40 shrink-0">{formatDateTime(f.date)}</span>
                 <span className="text-foreground/40 shrink-0">{formatBytes(f.size)}</span>
               </label>
             );
           })}
+          {visibleFiles.length > MAX_VISIBLE && (
+            <p className="py-2 px-3 text-[11px] text-foreground/40">
+              Exibindo {MAX_VISIBLE} de {visibleFiles.length} arquivos — refine a busca ou selecione a pasta pelo checkbox
+            </p>
+          )}
         </div>
       </div>
 
