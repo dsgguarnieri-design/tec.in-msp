@@ -205,7 +205,18 @@ Deno.serve(async (req) => {
               // proxima execucao pula o que ja foi gravado em vez de recopiar
               saveManifest: (data) => {
                 if (driveDeltaMap) data.delta = { ...driveDeltaMap };
-                return saveManifest(storage, source, secondaryStorage, 'manifest-latest', data);
+                // Merge com o bucket: conclusões de retomada em paralelo gravam
+                // entradas durante a execução e o checkpoint não pode
+                // sobrescrevê-las com a base antiga carregada no início
+                const cur = loadManifest(storage, source, 'manifest-latest').catch(() => null).then(c => {
+                  if (c?.files) {
+                    data.files = { ...c.files, ...(data.files || {}) };
+                    data.mode = data.mode || c.mode;
+                    data.folder = data.folder || c.folder;
+                  }
+                  return saveManifest(storage, source, secondaryStorage, 'manifest-latest', data);
+                });
+                return cur;
               }
             }
           : null;
@@ -243,7 +254,10 @@ Deno.serve(async (req) => {
               '| entradas_manifesto:', Object.keys(backupResult.manifest || {}).length,
               '| inalterados:', backupResult.unchanged,
               '| baseline:', Object.keys(baseline || {}).length);
-            const files = { ...(baseline || {}), ...(backupResult.manifest || {}) };
+            // Merge com o bucket: preserva entradas gravadas por retomadas
+            // concluídas em paralelo durante esta execução
+            const current = await loadManifest(storage, source, 'manifest-latest').catch(() => null);
+            const files = { ...((current?.files) || {}), ...(baseline || {}), ...(backupResult.manifest || {}) };
             // Itens removidos no tenant (delta): saem do manifesto para a
             // cadeia incremental nao carregar fantasmas para sempre
             (backupResult.removed || []).forEach(k => { delete files[k]; });
@@ -457,6 +471,24 @@ async function resumePendingTransfers(base44, clientId, clientSecret) {
             user_role: 'admin',
             metadata: { file_name: st.file_name, object_key: st.object_key }
           }).catch(() => {});
+          // Registro no manifesto incremental: sem esta entrada a próxima
+          // execução reenumera o arquivo (sem baseline) e recopia os GBs do
+          // zero — o arquivo "concluído" voltava a ser copiado infinitamente
+          try {
+            const meta = await graphGet(token, `/drives/${st.drive_id}/items/${st.item_id}?$select=id,eTag,size`);
+            if (meta?.eTag && (meta.size || 0) === (st.total_bytes || 0)) {
+              const m = (await loadManifest(storage, source, 'manifest-latest').catch(() => null)) || {};
+              const files = { ...(m.files || {}) };
+              files[`${st.drive_id}/${st.item_id}`] = {
+                etag: meta.eTag,
+                size: meta.size,
+                key: String(st.object_key || '').replace(/\.enc$/, '')
+              };
+              await saveManifest(storage, source, secondaryStorage, 'manifest-latest', {
+                ...m, updated_at: new Date().toISOString(), files
+              });
+            }
+          } catch (_e) { /* manifesto: falha aqui não invalida a transferência */ }
         } else if (res && res.paused) {
           timeUp = true;
         }
