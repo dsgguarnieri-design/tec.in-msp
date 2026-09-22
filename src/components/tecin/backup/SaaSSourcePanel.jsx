@@ -171,11 +171,15 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
   };
 
   const handleDelete = async (source) => {
-    if (!confirm(`Remover a fonte SaaS "${source.display_name || source.provider}"?`)) return;
+    if (!confirm(`Remover a fonte SaaS "${source.display_name || source.provider}"?\nRotinas e transferências em andamento desta fonte também serão canceladas.`)) return;
     try {
-      await base44.entities.SaaSSource.delete(source.id);
-      toast({ title: "Fonte removida" });
-      onDataChange();
+      const resp = await base44.functions.invoke("deleteSaaSSource", { source_id: source.id });
+      if (resp.data?.success) {
+        toast({ title: "Fonte removida", description: "Rotinas e transferências canceladas — sem resíduos." });
+        onDataChange();
+      } else {
+        toast({ title: "Erro", description: resp.data?.error || "Falha ao remover", variant: "destructive" });
+      }
     } catch (e) {
       toast({ title: "Erro", description: e.message, variant: "destructive" });
     }
