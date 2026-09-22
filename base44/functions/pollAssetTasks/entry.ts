@@ -7,6 +7,15 @@ Deno.serve(async (req) => {
       return Response.json(emptyResp, { status: 200 });
     }
 
+    // Security: este endpoint devolve credenciais de storage e senhas de
+    // criptografia — exige o segredo compartilhado do agente (fail-closed:
+    // sem o segredo configurado, nenhuma tarefa e entregue)
+    const configuredSecret = Deno.env.get('AGENT_SHARED_SECRET');
+    const agentSecret = req.headers.get('x-agent-secret');
+    if (!configuredSecret || !agentSecret || agentSecret !== configuredSecret) {
+      return Response.json({ ...emptyResp, error: 'Nao autorizado' }, { status: 200 });
+    }
+
     const base44 = createClientFromRequest(req);
     const { hostname, client_id } = await req.json();
 
