@@ -27,24 +27,14 @@ Deno.serve(async (req) => {
       }, { status: 200 });
     }
 
-    const foundUser = users[0];
-
-    // Find associated clients (where email matches client.email or is in client.shared_with)
-    const allClients = await base44.asServiceRole.entities.Client.list('-created_date', 500);
-    const associatedClients = (allClients || [])
-      .filter(c => c.status !== 'inactive')
-      .filter(c =>
-        (c.email || '').toLowerCase().trim() === normalizedEmail ||
-        (c.shared_with || []).some(e => (e || '').toLowerCase().trim() === normalizedEmail)
-      )
-      .map(c => ({ id: c.id, name: c.name, company: c.company || c.name }));
-
+    // Segurança: resposta pública de chamada anônima (agente WhatsApp) é
+    // apenas confirmação booleana — nome do usuário e empresas vinculadas
+    // não são expostos (evita enumeração e mapeamento de clientes).
+    // A empresa é confirmada pelo sendSupportTicket no momento da abertura,
+    // que valida o vínculo e-mail<->empresa no servidor.
     return Response.json({
       success: true,
-      exists: true,
-      user_name: foundUser.full_name || foundUser.email,
-      user_email: foundUser.email,
-      clients: associatedClients
+      exists: true
     }, { status: 200 });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 200 });

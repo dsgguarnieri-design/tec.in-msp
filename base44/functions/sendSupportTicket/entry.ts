@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
       userName, userEmail, userPhone, attachments, assetId, scheduledDate,
     } = await req.json();
 
-    if (!subject || !description || !clientId) {
+    if (!subject || !description || (!clientId && !clientCompany && !clientName)) {
       return Response.json({ success: false, error: 'Campos obrigatórios ausentes' }, { status: 200 });
     }
 
@@ -70,9 +70,33 @@ Deno.serve(async (req) => {
     // de todos os colaboradores. Usuários comuns acessam exclusivamente os
     // chamados em que opened_by_email corresponde à própria conta.
     // STEP 2: Verify the client (company) exists and is active
+    // Chamadas anônimas (agente WhatsApp) resolvem a empresa pelo NOME
+    // informado pelo cliente — o ID nunca foi exposto publicamente e o
+    // vínculo e-mail<->empresa é validado no STEP 3
     let clientRecord = null;
     try {
-      clientRecord = await base44.asServiceRole.entities.Client.get(clientId);
+      if (clientId) {
+        clientRecord = await base44.asServiceRole.entities.Client.get(clientId);
+      } else {
+        const companyName = String(clientCompany || clientName || '').toLowerCase().trim();
+        const allClients = await base44.asServiceRole.entities.Client.list('-created_date', 500);
+        const matches = (allClients || [])
+          .filter(c => (c.name || '').toLowerCase().trim() === companyName)
+          .filter(c => c.status !== 'inactive');
+        if (matches.length === 0) {
+          return Response.json({
+            success: false,
+            error: 'CHAMADO REJEITADO: A empresa informada nao foi encontrada no sistema. O chamado NAO foi criado. Peca para o cliente confirmar o nome exato da empresa cadastrada.'
+          }, { status: 200 });
+        }
+        if (matches.length > 1) {
+          return Response.json({
+            success: false,
+            error: 'CHAMADO REJEITADO: Ha mais de uma empresa com este nome. Peca para o cliente confirmar o nome exato da empresa cadastrada. O chamado NAO foi criado.'
+          }, { status: 200 });
+        }
+        clientRecord = matches[0];
+      }
     } catch (e) {
       return Response.json({
         success: false,
@@ -184,7 +208,7 @@ Deno.serve(async (req) => {
 
     // Create the ticket record
     const ticket = await ctx.entities.SupportTicket.create({
-      client_id: clientId,
+      client_id: clientRecord.id,
       ticket_number: ticketNumber,
       category: category || 'Outro',
       priority: priority || 'Média',
@@ -262,7 +286,7 @@ Deno.serve(async (req) => {
       ? `\nANEXOS (${processedAttachments.length}):\n${processedAttachments.map(a => `- ${a.file_name} (${a.file_type})`).join('\n')}\n`
       : '';
 
-    const adminTicketUrl = `https://tecinmsp.com.br/intranet/clientes/${clientId}?ticket=${ticket.id}`;
+    const adminTicketUrl = `https://tecinmsp.com.br/intranet/clientes/${clientRecord.id}?ticket=${ticket.id}`;
 
     const body = `Novo chamado de suporte aberto pelo painel do cliente:
 
@@ -310,7 +334,7 @@ ${adminTicketUrl}
     }
 
     // Send confirmation email to the client who opened the ticket
-    const clientTicketUrl = `https://tecinmsp.com.br/intranet/clientes/${clientId}?ticket=${ticket.id}`;
+    const clientTicketUrl = `https://tecinmsp.com.br/intranet/clientes/${clientRecord.id}?ticket=${ticket.id}`;
     const clientBody = `Olá${userName ? ', ' + userName : ''},
 
 Seu chamado foi registrado com sucesso no sistema da TEC.IN MSP.
