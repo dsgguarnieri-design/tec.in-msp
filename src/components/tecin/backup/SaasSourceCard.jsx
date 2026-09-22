@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Link2, Play, ShieldCheck, Bug, Pencil, Trash2, ChevronDown, CircleAlert } from "lucide-react";
+import { Link2, Play, ShieldCheck, Bug, Pencil, Trash2, ChevronDown, CircleAlert, CloudUpload } from "lucide-react";
 import SaasTaskManager from "./SaasTaskManager";
 
 const STATUS_STYLES = {
@@ -25,7 +25,7 @@ function formatSize(mb) {
 }
 
 export default function SaasSourceCard({
-  source, cfg, clientName, storageName, tasks, onTaskChanged,
+  source, cfg, clientName, storageName, tasks, transfers = [], onTaskChanged,
   onConsent, onBackup, onVerify, onScan, onEdit, onDelete, busy,
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -50,6 +50,8 @@ export default function SaasSourceCard({
           ? `${source.mailbox_selection.length} caixa(s) de e-mail específica(s)`
           : "todas as contas de e-mail")
       : null;
+  // Com transferencias grandes pendentes, o backup esta em andamento — nunca "concluído"
+  const backupStatus = transfers.length > 0 ? "running" : source.last_backup_status;
 
   return (
     <Card className="overflow-hidden">
@@ -73,8 +75,8 @@ export default function SaasSourceCard({
       </button>
 
       <div className="px-4 pb-3 flex items-center gap-2 text-xs text-foreground/50 flex-wrap">
-        <span className={`px-1.5 py-0.5 rounded font-medium ${BACKUP_STATUS_STYLES[source.last_backup_status] || "bg-gray-100 text-gray-500"}`}>
-          {BACKUP_STATUS_LABEL[source.last_backup_status] || source.last_backup_status}
+        <span className={`px-1.5 py-0.5 rounded font-medium ${BACKUP_STATUS_STYLES[backupStatus] || "bg-gray-100 text-gray-500"}`}>
+          {BACKUP_STATUS_LABEL[backupStatus] || backupStatus}
         </span>
         {source.last_backup_at && <span>{new Date(source.last_backup_at).toLocaleString("pt-BR")}</span>}
         {source.items_backed_up > 0 && (
@@ -84,6 +86,32 @@ export default function SaasSourceCard({
           <span className="text-primary font-medium">• {tasks.length} rotina{tasks.length > 1 ? "s" : ""}</span>
         )}
       </div>
+
+      {transfers.length > 0 && (
+        <div className="px-4 pb-3 space-y-2">
+          <div className="flex items-center gap-1.5 text-xs text-amber-700">
+            <CloudUpload className="w-3.5 h-3.5 shrink-0 animate-pulse" />
+            <span className="font-medium">Arquivo(s) grande(s) em transferência</span>
+            <span className="text-foreground/50">— continua automaticamente até concluir</span>
+          </div>
+          {transfers.slice(0, 3).map(t => {
+            const total = t.total_bytes || 0;
+            const done = Math.min(t.next_offset || 0, total);
+            const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+            return (
+              <div key={t.id}>
+                <div className="flex items-center justify-between text-[11px] text-foreground/60 mb-0.5">
+                  <span className="truncate pr-2" title={t.file_name}>{t.file_name}</span>
+                  <span className="shrink-0 font-medium">{pct}% • {Math.round(done / 1048576)} de {Math.round(total / 1048576)} MB</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-secondary overflow-hidden" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="h-full bg-primary rounded-full transition-all" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {expanded && (
         <div className="border-t p-4 space-y-4">

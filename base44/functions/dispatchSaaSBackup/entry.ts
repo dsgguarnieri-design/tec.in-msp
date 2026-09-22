@@ -210,6 +210,16 @@ Deno.serve(async (req) => {
           ...(backupResult.skipped || []).map(s => `Arquivo ignorado: ${s}`),
           ...pendingNotes.map(p => `Arquivo grande em andamento (retomada automática): ${p}`),
         ];
+        // Erros reais ficam em vermelho no painel; arquivos grandes em
+        // andamento NAO sao erro — viram status "executando" + barra de
+        // progresso no cartao da fonte
+        const realErrorMsgs = [
+          ...(backupResult.errors || []),
+          ...(backupResult.skipped || []).map(s => `Arquivo ignorado: ${s}`),
+        ];
+        const errorSummary = realErrorMsgs.length > 0
+          ? `${realErrorMsgs.length} pendência(s): ${realErrorMsgs.slice(0, 3).join(' | ')}${realErrorMsgs.length > 3 ? ' …' : ''}`
+          : '';
         if (backupResult.timed_out && issueMsgs.length === 0) {
           issueMsgs.push('Execução pausada por limite de tempo — o restante continua na próxima execução');
         }
@@ -231,8 +241,8 @@ Deno.serve(async (req) => {
         // Pausa por tempo mantem o status "running": o workflow de continuacao
         // reexecuta esta fonte em cadeia ate completar todo o volume
         const sourceUpdate = {
-          last_backup_status: backupResult.timedOut ? 'running' : 'success',
-          last_error: issueSummary.slice(0, 500)
+          last_backup_status: (backupResult.timedOut || pendingNotes.length > 0) ? 'running' : 'success',
+          last_error: errorSummary.slice(0, 500)
         };
         if (backupResult.items_count > 0) {
           sourceUpdate.items_backed_up = backupResult.items_count;
@@ -652,6 +662,14 @@ async function resumePendingTransfers(base44, clientId, clientSecret) {
 
   const after = await base44.asServiceRole.entities.SaaSLargeTransfer
     .filter({ status: 'pending' }, 'created_date', 100).catch(() => []);
+  // Fontes que ainda tem arquivos grandes pendentes permanecem "running"
+  // (executando) no painel, em vez de constar como concluidas
+  const stillPendingSources = [...new Set(after.map(st => st.source_id).filter(Boolean))];
+  for (const sid of stillPendingSources) {
+    await base44.asServiceRole.entities.SaaSSource.update(sid, {
+      last_backup_status: 'running'
+    }).catch(() => {});
+  }
   return { pending: states.length, completed, remaining: after.length, time_up: timeUp };
 }
 
