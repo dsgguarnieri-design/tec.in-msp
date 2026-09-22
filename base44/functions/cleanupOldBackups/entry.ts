@@ -76,6 +76,8 @@ Deno.serve(async (req) => {
       if (h.status === 'running') continue;
 
       const job = jobMap.get(h.backup_job_id);
+      // Históricos SaaS não são jobs de endpoint; nunca remover sua cadeia aqui.
+      if (!job) continue;
       const retentionPolicy = job?.retention_policy || 'simple';
       const retentionDays = job?.retention_days || 30;
 
@@ -108,7 +110,8 @@ Deno.serve(async (req) => {
 
           if (!s3Deleted) {
             s3Errors++;
-            details.push({ history_id: h.id, error: 'Falha S3 DELETE', path: h.backup_file_path });
+            details.push({ history_id: h.id, error: 'Falha S3 DELETE; histórico preservado', path: h.backup_file_path });
+            continue;
           }
         }
       }
@@ -142,6 +145,29 @@ Deno.serve(async (req) => {
         .sort();
       if (dateFolders.length <= 1) continue;
       const cutoff = new Date(Date.now() - retentionDays * 86400000).toISOString().slice(0, 10);
+      // Legado não possui manifestos imutáveis por execução. Não é possível
+      // provar que uma pasta antiga deixou de ser dependência de um restore.
+      // Conserva o legado, em vez de excluir dados ainda referenciados.
+      const snapshotKeys = await s3ListKeys(...s3, basePrefix + '_manifests/snapshots/').catch(() => null);
+      if (!snapshotKeys?.length) {
+        details.push({ source_id: source.id, retention: 'preserved', reason: 'Cópias legadas sem snapshots: dependências não comprovadas' });
+        continue;
+      }
+      const referencedFolders = new Set();
+      let dependencyError = false;
+      for (const mk of snapshotKeys) {
+        try {
+          const raw = await s3Download(...s3, mk);
+          const decoded = mk.endsWith('.enc') ? await decryptData(raw, source.encryption_password) : raw;
+          const snapshot = JSON.parse(new TextDecoder().decode(decoded));
+          if (!snapshot.complete || !snapshot.created_at || !snapshot.files) { dependencyError = true; break; }
+          if (snapshot.created_at.slice(0, 10) < cutoff) continue;
+          for (const file of Object.values(snapshot.files)) {
+            if (file?.key?.startsWith(basePrefix)) referencedFolders.add(file.key.slice(basePrefix.length).split('/')[0]);
+          }
+        } catch { dependencyError = true; break; }
+      }
+      if (dependencyError) { saas.errors++; continue; }
 
       // Nunca apaga o completo mais recente — garante ao menos um restore viável
       let protectedFolder = dateFolders[dateFolders.length - 1];
@@ -154,11 +180,16 @@ Deno.serve(async (req) => {
           : new TextDecoder().decode(data);
         const m = JSON.parse(json);
         if (m?.folder) protectedFolder = m.folder.split('/')[3] || protectedFolder;
-      } catch (_e) { /* sem manifesto: protege a pasta mais recente */ }
+        for (const file of Object.values(m?.files || {})) if (file?.key?.startsWith(basePrefix)) referencedFolders.add(file.key.slice(basePrefix.length).split('/')[0]);
+        const latestKey = `${basePrefix}_manifests/manifest-latest.json${enc ? '.enc' : ''}`;
+        const latestRaw = await s3Download(...s3, latestKey);
+        const latest = JSON.parse(new TextDecoder().decode(enc ? await decryptData(latestRaw, source.encryption_password) : latestRaw));
+        for (const file of Object.values(latest?.files || {})) if (file?.key?.startsWith(basePrefix)) referencedFolders.add(file.key.slice(basePrefix.length).split('/')[0]);
+      } catch (_e) { saas.errors++; continue; /* fail closed: nunca apagar sem conhecer dependências */ }
 
       for (const seg of dateFolders) {
         if (Date.now() > retentionDeadline) break;
-        if (seg >= cutoff || seg === protectedFolder) continue;
+        if (seg >= cutoff || seg === protectedFolder || referencedFolders.has(seg)) continue;
         const folderPrefix = `${basePrefix}${seg}/`;
         let keys = [];
         try { keys = await s3ListKeys(...s3, folderPrefix); } catch (_e) { saas.errors++; continue; }
