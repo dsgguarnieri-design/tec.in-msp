@@ -81,6 +81,7 @@ export default function Register() {
       try {
         await base44.functions.invoke('applyInvitedRole', { email: email.trim().toLowerCase() });
       } catch (_) { /* não bloqueia o login se falhar */ }
+      sessionStorage.setItem("tecin:confirmed-signup", JSON.stringify({ email: email.trim().toLowerCase(), confirmedAt: Date.now() }));
       window.location.href = "/intranet";
     } catch (err) {
       setError(err.message || "Código de verificação inválido");
