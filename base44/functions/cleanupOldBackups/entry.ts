@@ -8,6 +8,10 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me().catch(() => null);
+    if (!user || user.role !== 'admin') {
+      return Response.json({ success: false, error: 'Ação de backup restrita a administradores' }, { status: user ? 403 : 401 });
+    }
     const now = new Date();
 
     const jobs = await base44.asServiceRole.entities.BackupJob.list('-created_date', 500);
