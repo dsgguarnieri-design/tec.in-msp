@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { base44 } from "@/api/base44Client";
+import { saveBackupConfiguration } from "./configurationApi";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -17,8 +18,6 @@ const PROVIDERS = [
   { value: "exchange_mail", label: "E-mail Exchange (M365)" },
   { value: "sharepoint", label: "SharePoint (M365)" },
   { value: "teams", label: "Teams (M365)" },
-  { value: "gdrive", label: "Google Drive (Workspace)" },
-  { value: "gmail", label: "Gmail (Workspace)" },
 ];
 
 export default function AddSaaSSourceDialog({ clients, connections, onClose, onSaved, editItem }) {
@@ -32,7 +31,7 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
     secondary_storage_connection_id: editItem.secondary_storage_connection_id || "",
     dr_replication_enabled: editItem.dr_replication_enabled || false,
     encryption_enabled: editItem.encryption_enabled ?? true,
-    encryption_password: editItem.encryption_password || "",
+    encryption_password: "",
     retention_days: editItem.retention_days ?? 30,
     folder_selection: Array.isArray(editItem.folder_selection) ? editItem.folder_selection : [],
     mailbox_selection: Array.isArray(editItem.mailbox_selection) ? editItem.mailbox_selection : [],
@@ -52,7 +51,7 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
     mailbox_selection: [],
   });
   // Troca da senha de criptografia: so e aceita mediante a senha atual
-  const originalPassword = editItem?.encryption_password || "";
+  const originalPassword = "";
   const [currentPassword, setCurrentPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [showFolders, setShowFolders] = useState(false);
@@ -107,11 +106,11 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
       });
       return;
     }
-    if (form.encryption_enabled && !form.encryption_password) {
+    if (form.encryption_enabled && !form.encryption_password && !editItem?.has_encryption_password) {
       toast({ title: "Defina a senha de criptografia", variant: "destructive" });
       return;
     }
-    if (editItem && form.encryption_password !== originalPassword && currentPassword !== originalPassword) {
+    if (editItem?.has_encryption_password && form.encryption_password && !currentPassword) {
       toast({
         title: "Troca de senha negada",
         description: "Informe a senha de criptografia atual para alterá-la.",
@@ -129,10 +128,10 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
       if (sourceData.provider !== "onedrive") sourceData.folder_selection = [];
       if (sourceData.provider !== "exchange_mail") sourceData.mailbox_selection = [];
       if (editItem) {
-        await base44.entities.SaaSSource.update(editItem.id, sourceData);
+        await saveBackupConfiguration("source", editItem.id, sourceData, currentPassword);
         toast({ title: "Fonte SaaS atualizada" });
       } else {
-        await base44.entities.SaaSSource.create({ ...sourceData, status: "connected", connected_by: "" });
+        await saveBackupConfiguration("source", null, sourceData);
         toast({ title: "Fonte SaaS adicionada", description: "Solicite o consentimento do admin do tenant para ativar." });
       }
       onSaved();
@@ -321,7 +320,7 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
               <Label className="text-xs">Senha de Criptografia *</Label>
               <Input
                 type="password"
-                placeholder="Senha para cifrar/decifrar backups"
+                placeholder={editItem?.has_encryption_password ? "Deixe vazio para manter a senha atual" : "Senha para cifrar/decifrar backups"}
                 value={form.encryption_password}
                 onChange={e => setForm(f => ({ ...f, encryption_password: e.target.value }))}
               />
@@ -350,7 +349,7 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
               onChange={e => setForm(f => ({ ...f, retention_days: Number(e.target.value) }))}
             />
             <p className="text-xs text-foreground/40 mt-1">
-              Cópias no bucket mais antigas que isso são apagadas pela limpeza diária. 0 = nunca apagar
+              Prazo mínimo de retenção. Cópias necessárias a outros pontos de recuperação são preservadas. 0 = nunca apagar
             </p>
           </div>
 
