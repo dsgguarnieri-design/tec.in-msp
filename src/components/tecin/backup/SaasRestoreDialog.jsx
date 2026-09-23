@@ -66,7 +66,7 @@ export default function SaasRestoreDialog({ source, onClose }) {
     (async () => {
       try {
         const resp = await base44.functions.invoke("restoreSaaSBackup", {
-          source_id: source.id, action: "files", date, password
+          source_id: source.id, action: "files", copy_id: date, password
         });
         if (!alive) return;
         if (!resp.data?.success) throw new Error(resp.data?.error || "Falha ao listar arquivos");
@@ -187,11 +187,12 @@ export default function SaasRestoreDialog({ source, onClose }) {
                 aria-label="Data da cópia"
               >
                 {(dates || []).map(c => (
-                  <option key={c.date} value={c.date}>
-                    {c.date.split("-").reverse().join("/")}
-                    {c.last_started_at
-                      ? ` ${new Date(c.last_started_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
-                      : ""}
+                  <option key={c.id || c.date} value={c.id || c.date}>
+                    {c.snapshot && c.created_at
+                      ? new Date(c.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
+                      : `${c.date.split("-").reverse().join("/")}${c.last_started_at
+                        ? ` ${new Date(c.last_started_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+                        : ""}`}
                   </option>
                 ))}
               </select>
