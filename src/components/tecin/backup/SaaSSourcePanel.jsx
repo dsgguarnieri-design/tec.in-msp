@@ -138,7 +138,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
         if (!r) {
           toast({ title: "Verificação não executada", description: "Só é possível verificar fontes com pelo menos um backup concluído com sucesso. Execute um backup primeiro.", variant: "destructive" });
         } else if (r.verified) {
-          toast({ title: "Backup íntegro", description: `Arquivo verificado no bucket: ${r.file_checked || "—"}` });
+          toast({ title: "Amostra verificada", description: `Arquivo: ${r.file_checked || "—"}. Não comprova a recuperação integral do backup.` });
         } else {
           toast({ title: "Verificação falhou", description: r.error || "Backup possivelmente corrompido", variant: "destructive" });
         }
@@ -173,7 +173,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
       <div className="flex items-center justify-between mb-4">
         <div>
           <h2 className="text-lg font-semibold text-foreground">Backup SaaS (Cloud-to-Cloud)</h2>
-          <p className="text-sm text-foreground/50">Backup de OneDrive, Exchange, SharePoint e Google Workspace do tenant do cliente</p>
+          <p className="text-sm text-foreground/50">Backup nativo de OneDrive, Exchange, SharePoint e Teams do tenant Microsoft 365</p>
         </div>
         <Button size="sm" onClick={() => { setEditItem(null); setShowAdd(true); }}>
           <Plus className="w-4 h-4 mr-1.5" /> Adicionar Fonte
