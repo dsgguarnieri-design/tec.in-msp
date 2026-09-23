@@ -504,8 +504,9 @@ async function resumePendingTransfers(base44, clientId, clientSecret) {
         await base44.asServiceRole.entities.SaaSSource.update(source.id, {
           items_backed_up: (source.items_backed_up || 0) + batchCompleted,
           storage_used_mb: Math.round(((source.storage_used_mb || 0) + batchBytes / (1024 * 1024)) * 100) / 100,
-          last_backup_status: 'success',
-          last_error: '',
+          // Concluir um arquivo não elimina erros de outros itens da fonte.
+          last_backup_status: source.last_error ? 'partial' : 'success',
+          last_error: source.last_error || '',
           last_backup_at: new Date().toISOString()
         }).catch(() => {});
       }
