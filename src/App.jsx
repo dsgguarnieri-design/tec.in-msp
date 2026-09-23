@@ -13,6 +13,7 @@ import BlockedAccountError from '@/components/BlockedAccountError';
 import ScrollToTop from './components/ScrollToTop';
 import SkipLink from './components/accessibility/SkipLink';
 import AccessibilityToolbar from './components/accessibility/AccessibilityToolbar';
+import CookieConsent from './components/tecin/CookieConsent';
 import { AccessibilityProvider } from './contexts/AccessibilityContext';
 // Landing page loads eagerly — it's the most visited route
 import LandingV2 from './pages/LandingV2';
@@ -189,6 +190,7 @@ function App() {
               <ScrollToTop />
               <AuthenticatedApp />
               <AccessibilityToolbar />
+              <CookieConsent />
             </Router>
             <Toaster />
           </QueryClientProvider>
