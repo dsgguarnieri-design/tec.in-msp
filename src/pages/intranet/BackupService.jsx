@@ -28,20 +28,15 @@ export default function BackupService() {
   const [saasSources, setSaasSources] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const demoFilter = useDemoFilter();
 
   const loadData = useCallback(async () => {
     try {
-      const [conns, jbs, hist, clts, asts, prtnrs, saas, audit] = await Promise.all([
-        base44.entities.StorageConnection.filter(demoFilter, "-created_date", 500),
-        base44.entities.BackupJob.filter(demoFilter, "-created_date", 500),
-        base44.entities.BackupHistory.filter(demoFilter, "-started_at", 100),
-        base44.entities.Client.filter(demoFilter, "-created_date", 500),
-        base44.entities.Asset.filter(demoFilter, "-updated_date", 500),
-        base44.entities.Partner.filter(demoFilter, "-created_date", 500),
-        base44.entities.SaaSSource.filter(demoFilter, "-created_date", 500),
-        base44.entities.AuditLog.filter(demoFilter, "-created_date", 200),
-      ]);
+      const response = await base44.functions.invoke("listBackupData", {include_demo: demoFilter.is_demo === true});
+      if (!response.data?.success) throw new Error(response.data?.error || "Falha ao carregar backups");
+      const {connections:conns,jobs:jbs,history:hist,clients:clts,assets:asts,partners:prtnrs,sources:saas,audit} = response.data;
+      setError("");
       setConnections(conns || []);
       setJobs(jbs || []);
       setHistory(hist || []);
@@ -51,7 +46,7 @@ export default function BackupService() {
       setSaasSources(saas || []);
       setAuditLogs(audit || []);
     } catch (err) {
-      // silent
+      setError(err.response?.data?.error || err.message || "Não foi possível carregar os backups");
     } finally {
       setLoading(false);
     }
@@ -83,6 +78,8 @@ export default function BackupService() {
       </div>
     );
   }
+
+  if (error) return <div role="alert" className="p-6 border rounded-lg space-y-3"><p>{error}</p><Button onClick={loadData}>Tentar novamente</Button></div>;
 
   const handleExportCSV = () => {
     const data = history.map(h => ({
