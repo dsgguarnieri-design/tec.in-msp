@@ -22,7 +22,7 @@ export default function RecoverySimulator() {
   const sliderPct = (dataVolume / 50) * 100;
 
   return (
-    <section id="recuperacao" className="relative py-16 overflow-hidden bg-white">
+    <section id="recuperacao" className="relative py-16 overflow-hidden bg-card">
       <div className="absolute inset-0 grid-bg-light opacity-40" />
 
       <div className="relative z-10 max-w-7xl mx-auto px-6">
@@ -39,7 +39,7 @@ export default function RecoverySimulator() {
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-border p-6 sm:p-8 max-w-4xl mx-auto shadow-sm">
+        <div className="bg-card rounded-2xl border border-border p-6 sm:p-8 max-w-4xl mx-auto shadow-sm">
           {/* Slider control */}
           <div className="mb-6">
             <div className="flex items-center justify-between mb-4">
