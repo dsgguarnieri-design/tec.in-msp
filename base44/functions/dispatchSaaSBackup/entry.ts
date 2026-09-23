@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 import { s3Upload, gzipCompress } from "../../shared/s3Crypto.ts";
-import { MAX_FILE_BYTES, saveManifest, loadManifest, safeSegment, uploadWithOptionalEncryption, uploadDriveItem, uploadLargeFileResumable } from "../../shared/saasUpload.ts";
+import { MAX_FILE_BYTES, saveManifest, loadManifest, safeSegment, immutableObjectKey, snapshotManifestName, uploadWithOptionalEncryption, uploadDriveItem, uploadLargeFileResumable } from "../../shared/saasUpload.ts";
 import { getM365Token, graphFetch, graphGet, graphGetAll, graphDownloadRange, graphGetDelta } from "../../shared/m365Graph.ts";
 
 // Limites operacionais — evita estourar tempo/memória da função em tenants grandes
@@ -116,28 +116,20 @@ Deno.serve(async (req) => {
         const isExchange = source.provider === 'exchange_mail';
         let baseline = {};
         let hadLastfull = false;
-        // Tokens delta do Graph (incremental forever): por drive, no manifesto
-        // latest — permitem enumerar apenas as mudancas desde a ultima execucao
+        // Toda execução produz uma visão lógica completa. O manifesto latest é
+        // sempre a base de deduplicação, independentemente do rótulo full/
+        // incremental/differential; somente conteúdo novo ou alterado é enviado.
         let deltaBaseline = null;
-        if (isDriveProvider && mode !== 'full') {
-          if (mode === 'incremental') {
-            const m = await loadManifest(storage, source, 'manifest-latest');
-            baseline = m?.files || {};
-            deltaBaseline = m?.delta || {};
-          } else {
-            const m = await loadManifest(storage, source, 'manifest-lastfull');
-            baseline = m?.files || {};
-            hadLastfull = !!m;
-          }
-        } else if (isExchange) {
-          const m = await loadManifest(storage, source, 'manifest-latest');
-          baseline = m?.files || {};
+        if (isDriveProvider || isExchange) {
+          const latest = await loadManifest(storage, source, 'manifest-latest');
+          baseline = latest?.files || {};
+          deltaBaseline = latest?.delta || {};
+          const lastFull = await loadManifest(storage, source, 'manifest-lastfull');
+          hadLastfull = !!lastFull;
         }
-        // Delta so na cadeia incremental (latest): diferencial compara contra o
-        // ultimo completo e a varredura completa continua sendo a base correta
-        const driveDeltaMap = (isDriveProvider && mode === 'incremental')
-          ? (deltaBaseline || {})
-          : null;
+        // Delta do Graph reduz a enumeração, mas o snapshot final continua
+        // completo porque herda todas as entradas inalteradas do latest.
+        const driveDeltaMap = isDriveProvider ? (deltaBaseline || {}) : null;
 
         await base44.asServiceRole.entities.SaaSSource.update(source.id, {
           last_backup_status: 'running',
@@ -251,6 +243,7 @@ Deno.serve(async (req) => {
         // pausa por tempo o progresso fica persistido, para a retomada em
         // cadeia nao reenviar o que ja foi gravado
         const saveManifestNow = isDriveProvider || isExchange;
+        let finalManifestData = null;
         if (saveManifestNow) {
           try {
             console.log('[manifest] modo:', mode, '| itens:', backupResult.items_count,
@@ -265,7 +258,7 @@ Deno.serve(async (req) => {
             // cadeia incremental nao carregar fantasmas para sempre
             (backupResult.removed || []).forEach(k => { delete files[k]; });
             const manifestData = {
-              version: 1,
+              version: 2,
               updated_at: new Date().toISOString(),
               folder: backupResult.backup_path,
               mode,
@@ -278,6 +271,7 @@ Deno.serve(async (req) => {
               manifestData.delta = { ...(driveDeltaMap || {}), ...(backupResult.delta_links || {}) };
             }
             await saveManifest(storage, source, secondaryStorage, 'manifest-latest', manifestData);
+            finalManifestData = manifestData;
             if ((mode === 'full' || !hadLastfull) && !backupResult.timed_out) {
               // A base diferencial nunca herda tokens da cadeia incremental
               await saveManifest(storage, source, secondaryStorage, 'manifest-lastfull', { ...manifestData, delta: undefined });
@@ -291,17 +285,39 @@ Deno.serve(async (req) => {
         const durationMs = completedAt.getTime() - now.getTime();
 
         const pendingNotes = backupResult.pending_notes || [];
-        const issueMsgs = [
-          ...(backupResult.errors || []),
-          ...(backupResult.skipped || []).map(s => `Arquivo ignorado: ${s}`),
-          ...pendingNotes.map(p => `Arquivo grande em andamento (retomada automática): ${p}`),
-        ];
         // Erros reais ficam em vermelho no painel; arquivos grandes em
         // andamento NAO sao erro — viram status "executando" + barra de
         // progresso no cartao da fonte
         const realErrorMsgs = [
           ...(backupResult.errors || []),
           ...(backupResult.skipped || []).map(s => `Arquivo ignorado: ${s}`),
+        ];
+        let snapshotId = null;
+        // Publica o ponto de restauração somente quando a visão lógica terminou
+        // sem pendências. Cada manifesto é imutável e pode referenciar os mesmos
+        // objetos físicos das demais retenções (deduplicação por conteúdo).
+        if (finalManifestData && !backupResult.timed_out && pendingNotes.length === 0 && realErrorMsgs.length === 0) {
+          try {
+            const snapshotName = snapshotManifestName(source, completedAt, history?.id);
+            snapshotId = snapshotName.split('/').pop();
+            await saveManifest(storage, source, secondaryStorage, snapshotName, {
+              ...finalManifestData,
+              version: 2,
+              complete: true,
+              immutable: true,
+              snapshot_id: snapshotId,
+              source_id: source.id,
+              history_id: history?.id || null,
+              created_at: completedAt.toISOString(),
+              logical_size_bytes: Object.values(finalManifestData.files || {}).reduce((sum, f) => sum + Number(f?.size || 0), 0)
+            });
+          } catch (snapshotError) {
+            realErrorMsgs.push(`snapshot de retenção: ${snapshotError.message}`);
+          }
+        }
+        const issueMsgs = [
+          ...realErrorMsgs,
+          ...pendingNotes.map(p => `Arquivo grande em andamento (retomada automática): ${p}`),
         ];
         const errorSummary = realErrorMsgs.length > 0
           ? `${realErrorMsgs.length} pendência(s): ${realErrorMsgs.slice(0, 3).join(' | ')}${realErrorMsgs.length > 3 ? ' …' : ''}`
@@ -358,7 +374,8 @@ Deno.serve(async (req) => {
           size_mb: backupResult.size_mb,
           has_issues: hasIssues,
           timed_out: !!backupResult.timed_out,
-          issue_summary: issueSummary
+          issue_summary: issueSummary,
+          snapshot_id: snapshotId
         });
       } catch (error) {
         if (history) {
