@@ -18,7 +18,11 @@ export function manifestDir(source) {
   return `saas/${source.provider}/${source.tenant_id}/_manifests`;
 }
 
+function requireReplica(source, secondaryStorage) {
+  if (source.dr_replication_enabled && !secondaryStorage) throw new Error('Réplica DR configurada, mas o destino secundário está indisponível');
+}
 export async function saveManifest(storage, source, secondaryStorage, name, manifest) {
+  requireReplica(source, secondaryStorage);
   const enc = !!(source.encryption_enabled && source.encryption_password);
   const key = `${manifestDir(source)}/${name}.json${enc ? '.enc' : ''}`;
   const json = JSON.stringify(manifest);
@@ -29,7 +33,7 @@ export async function saveManifest(storage, source, secondaryStorage, name, mani
     storage.access_key_id, storage.secret_access_key, key, bytes);
   if (ok && secondaryStorage) {
     await s3Upload(secondaryStorage.endpoint, secondaryStorage.region, secondaryStorage.bucket,
-      secondaryStorage.access_key_id, secondaryStorage.secret_access_key, key, bytes).catch(() => {});
+      secondaryStorage.access_key_id, secondaryStorage.secret_access_key, key, bytes);
   }
 }
 
@@ -59,6 +63,7 @@ export function safeSegment(segment) {
 const MULTIPART_THRESHOLD_BYTES = 16 * 1024 * 1024; // acima disso: multipart cifrado em blocos (limite de memoria)
 
 export async function uploadWithOptionalEncryption(storage, objectKey, fileData, source, secondaryStorage) {
+  requireReplica(source, secondaryStorage);
   let dataToUpload = fileData;
   let finalObjectKey = objectKey;
 
@@ -90,7 +95,7 @@ export async function uploadWithOptionalEncryption(storage, objectKey, fileData,
       secondaryStorage.endpoint, secondaryStorage.region, secondaryStorage.bucket,
       secondaryStorage.access_key_id, secondaryStorage.secret_access_key,
       finalObjectKey, dataToUpload
-    ).catch(() => {});
+    );
   }
 
   return primaryOk;
@@ -144,6 +149,7 @@ export async function uploadDriveItem(base44, storage, accessToken, driveId, ite
 // CBC exige sequencia e a janela e de 1 parte. O estado e persistido
 // a cada janela concluida — worker morto no meio reenvia so a janela.
 export async function uploadLargeFileResumable(base44, storage, accessToken, driveId, itemId, fileName, totalBytes, plainObjectKey, source, secondaryStorage, deadline, existingState) {
+  requireReplica(source, secondaryStorage);
   const encrypt = !!(source.encryption_enabled && source.encryption_password);
   let state = existingState || null;
 
@@ -164,8 +170,13 @@ export async function uploadLargeFileResumable(base44, storage, accessToken, dri
       storage.access_key_id, storage.secret_access_key, finalKey);
     let secondaryUploadId = null;
     if (secondaryStorage) {
-      secondaryUploadId = await s3MultipartInitiate(secondaryStorage.endpoint, secondaryStorage.region,
-        secondaryStorage.bucket, secondaryStorage.access_key_id, secondaryStorage.secret_access_key, finalKey).catch(() => null);
+      try {
+        secondaryUploadId = await s3MultipartInitiate(secondaryStorage.endpoint, secondaryStorage.region,
+          secondaryStorage.bucket, secondaryStorage.access_key_id, secondaryStorage.secret_access_key, finalKey);
+      } catch(error) {
+        await s3MultipartAbort(storage.endpoint,storage.region,storage.bucket,storage.access_key_id,storage.secret_access_key,finalKey,uploadId).catch(()=>{});
+        throw new Error('Falha ao iniciar réplica DR: '+error.message);
+      }
     }
     state = await base44.asServiceRole.entities.SaaSLargeTransfer.create({
       source_id: source.id,
@@ -182,6 +193,9 @@ export async function uploadLargeFileResumable(base44, storage, accessToken, dri
       part_count: 0,
       etags: [],
       secondary_upload_id: secondaryUploadId,
+      secondary_storage_id: secondaryStorage?.id || null,
+      primary_completed: false,
+      secondary_completed: false,
       secondary_etags: [],
       chain_iv: null,
       encrypted: encrypt,
@@ -194,6 +208,9 @@ export async function uploadLargeFileResumable(base44, storage, accessToken, dri
   const secEtags = Array.isArray(state.secondary_etags) ? [...state.secondary_etags] : [];
   const secActive = !!(state.secondary_upload_id && secondaryStorage);
   const resuming = (state.part_count || 0) > 0;
+  if (secondaryStorage && !secActive) throw new Error('Transferência sem upload secundário: reenvio necessário para garantir DR');
+  if (state.secondary_storage_id && state.secondary_storage_id !== secondaryStorage?.id) throw new Error('Destino DR alterado durante a transferência');
+  if (secActive && (secEtags.length !== (state.part_count || 0) || secEtags.some(t=>!t))) throw new Error('Transferência legada com partes DR ausentes: reenvio necessário');
 
   let cryptoKey = null;
   let chainIv = null;
@@ -260,7 +277,7 @@ export async function uploadLargeFileResumable(base44, storage, accessToken, dri
         if (secActive) {
           secEtag = await s3PartUpload(secondaryStorage.endpoint, secondaryStorage.region,
             secondaryStorage.bucket, secondaryStorage.access_key_id, secondaryStorage.secret_access_key,
-            state.object_key, state.secondary_upload_id, b.idx + 1, partData).catch(() => null);
+            state.object_key, state.secondary_upload_id, b.idx + 1, partData);
         }
         return { etag, secEtag };
       }));
@@ -281,19 +298,27 @@ export async function uploadLargeFileResumable(base44, storage, accessToken, dri
       });
     }
 
-    await s3MultipartComplete(storage.endpoint, storage.region, storage.bucket,
-      storage.access_key_id, storage.secret_access_key, state.object_key, state.upload_id, etags);
-    if (secActive && secEtags.length === partNumber && secEtags.every(t => t)) {
+    // Só concluir o primário após confirmação da réplica; preservar checkpoints para retry.
+    if (secActive && !state.secondary_completed) {
+      if (secEtags.length !== partNumber || !secEtags.every(t=>t)) throw new Error('Réplica DR incompleta');
       await s3MultipartComplete(secondaryStorage.endpoint, secondaryStorage.region,
         secondaryStorage.bucket, secondaryStorage.access_key_id, secondaryStorage.secret_access_key,
-        state.object_key, state.secondary_upload_id, secEtags).catch(() => {});
+        state.object_key, state.secondary_upload_id, secEtags);
+      state.secondary_completed = true;
+      await base44.asServiceRole.entities.SaaSLargeTransfer.update(state.id,{secondary_completed:true});
     }
-    await base44.asServiceRole.entities.SaaSLargeTransfer.delete(state.id).catch(() => {});
+    if (!state.primary_completed) {
+      await s3MultipartComplete(storage.endpoint, storage.region, storage.bucket,
+        storage.access_key_id, storage.secret_access_key, state.object_key, state.upload_id, etags);
+      state.primary_completed = true;
+      await base44.asServiceRole.entities.SaaSLargeTransfer.update(state.id,{primary_completed:true});
+    }
+    await base44.asServiceRole.entities.SaaSLargeTransfer.delete(state.id);
     return true;
   } catch (e) {
     const failCount = (state.fail_count || 0) + 1;
-    await base44.asServiceRole.entities.SaaSLargeTransfer.update(state.id, { fail_count: failCount }).catch(() => {});
-    if (failCount >= 5) {
+    await base44.asServiceRole.entities.SaaSLargeTransfer.update(state.id, { fail_count: failCount, last_error: e.message }).catch(() => {});
+    if (failCount >= 5 && !state.primary_completed && !state.secondary_completed) {
       await s3MultipartAbort(storage.endpoint, storage.region, storage.bucket,
         storage.access_key_id, storage.secret_access_key, state.object_key, state.upload_id).catch(() => {});
       if (secActive) {
@@ -301,7 +326,7 @@ export async function uploadLargeFileResumable(base44, storage, accessToken, dri
           secondaryStorage.bucket, secondaryStorage.access_key_id, secondaryStorage.secret_access_key,
           state.object_key, state.secondary_upload_id).catch(() => {});
       }
-      await base44.asServiceRole.entities.SaaSLargeTransfer.delete(state.id).catch(() => {});
+      await base44.asServiceRole.entities.SaaSLargeTransfer.update(state.id,{status:"failed",last_error:e.message}).catch(() => {});
       throw new Error(`Transferência de ${state.file_name || 'arquivo'} descartada após ${failCount} falhas: ${e.message}`);
     }
     throw e;
