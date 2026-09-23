@@ -2,13 +2,13 @@ import React, { useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 const FAQS = [
-  { q: "O backup é realmente seguro contra ransomware?", a: "Sim. Usamos backups imutáveis (Object Lock / WORM) que não podem ser alterados ou excluídos, mesmo com acesso comprometido. Mesmo que um ataque de ransomware infecte sua rede, suas cópias permanecem intactas." },
-  { q: "Quanto tempo leva para recuperar meus dados?", a: "Nosso RTO (Recovery Time Objective) médio é inferior a 1 hora para restauração completa. Para recuperação granular de arquivos individuais, a recuperação é praticamente instantânea via Instant Boot Restore." },
+  { q: "O backup pode ser protegido contra ransomware?", a: "Sim. Conforme o provedor e a política contratada, configuramos recursos como Object Lock / WORM, segregação de credenciais e cópia secundária. A imutabilidade depende da configuração do destino e deve ser validada no projeto." },
+  { q: "Quanto tempo leva para recuperar meus dados?", a: "O RTO depende do volume, da conexão, do tipo de sistema e da modalidade de restauração. O objetivo é definido após diagnóstico e registrado na proposta; recuperações granulares tendem a ser mais rápidas que uma restauração completa." },
   { q: "Quais plataformas são suportadas?", a: "Suportamos 12+ plataformas: Windows Server, Linux, macOS, Hyper-V, VMware, Proxmox VE, Microsoft 365, Google Workspace, SQL Server, PostgreSQL, MySQL e MariaDB." },
   { q: "Como funciona o contrato e o prazo de fidelidade?", a: "Trabalhamos com contratos flexíveis mensais ou anuais. Não cobramos taxa de setup e você pode ajustar o volume de dados a qualquer momento conforme sua necessidade." },
   { q: "Por quanto tempo meus backups são mantidos?", a: "O período de retenção é configurável conforme sua política — dias, semanas, meses ou anos. Recomendamos no mínimo 30 dias com retenção GFS (Grandfather-Father-Son) para conformidade." },
   { q: "Vocês oferecem monitoramento 24/7?", a: "Sim. Monitoramos todos os backups em tempo real, 24 horas por dia, 7 dias por semana. Você recebe relatórios automatizados e alertas proativos caso algum backup apresente falha." },
-  { q: "O serviço atende à LGPD?", a: "Sim. Toda nossa infraestrutura está em conformidade com a LGPD, além de SOC 2, ISO 27001 e HIPAA. Seus dados são criptografados com AES-256 em trânsito e em repouso." },
+  { q: "O serviço apoia requisitos da LGPD?", a: "O serviço é desenhado para apoiar controles de privacidade e segurança aplicáveis à LGPD. Certificações e frameworks como SOC 2, ISO 27001 ou HIPAA pertencem aos provedores e aos escopos contratados; não representam certificação automática da TEC.IN MSP nem do cliente." },
   { q: "Como faço para começar?", a: "Simples: solicite uma auditoria gratuita. Eu avalio sua infraestrutura, desenho uma política de backup sob medida e envio uma proposta personalizada — sem custo e sem compromisso." },
 ];
 
