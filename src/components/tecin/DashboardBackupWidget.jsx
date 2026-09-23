@@ -11,25 +11,34 @@ export default function DashboardBackupWidget() {
   useEffect(() => {
     const load = async () => {
       try {
-        const [history, jobs] = await Promise.all([
+        const [history, jobs, connections, sources] = await Promise.all([
           base44.entities.BackupHistory.filter(demoFilter, "-started_at", 20),
           base44.entities.BackupJob.filter(demoFilter, "-created_date", 50),
+          base44.entities.StorageConnection.filter(demoFilter, "-updated_date", 100),
+          base44.entities.SaaSSource.filter(demoFilter, "-updated_date", 100),
         ]);
 
         const success = history.filter(h => h.status === "success").length;
         const failed = history.filter(h => h.status === "failed").length;
+        const partial = history.filter(h => h.status === "partial").length;
         const running = history.filter(h => h.status === "running").length;
-        const successRate = history.length > 0
-          ? Math.round((success / history.length) * 100)
+        const completed = success + failed + partial;
+        const successRate = completed > 0
+          ? Math.round((success / completed) * 100)
           : 0;
 
-        const totalSizeMb = jobs.reduce((sum, j) => sum + (j.total_backup_size_mb || 0), 0);
-        const totalSizeGb = (totalSizeMb / 1024).toFixed(1);
+        // Mesma fonte de verdade do módulo Backup: uso real medido por conexão.
+        // Não somar SaaSSource.storage_used_mb aqui, pois já está dentro do bucket
+        // e causaria dupla contagem.
+        const totalSizeGb = connections
+          .filter(c => c.status === "connected")
+          .reduce((sum, c) => sum + Number(c.storage_used_gb || 0), 0)
+          .toFixed(1);
 
         setData({
-          success, failed, running, successRate,
+          success, failed, partial, running, successRate,
           totalSizeGb,
-          activeJobs: jobs.filter(j => j.status === "active").length,
+          activeJobs: jobs.filter(j => j.status === "active").length + sources.filter(s => s.status === "connected").length,
         });
       } catch (err) { console.error(err); }
       finally { setLoading(false); }
@@ -69,8 +78,8 @@ export default function DashboardBackupWidget() {
             </div>
             <div className="text-center rounded-lg border border-border p-2">
               <XCircle className="w-4 h-4 text-red-500 mx-auto mb-1" />
-              <div className="text-lg font-heading font-bold text-foreground">{data.failed}</div>
-              <div className="text-[10px] text-foreground/50">Falha</div>
+              <div className="text-lg font-heading font-bold text-foreground">{data.failed + data.partial}</div>
+              <div className="text-[10px] text-foreground/50">Falha/Pend.</div>
             </div>
             <div className="text-center rounded-lg border border-border p-2">
               <Loader2 className="w-4 h-4 text-blue-500 mx-auto mb-1" />
