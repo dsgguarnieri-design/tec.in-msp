@@ -33,7 +33,7 @@ export default function BackupGerenciado() {
 
       {/* Hero */}
       <section id="hero-backup" className="relative pt-56 pb-20 overflow-hidden scroll-mt-20">
-        <div className="absolute inset-0 bg-gradient-to-br from-white via-white to-secondary/40" />
+        <div className="absolute inset-0 bg-gradient-to-br from-background via-background to-secondary/40" />
         <div className="absolute inset-0 grid-bg-light opacity-60" />
 
         <div className="relative z-10 max-w-7xl mx-auto px-6 text-center">
