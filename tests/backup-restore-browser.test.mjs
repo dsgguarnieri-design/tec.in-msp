@@ -40,3 +40,18 @@ test('restore paths preserve hierarchy and reject traversal',()=>{
  assert.throws(()=>safeRestoreSegments('other/file','root/'));
  assert.deepEqual(safeRestoreSegments('root/CON','root/'),['_CON']);
 });
+test('snapshot restore keeps the logical path but downloads the deduplicated physical object',async()=>{
+ const target=sink();let requested;
+ const file={
+  key:'saas/onedrive/tenant/snapshot-1/user/Docs/report.txt',
+  object_key:'saas/onedrive/tenant/_objects/source/item/version.txt.enc',
+  name:'report.txt',size:3
+ };
+ await downloadBackupFile({sourceId:'source',file,handle:target.handle,invoke:async body=>{
+  requested=body.object_key;
+  return {data:{success:true,content_base64:'YWJj',etag:'v1',next_offset:3,total:3,eof:true,compressed:false}};
+ }});
+ assert.equal(requested,file.object_key);
+ assert.deepEqual(safeRestoreSegments(file.key,'saas/onedrive/tenant/snapshot-1/'),['user','Docs','report.txt']);
+ assert.equal(Buffer.concat(target.chunks).toString(),'abc');
+});
