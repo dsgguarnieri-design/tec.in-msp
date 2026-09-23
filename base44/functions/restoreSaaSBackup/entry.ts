@@ -47,9 +47,9 @@ export default async function(req) {
       return Response.json({ success: false, error: 'source_id e action obrigatorios' }, { status: 200 });
     }
 
-    const source = await base44.entities.SaaSSource.get(sourceId).catch(() => null);
+    const source = await base44.asServiceRole.entities.SaaSSource.get(sourceId).catch(() => null);
     if (!source) return Response.json({ success: false, error: 'Fonte SaaS nao encontrada' }, { status: 200 });
-    const storage = await base44.entities.StorageConnection.get(source.destination_storage_id).catch(() => null);
+    const storage = await base44.asServiceRole.entities.StorageConnection.get(source.destination_storage_id).catch(() => null);
     if (!storage || storage.storage_type !== 's3_compatible') {
       return Response.json({ success: false, error: 'Storage de destino invalido para restore' }, { status: 200 });
     }
@@ -129,7 +129,7 @@ export default async function(req) {
       }
       let secondaryStorage = null;
       if (source.dr_replication_enabled && source.secondary_storage_connection_id) {
-        secondaryStorage = await base44.entities.StorageConnection
+        secondaryStorage = await base44.asServiceRole.entities.StorageConnection
           .get(source.secondary_storage_connection_id).catch(() => null);
       }
       const token = await getM365Token(source.tenant_id, clientId, clientSecret);
