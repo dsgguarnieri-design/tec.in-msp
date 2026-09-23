@@ -198,7 +198,9 @@ async function s3UploadPart(epHost, region, bucket, accessKey, secretKey, canoni
   const { headers } = await signRequest('PUT', epHost, bucket, canonicalUri, canonicalQuery, payloadHash, accessKey, secretKey, region);
   const resp = await fetch(`https://${epHost}${canonicalUri}?${canonicalQuery}`, { method: 'PUT', headers, body: partData });
   if (!resp.ok) throw new Error(`S3 UploadPart ${partNumber} ${resp.status}: ${(await resp.text()).slice(0, 250)}`);
-  return resp.headers.get('ETag');
+  const etag = resp.headers.get('ETag');
+  if (!etag) throw new Error('S3 UploadPart não confirmou ETag');
+  return etag;
 }
 
 async function s3CompleteMultipart(epHost, region, bucket, accessKey, secretKey, canonicalUri, uploadId, etags) {
@@ -208,7 +210,8 @@ async function s3CompleteMultipart(epHost, region, bucket, accessKey, secretKey,
   const canonicalQuery = `uploadId=${encodeURIComponent(uploadId)}`;
   const { headers } = await signRequest('POST', epHost, bucket, canonicalUri, canonicalQuery, payloadHash, accessKey, secretKey, region);
   const resp = await fetch(`https://${epHost}${canonicalUri}?${canonicalQuery}`, { method: 'POST', headers, body });
-  if (!resp.ok) throw new Error(`S3 CompleteMultipart ${resp.status}: ${(await resp.text()).slice(0, 250)}`);
+  const result = await resp.text();
+  if (!resp.ok || /<Error[>\s]/.test(result) || !/<CompleteMultipartUploadResult[>\s]/.test(result)) throw new Error(`S3 CompleteMultipart não confirmado (${resp.status})`);
 }
 
 async function s3AbortMultipart(epHost, region, bucket, accessKey, secretKey, canonicalUri, uploadId) {
@@ -234,7 +237,7 @@ export async function s3MultipartUploadParts(endpoint, region, bucket, accessKey
   const uploadId = await s3InitiateMultipart(epHost, region, bucket, accessKey, secretKey, canonicalUri);
 
   let sec = null;
-  if (secondary && secondary.endpoint && secondary.bucket) {
+  if (secondary) {
     try {
       const secHost = assertPublicEndpoint(secondary.endpoint);
       const secUri = `/${secondary.bucket}/${encodeS3Path(objectKey)}`;
@@ -242,9 +245,12 @@ export async function s3MultipartUploadParts(endpoint, region, bucket, accessKey
         host: secHost, region: secondary.region, bucket: secondary.bucket,
         accessKey: secondary.access_key_id, secretKey: secondary.secret_access_key,
         uri: secUri,
-        uploadId: await s3InitiateMultipart(secHost, secondary.region, secondary.bucket, secondary.access_key_id, secondary.secret_key || secondary.secretKey, secUri),
+        uploadId: await s3InitiateMultipart(secHost, secondary.region, secondary.bucket, secondary.access_key_id, secondary.secret_access_key, secUri),
       };
-    } catch (_e) { sec = null; }
+    } catch (error) {
+      await s3AbortMultipart(epHost, region, bucket, accessKey, secretKey, canonicalUri, uploadId);
+      throw new Error(`Falha ao iniciar réplica DR: ${error.message}`);
+    }
   }
 
   try {
@@ -255,19 +261,16 @@ export async function s3MultipartUploadParts(endpoint, region, bucket, accessKey
       partNumber++;
       etags.push(await s3UploadPart(epHost, region, bucket, accessKey, secretKey, canonicalUri, uploadId, partNumber, partData));
       if (sec && sec.uploadId) {
-        secEtags.push(await s3UploadPart(sec.host, sec.region, sec.bucket, sec.accessKey, sec.secretKey, sec.uri, sec.uploadId, partNumber, partData).catch(() => null));
+        secEtags.push(await s3UploadPart(sec.host, sec.region, sec.bucket, sec.accessKey, sec.secretKey, sec.uri, sec.uploadId, partNumber, partData));
       }
     }
     if (partNumber === 0) throw new Error('Nenhuma parte gerada para upload multipart');
 
-    await s3CompleteMultipart(epHost, region, bucket, accessKey, secretKey, canonicalUri, uploadId, etags);
     if (sec && sec.uploadId) {
-      if (secEtags.length === partNumber && secEtags.every(t => t)) {
-        await s3CompleteMultipart(sec.host, sec.region, sec.bucket, sec.accessKey, sec.secretKey, sec.uri, sec.uploadId, secEtags).catch(() => {});
-      } else {
-        await s3AbortMultipart(sec.host, sec.region, sec.bucket, sec.accessKey, sec.secretKey, sec.uri, sec.uploadId);
-      }
+      if (secEtags.length !== partNumber || !secEtags.every(t => t)) throw new Error('Partes da réplica DR incompletas');
+      await s3CompleteMultipart(sec.host, sec.region, sec.bucket, sec.accessKey, sec.secretKey, sec.uri, sec.uploadId, secEtags);
     }
+    await s3CompleteMultipart(epHost, region, bucket, accessKey, secretKey, canonicalUri, uploadId, etags);
     return true;
   } catch (error) {
     await s3AbortMultipart(epHost, region, bucket, accessKey, secretKey, canonicalUri, uploadId);
