@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
+import { hasPermission } from '../../shared/permissions.ts';
 
 // Retorna os ativos e empresas que o usuário pode acessar.
 // Admin vê tudo; demais perfis veem os ativos das empresas cujo
@@ -6,8 +7,9 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ success: false, error: "Unauthorized" });
+    const user = await base44.auth.me().catch(() => null);
+    if (!user) return Response.json({ success: false, error: "Unauthorized" }, {status:401});
+    if (!hasPermission(user, "assets.read")) return Response.json({success:false,error:"Permissão assets.read obrigatória"},{status:403});
 
     const body = await req.json().catch(() => ({}));
     const includeDemo = body?.include_demo === true;
@@ -40,6 +42,7 @@ Deno.serve(async (req) => {
       );
     }
 
+    assets = assets.map(asset => Object.fromEntries(Object.entries(asset).filter(([key]) => !/password|secret|token|credential/i.test(key))));
     return Response.json({ success: true, assets, clients });
   } catch (error) {
     return Response.json({ success: false, error: error.message });
