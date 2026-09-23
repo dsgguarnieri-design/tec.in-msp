@@ -18,6 +18,32 @@ export function manifestDir(source) {
   return `saas/${source.provider}/${source.tenant_id}/_manifests`;
 }
 
+async function sha256Hex(value) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(value || '')));
+  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Objetos fisicos sao imutaveis e enderecados pela identidade + versao do
+// conteudo. A mesma versao reutiliza a mesma chave; uma alteracao ganha outra
+// chave. Os manifestos de snapshot fornecem a visao logica completa.
+export async function immutableObjectKey(source, logicalKey, itemIdentity, contentVersion) {
+  const root = `saas/${source.provider}/${source.tenant_id}`;
+  const sourcePart = safeSegment(source.id || 'legacy');
+  const itemHash = (await sha256Hex(`${source.id || ''}|${itemIdentity || logicalKey}`)).slice(0, 24);
+  const encryptionGeneration = source.encryption_enabled ? (source.encryption_password || '') : 'plain';
+  const versionHash = (await sha256Hex(`${itemIdentity || ''}|${contentVersion || ''}|${encryptionGeneration}`)).slice(0, 40);
+  const fileName = String(logicalKey || '').split('/').pop() || 'arquivo';
+  const suffixMatch = fileName.match(/(\.[a-zA-Z0-9]{1,12}(?:\.gz)?)$/);
+  const suffix = suffixMatch ? suffixMatch[1].toLowerCase() : '';
+  return `${root}/_objects/${sourcePart}/${itemHash}/${versionHash}${suffix}`;
+}
+
+export function snapshotManifestName(source, createdAt, historyId) {
+  const epoch = new Date(createdAt || Date.now()).getTime();
+  const safeEpoch = Number.isFinite(epoch) ? epoch : Date.now();
+  return `snapshots/${safeSegment(source.id || 'legacy')}/${safeEpoch}-${safeSegment(historyId || crypto.randomUUID())}`;
+}
+
 function requireReplica(source, secondaryStorage) {
   if (source.dr_replication_enabled && !secondaryStorage) throw new Error('Réplica DR configurada, mas o destino secundário está indisponível');
 }
@@ -131,7 +157,7 @@ function hexToU8(hex) {
   return out;
 }
 
-export async function uploadDriveItem(base44, storage, accessToken, driveId, itemId, fileName, totalBytes, objectKey, source, secondaryStorage, deadline) {
+export async function uploadDriveItem(base44, storage, accessToken, driveId, itemId, fileName, totalBytes, objectKey, source, secondaryStorage, deadline, transferMeta = null) {
   if (totalBytes <= STREAM_THRESHOLD_BYTES) {
     const contentUrl = `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${itemId}/content`;
     const fileResp = await fetch(contentUrl, { headers: { 'Authorization': `Bearer ${accessToken}` } });
@@ -139,7 +165,7 @@ export async function uploadDriveItem(base44, storage, accessToken, driveId, ite
     const fileData = await fileResp.arrayBuffer();
     return await uploadWithOptionalEncryption(storage, objectKey, fileData, source, secondaryStorage);
   }
-  return await uploadLargeFileResumable(base44, storage, accessToken, driveId, itemId, fileName, totalBytes, objectKey, source, secondaryStorage, deadline, null);
+  return await uploadLargeFileResumable(base44, storage, accessToken, driveId, itemId, fileName, totalBytes, objectKey, source, secondaryStorage, deadline, null, transferMeta);
 }
 
 // Upload multipart retomavel de arquivo grande (Graph -> S3), com a
@@ -148,7 +174,7 @@ export async function uploadDriveItem(base44, storage, accessToken, driveId, ite
 // (download Graph + upload S3 simultaneos); com criptografia a cadeia
 // CBC exige sequencia e a janela e de 1 parte. O estado e persistido
 // a cada janela concluida — worker morto no meio reenvia so a janela.
-export async function uploadLargeFileResumable(base44, storage, accessToken, driveId, itemId, fileName, totalBytes, plainObjectKey, source, secondaryStorage, deadline, existingState) {
+export async function uploadLargeFileResumable(base44, storage, accessToken, driveId, itemId, fileName, totalBytes, plainObjectKey, source, secondaryStorage, deadline, existingState, transferMeta = null) {
   requireReplica(source, secondaryStorage);
   const encrypt = !!(source.encryption_enabled && source.encryption_password);
   let state = existingState || null;
@@ -187,6 +213,10 @@ export async function uploadLargeFileResumable(base44, storage, accessToken, dri
       item_id: itemId,
       file_name: fileName || '',
       object_key: finalKey,
+      logical_object_key: transferMeta?.logical_object_key || '',
+      manifest_key: transferMeta?.manifest_key || '',
+      content_etag: transferMeta?.content_etag || '',
+      content_mtime: transferMeta?.content_mtime || '',
       total_bytes: totalBytes,
       upload_id: uploadId,
       next_offset: 0,
