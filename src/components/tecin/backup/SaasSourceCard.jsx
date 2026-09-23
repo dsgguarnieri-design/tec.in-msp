@@ -14,11 +14,12 @@ const STATUS_STYLES = {
 const BACKUP_STATUS_STYLES = {
   success: "bg-green-100 text-green-700",
   failed: "bg-red-100 text-red-700",
+  partial: "bg-amber-100 text-amber-800",
   running: "bg-blue-100 text-blue-700 animate-pulse",
   never: "bg-gray-100 text-gray-500",
 };
 
-const BACKUP_STATUS_LABEL = { success: "concluído", failed: "falhou", running: "executando", never: "nunca" };
+const BACKUP_STATUS_LABEL = { partial: "com pendências", success: "concluído", failed: "falhou", running: "executando", never: "nunca" };
 
 function formatSize(mb) {
   if (!mb || mb <= 0) return "0 MB";
