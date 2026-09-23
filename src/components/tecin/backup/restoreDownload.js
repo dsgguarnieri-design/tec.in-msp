@@ -5,7 +5,7 @@ export async function downloadBackupFile({invoke,sourceId,password,file,handle,o
   const stream = new ReadableStream({
     async pull(controller) {
       try {
-        const response=await invoke({source_id:sourceId,action:'download_chunk',object_key:file.key,password,offset,etag});
+        const response=await invoke({source_id:sourceId,action:'download_chunk',object_key:file.object_key || file.key,password,offset,etag});
         if(cancelled)return;
         const data=response.data;
         if(!data?.success)throw new Error(data?.error || 'Falha ao baixar bloco');
@@ -23,7 +23,8 @@ export async function downloadBackupFile({invoke,sourceId,password,file,handle,o
     },
     cancel(){cancelled=true;}
   },{highWaterMark:0});
-  const isGzip=file.key.replace(/\.enc$/,'').endsWith('.gz');
+  const storageKey=file.object_key || file.key;
+  const isGzip=storageKey.replace(/\.enc$/,'').endsWith('.gz');
   if(isGzip && typeof DecompressionStream==='undefined')throw new Error('Este navegador não suporta descompressão de arquivos. Use Chrome ou Edge atualizado.');
   const readable=isGzip ? stream.pipeThrough(new DecompressionStream('gzip')) : stream;
   if(handle){
