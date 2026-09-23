@@ -932,6 +932,8 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/exchange_mail/${source.tenant_id}/${datePart}`;
   const ctx = inCtx || { items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null, queue: [] };
+  ctx.seen = ctx.seen || new Set();
+  ctx.enumerationComplete = ctx.enumerationComplete !== false;
 
   const users = await graphGetAll(accessToken,
     `/users?$select=id,displayName,mail,userPrincipalName&$top=100`);
@@ -955,7 +957,8 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
       await walkMailFolder(accessToken, storage, source, secondaryStorage, ctx,
         u.id, 'root', `${basePath}/${userEmail}`, 0, deadline);
     } catch (e) {
-      // skip individual user errors
+      ctx.enumerationComplete = false;
+      if (ctx.errors && ctx.errors.length < 5) ctx.errors.push(`Caixa não enumerada: ${u.userPrincipalName || u.id} — ${e.message}`);
     }
   }
 
@@ -966,6 +969,11 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
   // conclusao — a cadeia continua na proxima execucao e o manifesto
   // (manifest-latest) pula as mensagens ja copiadas
   if (ctx.limitReached) ctx.timedOut = true;
+  // Exclusões só são aplicadas quando toda a enumeração terminou sem falhas;
+  // isso impede apagar do snapshot mensagens apenas temporariamente inacessíveis.
+  const removed = (!ctx.scanOnly && !ctx.timedOut && ctx.enumerationComplete)
+    ? Object.keys(ctx.baseline || {}).filter(k => !ctx.seen.has(k))
+    : [];
 
   return {
     items_count: ctx.items,
@@ -977,7 +985,8 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
     pending_notes: ctx.pendingNotes || [],
     timed_out: !!ctx.timedOut,
     manifest: ctx.manifest,
-    unchanged: ctx.unchanged
+    unchanged: ctx.unchanged,
+    removed
   };
 }
 
@@ -1026,6 +1035,7 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
     if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
     // Pula mensagens identicas ja copiadas em execucoes anteriores
     const mKey = `${userId}/${msg.id}`;
+    ctx.seen?.add(mKey);
     const base = (ctx.baseline || {})[mKey];
     if (base && base.etag && msg.receivedDateTime && base.etag === msg.receivedDateTime) {
       ctx.manifest[mKey] = base;
@@ -1069,11 +1079,13 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
         // .eml e texto puro: gzip antes do S3 corta ~70% do trafego; a
         // descompressao acontece na leitura (verificacao/scan ransomware)
         const compressed = await gzipCompress(mimeData);
-        const uploaded = await uploadWithOptionalEncryption(storage, objectKey + '.gz', compressed, source, secondaryStorage);
+        const logicalKey = objectKey + '.gz';
+        const physicalKey = await immutableObjectKey(source, logicalKey, mKey, msg.receivedDateTime || `${mimeData.byteLength}`);
+        const uploaded = await uploadWithOptionalEncryption(storage, physicalKey, compressed, source, secondaryStorage);
         if (uploaded) {
           ctx.items++;
           ctx.sizeBytes += mimeData.byteLength;
-          ctx.manifest[mKey] = { etag: msg.receivedDateTime || '', size: mimeData.byteLength, key: objectKey + '.gz' };
+          ctx.manifest[mKey] = { etag: msg.receivedDateTime || '', size: mimeData.byteLength, key: physicalKey, logical_key: logicalKey, mtime: msg.receivedDateTime || '' };
           await maybeUpdateProgress(ctx);
         }
       } catch (e) {
@@ -1099,7 +1111,8 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
       }
     }
   } catch (e) {
-    // skip folder listing errors
+    ctx.enumerationComplete = false;
+    if (ctx.errors && ctx.errors.length < 5) ctx.errors.push(`Pastas de e-mail não enumeradas: ${e.message}`);
   }
 }
 
