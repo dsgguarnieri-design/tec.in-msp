@@ -1,15 +1,15 @@
 import React from "react";
 
 const STATS = [
-  { value: "99.9%", label: "Disponibilidade garantida" },
-  { value: "< 1h", label: "Tempo médio de recuperação" },
+  { value: "Por contrato", label: "Disponibilidade definida por serviço" },
+  { value: "Sob medida", label: "Objetivo de recuperação" },
   { value: "12+", label: "Plataformas suportadas" },
   { value: "3x", label: "Cópias redundantes" },
 ];
 
 export default function TrustBand() {
   return (
-    <section className="relative py-10 border-y border-border bg-white overflow-hidden">
+    <section className="relative py-10 border-y border-border bg-card overflow-hidden">
       <div className="absolute inset-0 grid-bg-light opacity-30" />
       <div className="relative z-10 max-w-7xl mx-auto px-6">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-0 lg:divide-x lg:divide-border">
