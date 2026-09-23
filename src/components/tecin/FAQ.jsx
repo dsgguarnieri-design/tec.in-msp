@@ -29,7 +29,7 @@ export default function FAQ() {
         </div>
         <div className="space-y-3">
           {FAQS.map((faq, idx) => (
-            <div key={idx} className="bg-white rounded-xl border border-border overflow-hidden">
+            <div key={idx} className="bg-card rounded-xl border border-border overflow-hidden">
               <button
                 onClick={() => setOpen(open === idx ? -1 : idx)}
                 className="w-full flex items-center justify-between gap-4 p-5 text-left hover:bg-secondary/30 transition-colors"
