@@ -143,50 +143,88 @@ Deno.serve(async (req) => {
         .map(p => (p.split('/')[3] || ''))
         .filter(seg => /^\d{4}-\d{2}-\d{2}$/.test(seg))
         .sort();
-      if (dateFolders.length <= 1) continue;
-      const cutoff = new Date(Date.now() - retentionDays * 86400000).toISOString().slice(0, 10);
-      // Legado não possui manifestos imutáveis por execução. Não é possível
-      // provar que uma pasta antiga deixou de ser dependência de um restore.
-      // Conserva o legado, em vez de excluir dados ainda referenciados.
-      const snapshotKeys = await s3ListKeys(...s3, basePrefix + '_manifests/snapshots/').catch(() => null);
+      const cutoffMs = Date.now() - retentionDays * 86400000;
+      const cutoff = new Date(cutoffMs).toISOString().slice(0, 10);
+      const sourcePart = String(source.id || 'legacy').replace(/[^a-zA-Z0-9@._\\-\\u00C0-\\u017F ]/g, '_').trim().slice(0, 120) || 'legacy';
+      const snapshotPrefix = `${basePrefix}_manifests/snapshots/${sourcePart}/`;
+      const snapshotKeys = await s3ListKeys(...s3, snapshotPrefix).catch(() => null);
       if (!snapshotKeys?.length) {
         details.push({ source_id: source.id, retention: 'preserved', reason: 'Cópias legadas sem snapshots: dependências não comprovadas' });
         continue;
       }
+
+      const enc = !!(source.encryption_enabled && source.encryption_password);
+      const sortedSnapshots = [...snapshotKeys].sort((a, b) => {
+        const aId = a.slice(snapshotPrefix.length).split('-')[0];
+        const bId = b.slice(snapshotPrefix.length).split('-')[0];
+        return Number(aId || 0) - Number(bId || 0);
+      });
+      const newestSnapshotKey = sortedSnapshots[sortedSnapshots.length - 1];
+      const expiredSnapshotKeys = [];
       const referencedFolders = new Set();
+      const referencedObjects = new Set();
+      const registerFiles = (files) => {
+        for (const file of Object.values(files || {})) {
+          if (!file?.key || !file.key.startsWith(basePrefix)) continue;
+          referencedFolders.add(file.key.slice(basePrefix.length).split('/')[0]);
+          referencedObjects.add(file.key + (enc ? '.enc' : ''));
+        }
+      };
+
+      // Primeiro calcula todas as dependências; qualquer manifesto inválido
+      // interrompe a limpeza (fail closed). O snapshot mais recente é mantido
+      // mesmo se a retenção estiver temporariamente configurada muito curta.
       let dependencyError = false;
-      for (const mk of snapshotKeys) {
+      for (const mk of sortedSnapshots) {
         try {
           const raw = await s3Download(...s3, mk);
           const decoded = mk.endsWith('.enc') ? await decryptData(raw, source.encryption_password) : raw;
           const snapshot = JSON.parse(new TextDecoder().decode(decoded));
-          if (!snapshot.complete || !snapshot.created_at || !snapshot.files) { dependencyError = true; break; }
-          if (snapshot.created_at.slice(0, 10) < cutoff) continue;
-          for (const file of Object.values(snapshot.files)) {
-            if (file?.key?.startsWith(basePrefix)) referencedFolders.add(file.key.slice(basePrefix.length).split('/')[0]);
+          if (!snapshot.complete || snapshot.source_id !== source.id || !snapshot.created_at || !snapshot.files) {
+            dependencyError = true;
+            break;
           }
+          const keep = new Date(snapshot.created_at).getTime() >= cutoffMs || mk === newestSnapshotKey;
+          if (keep) registerFiles(snapshot.files);
+          else expiredSnapshotKeys.push(mk);
         } catch { dependencyError = true; break; }
       }
       if (dependencyError) { saas.errors++; continue; }
 
-      // Nunca apaga o completo mais recente — garante ao menos um restore viável
-      let protectedFolder = dateFolders[dateFolders.length - 1];
+      // Latest e lastfull também protegem objetos necessários às próximas
+      // execuções, mesmo que já não pertençam a um snapshot retido.
+      let protectedFolder = dateFolders[dateFolders.length - 1] || '';
       try {
-        const enc = !!(source.encryption_enabled && source.encryption_password);
-        const mKey = `${basePrefix}_manifests/manifest-lastfull.json${enc ? '.enc' : ''}`;
-        const data = await s3Download(...s3, mKey);
-        const json = enc
-          ? new TextDecoder().decode(await decryptData(data, source.encryption_password))
-          : new TextDecoder().decode(data);
-        const m = JSON.parse(json);
-        if (m?.folder) protectedFolder = m.folder.split('/')[3] || protectedFolder;
-        for (const file of Object.values(m?.files || {})) if (file?.key?.startsWith(basePrefix)) referencedFolders.add(file.key.slice(basePrefix.length).split('/')[0]);
-        const latestKey = `${basePrefix}_manifests/manifest-latest.json${enc ? '.enc' : ''}`;
-        const latestRaw = await s3Download(...s3, latestKey);
-        const latest = JSON.parse(new TextDecoder().decode(enc ? await decryptData(latestRaw, source.encryption_password) : latestRaw));
-        for (const file of Object.values(latest?.files || {})) if (file?.key?.startsWith(basePrefix)) referencedFolders.add(file.key.slice(basePrefix.length).split('/')[0]);
-      } catch (_e) { saas.errors++; continue; /* fail closed: nunca apagar sem conhecer dependências */ }
+        for (const name of ['manifest-lastfull', 'manifest-latest']) {
+          const key = `${basePrefix}_manifests/${name}.json${enc ? '.enc' : ''}`;
+          const raw = await s3Download(...s3, key);
+          const decoded = enc ? await decryptData(raw, source.encryption_password) : raw;
+          const manifest = JSON.parse(new TextDecoder().decode(decoded));
+          if (manifest?.folder) protectedFolder = manifest.folder.split('/')[3] || protectedFolder;
+          registerFiles(manifest?.files);
+        }
+      } catch (_e) { saas.errors++; continue; }
 
+      // Só agora remove manifestos expirados e, em seguida, objetos físicos
+      // sem qualquer referência. Conteúdo compartilhado por vários horários
+      // permanece uma única vez no storage.
+      for (const mk of expiredSnapshotKeys) {
+        if (Date.now() > retentionDeadline) break;
+        try { await s3DeleteObject(...s3, mk); saas.keys++; saas.snapshots = (saas.snapshots || 0) + 1; }
+        catch (_e) { saas.errors++; }
+      }
+      const objectPrefix = `${basePrefix}_objects/${sourcePart}/`;
+      const physicalObjects = await s3ListKeys(...s3, objectPrefix).catch(() => null);
+      if (physicalObjects === null) { saas.errors++; continue; }
+      for (const key of physicalObjects) {
+        if (Date.now() > retentionDeadline) break;
+        if (referencedObjects.has(key)) continue;
+        try { await s3DeleteObject(...s3, key); saas.keys++; saas.objects = (saas.objects || 0) + 1; }
+        catch (_e) { saas.errors++; }
+      }
+
+      // O legado continua legível e só é removido quando nenhum snapshot/latest
+      // aponta para a pasta e ela já ultrapassou a retenção.
       for (const seg of dateFolders) {
         if (Date.now() > retentionDeadline) break;
         if (seg >= cutoff || seg === protectedFolder || referencedFolders.has(seg)) continue;
