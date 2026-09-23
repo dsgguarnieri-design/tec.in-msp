@@ -22,7 +22,7 @@ export default async function(req) {
     await base44.asServiceRole.entities.Client.get(next.client_id);
     if (isSource) {
       if (!['onedrive','exchange_mail','sharepoint','teams'].includes(next.provider)) throw new Error('Provider não implementado no backup nativo');
-      if (!/^(?:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}|[a-z0-9][a-z0-9.-]*\\.[a-z]{2,})$/i.test(String(next.tenant_id || ''))) throw new Error('Tenant inválido');
+      if (!/^(?:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}|[a-z0-9][a-z0-9.-]*\.[a-z]{2,})$/i.test(String(next.tenant_id || ''))) throw new Error('Tenant inválido');
       const destination = await base44.asServiceRole.entities.StorageConnection.get(next.destination_storage_id);
       if (destination.client_id !== next.client_id || destination.storage_type !== 's3_compatible') throw new Error('Destino deve ser S3 e pertencer à empresa da fonte');
       if (next.dr_replication_enabled) {
@@ -30,13 +30,13 @@ export default async function(req) {
         if (secondary.client_id !== next.client_id || secondary.storage_type !== 's3_compatible' || secondary.id === destination.id) throw new Error('Destino secundário inválido');
       }
       const retention = Number(next.retention_days);
-      if (!Number.isInteger(retention) || retention < 1 || retention > 3650) throw new Error('Retenção deve ser entre 1 e 3650 dias');
+      if (!Number.isInteger(retention) || retention < 0 || retention > 3650) throw new Error('Retenção deve ser entre 0 e 3650 dias (0 preserva as cópias)');
       if (next.encryption_enabled && !next.encryption_password) throw new Error('Senha de criptografia obrigatória');
       if (current) {
         const cryptoChanged = next.encryption_password !== current.encryption_password || next.encryption_enabled !== current.encryption_enabled;
         if (cryptoChanged && current.encryption_password && body.current_password !== current.encryption_password) throw new Error('Informe a senha atual');
         // Não invalidar cópias legadas: elas não possuem identificador de chave.
-        if (cryptoChanged && (current.total_items > 0 || current.last_backup_at || current.last_backup_status !== 'never' && current.last_backup_status)) throw new Error('A criptografia desta fonte possui histórico. Mantenha a chave atual; rotação exige migração e teste de recuperação das cópias antigas.');
+        if (cryptoChanged && (current.items_backed_up > 0 || current.last_backup_at || current.last_backup_status !== 'never' && current.last_backup_status)) throw new Error('A criptografia desta fonte possui histórico. Mantenha a chave atual; rotação exige migração e teste de recuperação das cópias antigas.');
         for (const k of ['client_id','provider','tenant_id','destination_storage_id']) if (next[k] !== current[k]) throw new Error('Crie outra fonte para alterar empresa, tenant, provider ou destino sem perder o histórico');
       } else {
         data.status = 'connected';
