@@ -127,6 +127,7 @@
       "enum": [
         "success",
         "failed",
+        "partial",
         "running",
         "never"
       ],
