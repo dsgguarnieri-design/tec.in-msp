@@ -59,6 +59,20 @@
       },
       "description": "ETags das partes enviadas ao storage prim\u00e1rio (\u00edndice = parte-1)"
     },
+    "primary_completed": {
+      "type": "boolean",
+      "default": false
+    },
+    "secondary_completed": {
+      "type": "boolean",
+      "default": false
+    },
+    "secondary_storage_id": {
+      "type": "string"
+    },
+    "last_error": {
+      "type": "string"
+    },
     "secondary_upload_id": {
       "type": "string",
       "description": "UploadId do multipart no storage secund\u00e1rio (DR), se ativo"
