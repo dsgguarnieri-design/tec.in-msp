@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { ArrowUp, ArrowDown, Clock, ListOrdered, Loader2, AlertTriangle, History, Trash2, AlertCircle, ChevronLeft, ChevronRight, RefreshCw, Plus, MapPin, Monitor, CalendarClock } from "lucide-react";
 import TicketTimer from "@/components/tecin/TicketTimer";
-import { toUTCTime, formatDate, formatDateTime } from "@/utils/formatDate";
+import { toUTCTime, formatDateTime } from "@/utils/formatDate";
 import { isTicketOverSla, getClientSlaMs, isTicketScheduled } from "@/utils/ticketSla";
 import { useDemoFilter } from "@/contexts/DemoModeContext";
 
