@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
-import { s3ListCommonPrefixes, s3ListKeysWithSizes, s3DownloadRange, s3Download, decryptData, gunzipData } from "../../shared/s3Crypto.ts";
+import { s3ListCommonPrefixes, s3ListKeys, s3ListKeysWithSizes, s3DownloadRange, s3Download, decryptData, gunzipData } from "../../shared/s3Crypto.ts";
 import { restoreRange, decodeRestoreRange } from "../../shared/saasRestoreChunks.ts";
-import { loadManifest, saveManifest } from "../../shared/saasUpload.ts";
+import { loadManifest, saveManifest, manifestDir, safeSegment } from "../../shared/saasUpload.ts";
 import { getM365Token, graphGet, graphGetAll, graphGetDelta } from "../../shared/m365Graph.ts";
 
 // Restore de backups SaaS (OneDrive, Exchange, SharePoint, Teams):
@@ -66,14 +66,28 @@ export default async function(req) {
     const root = `saas/${source.provider}/${source.tenant_id}/`;
 
     if (action === 'dates') {
+      // Snapshots v2: um manifesto imutável por execução concluída. O epoch no
+      // nome permite listar rapidamente cada horário sem abrir todos os JSONs.
+      const snapshotPrefix = `${manifestDir(source)}/snapshots/${safeSegment(source.id)}/`;
+      const snapshotKeys = await s3ListKeys(s3.endpoint, s3.region, s3.bucket, s3.ak, s3.sk, snapshotPrefix).catch(() => []);
+      const snapshots = snapshotKeys.map(key => {
+        const id = key.slice(snapshotPrefix.length).replace(/\.json(?:\.enc)?$/, '');
+        const epoch = Number(id.split('-')[0]);
+        if (!id || !Number.isFinite(epoch) || epoch <= 0) return null;
+        const createdAt = new Date(epoch).toISOString();
+        return { id, date: id, created_at: createdAt, last_started_at: createdAt, snapshot: true };
+      }).filter(Boolean).sort((a, b) => b.created_at.localeCompare(a.created_at));
+      if (snapshots.length > 0) {
+        return Response.json({ success: true, dates: snapshots, snapshot_mode: true }, { status: 200 });
+      }
+
+      // Compatibilidade somente leitura com as cópias legadas por pasta/dia.
       const prefixes = await s3ListCommonPrefixes(s3.endpoint, s3.region, s3.bucket, s3.ak, s3.sk, root);
       const dateFolders = prefixes
         .map(p => p.slice(root.length).replace(/\/$/, ''))
-        .filter(d => d && d !== '_manifests')
+        .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
         .sort()
         .reverse();
-      // Horario da copia: ultima execucao registrada em cada data (mesmo
-      // criterio UTC dos nomes de pasta) — distingue varias execucoes por dia
       const histories = await base44.entities.BackupHistory
         .filter({ backup_job_id: source.id }, '-started_at', 50).catch(() => []);
       const lastByDate = new Map();
@@ -82,17 +96,54 @@ export default async function(req) {
         const day = String(h.started_at).slice(0, 10);
         if (!lastByDate.has(day)) lastByDate.set(day, h.started_at);
       }
-      const dates = dateFolders.map(d => ({ date: d, last_started_at: lastByDate.get(d) || null }));
-      return Response.json({ success: true, dates }, { status: 200 });
+      const dates = dateFolders.map(d => ({ id: d, date: d, last_started_at: lastByDate.get(d) || null, legacy: true }));
+      return Response.json({ success: true, dates, snapshot_mode: false }, { status: 200 });
     }
 
     if (action === 'files') {
-      const date = String(body?.date || '').replace(/[^0-9\-]/g, '');
-      if (!date) return Response.json({ success: false, error: 'Data da copia obrigatoria' }, { status: 200 });
+      const copyId = String(body?.copy_id || body?.date || '');
+      if (!copyId) return Response.json({ success: false, error: 'Cópia obrigatória' }, { status: 200 });
+
+      // Snapshot v2: monta uma árvore virtual completa usando logical_key,
+      // enquanto object_key aponta para o objeto físico deduplicado.
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(copyId)) {
+        if (!/^[a-zA-Z0-9._-]{1,180}$/.test(copyId)) throw new Error('Identificador de cópia inválido');
+        const snapshotName = `snapshots/${safeSegment(source.id)}/${copyId}`;
+        const snapshot = await loadManifest(storage, source, snapshotName).catch(() => null);
+        if (!snapshot?.complete || snapshot.source_id !== source.id || !snapshot.files) {
+          return Response.json({ success: false, error: 'Ponto de restauração não encontrado ou incompleto' }, { status: 200 });
+        }
+        const virtualRoot = `${root}${copyId}/`;
+        const encryptedSuffix = source.encryption_enabled ? '.enc' : '';
+        const entries = Object.values(snapshot.files || {});
+        const files = entries.map((entry, index) => {
+          if (!entry?.key) return null;
+          const logical = String(entry.logical_key || entry.key);
+          let relative = logical.startsWith(root) ? logical.slice(root.length) : logical.split('/').pop();
+          const segments = String(relative || '').split('/').filter(Boolean);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(segments[0] || '')) segments.shift();
+          if (!segments.length) segments.push(`arquivo-${index + 1}`);
+          return {
+            key: virtualRoot + segments.join('/'),
+            object_key: String(entry.key) + encryptedSuffix,
+            size: Number(entry.size || 0),
+            date: entry.mtime || entry.etag || null
+          };
+        }).filter(Boolean).slice(0, MAX_LIST_KEYS);
+        return Response.json({
+          success: true,
+          total: entries.length,
+          files,
+          snapshot_id: copyId,
+          created_at: snapshot.created_at,
+          truncated: entries.length > MAX_LIST_KEYS
+        }, { status: 200 });
+      }
+
+      // Compatibilidade com o layout legado por data.
+      const date = copyId;
       const prefix = root + date + '/';
       const all = await s3ListKeysWithSizes(s3.endpoint, s3.region, s3.bucket, s3.ak, s3.sk, prefix);
-      // Datas ORIGINAIS dos arquivos (modificacao no OneDrive / recebimento no
-      // e-mail): vem do manifesto do backup — nunca a data da execucao
       const manifest = await loadManifest(storage, source, 'manifest-latest').catch(() => null);
       const dateByKey = new Map();
       for (const e of Object.values(manifest?.files || {})) {
@@ -106,6 +157,7 @@ export default async function(req) {
         })
         .map(f => ({
           key: f.key,
+          object_key: f.key,
           size: f.size,
           date: dateByKey.get(f.key.replace(/\.enc$/, '')) || null
         }))
@@ -114,6 +166,7 @@ export default async function(req) {
         success: true,
         total: files.length,
         files,
+        legacy: true,
         truncated: all.length > MAX_LIST_KEYS
       }, { status: 200 });
     }
