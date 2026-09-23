@@ -327,7 +327,7 @@ Deno.serve(async (req) => {
         // Pausa por tempo mantem o status "running": o workflow de continuacao
         // reexecuta esta fonte em cadeia ate completar todo o volume
         const sourceUpdate = {
-          last_backup_status: realErrorMsgs.length > 0 ? 'partial' : (backupResult.timed_out || pendingNotes.length > 0) ? 'running' : 'success',
+          last_backup_status: (backupResult.timed_out || pendingNotes.length > 0) ? 'running' : realErrorMsgs.length > 0 ? 'partial' : 'success',
           last_error: errorSummary.slice(0, 500)
         };
         // Contadores CUMULATIVOS: a cadeia incremental copia um lote por
