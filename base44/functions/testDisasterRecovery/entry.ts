@@ -53,6 +53,15 @@ Deno.serve(async (req) => {
       }
     }
     const passed=results.filter(r=>r.passed).length;
+    if(results.length && user.email) {
+      try {
+        await base44.asServiceRole.integrations.Core.SendEmail({
+          to:user.email,
+          subject:`DR amostral: ${passed}/${results.length} fontes aprovadas`,
+          body:`<h2>Verificação amostral da réplica secundária</h2><p>Fontes testadas: ${results.length}. Aprovadas: ${passed}. Falhas: ${results.length-passed}.</p><p>Este resultado não comprova recuperação integral nem RTO. Consulte os detalhes na auditoria do Sentix.</p>`
+        });
+      } catch (_error) { /* Notificação não altera o resultado do teste. */ }
+    }
     return Response.json({success:results.length>0 && passed===results.length,tested:results.length,passed,failed:results.length-passed,scope:'secondary_sample',results,...(!results.length?{error:'Nenhuma fonte com réplica DR elegível para teste'}:{})});
   } catch(error){return Response.json({success:false,error:error.message},{status:500});}
 });
