@@ -19,6 +19,13 @@ export default function CookieConsent() {
       const t = setTimeout(() => setVisible(true), 1200);
       return () => clearTimeout(t);
     }
+    try {
+      const saved = JSON.parse(stored);
+      setPrefs({ essential: true, analytics: Boolean(saved.analytics), marketing: Boolean(saved.marketing) });
+    } catch {
+      localStorage.removeItem(STORAGE_KEY);
+      setVisible(true);
+    }
   }, []);
 
   const save = (consent) => {
@@ -35,11 +42,22 @@ export default function CookieConsent() {
 
   const handleSavePrefs = () => save(prefs);
 
-  if (!visible) return null;
+  if (!visible) {
+    return (
+      <button
+        type="button"
+        onClick={() => { setShowDetails(true); setVisible(true); }}
+        className="fixed bottom-3 left-3 z-[59] inline-flex items-center gap-1.5 rounded-full border border-border bg-card/95 px-3 py-2 text-[11px] font-semibold text-foreground/70 shadow-md backdrop-blur hover:border-primary/40 hover:text-primary"
+        aria-label="Reabrir preferências de cookies"
+      >
+        <Cookie className="h-3.5 w-3.5" /> Preferências
+      </button>
+    );
+  }
 
   return (
     <div className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 sm:max-w-sm z-[60] animate-in slide-in-from-bottom duration-300">
-      <div className="bg-white rounded-xl border border-border shadow-xl overflow-hidden">
+      <div className="bg-card rounded-xl border border-border shadow-xl overflow-hidden">
         <div className="p-4">
           <div className="flex items-start gap-3 mb-2">
             <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
