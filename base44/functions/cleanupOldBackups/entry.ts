@@ -145,7 +145,7 @@ Deno.serve(async (req) => {
         .sort();
       const cutoffMs = Date.now() - retentionDays * 86400000;
       const cutoff = new Date(cutoffMs).toISOString().slice(0, 10);
-      const sourcePart = String(source.id || 'legacy').replace(/[^a-zA-Z0-9@._\\-\\u00C0-\\u017F ]/g, '_').trim().slice(0, 120) || 'legacy';
+      const sourcePart = String(source.id || 'legacy').replace(/[^a-zA-Z0-9@._-]/g, '_').slice(0, 120) || 'legacy';
       const snapshotPrefix = `${basePrefix}_manifests/snapshots/${sourcePart}/`;
       const snapshotKeys = await s3ListKeys(...s3, snapshotPrefix).catch(() => null);
       if (!snapshotKeys?.length) {
