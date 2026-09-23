@@ -1,26 +1,36 @@
 import React, { useState } from "react";
 import { Monitor, Copy, Check } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
+import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
+import { hasPermission } from "@/utils/permissions";
 
 export default function RemoteAccessButton({ asset, compact = false }) {
   const [copied, setCopied] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const { user } = useAuth();
+  const canCopy = hasPermission(user,"assets.read") && (hasPermission(user,"assets.write") || hasPermission(user,"agent.use"));
 
   if (!asset?.anydesk_id) return null;
 
   const handleConnect = () => {
-    if (asset.anydesk_password) {
-      navigator.clipboard.writeText(asset.anydesk_password);
-      toast({ title: "Senha copiada!", description: "Cole (Ctrl+V) quando o AnyDesk pedir a senha." });
-    }
     window.location.href = `anydesk:${asset.anydesk_id}`;
   };
 
-  const handleCopyPassword = (e) => {
+  const handleCopyPassword = async (e) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(asset.anydesk_password || "");
-    setCopied(true);
-    toast({ title: "Senha copiada" });
-    setTimeout(() => setCopied(false), 2000);
+    if(copying)return;
+    setCopying(true);
+    try {
+      const response = await base44.functions.invoke("getAssetRemoteCredential",{asset_id:asset.id});
+      if(!response.data?.success)throw new Error(response.data?.error || "Acesso negado");
+      await navigator.clipboard.writeText(response.data.password);
+      setCopied(true);
+      toast({title:"Senha copiada",description:"Cole no AnyDesk. A consulta foi registrada na auditoria."});
+      setTimeout(()=>setCopied(false),2000);
+    } catch(error) {
+      toast({title:"Não foi possível copiar",description:error.response?.data?.error || error.message,variant:"destructive"});
+    } finally {setCopying(false);}
   };
 
   if (compact) {
@@ -53,12 +63,13 @@ export default function RemoteAccessButton({ asset, compact = false }) {
       <div className="flex items-center gap-2 text-xs flex-wrap">
         <span className="text-foreground/50">ID:</span>
         <span className="font-mono-tech text-foreground/80">{asset.anydesk_id}</span>
-        {asset.anydesk_password && (
+        {canCopy && (
           <>
             <span className="text-foreground/50 ml-2">Senha:</span>
-            <span className="font-mono-tech text-foreground/80">{asset.anydesk_password}</span>
+            <span className="font-mono-tech text-foreground/80">••••••••</span>
             <button
               onClick={handleCopyPassword}
+              disabled={copying}
               className="p-0.5 rounded hover:bg-purple-100 text-purple-600 transition-colors"
               title="Copiar senha"
             >
