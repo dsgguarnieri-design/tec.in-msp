@@ -35,8 +35,7 @@ export default function RecoverySimulator() {
             <span className="text-primary"> voltar a operar?</span>
           </h2>
           <p className="mt-4 text-lg text-foreground/60">
-            Arraste o seletor para simular o tempo de recuperação point-in-time
-            da TEC.IN MSP versus métodos tradicionais.
+            Arraste o seletor para obter uma estimativa ilustrativa. O tempo real depende da conexão, do provedor, do volume e do tipo de restauração.
           </p>
         </div>
 
@@ -137,13 +136,13 @@ export default function RecoverySimulator() {
             </div>
             <div className="text-center">
               <Gauge className="w-5 h-5 text-primary mx-auto mb-2" />
-              <div className="font-mono-tech text-2xl font-bold text-foreground">99.9%</div>
+              <div className="font-mono-tech text-2xl font-bold text-foreground">Sob contrato</div>
               <div className="text-xs text-foreground/50 mt-1">disponibilidade</div>
             </div>
             <div className="text-center">
               <Clock className="w-5 h-5 text-primary mx-auto mb-2" />
-              <div className="font-mono-tech text-2xl font-bold text-foreground">&lt; 1h</div>
-              <div className="text-xs text-foreground/50 mt-1">RTO médio</div>
+              <div className="font-mono-tech text-2xl font-bold text-foreground">Sob medida</div>
+              <div className="text-xs text-foreground/50 mt-1">RTO definido</div>
             </div>
           </div>
         </div>
