@@ -389,7 +389,10 @@
     },
     "anydesk_password": {
       "type": "string",
-      "description": "Senha permanente do AnyDesk"
+      "description": "Senha permanente do AnyDesk",
+      "rls": {
+        "read": false
+      }
     },
     "public_ip": {
       "type": "string",
