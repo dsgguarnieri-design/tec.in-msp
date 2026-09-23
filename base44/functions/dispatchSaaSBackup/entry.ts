@@ -579,7 +579,7 @@ async function copyDriveFileItem(base44, accessToken, storage, source, secondary
   const itemEtag = item.eTag || item.etag || '';
   const base = (ctx.baseline || {})[mKey];
   if (base && base.etag && itemEtag && base.etag === itemEtag && base.size === item.size) {
-    ctx.manifest[mKey] = base;
+    ctx.manifest[mKey] = { ...base, logical_key: objectKey };
     ctx.unchanged++;
     return 'unchanged';
   }
@@ -1036,9 +1036,12 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
     // Pula mensagens identicas ja copiadas em execucoes anteriores
     const mKey = `${userId}/${msg.id}`;
     ctx.seen?.add(mKey);
+    const safeSubject = safeSegment(msg.subject || 'sem_assunto');
+    const fileName = `${safeSubject}_${String(msg.id).slice(-8)}.eml`;
+    const logicalKey = `${objectKeyPrefix}/${safeSegment(folderName)}/${fileName}.gz`;
     const base = (ctx.baseline || {})[mKey];
     if (base && base.etag && msg.receivedDateTime && base.etag === msg.receivedDateTime) {
-      ctx.manifest[mKey] = base;
+      ctx.manifest[mKey] = { ...base, logical_key: logicalKey };
       ctx.unchanged++;
       continue;
     }
@@ -1066,7 +1069,6 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
         }
 
         const mimeData = await mimeResp.arrayBuffer();
-        const safeSubject = safeSegment(msg.subject || 'sem_assunto');
         if (mimeData.byteLength > MAX_FILE_BYTES) {
           if (ctx.skipped.length < 20) {
             ctx.skipped.push(`${objectKeyPrefix}/${safeSubject} (${Math.round(mimeData.byteLength / (1024 * 1024))} MB)`);
@@ -1074,12 +1076,9 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
           return;
         }
 
-        const fileName = `${safeSubject}_${String(msg.id).slice(-8)}.eml`;
-        const objectKey = `${objectKeyPrefix}/${safeSegment(folderName)}/${fileName}`;
         // .eml e texto puro: gzip antes do S3 corta ~70% do trafego; a
         // descompressao acontece na leitura (verificacao/scan ransomware)
         const compressed = await gzipCompress(mimeData);
-        const logicalKey = objectKey + '.gz';
         const physicalKey = await immutableObjectKey(source, logicalKey, mKey, msg.receivedDateTime || `${mimeData.byteLength}`);
         const uploaded = await uploadWithOptionalEncryption(storage, physicalKey, compressed, source, secondaryStorage);
         if (uploaded) {
