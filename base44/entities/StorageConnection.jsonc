@@ -45,10 +45,18 @@
       "type": "string"
     },
     "access_key_id": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": false,
+        "write": false
+      }
     },
     "secret_access_key": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": false,
+        "write": false
+      }
     },
     "subfolder": {
       "type": "string"
@@ -63,13 +71,25 @@
       "type": "string"
     },
     "smb_password": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": false,
+        "write": false
+      }
     },
     "cloud_access_token": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": false,
+        "write": false
+      }
     },
     "cloud_refresh_token": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": false,
+        "write": false
+      }
     },
     "cloud_account_email": {
       "type": "string"
@@ -119,23 +139,9 @@
       }
     },
     "read": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "user_condition": {
-            "role": "gestor"
-          }
-        },
-        {
-          "user_condition": {
-            "role": "tecnico"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "update": {
       "user_condition": {
