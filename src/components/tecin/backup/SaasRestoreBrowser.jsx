@@ -4,7 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChevronRight, ChevronDown, Folder, Search, ArrowRight } from "lucide-react";
 
-const MAX_RESTORE_BYTES = 25 * 1024 * 1024;
+const MAX_MEMORY_BYTES = 64 * 1024 * 1024;
+const canRestore = f => typeof window.showDirectoryPicker === "function" || (f.size || 0) <= MAX_MEMORY_BYTES;
 const MAX_VISIBLE = 500;
 
 // Remove os sufixos de armazenamento para exibir o nome original do arquivo
@@ -54,7 +55,7 @@ function buildTree(files, rootPrefix) {
   // Achata o wrapper "sem_nome" deixado por versoes antigas do backup: o
   // conteudo que estava na raiz do OneDrive aparece na raiz da copia
   const flatten = (n) => {
-    n.children.values().forEach(flatten);
+    for (const child of n.children.values()) flatten(child);
     const w = n.children.get("sem_nome");
     if (w && n.children.size === 1 && n.files.length === 0) {
       n.files = w.files;
@@ -85,7 +86,7 @@ function buildTree(files, rootPrefix) {
 function descendantFiles(node) {
   const list = [...node.files];
   for (const c of node.children.values()) list.push(...descendantFiles(c));
-  return list.filter(f => (f.size || 0) <= MAX_RESTORE_BYTES);
+  return list.filter(canRestore);
 }
 
 function TreeNode({ node, depth, expanded, toggleExpand, currentFolder, onSelectFolder, selected, onToggleFolder }) {
@@ -203,13 +204,12 @@ export default function SaasRestoreBrowser({ files, rootPrefix, onConfirm }) {
       const all = [];
       const walk = (n, rel) => {
         n.files.forEach(f => all.push({ ...f, relPath: rel }));
-        n.children.values().forEach(c => walk(c, rel ? `${rel}/${c.name}` : c.name));
+        for (const c of n.children.values()) walk(c, rel ? `${rel}/${c.name}` : c.name);
       };
       walk(tree, "");
       return all
         .filter(f => stripStorageSuffix(f.name).toLowerCase().includes(searchLower))
-        .sort(byDateDesc)
-        .slice(0, 300);
+        .sort(byDateDesc);
     }
     // Pasta sem arquivos proprios (ex.: so subpastas de e-mail): lista os
     // itens das subpastas tambem, com o caminho relativo de cada um
@@ -217,7 +217,7 @@ export default function SaasRestoreBrowser({ files, rootPrefix, onConfirm }) {
       const list = [];
       const walk = (n, rel) => {
         n.files.forEach(f => list.push({ ...f, relPath: rel }));
-        n.children.values().forEach(c => walk(c, rel ? `${rel}/${c.name}` : c.name));
+        for (const c of n.children.values()) walk(c, rel ? `${rel}/${c.name}` : c.name);
       };
       walk(currentNode, "");
       return list.sort(byDateDesc);
@@ -283,12 +283,12 @@ export default function SaasRestoreBrowser({ files, rootPrefix, onConfirm }) {
             </p>
           )}
           {visibleFiles.slice(0, MAX_VISIBLE).map(f => {
-            const tooBig = (f.size || 0) > MAX_RESTORE_BYTES;
+            const tooBig = !canRestore(f);
             return (
               <label
                 key={f.key}
                 className={`grid grid-cols-[auto_1fr_auto_auto] gap-3 items-center px-3 py-1.5 text-xs border-b last:border-0 hover:bg-secondary/40 ${tooBig ? "opacity-50" : "cursor-pointer"}`}
-                title={tooBig ? "Acima de 25 MB — não restaurável pelo painel" : f.key}
+                title={tooBig ? "Arquivo grande: use Chrome ou Edge para gravar diretamente em uma pasta" : f.key}
               >
                 <Checkbox
                   checked={selected.has(f.key)}
@@ -315,7 +315,7 @@ export default function SaasRestoreBrowser({ files, rootPrefix, onConfirm }) {
 
       <div className="flex items-center justify-between">
         <p className="text-[11px] text-foreground/40">
-          Arquivos acima de 25 MB não são restauráveis pelo painel
+          Arquivos grandes: Chrome/Edge com gravação direta em pasta. Outros navegadores: até 64 MB.
         </p>
         <Button
           size="sm"
