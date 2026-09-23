@@ -327,7 +327,7 @@ Deno.serve(async (req) => {
         // Pausa por tempo mantem o status "running": o workflow de continuacao
         // reexecuta esta fonte em cadeia ate completar todo o volume
         const sourceUpdate = {
-          last_backup_status: (backupResult.timed_out || pendingNotes.length > 0) ? 'running' : 'success',
+          last_backup_status: realErrorMsgs.length > 0 ? 'partial' : (backupResult.timed_out || pendingNotes.length > 0) ? 'running' : 'success',
           last_error: errorSummary.slice(0, 500)
         };
         // Contadores CUMULATIVOS: a cadeia incremental copia um lote por
@@ -340,11 +340,11 @@ Deno.serve(async (req) => {
         await base44.asServiceRole.entities.SaaSSource.update(source.id, sourceUpdate);
 
         await base44.asServiceRole.entities.AuditLog.create({
-          action: 'saas_backup_success',
+          action: hasIssues ? 'saas_backup_partial' : 'saas_backup_success',
           entity_type: 'SaaSSource',
           entity_id: source.id,
           client_id: source.client_id,
-          description: `Backup SaaS concluido: ${backupResult.items_count} itens, ${backupResult.size_mb} MB`,
+          description: `Backup SaaS ${hasIssues ? "com pendências" : "concluído"}: ${backupResult.items_count} itens, ${backupResult.size_mb} MB`,
           user_email: user.email || 'system',
           user_role: user.role || 'admin',
           metadata: { items_count: backupResult.items_count, size_mb: backupResult.size_mb, provider: source.provider }
