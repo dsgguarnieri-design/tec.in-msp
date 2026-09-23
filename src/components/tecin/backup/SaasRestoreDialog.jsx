@@ -39,10 +39,11 @@ export default function SaasRestoreDialog({ source, onClose }) {
       const d = resp.data.dates || [];
       // Abrir a restauração é somente leitura. Metadados históricos não são regravados.
       setDates(d);
-      if (d.length > 0) setDate(d[0].date);
+      if (d.length > 0) setDate(d[0].date); else setFiles([]);
       setAuthed(true);
     } catch (e) {
       setAuthError(e.message);
+      setFileError(e.message);
     } finally {
       setAuthBusy(false);
     }
