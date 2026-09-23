@@ -41,7 +41,7 @@ export default function Sobre() {
 
       {/* Hero */}
       <section className="relative pt-56 pb-16 overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-white via-white to-secondary/40" />
+        <div className="absolute inset-0 bg-gradient-to-br from-background via-background to-secondary/40" />
         <div className="absolute inset-0 grid-bg-light opacity-50" />
 
         <div className="relative z-10 max-w-3xl mx-auto px-6 text-center">
@@ -58,7 +58,7 @@ export default function Sobre() {
       </section>
 
       {/* About content */}
-      <section className="relative py-12 overflow-hidden bg-white">
+      <section className="relative py-12 overflow-hidden bg-background">
         <div className="max-w-3xl mx-auto px-6">
           <div className="prose prose-lg max-w-none">
             <p className="text-lg text-foreground/70 leading-relaxed mb-6">
@@ -112,7 +112,7 @@ export default function Sobre() {
             {VALUES.map((value) => (
               <div
                 key={value.title}
-                className="bg-white rounded-xl border border-border p-6 hover:border-primary/30 hover:shadow-md transition-all"
+                className="bg-card rounded-xl border border-border p-6 hover:border-primary/30 hover:shadow-md transition-all"
               >
                 <div className="w-12 h-12 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center mb-4">
                   <value.icon className="w-6 h-6 text-primary" />
