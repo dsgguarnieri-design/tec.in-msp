@@ -77,9 +77,6 @@ export default async function(req) {
         const createdAt = new Date(epoch).toISOString();
         return { id, date: id, created_at: createdAt, last_started_at: createdAt, snapshot: true };
       }).filter(Boolean).sort((a, b) => b.created_at.localeCompare(a.created_at));
-      if (snapshots.length > 0) {
-        return Response.json({ success: true, dates: snapshots, snapshot_mode: true }, { status: 200 });
-      }
 
       // Compatibilidade somente leitura com as cópias legadas por pasta/dia.
       const prefixes = await s3ListCommonPrefixes(s3.endpoint, s3.region, s3.bucket, s3.ak, s3.sk, root);
@@ -96,8 +93,10 @@ export default async function(req) {
         const day = String(h.started_at).slice(0, 10);
         if (!lastByDate.has(day)) lastByDate.set(day, h.started_at);
       }
-      const dates = dateFolders.map(d => ({ id: d, date: d, last_started_at: lastByDate.get(d) || null, legacy: true }));
-      return Response.json({ success: true, dates, snapshot_mode: false }, { status: 200 });
+      const legacyDates = dateFolders.map(d => ({ id: d, date: d, last_started_at: lastByDate.get(d) || null, legacy: true }));
+      const dates = [...snapshots, ...legacyDates].sort((a, b) =>
+        String(b.created_at || b.last_started_at || b.date).localeCompare(String(a.created_at || a.last_started_at || a.date)));
+      return Response.json({ success: true, dates, snapshot_mode: snapshots.length > 0 }, { status: 200 });
     }
 
     if (action === 'files') {
