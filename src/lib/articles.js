@@ -18,7 +18,7 @@ export const ARTICLES = [
       },
       {
         type: "paragraph",
-        text: "Backup em nuvem corporativo é uma solução de proteção de dados que armazena cópias seguras dos seus dados em data centers remotos, utilizando criptografia de nível militar e arquiteturas redundantes. Diferente de soluções caseiras, o backup corporativo oferece SLA garantido, recuperação rápida (RTO < 1 hora) e proteção contra as ameaças mais sofisticadas — incluindo ransomware."
+        text: "Backup em nuvem corporativo é uma solução de proteção de dados que armazena cópias em data centers remotos, com criptografia e arquiteturas redundantes conforme o provedor contratado. SLAs, RTOs e controles contra ransomware precisam ser definidos e validados para cada ambiente."
       },
       {
         type: "heading",
@@ -27,11 +27,11 @@ export const ARTICLES = [
       {
         type: "list",
         items: [
-          "Proteção contra ransomware: backups imutáveis (WORM) garantem que nem mesmo um administrador comprometido consiga alterar ou excluir as cópias.",
-          "Recuperação rápida: RTO (Recovery Time Objective) inferior a 1 hora, minimizando o impacto de interrupções no negócio.",
+          "Proteção contra ransomware: quando corretamente configurados, Object Lock e WORM reduzem o risco de alteração ou exclusão durante o período de retenção.",
+          "Recuperação planejada: o RTO (Recovery Time Objective) deve ser dimensionado conforme volume, conexão, criticidade e modalidade de restauração.",
           "Escalabilidade infinita: cresça de 100 GB a 100 TB sem trocar hardware ou reconfigurar políticas.",
           "Multiplataforma: proteja Windows Server, Linux, macOS, VMware, Hyper-V, Proxmox, Microsoft 365 e Google Workspace em uma única solução.",
-          "Conformidade: atenda a LGPD, SOC 2, ISO 27001 e HIPAA com logs auditáveis e retenção configurável."
+          "Governança: use logs, retenção e controles técnicos para apoiar requisitos aplicáveis; certificações pertencem ao escopo da organização ou do provedor certificado."
         ]
       },
       {
@@ -252,11 +252,11 @@ export const ARTICLES = [
       },
       {
         type: "heading",
-        text: "Como a TEC.IN MSP atinge RTO < 1h"
+        text: "Como a TEC.IN MSP dimensiona o RTO"
       },
       {
         type: "paragraph",
-        text: "Nossa arquitetura de backup em nuvem combina backups incrementais com síntese de full automática, recuperação instantânea (Instant Boot) e monitoramento 24/7. Quando um desastre acontece, você não precisa restaurar terabytes de dados antes de voltar a operar — as máquinas virtuais podem ser inicializadas diretamente a partir do backup em minutos."
+        text: "A arquitetura é dimensionada conforme cada ambiente e pode combinar backups incrementais, síntese de full, modalidades de inicialização rápida e monitoramento. O RTO final depende da plataforma, do volume, da conexão e do plano contratado, e deve ser validado em testes controlados."
       },
       {
         type: "heading",
