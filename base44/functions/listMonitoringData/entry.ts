@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
+import { hasPermission } from '../../shared/permissions.ts';
 
 // Retorna os dados de monitoramento (ativos, atividades, sessões, capturas,
 // tarefas, alertas) que o usuário pode acessar. Bypassa a RLS de leitura das
@@ -6,8 +7,9 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ success: false, error: "Unauthorized" });
+    const user = await base44.auth.me().catch(() => null);
+    if (!user) return Response.json({ success: false, error: "Unauthorized" }, {status:401});
+    if (!hasPermission(user, "monitoring.read")) return Response.json({success:false,error:"Permissão monitoring.read obrigatória"},{status:403});
 
     const body = await req.json().catch(() => ({}));
     const includeDemo = body?.include_demo === true;
@@ -58,6 +60,7 @@ Deno.serve(async (req) => {
       ]);
     }
 
+    assets = assets.map(asset => Object.fromEntries(Object.entries(asset).filter(([key]) => !/password|secret|token|credential/i.test(key))));
     return Response.json({
       success: true,
       assets,
