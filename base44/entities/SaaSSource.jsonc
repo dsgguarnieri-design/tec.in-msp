@@ -97,7 +97,11 @@
     },
     "encryption_password": {
       "type": "string",
-      "description": "Senha de criptografia AES-256-CBC dos backups SaaS"
+      "description": "Senha de criptografia AES-256-CBC dos backups SaaS",
+      "rls": {
+        "read": false,
+        "write": false
+      }
     },
     "retention_days": {
       "type": "number",
@@ -199,23 +203,9 @@
       }
     },
     "read": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "user_condition": {
-            "role": "gestor"
-          }
-        },
-        {
-          "user_condition": {
-            "role": "tecnico"
-          }
-        }
-      ]
+      "user_condition": {
+        "role": "admin"
+      }
     },
     "update": {
       "user_condition": {
