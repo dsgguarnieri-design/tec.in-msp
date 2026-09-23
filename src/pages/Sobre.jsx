@@ -25,8 +25,8 @@ const VALUES = [
   },
   {
     icon: Award,
-    title: "Conformidade Real",
-    desc: "Infraestrutura alinhada com LGPD, SOC 2, ISO 27001 e HIPAA — não apenas no discurso.",
+    title: "Governança Aplicada",
+    desc: "Controles e serviços desenhados conforme o contexto do cliente, com referência à LGPD e aos padrões dos provedores contratados.",
   },
 ];
 
@@ -86,8 +86,7 @@ export default function Sobre() {
             </p>
 
             <p className="text-lg text-foreground/70 leading-relaxed mb-6">
-              Garanto conformidade com LGPD, SOC 2, ISO 27001 e HIPAA, com SLA de 99,9%. O
-              compromisso é simples: sua TI funcionando, segura e sem dor de cabeça.
+              Estruturo controles para apoiar as obrigações aplicáveis da LGPD e seleciono provedores com padrões reconhecidos dentro de seus respectivos escopos. SLAs, RTOs e certificações são definidos conforme cada solução contratada. O compromisso é simples: sua TI funcionando, segura e sem dor de cabeça.
             </p>
           </div>
         </div>
