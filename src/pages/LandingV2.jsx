@@ -5,7 +5,6 @@ import HeroClean from "@/components/tecin/HeroClean";
 import PillarsSection from "@/components/tecin/PillarsSection";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
 import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
-import CookieConsent from "@/components/tecin/CookieConsent";
 
 export default function LandingV2() {
   usePageMeta({
@@ -22,7 +21,6 @@ export default function LandingV2() {
         <ComplianceFooter />
       </main>
       <FloatingWhatsApp />
-      <CookieConsent />
     </div>
   );
 }
