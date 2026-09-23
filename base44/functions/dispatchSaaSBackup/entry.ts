@@ -502,11 +502,13 @@ async function resumePendingTransfers(base44, clientId, clientSecret) {
             if (meta?.eTag && (meta.size || 0) === (st.total_bytes || 0)) {
               const m = (await loadManifest(storage, source, 'manifest-latest').catch(() => null)) || {};
               const files = { ...(m.files || {}) };
-              files[`${st.drive_id}/${st.item_id}`] = {
-                etag: meta.eTag,
+              const manifestKey = st.manifest_key || `${st.drive_id}/${st.item_id}`;
+              files[manifestKey] = {
+                etag: st.content_etag || meta.eTag,
                 size: meta.size,
                 key: String(st.object_key || '').replace(/\.enc$/, ''),
-                mtime: meta.lastModifiedDateTime || ''
+                logical_key: st.logical_object_key || String(st.object_key || '').replace(/\.enc$/, ''),
+                mtime: st.content_mtime || meta.lastModifiedDateTime || ''
               };
               await saveManifest(storage, source, secondaryStorage, 'manifest-latest', {
                 ...m, updated_at: new Date().toISOString(), files
@@ -587,11 +589,18 @@ async function copyDriveFileItem(base44, accessToken, storage, source, secondary
     ctx.totalBytes += item.size || 0;
     return 'scanned';
   }
-  const res = await uploadDriveItem(base44, storage, accessToken, driveId, item.id, item.name, item.size, objectKey, source, secondaryStorage, deadline);
+  const physicalKey = await immutableObjectKey(source, objectKey, mKey, itemEtag || `${item.size}:${item.lastModifiedDateTime || ''}`);
+  const transferMeta = {
+    logical_object_key: objectKey,
+    manifest_key: mKey,
+    content_etag: itemEtag,
+    content_mtime: item.lastModifiedDateTime || ''
+  };
+  const res = await uploadDriveItem(base44, storage, accessToken, driveId, item.id, item.name, item.size, physicalKey, source, secondaryStorage, deadline, transferMeta);
   if (res === true) {
     ctx.items++;
     ctx.sizeBytes += item.size;
-    ctx.manifest[mKey] = { etag: itemEtag, size: item.size, key: objectKey, mtime: item.lastModifiedDateTime || '' };
+    ctx.manifest[mKey] = { etag: itemEtag, size: item.size, key: physicalKey, logical_key: objectKey, mtime: item.lastModifiedDateTime || '' };
     await maybeUpdateProgress(ctx);
     return 'uploaded';
   }
