@@ -121,6 +121,42 @@ export async function s3ListObjects(endpoint, region, bucket, accessKey, secretK
 // ============================================================
 // S3 GET Object (download)
 // ============================================================
+// Download limitado em memória, com proteção contra mudança do objeto entre blocos.
+export async function s3DownloadRange(endpoint, region, bucket, accessKey, secretKey, objectKey, start, end, expectedEtag) {
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < start || end-start+1 > 4*1024*1024+16) throw new Error('Intervalo S3 inválido');
+  const epHost = assertPublicEndpoint(endpoint);
+  if (!bucket) throw new Error('Bucket obrigatório');
+  const uri = `/${bucket}/${encodeS3Path(objectKey)}`;
+  const emptyHash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+  const {headers} = await signRequest('GET',epHost,bucket,uri,'',emptyHash,accessKey,secretKey,region);
+  const response = await fetch(`https://${epHost}${uri}`,{
+    headers:{...headers,Range:`bytes=${start}-${end}`,...(expectedEtag ? {'If-Match':expectedEtag} : {})},
+    redirect:'error',signal:AbortSignal.timeout(45000)
+  });
+  const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('Content-Range') || '');
+  const etag = response.headers.get('ETag');
+  if (response.status !== 206 || !match || Number(match[1]) !== start || Number(match[2]) !== Math.min(end,Number(match[3])-1) || !etag || (expectedEtag && etag !== expectedEtag)) {
+    await response.body?.cancel();
+    throw new Error(response.status === 412 ? 'O backup mudou durante a restauração; reinicie o download' : 'Storage não confirmou o intervalo solicitado');
+  }
+  const expectedLength = Number(match[2])-start+1;
+  const reader = response.body.getReader();
+  const parts = []; let length = 0;
+  try {
+    while (true) {
+      const {done,value} = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > expectedLength) throw new Error('Storage excedeu o tamanho solicitado');
+      parts.push(value);
+    }
+  } catch (error) { await reader.cancel(); throw error; }
+  if (length !== expectedLength) throw new Error('Download incompleto');
+  const bytes = new Uint8Array(length); let position = 0;
+  for (const part of parts) { bytes.set(part,position); position += part.length; }
+  return {bytes,total:Number(match[3]),etag};
+}
+
 export async function s3Download(endpoint, region, bucket, accessKey, secretKey, objectKey) {
   const epHost = assertPublicEndpoint(endpoint);
   if (!bucket) throw new Error('Bucket obrigatorio para S3');
