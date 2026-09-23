@@ -152,9 +152,9 @@ export default function SaasSourceCard({
             <div className="sm:col-span-2"><span className="font-medium text-foreground">Tenant:</span> {source.tenant_id || "—"}</div>
             {escopo && <div className="sm:col-span-2"><span className="font-medium text-foreground">Escopo:</span> {escopo}</div>}
             <div>
-              <span className="font-medium text-foreground">Verificação:</span>{" "}
+              <span className="font-medium text-foreground">Verificação amostral:</span>{" "}
               {source.last_verified_at
-                ? `${new Date(source.last_verified_at).toLocaleString("pt-BR")} (${source.last_verify_status === "success" ? "íntegro" : source.last_verify_status})`
+                ? `${new Date(source.last_verified_at).toLocaleString("pt-BR")} (${source.last_verify_status === "success" ? "amostra OK" : source.last_verify_status})`
                 : "nunca"}
             </div>
             <div>
@@ -163,7 +163,8 @@ export default function SaasSourceCard({
                 ? `${new Date(source.last_ransomware_scan_at).toLocaleString("pt-BR")} (${source.last_ransomware_status === "clean" ? "limpo" : source.last_ransomware_status})`
                 : "nunca"}
             </div>
-            <div><span className="font-medium text-foreground">Replicação DR:</span> {source.dr_replication_enabled ? "ativa" : "desativada"}</div>
+            <div><span className="font-medium text-foreground">Replicação DR:</span> {source.dr_replication_enabled ? "configurada (confirme o teste da réplica)" : "desativada"}</div>
+            <div><span className="font-medium text-foreground">Teste DR amostral:</span> {source.last_dr_test_at ? `${new Date(source.last_dr_test_at).toLocaleString("pt-BR")} (${source.last_dr_test_status})` : "nunca"}</div>
             <div><span className="font-medium text-foreground">Criptografia:</span> {source.encryption_enabled ? "AES-256 ativa" : "desativada"}</div>
             <div><span className="font-medium text-foreground">Retenção:</span> {source.retention_days > 0 ? `${source.retention_days} dias` : "sem limpeza automática"}</div>
           </div>
