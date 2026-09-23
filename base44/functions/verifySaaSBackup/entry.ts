@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
-import { s3ListObjects, s3Download, decryptData, gunzipData } from "../../shared/s3Crypto.ts";
+import { s3ListKeysWithSizes } from "../../shared/s3Crypto.ts";
+import { inspectBackupSample, MAX_SAMPLE_BYTES } from "../../shared/backupSample.ts";
 
 Deno.serve(async (req) => {
   try {
@@ -40,43 +41,12 @@ Deno.serve(async (req) => {
         const lastBackup = histories[0];
         if (!lastBackup.backup_file_path) throw new Error('Caminho do backup nao disponivel no historico');
 
-        const objectKeys = await s3ListObjects(
-          storage.endpoint, storage.region, storage.bucket,
-          storage.access_key_id, storage.secret_access_key,
-          lastBackup.backup_file_path
-        );
-
-        if (objectKeys.length === 0) {
-          throw new Error('Nenhum arquivo encontrado no storage para este backup');
-        }
-
-        const randomKey = objectKeys[Math.floor(Math.random() * objectKeys.length)];
-
-        const fileData = await s3Download(
-          storage.endpoint, storage.region, storage.bucket,
-          storage.access_key_id, storage.secret_access_key,
-          randomKey
-        );
-
-        let verified = false;
-        let payload = fileData;
-        if (randomKey.endsWith('.enc') && source.encryption_enabled && source.encryption_password) {
-          try {
-            payload = await decryptData(fileData, source.encryption_password);
-          } catch (e) {
-            throw new Error(`Falha na descriptografia - backup possivelmente corrompido: ${e.message}`);
-          }
-        }
-        // Copias gzipadas (.eml/.json comprimidos antes do S3): a
-        // descompressao valida o conteudo de ponta a ponta
-        if (randomKey.endsWith('.gz') || randomKey.endsWith('.gz.enc')) {
-          try {
-            payload = await gunzipData(payload);
-          } catch (e) {
-            throw new Error(`Falha na descompressao gzip - backup possivelmente corrompido: ${e.message}`);
-          }
-        }
-        verified = payload.byteLength > 0;
+        const objects = await s3ListKeysWithSizes(storage.endpoint,storage.region,storage.bucket,storage.access_key_id,storage.secret_access_key,lastBackup.backup_file_path);
+        const candidates = objects.filter(f=>!f.key.endsWith('/') && !f.key.includes('/_manifests/') && !f.key.endsWith('/.enc') && f.size>0 && f.size<=MAX_SAMPLE_BYTES);
+        if (!candidates.length) throw new Error('Nenhum arquivo elegível para amostra de até 16 MB; verificação integral ainda necessária');
+        const randomKey = candidates[Math.floor(Math.random()*candidates.length)].key;
+        const sample = await inspectBackupSample(storage,source,randomKey);
+        const verified = true;
 
         await base44.asServiceRole.entities.SaaSSource.update(source.id, {
           last_verified_at: new Date().toISOString(),
@@ -88,16 +58,17 @@ Deno.serve(async (req) => {
           entity_type: 'SaaSSource',
           entity_id: source.id,
           client_id: source.client_id,
-          description: `Verificacao de integridade SaaS: ${verified ? 'OK' : 'FALHA'} (${randomKey.split('/').pop()})`,
+          description: `Verificação amostral SaaS (não integral): ${verified ? 'OK' : 'FALHA'} (${randomKey.split('/').pop()})`,
           user_email: user.email || 'system',
           user_role: user.role || 'admin',
-          metadata: { verified, file: randomKey, size_bytes: fileData.byteLength }
+          metadata: { verified, scope:"primary_sample", file: randomKey, ...sample }
         }).catch(() => {});
 
         results.push({
           source_id: source.id,
           provider: source.provider,
           verified,
+          scope: "primary_sample",
           file_checked: randomKey.split('/').pop()
         });
       } catch (error) {
@@ -128,7 +99,9 @@ Deno.serve(async (req) => {
 
     return Response.json({
       success: true,
-      verified: results.length,
+      checked: results.length,
+      verified: results.filter(r=>r.verified).length,
+      scope: "primary_sample",
       results
     }, { status: 200 });
   } catch (error) {
