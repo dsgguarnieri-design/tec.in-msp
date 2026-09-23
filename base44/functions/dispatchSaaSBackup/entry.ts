@@ -253,7 +253,7 @@ Deno.serve(async (req) => {
             // Merge com o bucket: preserva entradas gravadas por retomadas
             // concluídas em paralelo durante esta execução
             const current = await loadManifest(storage, source, 'manifest-latest').catch(() => null);
-            const files = { ...((current?.files) || {}), ...(baseline || {}), ...(backupResult.manifest || {}) };
+            const files = { ...(baseline || {}), ...((current?.files) || {}), ...(backupResult.manifest || {}) };
             // Itens removidos no tenant (delta): saem do manifesto para a
             // cadeia incremental nao carregar fantasmas para sempre
             (backupResult.removed || []).forEach(k => { delete files[k]; });
