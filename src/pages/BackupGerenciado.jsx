@@ -15,7 +15,7 @@ import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 export default function BackupGerenciado() {
   usePageMeta({
     title: "Backup em Nuvem Corporativo e Recuperação de Desastre | TEC.IN MSP",
-    description: "Backup gerenciado para empresas com criptografia AES-256, proteção imutável contra ransomware e recuperação rápida. Windows Server, Linux, VMware, Hyper-V e Microsoft 365.",
+    description: "Backup gerenciado para empresas com criptografia, opções de imutabilidade e plano de recuperação definido conforme o ambiente. Windows Server, Linux, VMware, Hyper-V e Microsoft 365.",
   });
   const location = useLocation();
 
@@ -48,7 +48,7 @@ export default function BackupGerenciado() {
             <span className="text-primary text-glow-orange">SEU BACKUP TAMBÉM NÃO.</span>
           </h1>
           <p className="mt-6 text-lg text-foreground/60 max-w-2xl mx-auto leading-relaxed">
-            Backup gerenciável corporativo, criptografado e recuperável em menos de 1 hora.
+            Backup gerenciável corporativo, criptografado e com plano de recuperação definido após diagnóstico.
             Projetado para empresas que não podem parar.
           </p>
           <div className="mt-8">
@@ -68,11 +68,11 @@ export default function BackupGerenciado() {
             </div>
             <div className="flex items-center gap-2">
               <Zap className="w-4 h-4 text-primary" />
-              <span>RTO &lt; 1h</span>
+              <span>RTO sob medida</span>
             </div>
             <div className="flex items-center gap-2">
               <Activity className="w-4 h-4 text-primary" />
-              <span>99.9% uptime</span>
+              <span>Monitoramento contínuo</span>
             </div>
           </div>
         </div>
