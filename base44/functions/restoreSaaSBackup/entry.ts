@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
-import { s3ListCommonPrefixes, s3ListKeysWithSizes, s3Download, decryptData, gunzipData } from "../../shared/s3Crypto.ts";
+import { s3ListCommonPrefixes, s3ListKeysWithSizes, s3DownloadRange, s3Download, decryptData, gunzipData } from "../../shared/s3Crypto.ts";
+import { restoreRange, decodeRestoreRange } from "../../shared/saasRestoreChunks.ts";
 import { loadManifest, saveManifest } from "../../shared/saasUpload.ts";
 import { getM365Token, graphGet, graphGetAll, graphGetDelta } from "../../shared/m365Graph.ts";
 
@@ -173,6 +174,35 @@ export default async function(req) {
         });
       }
       return Response.json({ success: true, updated }, { status: 200 });
+    }
+
+    if (action === 'download_chunk') {
+      const key = String(body.object_key || '');
+      if (!key.startsWith(root) || key.includes('/_manifests/') || key.includes('..')) throw new Error('Caminho de restauração inválido');
+      const encrypted = key.endsWith('.enc');
+      if (encrypted && (!source.encryption_enabled || !source.encryption_password)) throw new Error('Senha de criptografia indisponível');
+      const offset = body.offset ?? 0;
+      const range = restoreRange(offset,encrypted);
+      if (offset > 0 && (typeof body.etag !== 'string' || !body.etag)) throw new Error('Versão do objeto obrigatória');
+      const fileName = key.split('/').pop().replace(/\.enc$/,'').replace(/\.gz$/,'');
+      if (offset === 0) {
+        const objects = await s3ListKeysWithSizes(s3.endpoint,s3.region,s3.bucket,s3.ak,s3.sk,key);
+        const meta = objects.find(f=>f.key===key);
+        if (!meta) throw new Error('Arquivo não encontrado');
+        if (meta.size === 0 && !encrypted) return Response.json({success:true,file_name:fileName,content_base64:'',next_offset:0,eof:true,total:0,compressed:false});
+        await base44.asServiceRole.entities.AuditLog.create({
+          action:'saas_restore_download_started',entity_type:'SaaSSource',entity_id:source.id,client_id:source.client_id,
+          description:'Início de download em blocos do backup SaaS',user_email:user.email,user_role:user.role,
+          metadata:{object_key:key,size_bytes:meta.size}
+        });
+      }
+      const part = await s3DownloadRange(s3.endpoint,s3.region,s3.bucket,s3.ak,s3.sk,key,range.start,range.end,body.etag);
+      const decoded = decodeRestoreRange(part.bytes,{offset,total:part.total,encrypted,password:source.encryption_password});
+      return Response.json({
+        success:true,file_name:fileName,content_base64:bytesToBase64(decoded.bytes),
+        next_offset:decoded.next_offset,eof:decoded.eof,total:part.total,etag:part.etag,
+        compressed:key.replace(/\.enc$/,'').endsWith('.gz')
+      });
     }
 
     if (action === 'download') {
