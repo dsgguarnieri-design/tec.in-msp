@@ -56,7 +56,7 @@ export const ARTICLES = [
       },
       {
         type: "paragraph",
-        text: "O backup em nuvem corporativo é o seguro que sua empresa precisa para operar com tranquilidade. Com criptografia AES-256, imutabilidade e recuperação rápida, você garante continuidade de negócios mesmo diante das piores ameaças. Solicite uma auditoria gratuita com a TEC.IN MSP e descubra como proteger sua infraestrutura."
+        text: "O backup em nuvem corporativo é uma camada essencial da continuidade. Criptografia, imutabilidade e metas de recuperação precisam ser configuradas e testadas conforme o ambiente. Solicite uma auditoria gratuita com a TEC.IN MSP para dimensionar a estratégia adequada."
       }
     ]
   },
