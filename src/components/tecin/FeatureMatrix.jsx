@@ -39,7 +39,7 @@ const FEATURES = [
     title: "Escudo de Imutabilidade",
     benefit: "Proteção contra Ransomware",
     description:
-      "Backups imutáveis garantem que nenhum ataque consiga alterar ou excluir seus dados. Mesmo com acesso comprometido, suas cópias permanecem intactas.",
+      "Object Lock e WORM podem impedir alteração ou exclusão durante a retenção quando o destino e a política contratados oferecem e mantêm esses controles.",
     specs: ["Object Lock", "WORM Compliance", "Retenção configurável", "Anti-ransomware nativo"],
   },
   {
@@ -96,7 +96,7 @@ export default function FeatureMatrix() {
           {PLATFORMS.map((platform) => (
             <div
               key={platform.name}
-              className="group bg-white rounded-xl border border-border p-6 text-center hover:border-primary/30 hover:shadow-lg transition-all duration-300"
+              className="group bg-card rounded-xl border border-border p-6 text-center hover:border-primary/30 hover:shadow-lg transition-all duration-300"
             >
               <div className="w-14 h-14 mx-auto rounded-xl bg-secondary flex items-center justify-center mb-4 group-hover:bg-primary/10 transition-colors">
                 <platform.icon className={`w-7 h-7 ${platform.color}`} />
@@ -118,7 +118,7 @@ export default function FeatureMatrix() {
           </h2>
           <p className="mt-4 text-lg text-foreground/60">
             Cada recurso foi projetado para transformar complexidade técnica em
-            continuidade de negócios absoluta.
+            uma estratégia de continuidade adequada ao ambiente.
           </p>
         </div>
 
@@ -128,7 +128,7 @@ export default function FeatureMatrix() {
             <div
               key={feature.title}
               onMouseEnter={() => setActiveCard(idx)}
-              className={`group relative rounded-xl border p-5 transition-all duration-300 cursor-pointer overflow-hidden bg-white ${
+              className={`group relative rounded-xl border p-5 transition-all duration-300 cursor-pointer overflow-hidden bg-card ${
                 activeCard === idx
                   ? "border-primary/40 shadow-[0_8px_30px_-10px_hsla(7,80%,56%,0.2)]"
                   : "border-border hover:border-primary/30 hover:shadow-md"
@@ -162,7 +162,7 @@ export default function FeatureMatrix() {
         </div>
 
         {/* Additional capabilities grid */}
-        <div className="bg-white rounded-xl border border-border p-8 shadow-sm">
+        <div className="bg-card rounded-xl border border-border p-8 shadow-sm">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-1 h-6 bg-primary rounded-full" />
             <h3 className="text-lg font-heading font-semibold text-foreground">
