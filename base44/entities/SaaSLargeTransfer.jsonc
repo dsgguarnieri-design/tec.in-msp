@@ -34,6 +34,22 @@
       "type": "string",
       "description": "Chave S3 final (com sufixo .enc quando cifrado)"
     },
+    "logical_object_key": {
+      "type": "string",
+      "description": "Caminho l\u00f3gico original exibido na restaura\u00e7\u00e3o"
+    },
+    "manifest_key": {
+      "type": "string",
+      "description": "Identidade est\u00e1vel do item no manifesto"
+    },
+    "content_etag": {
+      "type": "string",
+      "description": "Vers\u00e3o do conte\u00fado no provedor de origem"
+    },
+    "content_mtime": {
+      "type": "string",
+      "description": "Data original de modifica\u00e7\u00e3o do conte\u00fado"
+    },
     "total_bytes": {
       "type": "number",
       "description": "Tamanho total do arquivo em bytes"
