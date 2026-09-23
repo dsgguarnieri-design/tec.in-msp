@@ -252,9 +252,9 @@ export default function SaasRestoreDialog({ source, onClose }) {
               </>
             ) : (
               <>
-                <div className="flex items-center gap-2 text-sm font-medium text-green-700">
+                <div className={`flex items-center gap-2 text-sm font-medium ${progress.errors.length ? "text-destructive" : "text-green-700"}`}>
                   <HardDriveDownload className="w-4 h-4" />
-                  Restauração concluída — {progress.total - progress.errors.length} de {progress.total} arquivo(s)
+                  {progress.errors.length ? "Restauração com falhas" : "Restauração concluída"} — {progress.total - progress.errors.length} de {progress.total} arquivo(s)
                 </div>
                 {progress.errors.length > 0 && (
                   <div className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-md p-2 space-y-1">
