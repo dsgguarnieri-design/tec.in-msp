@@ -33,14 +33,14 @@ export default function ComplianceFooter() {
             Padrões que protegem <span className="text-primary">sua operação</span>.
           </h2>
           <p className="text-lg text-foreground/60 max-w-2xl mx-auto">
-            Infraestrutura em conformidade com os frameworks mais rigorosos do mundo.
+            Referências de segurança e privacidade aplicadas conforme o serviço, o provedor e o escopo contratados.
           </p>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-8 max-w-4xl mx-auto">
             {COMPLIANCE.map((item) => (
               <div
                 key={item.label}
-                className="bg-white rounded-xl border border-border p-6 text-center hover:border-primary/30 hover:shadow-md transition-all"
+                className="bg-card rounded-xl border border-border p-6 text-center hover:border-primary/30 hover:shadow-md transition-all"
               >
                 <item.icon className="w-8 h-8 text-primary mx-auto mb-3" />
                 <div className="font-heading text-xl font-bold text-foreground">{item.label}</div>
@@ -58,7 +58,7 @@ export default function ComplianceFooter() {
         {/* Command Center: Contact + Infrastructure */}
         <div id="contato" className="grid lg:grid-cols-2 gap-8">
           {/* Contact Terminal */}
-          <div className="bg-white rounded-2xl border border-border p-8 shadow-sm">
+          <div className="bg-card rounded-2xl border border-border p-8 shadow-sm">
             <div className="font-mono-tech text-xs text-primary tracking-widest mb-2">
               // TERMINAL DE CONTATO
             </div>
@@ -110,7 +110,7 @@ export default function ComplianceFooter() {
           </div>
 
           {/* Infrastructure Map */}
-          <div className="bg-white rounded-2xl border border-border p-8 shadow-sm">
+          <div className="bg-card rounded-2xl border border-border p-8 shadow-sm">
             <div className="font-mono-tech text-xs text-primary tracking-widest mb-2">
               // INFRAESTRUTURA GLOBAL AZURE
             </div>
@@ -140,7 +140,7 @@ export default function ComplianceFooter() {
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
                       <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
                     </span>
-                    <span className="font-mono-tech text-xs text-primary uppercase">Online</span>
+                    <span className="font-mono-tech text-xs text-primary uppercase">Região Azure</span>
                   </div>
                 </div>
               ))}
@@ -152,8 +152,8 @@ export default function ComplianceFooter() {
                 <span className="font-mono-tech text-primary">60+</span>
               </div>
               <div className="flex items-center justify-between text-xs mt-2">
-                <span className="text-foreground/50">SLA garantido pelo Azure</span>
-                <span className="font-mono-tech text-primary">99.99%</span>
+                <span className="text-foreground/50">SLA</span>
+                <span className="font-mono-tech text-primary">Conforme serviço contratado</span>
               </div>
             </div>
           </div>
