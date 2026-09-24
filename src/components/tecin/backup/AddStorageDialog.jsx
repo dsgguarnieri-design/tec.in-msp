@@ -156,6 +156,21 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
 
   const handleSubmit = async () => {
     if (!form.client_id || !form.display_name) return;
+    if (isS3) {
+      const accessKey = String(form.access_key_id || "").trim();
+      if (!form.endpoint?.trim() || !form.bucket?.trim() || !accessKey || (!editItem && !form.secret_access_key)) {
+        setError("Preencha endpoint, bucket, Access Key ID e Secret Access Key.");
+        return;
+      }
+      if (accessKey.includes("@")) {
+        setError("Access Key ID inválida: use a chave gerada no provedor S3/Wasabi, não o e-mail da conta.");
+        return;
+      }
+      if (/\s/.test(accessKey) || accessKey.length < 12 || accessKey.length > 128) {
+        setError("Access Key ID inválida. Copie a chave de acesso gerada pelo provedor S3.");
+        return;
+      }
+    }
     setLoading(true);
     setError("");
     try {
@@ -270,7 +285,13 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
               </div>
               <div>
                 <Label>Access Key ID</Label>
-                <Input value={form.access_key_id} onChange={e => setForm({ ...form, access_key_id: e.target.value })} />
+                <Input
+                  value={form.access_key_id}
+                  onChange={e => setForm({ ...form, access_key_id: e.target.value.trim() })}
+                  placeholder="Chave gerada pelo provedor S3"
+                  autoComplete="off"
+                />
+                <p className="text-xs text-foreground/50 mt-1">Use a Access Key criada no Wasabi/S3 — não informe o e-mail da conta.</p>
               </div>
               <div>
                 <Label>Secret Access Key</Label>
@@ -370,7 +391,7 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
           <Button onClick={handleSubmit} disabled={loading || !form.client_id || !form.display_name}>
-            {loading ? "Salvando..." : editItem ? "Salvar Alterações" : "Conectar Storage"}
+            {loading ? (isS3 ? "Validando conexão..." : "Salvando...") : editItem ? "Salvar Alterações" : "Conectar Storage"}
           </Button>
         </DialogFooter>
       </DialogContent>
