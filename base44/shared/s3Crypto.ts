@@ -67,15 +67,50 @@ export async function s3ValidateConnection(endpoint, region, bucket, accessKey, 
     redirect: 'error',
     signal: AbortSignal.timeout(30000),
   });
-  if (resp.ok) return true;
+  if (!resp.ok) {
+    const body = await resp.text().catch(() => '');
+    const code = s3ErrorCode(body);
+    if (code === 'InvalidAccessKeyId') throw new Error('Access Key ID não reconhecida pelo provedor S3');
+    if (code === 'SignatureDoesNotMatch') throw new Error('Secret Access Key inválida ou região incorreta');
+    if (code === 'NoSuchBucket') throw new Error('Bucket não encontrado neste endpoint');
+    if (code === 'AccessDenied') throw new Error('Credenciais sem permissão para listar o bucket');
+    throw new Error(`Falha ao validar o storage S3 (${resp.status}${code ? ` - ${code}` : ''})`);
+  }
 
-  const body = await resp.text().catch(() => '');
-  const code = s3ErrorCode(body);
-  if (code === 'InvalidAccessKeyId') throw new Error('Access Key ID não reconhecida pelo provedor S3');
-  if (code === 'SignatureDoesNotMatch') throw new Error('Secret Access Key inválida ou região incorreta');
-  if (code === 'NoSuchBucket') throw new Error('Bucket não encontrado neste endpoint');
-  if (code === 'AccessDenied') throw new Error('Credenciais sem permissão para listar o bucket');
-  throw new Error(`Falha ao validar o storage S3 (${resp.status}${code ? ` - ${code}` : ''})`);
+  // O backup precisa escrever e a retenção precisa apagar. Uma listagem bem-sucedida
+  // não comprova essas permissões, então criamos e removemos um objeto mínimo.
+  const probeKey = `__sentix_connection_test__/probe-${crypto.randomUUID()}`;
+  const canonicalUri = `/${bucketName}/${encodeS3Path(probeKey)}`;
+  const probeData = new TextEncoder().encode('sentix-storage-validation');
+  const probeHash = await sha256Hex(probeData);
+  const { headers: putHeaders } = await signRequest('PUT', epHost, bucketName, canonicalUri, '', probeHash, keyId, secret, region);
+  const putResp = await fetch(`https://${epHost}${canonicalUri}`, {
+    method: 'PUT',
+    headers: { ...putHeaders, 'Content-Type': 'application/octet-stream' },
+    body: probeData,
+    redirect: 'error',
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!putResp.ok) {
+    const body = await putResp.text().catch(() => '');
+    const code = s3ErrorCode(body);
+    if (code === 'AccessDenied') throw new Error('Credenciais sem permissão para gravar no bucket');
+    throw new Error(`Falha ao testar a gravação no storage S3 (${putResp.status}${code ? ` - ${code}` : ''})`);
+  }
+
+  const { headers: deleteHeaders } = await signRequest('DELETE', epHost, bucketName, canonicalUri, '', emptyHash, keyId, secret, region);
+  const deleteResp = await fetch(`https://${epHost}${canonicalUri}`, {
+    method: 'DELETE',
+    headers: deleteHeaders,
+    redirect: 'error',
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!deleteResp.ok) {
+    const body = await deleteResp.text().catch(() => '');
+    const code = s3ErrorCode(body);
+    throw new Error(`A gravação funcionou, mas as credenciais não podem excluir objetos (${deleteResp.status}${code ? ` - ${code}` : ''})`);
+  }
+  return true;
 }
 
 async function signRequest(method, epHost, bucket, canonicalUri, canonicalQuery, payloadHash, accessKey, secretKey, region) {
