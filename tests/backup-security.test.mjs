@@ -2,10 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
-const load = async (name, client) => {
+const load = async (name, client, services = {}) => {
   const code = readFileSync(new URL('../base44/functions/'+name+'/entry.ts', import.meta.url),'utf8')
     .replace(/^import .*;\r?\n/gm,'').replace('export default async function(req)', 'return async function(req)');
-  return new AsyncFunction('createClientFromRequest',code)(()=>client);
+  return new AsyncFunction('createClientFromRequest','s3ValidateConnection',code)(
+    ()=>client,
+    services.s3ValidateConnection || (async()=>true)
+  );
 };
 const request = body => new Request('https://test.invalid',{method:'POST',body:JSON.stringify(body)});
 function fixture(role='admin') {
@@ -49,6 +52,27 @@ test('blank storage secrets are preserved',async()=>{
  assert.equal(response.status,200);
  assert.equal(Object.hasOwn(f.writes[0],'secret_access_key'),false);
  assert.equal(Object.hasOwn(f.writes[0],'access_key_id'),false);
+});
+test('storage configuration rejects account email used as an S3 access key',async()=>{
+ const f=fixture();let validated=false;
+ const handler=await load('saveBackupConfiguration',f.client,{s3ValidateConnection:async()=>{validated=true;}});
+ const response=await handler(request({kind:'storage',data:{...f.storage,id:undefined,access_key_id:'admin@example.com'}}));
+ assert.equal(response.status,400);assert.equal(f.writes.length,0);assert.equal(validated,false);
+ assert.match((await response.json()).error,/não o e-mail/i);
+});
+test('storage is saved as connected only after live S3 validation succeeds',async()=>{
+ const f=fixture();let validated=false;
+ const handler=await load('saveBackupConfiguration',f.client,{s3ValidateConnection:async()=>{validated=true;}});
+ const response=await handler(request({kind:'storage',data:{...f.storage,id:undefined,access_key_id:'VALIDACCESSKEY123'}}));
+ assert.equal(response.status,200);assert.equal(validated,true);assert.equal(f.writes.length,1);
+ assert.equal(f.writes[0].status,'connected');assert.equal(f.writes[0].last_test_status,'success');
+});
+test('storage is not persisted when live S3 validation fails',async()=>{
+ const f=fixture();
+ const handler=await load('saveBackupConfiguration',f.client,{s3ValidateConnection:async()=>{throw new Error('Access Key ID não reconhecida pelo provedor S3');}});
+ const response=await handler(request({kind:'storage',data:{...f.storage,id:undefined,access_key_id:'INVALIDACCESSKEY123'}}));
+ assert.equal(response.status,400);assert.equal(f.writes.length,0);
+ assert.match((await response.json()).error,/não reconhecida/i);
 });
 test('backup list scopes data to shared companies and strips nested secrets',async()=>{
  const rows=[{id:'one',client_id:'a',secret_access_key:'must-not-leak',nested:{token:'must-not-leak',safe:true}},{id:'two',client_id:'b'}];
