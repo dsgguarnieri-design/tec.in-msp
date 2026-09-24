@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
-import { s3BucketUsageBytes } from "../../shared/s3Crypto.ts";
+import { s3BucketUsageBytes, s3ValidateConnection } from "../../shared/s3Crypto.ts";
 
 Deno.serve(async (req) => {
   try {
@@ -37,13 +37,20 @@ Deno.serve(async (req) => {
       if (!conn.access_key_id || !conn.bucket) continue;
 
       checked++;
-      const isHealthy = await s3HeadBucket(
-        conn.endpoint || '',
-        conn.region || '',
-        conn.bucket || '',
-        conn.access_key_id || '',
-        conn.secret_access_key || ''
-      ).catch(() => false);
+      let isHealthy = false;
+      let validationError = '';
+      try {
+        await s3ValidateConnection(
+          conn.endpoint || '',
+          conn.region || '',
+          conn.bucket || '',
+          conn.access_key_id || '',
+          conn.secret_access_key || ''
+        );
+        isHealthy = true;
+      } catch (error) {
+        validationError = String(error?.message || error || 'Bucket inacessível');
+      }
 
       if (isHealthy) {
         healthy++;
@@ -67,7 +74,7 @@ Deno.serve(async (req) => {
         await base44.asServiceRole.entities.StorageConnection.update(conn.id, update).catch(() => {});
       } else {
         unhealthy++;
-        const errMsg = `Storage inacessível em ${new Date().toISOString()}`;
+        const errMsg = validationError || `Storage inacessível em ${new Date().toISOString()}`;
         await base44.asServiceRole.entities.StorageConnection.update(conn.id, {
           status: 'error',
           last_test_at: new Date().toISOString(),
@@ -87,7 +94,7 @@ Deno.serve(async (req) => {
         }, { status: 200 });
       }
       if (unhealthy > 0) {
-        return Response.json({ success: false, error: 'Bucket inacessível — verifique as credenciais e o endpoint.' }, { status: 200 });
+        return Response.json({ success: false, error: details[0]?.error || 'Bucket inacessível — verifique as credenciais e o endpoint.' }, { status: 200 });
       }
       return Response.json({ success: true, checked, used_gb: singleUsedGb }, { status: 200 });
     }
