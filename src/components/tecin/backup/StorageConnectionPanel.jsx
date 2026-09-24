@@ -26,10 +26,11 @@ export default function StorageConnectionPanel({ connections, clients, assets, o
     setTesting(conn.id);
     try {
       const res = await base44.functions.invoke("checkStorageHealth", { connection_id: conn.id });
-      if (res?.success === false) throw new Error(res.error || "Bucket inacessível");
+      const result = res?.data || res;
+      if (!result?.success) throw new Error(result?.error || "Bucket inacessível");
       toast({
         title: "Conexão testada com sucesso",
-        description: res?.used_gb != null ? `Uso do bucket: ${res.used_gb.toFixed(1)} GB` : undefined,
+        description: result?.used_gb != null ? `Uso do bucket: ${result.used_gb.toFixed(1)} GB` : undefined,
       });
       onDataChange();
     } catch (err) {
