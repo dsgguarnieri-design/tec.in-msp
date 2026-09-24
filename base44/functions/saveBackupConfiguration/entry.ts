@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
+import { s3ValidateConnection } from '../../shared/s3Crypto.ts';
 
 const SOURCE_FIELDS = ['client_id','provider','tenant_id','admin_consent_email','display_name','destination_storage_id','secondary_storage_connection_id','dr_replication_enabled','encryption_enabled','encryption_password','retention_days','folder_selection','mailbox_selection'];
 const STORAGE_FIELDS = ['client_id','asset_id','display_name','storage_type','provider_label','endpoint','region','bucket','access_key_id','secret_access_key','subfolder','storage_quota_gb','local_path','smb_path','smb_username','smb_password','cloud_access_token'];
@@ -44,11 +45,39 @@ export default async function(req) {
       }
     } else {
       if (!next.display_name || !next.storage_type) throw new Error('Nome e tipo de storage obrigatórios');
-      if (next.storage_type === 's3_compatible' && (!next.bucket || !next.endpoint || !next.access_key_id || !next.secret_access_key)) throw new Error('Endpoint, bucket e credenciais S3 obrigatórios');
+      if (next.storage_type === 's3_compatible') {
+        next.endpoint = String(next.endpoint || '').trim();
+        next.region = String(next.region || '').trim();
+        next.bucket = String(next.bucket || '').trim();
+        next.access_key_id = String(next.access_key_id || '').trim();
+        if (!next.bucket || !next.endpoint || !next.access_key_id || !next.secret_access_key) {
+          throw new Error('Endpoint, bucket e credenciais S3 obrigatórios');
+        }
+        if (next.access_key_id.includes('@')) {
+          throw new Error('Access Key ID inválida: informe a chave gerada pelo provedor S3, não o e-mail da conta');
+        }
+        await s3ValidateConnection(
+          next.endpoint,
+          next.region,
+          next.bucket,
+          next.access_key_id,
+          next.secret_access_key
+        );
+        data.endpoint = next.endpoint;
+        data.region = next.region;
+        data.bucket = next.bucket;
+        data.access_key_id = next.access_key_id;
+        data.status = 'connected';
+        data.last_test_at = new Date().toISOString();
+        data.last_test_status = 'success';
+        data.last_error = '';
+      }
       if (current) {
         for (const k of ['client_id','storage_type','bucket','endpoint']) if (next[k] !== current[k]) throw new Error('Crie outra conexão para alterar empresa, tipo, endpoint ou bucket e preservar os backups existentes');
       } else {
-        data.status = next.storage_type === 'onedrive' ? 'disconnected' : 'connected';
+        if (next.storage_type !== 's3_compatible') {
+          data.status = next.storage_type === 'onedrive' ? 'disconnected' : 'connected';
+        }
         data.connected_by = user.email;
       }
     }
