@@ -66,7 +66,6 @@ export default async function(req) {
         data.endpoint = next.endpoint;
         data.region = next.region;
         data.bucket = next.bucket;
-        data.access_key_id = next.access_key_id;
         data.status = 'connected';
         data.last_test_at = new Date().toISOString();
         data.last_test_status = 'success';
