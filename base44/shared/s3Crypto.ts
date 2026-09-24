@@ -38,6 +38,46 @@ export function encodeS3Path(objectKey) {
   return String(objectKey || '').split('/').map(encodeSegment).join('/');
 }
 
+function s3ErrorCode(xmlText) {
+  return String(xmlText || '').match(/<Code>([^<]+)<\/Code>/)?.[1] || '';
+}
+
+export async function s3ValidateConnection(endpoint, region, bucket, accessKey, secretKey) {
+  const epHost = assertPublicEndpoint(String(endpoint || '').trim());
+  const bucketName = String(bucket || '').trim();
+  const keyId = String(accessKey || '').trim();
+  const secret = String(secretKey || '');
+
+  if (!bucketName) throw new Error('Bucket obrigatório');
+  if (!keyId || !secret) throw new Error('Access Key ID e Secret Access Key são obrigatórias');
+  if (keyId.includes('@')) {
+    throw new Error('Access Key ID inválida: informe a chave gerada pelo provedor S3, não o e-mail da conta');
+  }
+  if (/\s/.test(keyId) || keyId.length < 12 || keyId.length > 128) {
+    throw new Error('Access Key ID inválida: verifique a chave gerada pelo provedor S3');
+  }
+
+  const emptyHash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+  const prefix = encodeURIComponent('__sentix_connection_test__');
+  const canonicalQuery = `list-type=2&max-keys=1&prefix=${prefix}`;
+  const { headers } = await signRequest('GET', epHost, bucketName, `/${bucketName}`, canonicalQuery, emptyHash, keyId, secret, region);
+  const resp = await fetch(`https://${epHost}/${bucketName}?${canonicalQuery}`, {
+    method: 'GET',
+    headers,
+    redirect: 'error',
+    signal: AbortSignal.timeout(30000),
+  });
+  if (resp.ok) return true;
+
+  const body = await resp.text().catch(() => '');
+  const code = s3ErrorCode(body);
+  if (code === 'InvalidAccessKeyId') throw new Error('Access Key ID não reconhecida pelo provedor S3');
+  if (code === 'SignatureDoesNotMatch') throw new Error('Secret Access Key inválida ou região incorreta');
+  if (code === 'NoSuchBucket') throw new Error('Bucket não encontrado neste endpoint');
+  if (code === 'AccessDenied') throw new Error('Credenciais sem permissão para listar o bucket');
+  throw new Error(`Falha ao validar o storage S3 (${resp.status}${code ? ` - ${code}` : ''})`);
+}
+
 async function signRequest(method, epHost, bucket, canonicalUri, canonicalQuery, payloadHash, accessKey, secretKey, region) {
   const regionVal = String(region || 'us-east-1').toLowerCase() || 'us-east-1';
   const now = new Date();
