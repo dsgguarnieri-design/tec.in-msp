@@ -4,6 +4,27 @@ import { restoreRange, decodeRestoreRange } from './saasRestoreChunks.ts';
 
 export const MAX_SAMPLE_BYTES = 16 * 1024 * 1024;
 export const MAX_SAMPLE_OUTPUT_BYTES = 64 * 1024 * 1024;
+export const RANGE_SAMPLE_BYTES = 4 * 1024 * 1024;
+
+// Quando todos os objetos são maiores que o limite de verificação completa,
+// ainda validamos uma faixa real no storage. s3DownloadRange exige 206,
+// Content-Range consistente e ETag estável, portanto um resultado positivo
+// comprova leitura e integridade de transporte sem carregar GBs no worker.
+export async function inspectStoredRangeSample(storage,key,readRange=s3DownloadRange) {
+  const part=await readRange(
+    storage.endpoint,storage.region,storage.bucket,
+    storage.access_key_id,storage.secret_access_key,
+    key,0,RANGE_SAMPLE_BYTES-1,undefined
+  );
+  if(!part.bytes?.byteLength)throw new Error('Storage devolveu uma amostra vazia');
+  const hash=createHash('sha256').update(part.bytes).digest('hex');
+  return {
+    stored_sha256:hash,
+    stored_bytes:Number(part.total || 0),
+    sampled_bytes:part.bytes.byteLength,
+    sample_scope:'stored_range'
+  };
+}
 
 // Verifica UM objeto completo em blocos. Não representa teste integral de DR.
 export async function inspectBackupSample(storage,source,key,readRange=s3DownloadRange) {
@@ -44,3 +65,4 @@ export async function inspectBackupSample(storage,source,key,readRange=s3Downloa
   if(!complete)throw new Error('Amostra incompleta');
   return {stored_sha256:encodedHash.digest('hex'),decoded_sha256:decodedHash.digest('hex'),stored_bytes:total,decoded_bytes:decodedBytes};
 }
+
