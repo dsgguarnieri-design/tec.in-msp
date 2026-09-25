@@ -38,4 +38,13 @@ test('restore list filters empty or incomplete snapshots', () => {
   assert.match(source, /Object\.keys\(manifest\.files \|\| \{\}\)\.length === 0/);
 });
 
+test('backup UI coalesces realtime refreshes and keeps loaded data on transient failures', () => {
+  const page = read('src/pages/intranet/BackupService.jsx');
+  const panel = read('src/components/tecin/backup/SaaSSourcePanel.jsx');
+  assert.match(page, /scheduleDataRefresh/);
+  assert.match(page, /hasLoadedDataRef\.current/);
+  assert.doesNotMatch(page, /subscribe\(\(\) => loadData\(\)\)/);
+  assert.match(panel, /scheduleLiveRefresh/);
+  assert.doesNotMatch(panel, /subscribe\(\(\) => \{ load(?:Transfers|Running)\(\); \}\)/);
+});
 
