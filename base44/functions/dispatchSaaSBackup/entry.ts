@@ -103,6 +103,24 @@ Deno.serve(async (req) => {
           throw new Error('O destino de backups SaaS deve ser um storage S3-Compatible (Wasabi, B2, AWS)');
         }
 
+        // Idempotência da execução manual: duplo clique/retry do navegador não
+        // pode abrir dois históricos nem publicar dois pontos de restauração.
+        const recentRunning = await base44.asServiceRole.entities.BackupHistory
+          .filter({ backup_job_id: source.id, status: 'running' }, '-started_at', 10)
+          .catch(() => []);
+        const activeRun = (recentRunning || []).find(h => h.started_at &&
+          new Date(h.started_at).getTime() > Date.now() - 15 * 60 * 1000);
+        if (activeRun) {
+          results.push({
+            source_id: source.id,
+            provider: source.provider,
+            success: false,
+            busy: true,
+            error: 'Já existe um backup desta fonte em andamento. Aguarde a conclusão antes de iniciar outro.'
+          });
+          continue;
+        }
+
         let secondaryStorage = null;
         if (source.dr_replication_enabled && source.secondary_storage_connection_id) {
           secondaryStorage = await base44.asServiceRole.entities.StorageConnection
@@ -296,7 +314,9 @@ Deno.serve(async (req) => {
         // Publica o ponto de restauração somente quando a visão lógica terminou
         // sem pendências. Cada manifesto é imutável e pode referenciar os mesmos
         // objetos físicos das demais retenções (deduplicação por conteúdo).
-        if (finalManifestData && !backupResult.timed_out && pendingNotes.length === 0 && realErrorMsgs.length === 0) {
+        const snapshotFileCount = Object.keys(finalManifestData?.files || {}).length;
+        if (finalManifestData && snapshotFileCount > 0 && backupResult.enumeration_complete !== false &&
+            !backupResult.timed_out && pendingNotes.length === 0 && realErrorMsgs.length === 0) {
           try {
             const snapshotName = snapshotManifestName(source, completedAt, history?.id);
             snapshotId = snapshotName.split('/').pop();
@@ -310,6 +330,28 @@ Deno.serve(async (req) => {
               history_id: history?.id || null,
               created_at: completedAt.toISOString(),
               logical_size_bytes: Object.values(finalManifestData.files || {}).reduce((sum, f) => sum + Number(f?.size || 0), 0)
+            });
+            // Catálogo leve: a tela de restore não precisa abrir centenas de
+            // manifestos grandes apenas para descobrir quais cópias são válidas.
+            const indexName = `snapshot-index/${safeSegment(source.id)}`;
+            const currentIndex = await loadManifest(storage, source, indexName).catch(() => null);
+            const point = {
+              id: snapshotId,
+              created_at: completedAt.toISOString(),
+              history_id: history?.id || null,
+              file_count: snapshotFileCount,
+              logical_size_bytes: Object.values(finalManifestData.files || {}).reduce((sum, f) => sum + Number(f?.size || 0), 0),
+              complete: true
+            };
+            const points = [...(Array.isArray(currentIndex?.points) ? currentIndex.points : [])
+              .filter(p => p?.id && p.id !== snapshotId), point]
+              .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+              .slice(0, 2000);
+            await saveManifest(storage, source, secondaryStorage, indexName, {
+              version: 1,
+              source_id: source.id,
+              updated_at: completedAt.toISOString(),
+              points
             });
           } catch (snapshotError) {
             realErrorMsgs.push(`snapshot de retenção: ${snapshotError.message}`);
@@ -986,6 +1028,7 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
     timed_out: !!ctx.timedOut,
     manifest: ctx.manifest,
     unchanged: ctx.unchanged,
+    enumeration_complete: ctx.enumerationComplete !== false,
     removed
   };
 }
@@ -1243,3 +1286,4 @@ async function backupTeams(accessToken, storage, source, secondaryStorage) {
     timed_out: !!ctx.timedOut
   };
 }
+
