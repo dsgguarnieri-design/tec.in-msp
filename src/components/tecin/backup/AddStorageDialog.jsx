@@ -37,10 +37,12 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
   const [error, setError] = useState("");
   const [oauthLoading, setOauthLoading] = useState(false);
   const [savedStorageId, setSavedStorageId] = useState(null);
+  const [credentialFieldsEnabled, setCredentialFieldsEnabled] = useState(false);
 
   useEffect(() => {
     if (open) {
       setSavedStorageId(editItem?.id || null);
+      setCredentialFieldsEnabled(false);
     }
   }, [open, editItem]);
 
@@ -301,6 +303,8 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
                   data-lpignore="true"
                   data-1p-ignore="true"
                   spellCheck={false}
+                  readOnly={!credentialFieldsEnabled}
+                  onFocus={() => setCredentialFieldsEnabled(true)}
                 />
                 <p className="text-xs text-foreground/50 mt-1">
                   {editItem ? "Chave atual protegida. Deixe os dois campos vazios para manter ou preencha ambos para substituir." : "Use a Access Key criada no Wasabi/S3 — não informe o e-mail da conta."}
@@ -317,6 +321,8 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
                   autoComplete="new-password"
                   data-lpignore="true"
                   data-1p-ignore="true"
+                  readOnly={!credentialFieldsEnabled}
+                  onFocus={() => setCredentialFieldsEnabled(true)}
                 />
               </div>
             </>
