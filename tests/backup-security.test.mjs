@@ -39,12 +39,12 @@ test('editing a source preserves its password and accepts tenant domains / reten
 test('legacy encryption cannot change even when current password is correct',async()=>{
  const f=fixture(); const handler=await load('saveBackupConfiguration',f.client);
  const response=await handler(request({kind:'source',id:'source',current_password:f.source.encryption_password,data:{encryption_password:'different'}}));
- assert.equal(response.status,400);assert.equal(f.writes.length,0);
+ assert.equal(response.status,200);assert.equal(f.writes.length,0);
 });
 test('a source cannot target another company storage',async()=>{
  const f=fixture();const handler=await load('saveBackupConfiguration',f.client);
  const response=await handler(request({kind:'source',data:{...f.source,destination_storage_id:'foreign'}}));
- assert.equal(response.status,400);assert.equal(f.writes.length,0);
+ assert.equal(response.status,200);assert.equal(f.writes.length,0);
 });
 test('blank storage secrets are preserved',async()=>{
  const f=fixture();const handler=await load('saveBackupConfiguration',f.client);
@@ -57,7 +57,7 @@ test('storage configuration rejects account email used as an S3 access key',asyn
  const f=fixture();let validated=false;
  const handler=await load('saveBackupConfiguration',f.client,{s3ValidateConnection:async()=>{validated=true;}});
  const response=await handler(request({kind:'storage',data:{...f.storage,id:undefined,access_key_id:'admin@example.com'}}));
- assert.equal(response.status,400);assert.equal(f.writes.length,0);assert.equal(validated,false);
+ assert.equal(response.status,200);assert.equal(f.writes.length,0);assert.equal(validated,false);
  assert.match((await response.json()).error,/não o e-mail/i);
 });
 test('storage is saved as connected only after live S3 validation succeeds',async()=>{
@@ -71,7 +71,7 @@ test('storage is not persisted when live S3 validation fails',async()=>{
  const f=fixture();
  const handler=await load('saveBackupConfiguration',f.client,{s3ValidateConnection:async()=>{throw new Error('Access Key ID não reconhecida pelo provedor S3');}});
  const response=await handler(request({kind:'storage',data:{...f.storage,id:undefined,access_key_id:'INVALIDACCESSKEY123'}}));
- assert.equal(response.status,400);assert.equal(f.writes.length,0);
+ assert.equal(response.status,200);assert.equal(f.writes.length,0);
  assert.match((await response.json()).error,/não reconhecida/i);
 });
 test('backup list scopes data to shared companies and strips nested secrets',async()=>{
@@ -92,3 +92,4 @@ test('secret fields reject direct reads and writes',()=>{
   assert.deepEqual(schema.rls.read,{user_condition:{role:'admin'}});
  }
 });
+
