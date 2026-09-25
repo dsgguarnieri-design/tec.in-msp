@@ -83,8 +83,10 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
     endpoint: editItem.endpoint || "s3.wasabisys.com",
     region: editItem.region || "us-east-1",
     bucket: editItem.bucket || "",
-    access_key_id: editItem.access_key_id || "",
-    secret_access_key: editItem.secret_access_key || "",
+    // Credenciais não são carregadas na edição. Além de respeitar o RLS, isso
+    // impede que o navegador confunda os campos com login e injete e-mail/senha.
+    access_key_id: "",
+    secret_access_key: "",
     subfolder: editItem.subfolder || "",
     storage_quota_gb: editItem.storage_quota_gb || 100,
     local_path: editItem.local_path || "",
@@ -158,15 +160,20 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
     if (!form.client_id || !form.display_name) return;
     if (isS3) {
       const accessKey = String(form.access_key_id || "").trim();
-      if (!form.endpoint?.trim() || !form.bucket?.trim() || !accessKey || (!editItem && !form.secret_access_key)) {
+      const secretKey = String(form.secret_access_key || "");
+      if (!form.endpoint?.trim() || !form.bucket?.trim() || (!editItem && (!accessKey || !secretKey))) {
         setError("Preencha endpoint, bucket, Access Key ID e Secret Access Key.");
         return;
       }
-      if (accessKey.includes("@")) {
+      if (editItem && Boolean(accessKey) !== Boolean(secretKey)) {
+        setError("Para substituir as credenciais, informe a Access Key ID e a Secret Access Key juntas.");
+        return;
+      }
+      if (accessKey && accessKey.includes("@")) {
         setError("Access Key ID inválida: use a chave gerada no provedor S3/Wasabi, não o e-mail da conta.");
         return;
       }
-      if (/\s/.test(accessKey) || accessKey.length < 12 || accessKey.length > 128) {
+      if (accessKey && (/\s/.test(accessKey) || accessKey.length < 12 || accessKey.length > 128)) {
         setError("Access Key ID inválida. Copie a chave de acesso gerada pelo provedor S3.");
         return;
       }
@@ -187,8 +194,8 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
         payload.endpoint = form.endpoint;
         payload.region = form.region;
         payload.bucket = form.bucket;
-        payload.access_key_id = form.access_key_id;
-        payload.secret_access_key = form.secret_access_key;
+        if (form.access_key_id) payload.access_key_id = form.access_key_id;
+        if (form.secret_access_key) payload.secret_access_key = form.secret_access_key;
         payload.subfolder = form.subfolder;
       }
       if (isManaged) {
@@ -288,14 +295,29 @@ export default function AddStorageDialog({ open, onOpenChange, clients, assets, 
                 <Input
                   value={form.access_key_id}
                   onChange={e => setForm({ ...form, access_key_id: e.target.value.trim() })}
-                  placeholder="Chave gerada pelo provedor S3"
-                  autoComplete="off"
+                  placeholder={editItem ? "Deixe em branco para manter a chave atual" : "Chave gerada pelo provedor S3"}
+                  name="s3-access-key-id"
+                  autoComplete="new-password"
+                  data-lpignore="true"
+                  data-1p-ignore="true"
+                  spellCheck={false}
                 />
-                <p className="text-xs text-foreground/50 mt-1">Use a Access Key criada no Wasabi/S3 — não informe o e-mail da conta.</p>
+                <p className="text-xs text-foreground/50 mt-1">
+                  {editItem ? "Chave atual protegida. Deixe os dois campos vazios para manter ou preencha ambos para substituir." : "Use a Access Key criada no Wasabi/S3 — não informe o e-mail da conta."}
+                </p>
               </div>
               <div>
                 <Label>Secret Access Key</Label>
-                <Input type="password" placeholder={editItem ? "Deixe em branco para manter a chave atual" : "Secret key"} value={form.secret_access_key} onChange={e => setForm({ ...form, secret_access_key: e.target.value })} />
+                <Input
+                  type="password"
+                  placeholder={editItem ? "Deixe em branco para manter a chave atual" : "Secret key"}
+                  value={form.secret_access_key}
+                  onChange={e => setForm({ ...form, secret_access_key: e.target.value })}
+                  name="s3-secret-access-key"
+                  autoComplete="new-password"
+                  data-lpignore="true"
+                  data-1p-ignore="true"
+                />
               </div>
             </>
           )}
