@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -33,6 +33,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
   const [tasks, setTasks] = useState([]);
   const [transfers, setTransfers] = useState([]);
   const [running, setRunning] = useState([]);
+  const liveRefreshTimerRef = useRef(null);
   const { toast } = useToast();
 
   const loadTasks = useCallback(async () => {
@@ -64,15 +65,27 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
     }
   }, []);
 
+  const scheduleLiveRefresh = useCallback(() => {
+    if (liveRefreshTimerRef.current) return;
+    liveRefreshTimerRef.current = setTimeout(() => {
+      liveRefreshTimerRef.current = null;
+      loadTransfers();
+      loadRunning();
+    }, 1000);
+  }, [loadTransfers, loadRunning]);
+
   useEffect(() => {
     loadTasks();
     loadTransfers();
     loadRunning();
     // Progresso ao vivo: cada item copiado / parte enviada atualiza os registros
-    const unsubT = base44.entities.SaaSLargeTransfer.subscribe(() => { loadTransfers(); });
-    const unsubH = base44.entities.BackupHistory.subscribe(() => { loadRunning(); });
-    return () => { unsubT(); unsubH(); };
-  }, [loadTasks, loadTransfers, loadRunning]);
+    const unsubT = base44.entities.SaaSLargeTransfer.subscribe(scheduleLiveRefresh);
+    const unsubH = base44.entities.BackupHistory.subscribe(scheduleLiveRefresh);
+    return () => {
+      unsubT(); unsubH();
+      if (liveRefreshTimerRef.current) clearTimeout(liveRefreshTimerRef.current);
+    };
+  }, [loadTasks, loadTransfers, loadRunning, scheduleLiveRefresh]);
 
   const getClientName = (clientId) => clients.find(c => c.id === clientId)?.name || "—";
   const getStorageName = (storageId) => connections.find(c => c.id === storageId)?.display_name || "—";
