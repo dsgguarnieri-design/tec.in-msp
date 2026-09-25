@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 import { s3ListKeysWithSizes } from "../../shared/s3Crypto.ts";
-import { inspectBackupSample, MAX_SAMPLE_BYTES } from "../../shared/backupSample.ts";
+import { inspectBackupSample, inspectStoredRangeSample, MAX_SAMPLE_BYTES } from "../../shared/backupSample.ts";
+import { loadManifest } from "../../shared/saasUpload.ts";
 
 Deno.serve(async (req) => {
   try {
@@ -41,11 +42,40 @@ Deno.serve(async (req) => {
         const lastBackup = histories[0];
         if (!lastBackup.backup_file_path) throw new Error('Caminho do backup nao disponivel no historico');
 
-        const objects = await s3ListKeysWithSizes(storage.endpoint,storage.region,storage.bucket,storage.access_key_id,storage.secret_access_key,lastBackup.backup_file_path);
-        const candidates = objects.filter(f=>!f.key.endsWith('/') && !f.key.includes('/_manifests/') && !f.key.endsWith('/.enc') && f.size>0 && f.size<=MAX_SAMPLE_BYTES);
-        if (!candidates.length) throw new Error('Nenhum arquivo elegível para amostra de até 16 MB; verificação integral ainda necessária');
-        const randomKey = candidates[Math.floor(Math.random()*candidates.length)].key;
-        const sample = await inspectBackupSample(storage,source,randomKey);
+        // Backups v2 guardam os dados físicos em _objects e o caminho lógico no
+        // manifesto. Listar apenas backup_file_path (pasta por data) devolvia
+        // zero objetos mesmo com o snapshot completo.
+        const latest = await loadManifest(storage, source, 'manifest-latest').catch(() => null);
+        let objects = Object.values(latest?.files || {}).map(entry => {
+          if (!entry?.key) return null;
+          const physicalKey = String(entry.key);
+          const key = source.encryption_enabled && !physicalKey.endsWith('.enc')
+            ? `${physicalKey}.enc` : physicalKey;
+          return {
+            key,
+            size: Number(entry.size || 0),
+            name: String(entry.logical_key || entry.key).split('/').pop()
+          };
+        }).filter(f => f?.key && f.size > 0);
+
+        // Compatibilidade com cópias legadas anteriores ao manifesto v2.
+        if (!objects.length) {
+          objects = (await s3ListKeysWithSizes(
+            storage.endpoint,storage.region,storage.bucket,
+            storage.access_key_id,storage.secret_access_key,lastBackup.backup_file_path
+          )).filter(f=>!f.key.endsWith('/') && !f.key.includes('/_manifests/') && !f.key.endsWith('/.enc') && f.size>0)
+            .map(f => ({...f, name:f.key.split('/').pop()}));
+        }
+        if (!objects.length) throw new Error('Nenhum arquivo foi encontrado no manifesto do backup');
+
+        const completeCandidates = objects.filter(f => f.size <= MAX_SAMPLE_BYTES);
+        const candidatePool = completeCandidates.length ? completeCandidates : objects;
+        const selected = candidatePool[Math.floor(Math.random()*candidatePool.length)];
+        const randomKey = selected.key;
+        const sample = completeCandidates.length
+          ? await inspectBackupSample(storage,source,randomKey)
+          : await inspectStoredRangeSample(storage,randomKey);
+        const scope = completeCandidates.length ? 'primary_sample' : 'primary_range_sample';
         const verified = true;
 
         await base44.asServiceRole.entities.SaaSSource.update(source.id, {
@@ -61,15 +91,16 @@ Deno.serve(async (req) => {
           description: `Verificação amostral SaaS (não integral): ${verified ? 'OK' : 'FALHA'} (${randomKey.split('/').pop()})`,
           user_email: user.email || 'system',
           user_role: user.role || 'admin',
-          metadata: { verified, scope:"primary_sample", file: randomKey, ...sample }
+          metadata: { verified, scope, file: randomKey, ...sample }
         }).catch(() => {});
 
         results.push({
           source_id: source.id,
           provider: source.provider,
           verified,
-          scope: "primary_sample",
-          file_checked: randomKey.split('/').pop()
+          scope,
+          file_checked: selected.name || randomKey.split('/').pop(),
+          sampled_bytes: sample.sampled_bytes || sample.stored_bytes
         });
       } catch (error) {
         await base44.asServiceRole.entities.SaaSSource.update(source.id, {
@@ -101,10 +132,11 @@ Deno.serve(async (req) => {
       success: true,
       checked: results.length,
       verified: results.filter(r=>r.verified).length,
-      scope: "primary_sample",
+      scope: "primary_sample_or_range",
       results
     }, { status: 200 });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 200 });
   }
 });
+
