@@ -64,7 +64,9 @@ export async function s3ValidateConnection(endpoint, region, bucket, accessKey, 
   const resp = await fetch(`https://${epHost}/${bucketName}?${canonicalQuery}`, {
     method: 'GET',
     headers,
-    redirect: 'error',
+    // O runtime Edge usado pelo Base44 aceita apenas "follow" ou "manual".
+    // Mantemos os redirects bloqueados usando "manual" e a checagem !ok abaixo.
+    redirect: 'manual',
     signal: AbortSignal.timeout(30000),
   });
   if (!resp.ok) {
@@ -88,7 +90,7 @@ export async function s3ValidateConnection(endpoint, region, bucket, accessKey, 
     method: 'PUT',
     headers: { ...putHeaders, 'Content-Type': 'application/octet-stream' },
     body: probeData,
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(30000),
   });
   if (!putResp.ok) {
@@ -102,7 +104,7 @@ export async function s3ValidateConnection(endpoint, region, bucket, accessKey, 
   const deleteResp = await fetch(`https://${epHost}${canonicalUri}`, {
     method: 'DELETE',
     headers: deleteHeaders,
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(30000),
   });
   if (!deleteResp.ok) {
@@ -206,7 +208,7 @@ export async function s3DownloadRange(endpoint, region, bucket, accessKey, secre
   const {headers} = await signRequest('GET',epHost,bucket,uri,'',emptyHash,accessKey,secretKey,region);
   const response = await fetch(`https://${epHost}${uri}`,{
     headers:{...headers,Range:`bytes=${start}-${end}`,...(expectedEtag ? {'If-Match':expectedEtag} : {})},
-    redirect:'error',signal:AbortSignal.timeout(45000)
+    redirect:'manual',signal:AbortSignal.timeout(45000)
   });
   const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('Content-Range') || '');
   const etag = response.headers.get('ETag');
@@ -583,3 +585,4 @@ export async function gunzipData(data) {
   const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
   return await new Response(stream).arrayBuffer();
 }
+
