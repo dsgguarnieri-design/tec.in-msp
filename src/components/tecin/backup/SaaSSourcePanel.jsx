@@ -16,6 +16,14 @@ const PROVIDER_CONFIG = {
   gmail: { label: "Gmail", icon: Mail, color: "text-red-600" },
 };
 
+function invokeErrorMessage(error, fallback) {
+  const message = error?.response?.data?.error || error?.data?.error || error?.message || fallback;
+  if (/\b429\b|rate limit|too many requests/i.test(String(message))) {
+    return "Há outra solicitação em processamento ou o limite temporário foi atingido. Aguarde alguns segundos e tente novamente.";
+  }
+  return String(message || fallback);
+}
+
 export default function SaaSSourcePanel({ sources, clients, connections, onDataChange }) {
   const [showAdd, setShowAdd] = useState(false);
   const [editItem, setEditItem] = useState(null);
@@ -70,6 +78,10 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
   const getStorageName = (storageId) => connections.find(c => c.id === storageId)?.display_name || "—";
 
   const handleBackup = async (source) => {
+    if (running.some(h => h.backup_job_id === source.id) || transfers.some(t => t.source_id === source.id)) {
+      toast({ title: "Backup já em andamento", description: "Aguarde a execução atual terminar; uma segunda cópia não será iniciada." });
+      return;
+    }
     setBacking(source.id);
     try {
       // Respeita o modo programado na rotina da fonte (incremental etc.);
@@ -97,7 +109,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
         toast({ title: "Erro", description: resp.data?.error || "Falha no backup", variant: "destructive" });
       }
     } catch (e) {
-      toast({ title: "Erro", description: e.message, variant: "destructive" });
+      toast({ title: "Backup não iniciado", description: invokeErrorMessage(e, "Falha no backup"), variant: "destructive" });
     } finally {
       setBacking(null);
     }
@@ -115,6 +127,8 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
           toast({ title: "⚠️ Ransomware suspeito!", description: result.threats?.join("; "), variant: "destructive" });
         } else if (result.error) {
           toast({ title: "Scan falhou", description: result.error, variant: "destructive" });
+        } else if ((result.files_analyzed ?? 0) === 0) {
+          toast({ title: "Scan não concluído", description: "Nenhum arquivo foi analisado; o backup não foi marcado como limpo.", variant: "destructive" });
         } else {
           toast({ title: "Scan concluído", description: `Nenhuma anomalia detectada — entropia máx. ${result.max_entropy?.toFixed(2) ?? "—"} bits/byte em ${result.files_analyzed ?? 0} arquivo(s)` });
         }
@@ -123,7 +137,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
         toast({ title: "Erro", description: resp.data?.error || "Falha no scan", variant: "destructive" });
       }
     } catch (e) {
-      toast({ title: "Erro", description: e.message, variant: "destructive" });
+      toast({ title: "Erro", description: invokeErrorMessage(e, "Falha no scan"), variant: "destructive" });
     } finally {
       setScanning(null);
     }
@@ -147,7 +161,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
         toast({ title: "Erro", description: resp.data?.error || "Falha na verificação", variant: "destructive" });
       }
     } catch (e) {
-      toast({ title: "Erro", description: e.message, variant: "destructive" });
+      toast({ title: "Erro", description: invokeErrorMessage(e, "Falha na verificação"), variant: "destructive" });
     } finally {
       setVerifying(null);
     }
@@ -232,3 +246,4 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
     </div>
   );
 }
+
