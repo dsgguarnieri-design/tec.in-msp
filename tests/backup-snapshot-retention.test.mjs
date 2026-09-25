@@ -42,6 +42,12 @@ test('dispatcher publishes complete immutable snapshots and keeps logical paths'
   assert.match(dispatch, /removed\s*=.*ctx\.baseline/s);
 });
 
+test('restore catalog does not duplicate a snapshot with its legacy daily prefix', () => {
+  const restore = readFileSync(new URL('../base44/functions/restoreSaaSBackup/entry.ts', import.meta.url), 'utf8');
+  assert.match(restore, /const snapshotDays = new Set\(snapshots/);
+  assert.match(restore, /\.filter\(d => !snapshotDays\.has\(d\)\)/);
+});
+
 test('retention is fail-closed and garbage-collects only unreferenced objects', () => {
   const cleanup = readFileSync(new URL('../base44/functions/cleanupOldBackups/entry.ts', import.meta.url), 'utf8');
   assert.match(cleanup, /if \(dependencyError\) \{ saas\.errors\+\+; continue; \}/);
