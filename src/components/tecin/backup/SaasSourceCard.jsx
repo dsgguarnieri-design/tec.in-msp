@@ -178,8 +178,8 @@ export default function SaasSourceCard({
           )}
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button size="sm" className="h-7 text-xs" disabled={busy.backing} onClick={onBackup}>
-              <Play className="w-3 h-3 mr-1" /> {busy.backing ? "Executando…" : "Backup agora"}
+            <Button size="sm" className="h-7 text-xs" disabled={busy.backing || showRunProgress} onClick={onBackup}>
+              <Play className="w-3 h-3 mr-1" /> {(busy.backing || showRunProgress) ? "Executando…" : "Backup agora"}
             </Button>
             <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy.verifying} onClick={onVerify}>
               <ShieldCheck className="w-3 h-3 mr-1" /> {busy.verifying ? "…" : "Verificar"}
@@ -209,3 +209,4 @@ export default function SaasSourceCard({
     </Card>
   );
 }
+
