@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,8 @@ export default function BackupService() {
   const [auditLogs, setAuditLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const refreshTimerRef = useRef(null);
+  const hasLoadedDataRef = useRef(false);
   const demoFilter = useDemoFilter();
 
   const loadData = useCallback(async () => {
@@ -45,22 +47,36 @@ export default function BackupService() {
       setPartners(prtnrs || []);
       setSaasSources(saas || []);
       setAuditLogs(audit || []);
+      hasLoadedDataRef.current = true;
     } catch (err) {
-      setError(err.response?.data?.error || err.message || "Não foi possível carregar os backups");
+      if (!hasLoadedDataRef.current) {
+        setError(err.response?.data?.error || err.message || "Não foi possível carregar os backups");
+      }
     } finally {
       setLoading(false);
     }
   }, [JSON.stringify(demoFilter)]);
 
+  const scheduleDataRefresh = useCallback(() => {
+    if (refreshTimerRef.current) return;
+    refreshTimerRef.current = setTimeout(() => {
+      refreshTimerRef.current = null;
+      loadData();
+    }, 1500);
+  }, [loadData]);
+
   useEffect(() => {
     loadData();
-    const unsub1 = base44.entities.StorageConnection.subscribe(() => loadData());
-    const unsub2 = base44.entities.BackupJob.subscribe(() => loadData());
-    const unsub3 = base44.entities.BackupHistory.subscribe(() => loadData());
-    const unsub4 = base44.entities.SaaSSource.subscribe(() => loadData());
-    const unsub5 = base44.entities.AuditLog.subscribe(() => loadData());
-    return () => { unsub1(); unsub2(); unsub3(); unsub4(); unsub5(); };
-  }, [loadData]);
+    const unsub1 = base44.entities.StorageConnection.subscribe(scheduleDataRefresh);
+    const unsub2 = base44.entities.BackupJob.subscribe(scheduleDataRefresh);
+    const unsub3 = base44.entities.BackupHistory.subscribe(scheduleDataRefresh);
+    const unsub4 = base44.entities.SaaSSource.subscribe(scheduleDataRefresh);
+    const unsub5 = base44.entities.AuditLog.subscribe(scheduleDataRefresh);
+    return () => {
+      unsub1(); unsub2(); unsub3(); unsub4(); unsub5();
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+    };
+  }, [loadData, scheduleDataRefresh]);
 
   if (isGestor) {
     return (
@@ -127,27 +143,28 @@ export default function BackupService() {
           <TabsTrigger value="partners"><Users className="w-4 h-4 mr-1.5" /> Parceiros</TabsTrigger>
         </TabsList>
         <TabsContent data-tour="backup-content" value="storage">
-          <StorageConnectionPanel connections={connections} clients={clients} assets={assets} onDataChange={loadData} />
+          <StorageConnectionPanel connections={connections} clients={clients} assets={assets} onDataChange={scheduleDataRefresh} />
         </TabsContent>
         <TabsContent value="jobs">
-          <BackupJobPanel jobs={jobs} clients={clients} connections={connections} assets={assets} onDataChange={loadData} />
+          <BackupJobPanel jobs={jobs} clients={clients} connections={connections} assets={assets} onDataChange={scheduleDataRefresh} />
         </TabsContent>
         <TabsContent value="saas">
-          <SaaSSourcePanel sources={saasSources} clients={clients} connections={connections} onDataChange={loadData} />
+          <SaaSSourcePanel sources={saasSources} clients={clients} connections={connections} onDataChange={scheduleDataRefresh} />
         </TabsContent>
         <TabsContent value="audit">
           <AuditLogPanel logs={auditLogs} clients={clients} />
         </TabsContent>
         <TabsContent value="history">
-          <BackupHistoryPanel history={history} jobs={jobs} clients={clients} onDataChange={loadData} />
+          <BackupHistoryPanel history={history} jobs={jobs} clients={clients} onDataChange={scheduleDataRefresh} />
         </TabsContent>
         <TabsContent value="sla">
           <BackupSlaPanel />
         </TabsContent>
         <TabsContent value="partners">
-          <PartnerPanel partners={partners} onDataChange={loadData} />
+          <PartnerPanel partners={partners} onDataChange={scheduleDataRefresh} />
         </TabsContent>
       </Tabs>
     </div>
   );
 }
+
