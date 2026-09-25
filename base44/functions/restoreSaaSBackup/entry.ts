@@ -113,7 +113,15 @@ export default async function(req) {
         const day = String(h.started_at).slice(0, 10);
         if (!lastByDate.has(day)) lastByDate.set(day, h.started_at);
       }
-      const legacyDates = dateFolders.map(d => ({ id: d, date: d, last_started_at: lastByDate.get(d) || null, legacy: true }));
+      // A arquitetura v2 ainda pode deixar marcadores de pastas vazias sob o
+      // prefixo diário legado. Quando existe snapshot completo no mesmo dia,
+      // esse prefixo não é uma segunda cópia e não deve aparecer no restore.
+      const snapshotDays = new Set(snapshots
+        .map(s => String(s.created_at || '').slice(0, 10))
+        .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)));
+      const legacyDates = dateFolders
+        .filter(d => !snapshotDays.has(d))
+        .map(d => ({ id: d, date: d, last_started_at: lastByDate.get(d) || null, legacy: true }));
       const dates = [...snapshots, ...legacyDates].sort((a, b) =>
         String(b.created_at || b.last_started_at || b.date).localeCompare(String(a.created_at || a.last_started_at || a.date)));
       return Response.json({ success: true, dates, snapshot_mode: snapshots.length > 0 }, { status: 200 });
