@@ -83,6 +83,10 @@ export default async function(req) {
     const saved = current ? await entity.update(current.id, data) : await entity.create(data);
     return Response.json({success:true,id:saved.id || current?.id});
   } catch (error) {
-    return Response.json({success:false,error:String(error.message || error)}, {status:400});
+    // Falhas de validação pertencem ao fluxo normal do formulário. O SDK do
+    // frontend substitui corpos HTTP 4xx por "Request failed with status code
+    // 400", escondendo a causa real (chave, região, permissão etc.).
+    return Response.json({success:false,error:String(error.message || error)}, {status:200});
   }
 }
+
