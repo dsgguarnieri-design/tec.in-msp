@@ -1,4 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
+import { loadManifest } from '../../shared/saasUpload.ts';
+import { encodeS3Path } from '../../shared/s3Crypto.ts';
+
+const MAX_SCAN_OBJECT_BYTES = 16 * 1024 * 1024;
 
 Deno.serve(async (req) => {
   try {
@@ -41,12 +45,17 @@ Deno.serve(async (req) => {
         const lastBackup = histories[0];
         if (!lastBackup.backup_file_path) throw new Error('Caminho do backup nao disponivel');
 
-        const objectKeys = await s3ListObjects(
-          storage.endpoint, storage.region, storage.bucket,
-          storage.access_key_id, storage.secret_access_key,
-          lastBackup.backup_file_path
-        );
-        if (objectKeys.length === 0) throw new Error('Nenhum arquivo encontrado no storage');
+        // No layout v2 os objetos são deduplicados em _objects. A pasta
+        // backup_file_path pode ficar vazia embora o snapshot tenha arquivos.
+        const latest = await loadManifest(storage, source, 'manifest-latest').catch(() => null);
+        const objectKeys = Object.values(latest?.files || {}).map(entry => {
+          if (!entry?.key || Number(entry.size || 0) <= 0 || Number(entry.size || 0) > MAX_SCAN_OBJECT_BYTES) return null;
+          const key = String(entry.key);
+          return source.encryption_enabled && !key.endsWith('.enc') ? `${key}.enc` : key;
+        }).filter(Boolean);
+        if (objectKeys.length === 0) {
+          throw new Error('Nenhum arquivo elegível foi encontrado no manifesto para o scan (limite seguro de 16 MB por amostra)');
+        }
 
         // Baixar ate 3 arquivos aleatorios para analise de entropia
         const sampleSize = Math.min(3, objectKeys.length);
@@ -109,7 +118,10 @@ Deno.serve(async (req) => {
           } catch (e) { /* skip */ }
         }
 
-        const avgEntropy = analyzedFiles > 0 ? totalEntropy / analyzedFiles : 0;
+        if (analyzedFiles === 0) {
+          throw new Error('O scan não conseguiu analisar nenhum arquivo; o resultado não pode ser marcado como limpo');
+        }
+        const avgEntropy = totalEntropy / analyzedFiles;
 
         // Detecao de anomalias
         const threats = [];
@@ -192,6 +204,10 @@ Deno.serve(async (req) => {
           threats
         });
       } catch (error) {
+        await base44.asServiceRole.entities.SaaSSource.update(source.id, {
+          last_ransomware_scan_at: new Date().toISOString(),
+          last_ransomware_status: 'failed'
+        }).catch(() => {});
         results.push({ source_id: source.id, provider: source.provider, suspicious: false, error: error.message });
       }
     }
@@ -279,7 +295,7 @@ async function s3Download(endpoint, region, bucket, accessKey, secretKey, object
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
   const dateStamp = amzDate.slice(0, 8);
   const emptyHash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
-  const canonicalUri = `/${bucket}/${objectKey}`;
+  const canonicalUri = `/${bucket}/${encodeS3Path(objectKey)}`;
   const canonicalHeaders = `host:${epHost}\nx-amz-content-sha256:${emptyHash}\nx-amz-date:${amzDate}\n`;
   const signedHeaders = 'host;x-amz-content-sha256;x-amz-date';
   const canonicalRequest = `GET\n${canonicalUri}\n\n${canonicalHeaders}\n${signedHeaders}\n${emptyHash}`;
@@ -293,7 +309,7 @@ async function s3Download(endpoint, region, bucket, accessKey, secretKey, object
   const kSigning = await hmacSha256(kService, 'aws4_request');
   const signature = bufToHex(await hmacSha256(kSigning, stringToSign));
   const authHeader = `AWS4-HMAC-SHA256 Credential=${accessKey}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
-  const downloadUrl = `https://${epHost}/${bucket}/${objectKey}`;
+  const downloadUrl = `https://${epHost}${canonicalUri}`;
   const resp = await fetch(downloadUrl, { method: 'GET', headers: { 'Authorization': authHeader, 'x-amz-content-sha256': emptyHash, 'x-amz-date': amzDate } });
   if (!resp.ok) throw new Error(`S3 Download falhou: ${resp.status}`);
   return await resp.arrayBuffer();
@@ -331,3 +347,4 @@ async function hmacSha256(key, data) {
 function bufToHex(buf) {
   return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
 }
+
