@@ -66,17 +66,37 @@ export default async function(req) {
     const root = `saas/${source.provider}/${source.tenant_id}/`;
 
     if (action === 'dates') {
-      // Snapshots v2: um manifesto imutável por execução concluída. O epoch no
-      // nome permite listar rapidamente cada horário sem abrir todos os JSONs.
+      // Snapshots v2: somente pontos completos e com arquivos aparecem. Versões
+      // anteriores listavam qualquer JSON pelo nome, inclusive tentativas vazias.
       const snapshotPrefix = `${manifestDir(source)}/snapshots/${safeSegment(source.id)}/`;
       const snapshotKeys = await s3ListKeys(s3.endpoint, s3.region, s3.bucket, s3.ak, s3.sk, snapshotPrefix).catch(() => []);
-      const snapshots = snapshotKeys.map(key => {
-        const id = key.slice(snapshotPrefix.length).replace(/\.json(?:\.enc)?$/, '');
-        const epoch = Number(id.split('-')[0]);
-        if (!id || !Number.isFinite(epoch) || epoch <= 0) return null;
-        const createdAt = new Date(epoch).toISOString();
-        return { id, date: id, created_at: createdAt, last_started_at: createdAt, snapshot: true };
-      }).filter(Boolean).sort((a, b) => b.created_at.localeCompare(a.created_at));
+      const snapshotIds = [...new Set(snapshotKeys.map(key =>
+        key.slice(snapshotPrefix.length).replace(/\.json(?:\.enc)?$/, '')).filter(Boolean))];
+      const availableIds = new Set(snapshotIds);
+      const index = await loadManifest(storage, source, `snapshot-index/${safeSegment(source.id)}`).catch(() => null);
+      let snapshots = [];
+      if (Array.isArray(index?.points)) {
+        snapshots = index.points.filter(p => p?.complete && Number(p.file_count || 0) > 0 && availableIds.has(p.id))
+          .map(p => ({ id:p.id, date:p.id, created_at:p.created_at, last_started_at:p.created_at, snapshot:true }));
+      } else {
+        // Migração das cópias já existentes: valida no máximo as 200 mais
+        // recentes. As próximas execuções criam o catálogo leve automaticamente.
+        const recentIds = snapshotIds.slice(-200);
+        for (let offset = 0; offset < recentIds.length; offset += 10) {
+          const batch = recentIds.slice(offset, offset + 10);
+          const loaded = await Promise.all(batch.map(async id => ({
+            id,
+            manifest: await loadManifest(storage, source, `snapshots/${safeSegment(source.id)}/${id}`).catch(() => null)
+          })));
+          for (const {id, manifest} of loaded) {
+            if (!manifest?.complete || manifest.source_id !== source.id || Object.keys(manifest.files || {}).length === 0) continue;
+            const epoch = Number(id.split('-')[0]);
+            const createdAt = manifest.created_at || (Number.isFinite(epoch) && epoch > 0 ? new Date(epoch).toISOString() : null);
+            if (createdAt) snapshots.push({ id, date:id, created_at:createdAt, last_started_at:createdAt, snapshot:true });
+          }
+        }
+      }
+      snapshots.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
 
       // Compatibilidade somente leitura com as cópias legadas por pasta/dia.
       const prefixes = await s3ListCommonPrefixes(s3.endpoint, s3.region, s3.bucket, s3.ak, s3.sk, root);
@@ -310,3 +330,4 @@ export default async function(req) {
     return Response.json({ success: false, error: error.message }, { status: 200 });
   }
 }
+
