@@ -731,9 +731,17 @@ async function copyDriveDelta(base44, accessToken, storage, source, secondarySto
   }
 
   for (const item of delta.items) {
-    if (ctx.timedOut) break;
-    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) + ctx.queue.length >= MAX_ITEMS_PER_SOURCE) break;
-    if (deadline && Date.now() > deadline) { ctx.timedOut = true; break; }
+    if (ctx.timedOut) { ctx.enumerationComplete = false; break; }
+    if ((ctx.scanOnly ? ctx.totalItems : ctx.items) + ctx.queue.length >= MAX_ITEMS_PER_SOURCE) {
+      ctx.limitReached = true;
+      ctx.enumerationComplete = false;
+      break;
+    }
+    if (deadline && Date.now() > deadline) {
+      ctx.timedOut = true;
+      ctx.enumerationComplete = false;
+      break;
+    }
 
     const mKey = `${driveId}/${item.id}`;
     // Item excluido no tenant: sai do manifesto incremental
@@ -751,8 +759,9 @@ async function copyDriveDelta(base44, accessToken, storage, source, secondarySto
 
     const relPath = deltaItemRelPath(item);
     const objectKey = `${userPrefix}${relPath ? '/' + relPath : ''}/${safeSegment(item.name)}`;
-    // ETag-skip e contagem do scan acontecem dentro de copyDriveFileItem;
-    // a copia em si entra na fila paralela
+    if (reuseUnchangedDriveItem(ctx, driveId, item, objectKey)) continue;
+    // Somente conteúdo novo/alterado entra na fila paralela. Isso permite que
+    // uma retomada atravesse todo o drive sem ficar presa nos primeiros 5.000.
     ctx.queue.push(async () => {
       const st = await copyDriveFileItem(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, item, objectKey, deadline);
       if (st === 'failed' && ctx.errors.length < 5) {
@@ -760,7 +769,9 @@ async function copyDriveDelta(base44, accessToken, storage, source, secondarySto
       }
     });
   }
-  return delta.deltaLink;
+  // Token delta só avança quando todos os itens retornados foram processados.
+  // String vazia sinaliza "não cair para full agora" sem persistir o token.
+  return (ctx.timedOut || ctx.limitReached) ? '' : delta.deltaLink;
 }
 
 // ============================================================
@@ -943,10 +954,25 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
 // Percorre recursivamente os filhos de uma pasta de drive (Graph),
 // empilhando arquivos na fila de copias paralelas e descendo em subpastas.
 async function walkDriveFolder(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, childrenPath, objectKeyPrefix, depth, deadline) {
-  const done = () =>
-    ((ctx.scanOnly ? ctx.totalItems : ctx.items) + ctx.queue.length) >= MAX_ITEMS_PER_SOURCE;
-  if (depth > MAX_DEPTH || done() || ctx.timedOut) return;
-  if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
+  const done = () => {
+    if (((ctx.scanOnly ? ctx.totalItems : ctx.items) + ctx.queue.length) >= MAX_ITEMS_PER_SOURCE) {
+      ctx.limitReached = true;
+      ctx.enumerationComplete = false;
+      return true;
+    }
+    return false;
+  };
+  if (depth > MAX_DEPTH) {
+    ctx.enumerationComplete = false;
+    if (ctx.errors.length < 5) ctx.errors.push(`Profundidade máxima excedida em ${objectKeyPrefix}`);
+    return;
+  }
+  if (done() || ctx.timedOut) return;
+  if (deadline && Date.now() > deadline) {
+    ctx.timedOut = true;
+    ctx.enumerationComplete = false;
+    return;
+  }
 
   const items = await graphGetAll(accessToken,
     `${childrenPath}?$select=id,name,size,file,folder,eTag,lastModifiedDateTime&$top=200`);
@@ -958,7 +984,11 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
 
   for (const item of items) {
     if (done() || ctx.timedOut) return;
-    if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
+    if (deadline && Date.now() > deadline) {
+      ctx.timedOut = true;
+      ctx.enumerationComplete = false;
+      return;
+    }
 
     if (item.folder) {
       try {
@@ -966,6 +996,7 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
           `/drives/${driveId}/items/${item.id}/children`,
           `${objectKeyPrefix}/${safeSegment(item.name)}`, depth + 1, deadline);
       } catch (e) {
+        ctx.enumerationComplete = false;
         if (ctx.errors.length < 5) {
           ctx.errors.push(`subpasta ${item.name}: ${e.message}`);
         }
@@ -983,7 +1014,8 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
     }
 
     const objectKey = `${objectKeyPrefix}/${safeSegment(item.name)}`;
-    // Copias empilhadas na fila: workers drenam em paralelo
+    if (reuseUnchangedDriveItem(ctx, driveId, item, objectKey)) continue;
+    // Somente arquivos novos/alterados entram na fila.
     ctx.queue.push(async () => {
       const st = await copyDriveFileItem(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, item, objectKey, deadline);
       if (st === 'failed' && ctx.errors.length < 5) {
