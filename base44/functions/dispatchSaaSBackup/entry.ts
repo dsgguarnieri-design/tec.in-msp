@@ -371,9 +371,27 @@ Deno.serve(async (req) => {
               updated_at: completedAt.toISOString(),
               points
             });
+            console.log('[snapshot] publicado:', snapshotId, '| fonte:', source.id, '| arquivos:', snapshotFileCount);
           } catch (snapshotError) {
             realErrorMsgs.push(`snapshot de retenção: ${snapshotError.message}`);
           }
+        }
+        // Uma fonte baseada em manifesto nunca pode terminar em verde sem um
+        // ponto de restauração publicado. Isso cobre biblioteca vazia, falha
+        // silenciosa de catálogo e qualquer condição futura não prevista.
+        if (saveManifestNow && !snapshotId && !backupResult.timed_out &&
+            pendingNotes.length === 0 && realErrorMsgs.length === 0) {
+          realErrorMsgs.push(snapshotFileCount === 0
+            ? 'Nenhum arquivo foi localizado para criar o ponto de restauração'
+            : 'O backup foi gravado, mas o ponto de restauração não foi publicado');
+        }
+        if (!snapshotId) {
+          console.log('[snapshot] não publicado | fonte:', source.id,
+            '| arquivos:', snapshotFileCount,
+            '| incompleta:', backupResult.enumeration_complete === false,
+            '| timeout:', !!backupResult.timed_out,
+            '| pendências:', pendingNotes.length,
+            '| erros:', realErrorMsgs.length);
         }
         const issueMsgs = [
           ...realErrorMsgs,
@@ -1121,21 +1139,21 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
     ? `/users/${userId}/mailFolders?$select=id,displayName,childFolderCount`
     : `/users/${userId}/mailFolders/${folderId}/childFolders?$select=id,displayName,childFolderCount`;
 
-  let folderName = 'root';
   let messages = [];
-  if (folderId !== 'root') {
-    try {
-      const folder = await graphGet(accessToken, `/users/${userId}/mailFolders/${folderId}?$select=displayName`);
-      folderName = folder?.displayName || folderId;
-    } catch (e) { /* keep fallback name */ }
-  }
-
   try {
     messages = await graphGetAll(accessToken,
       `/users/${userId}/mailFolders/${folderId}/messages?$top=100&$select=id,subject,receivedDateTime`);
   } catch (e) {
     messages = [];
   }
+
+  // objectKeyPrefix já contém o caminho completo da pasta atual. Nas versões
+  // anteriores o displayName era acrescentado novamente aqui, produzindo
+  // caminhos como "Caixa de Entrada/Caixa de Entrada" e duplicando e-mails
+  // visualmente no restaurador. Somente a raiz virtual recebe o segmento root.
+  const currentFolderPrefix = folderId === 'root'
+    ? `${objectKeyPrefix}/root`
+    : objectKeyPrefix;
 
   for (const msg of messages) {
     if (done() || ctx.timedOut) return;
@@ -1147,7 +1165,7 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
     ctx.seen?.add(mKey);
     const safeSubject = safeSegment(msg.subject || 'sem_assunto');
     const fileName = `${safeSubject}_${String(msg.id).slice(-8)}.eml`;
-    const logicalKey = `${objectKeyPrefix}/${safeSegment(folderName)}/${fileName}.gz`;
+    const logicalKey = `${currentFolderPrefix}/${fileName}.gz`;
     const base = (ctx.baseline || {})[mKey];
     if (base && base.etag && msg.receivedDateTime && base.etag === msg.receivedDateTime) {
       ctx.manifest[mKey] = { ...base, logical_key: logicalKey };
@@ -1180,7 +1198,7 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
         const mimeData = await mimeResp.arrayBuffer();
         if (mimeData.byteLength > MAX_FILE_BYTES) {
           if (ctx.skipped.length < 20) {
-            ctx.skipped.push(`${objectKeyPrefix}/${safeSubject} (${Math.round(mimeData.byteLength / (1024 * 1024))} MB)`);
+            ctx.skipped.push(`${currentFolderPrefix}/${safeSubject} (${Math.round(mimeData.byteLength / (1024 * 1024))} MB)`);
           }
           return;
         }
