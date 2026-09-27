@@ -33,7 +33,7 @@ export default function SaasSourceCard({
   const [expanded, setExpanded] = useState(false);
   const [showRestore, setShowRestore] = useState(false);
   const Icon = cfg.icon;
-  const escopo = source.provider === "onedrive"
+  const escopo = ["onedrive", "sharepoint"].includes(source.provider)
     ? (Array.isArray(source.folder_selection) && source.folder_selection.length > 0
         ? (() => {
             const sel = source.folder_selection;
@@ -41,12 +41,12 @@ export default function SaasSourceCard({
             const files = sel.filter(s => String(s.folder_id || "").startsWith("file:")).length;
             const folders = sel.length - whole - files;
             const parts = [];
-            if (whole) parts.push(`${whole} usuário(s) inteiro(s)`);
+            if (whole) parts.push(source.provider === "sharepoint" ? `${whole} biblioteca(s) inteira(s)` : `${whole} usuário(s) inteiro(s)`);
             if (folders) parts.push(`${folders} pasta(s)`);
             if (files) parts.push(`${files} arquivo(s)`);
             return parts.join(", ");
           })()
-        : "todas as pastas")
+        : (source.provider === "sharepoint" ? "todos os sites e bibliotecas" : "todas as pastas"))
     : source.provider === "exchange_mail"
       ? (Array.isArray(source.mailbox_selection) && source.mailbox_selection.length > 0
           ? `${source.mailbox_selection.length} caixa(s) de e-mail específica(s)`
