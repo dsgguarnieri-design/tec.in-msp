@@ -89,6 +89,15 @@ test('restore recovers orphan snapshots and trusts the completed catalog', () =>
   assert.doesNotMatch(source, /availableIds\.has\(p\.id\)/);
 });
 
+test('restore exposes the latest manifest when a legacy backup has no snapshot catalog', () => {
+  const source = read('base44/functions/restoreSaaSBackup/entry.ts');
+  assert.ok(source.includes("const LATEST_MANIFEST_COPY_ID = '__manifest_latest__'"));
+  assert.ok(source.includes("const latest = await loadManifest(storage, source, 'manifest-latest')"));
+  assert.ok(source.includes('if (dates.length === 0)'));
+  assert.ok(source.includes("isLatestFallback ? 'manifest-latest'"));
+  assert.ok(source.includes('Object.keys(snapshot.files).length > 0'));
+});
+
 test('restore browser lists only files directly inside the selected folder', () => {
   const source = read('src/components/tecin/backup/SaasRestoreBrowser.jsx');
   assert.ok(source.includes('return [...currentNode.files].sort(byDateDesc);'));
