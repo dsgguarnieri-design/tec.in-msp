@@ -12,6 +12,7 @@ import { getM365Token, graphGet, graphGetAll, graphGetDelta } from "../../shared
 // Fontes com criptografia exigem a senha de descriptografia em TODA acao.
 const MAX_RESTORE_BYTES = 25 * 1024 * 1024; // limite por arquivo no restore via painel
 const MAX_LIST_KEYS = 20000;                // chaves retornadas por copia (seguranca de payload)
+const LATEST_MANIFEST_COPY_ID = '__manifest_latest__'; // compatibilidade com backups anteriores ao catálogo de snapshots
 
 function bytesToBase64(buf) {
   const bytes = new Uint8Array(buf);
@@ -131,6 +132,27 @@ export default async function(req) {
         .map(d => ({ id: d, date: d, last_started_at: lastByDate.get(d) || null, legacy: true }));
       const dates = [...snapshots, ...legacyDates].sort((a, b) =>
         String(b.created_at || b.last_started_at || b.date).localeCompare(String(a.created_at || a.last_started_at || a.date)));
+
+      // Compatibilidade com backups concluídos antes da criação do catálogo de
+      // snapshots: se não há cópia indexada nem pasta diária visível, mas o
+      // manifesto latest contém arquivos, ele próprio é um ponto restaurável.
+      // Isso recupera imediatamente fontes antigas (principalmente SharePoint)
+      // sem executar ou duplicar um novo backup.
+      if (dates.length === 0) {
+        const latest = await loadManifest(storage, source, 'manifest-latest').catch(() => null);
+        const latestCount = Object.keys(latest?.files || {}).length;
+        if (latestCount > 0) {
+          const createdAt = latest.updated_at || latest.created_at || source.last_backup_at || null;
+          dates.push({
+            id: LATEST_MANIFEST_COPY_ID,
+            date: LATEST_MANIFEST_COPY_ID,
+            created_at: createdAt,
+            last_started_at: createdAt,
+            file_count: latestCount,
+            manifest_fallback: true
+          });
+        }
+      }
       return Response.json({ success: true, dates, snapshot_mode: snapshots.length > 0 }, { status: 200 });
     }
 
@@ -139,12 +161,19 @@ export default async function(req) {
       if (!copyId) return Response.json({ success: false, error: 'Cópia obrigatória' }, { status: 200 });
 
       // Snapshot v2: monta uma árvore virtual completa usando logical_key,
-      // enquanto object_key aponta para o objeto físico deduplicado.
+      // enquanto object_key aponta para o objeto físico deduplicado. O ID
+      // reservado abre o manifesto latest para backups legados sem snapshot.
       if (!/^\d{4}-\d{2}-\d{2}$/.test(copyId)) {
         if (!/^[a-zA-Z0-9._-]{1,180}$/.test(copyId)) throw new Error('Identificador de cópia inválido');
-        const snapshotName = `snapshots/${safeSegment(source.id)}/${copyId}`;
+        const isLatestFallback = copyId === LATEST_MANIFEST_COPY_ID;
+        const snapshotName = isLatestFallback
+          ? 'manifest-latest'
+          : `snapshots/${safeSegment(source.id)}/${copyId}`;
         const snapshot = await loadManifest(storage, source, snapshotName).catch(() => null);
-        if (!snapshot?.complete || snapshot.source_id !== source.id || !snapshot.files) {
+        const validSnapshot = isLatestFallback
+          ? !!snapshot?.files && Object.keys(snapshot.files).length > 0
+          : !!snapshot?.complete && snapshot.source_id === source.id && !!snapshot.files;
+        if (!validSnapshot) {
           return Response.json({ success: false, error: 'Ponto de restauração não encontrado ou incompleto' }, { status: 200 });
         }
         const virtualRoot = `${root}${copyId}/`;
