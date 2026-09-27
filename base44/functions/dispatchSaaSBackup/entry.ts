@@ -1137,6 +1137,13 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
 // Percorre recursivamente as pastas de e-mail de um usuario,
 // empilhando cada mensagem como .eml comprimido na fila paralela
 async function walkMailFolder(accessToken, storage, source, secondaryStorage, ctx, userId, folderId, objectKeyPrefix, depth, deadline) {
+  ctx.visitedMailFolders = ctx.visitedMailFolders || new Set();
+  if (folderId !== 'root') {
+    const visitKey = `${userId}/${folderId}`;
+    if (ctx.visitedMailFolders.has(visitKey)) return;
+    ctx.visitedMailFolders.add(visitKey);
+  }
+
   const done = () => {
     // Limite de itens por execucao: pausa a varredura — NAO e conclusao; as
     // mensagens restantes continuam na proxima execucao via manifesto
