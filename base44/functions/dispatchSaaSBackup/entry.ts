@@ -1080,8 +1080,25 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
 
     try {
       const userEmail = safeSegment(u.mail || u.userPrincipalName || u.id);
-      await walkMailFolder(accessToken, storage, source, secondaryStorage, ctx,
-        u.id, 'root', `${basePath}/${userEmail}`, 0, deadline);
+
+      // A Caixa de Entrada costuma ser a maior pasta e antes dependia da ordem
+      // retornada por /mailFolders. Em caixas extensas, outras pastas podiam
+      // consumir o orçamento primeiro e o snapshot era publicado sem os itens
+      // diretos do Inbox. Processamos o well-known folder explicitamente antes
+      // da árvore restante; o conjunto visited evita uma segunda passagem.
+      const inbox = await graphGet(accessToken,
+        `/users/${u.id}/mailFolders/inbox?$select=id,displayName,childFolderCount,totalItemCount`)
+        .catch(() => null);
+      if (inbox?.id) {
+        await walkMailFolder(accessToken, storage, source, secondaryStorage, ctx,
+          u.id, inbox.id,
+          `${basePath}/${userEmail}/${safeSegment(inbox.displayName || 'Inbox')}`,
+          0, deadline);
+      }
+      if (!ctx.timedOut && !ctx.limitReached) {
+        await walkMailFolder(accessToken, storage, source, secondaryStorage, ctx,
+          u.id, 'root', `${basePath}/${userEmail}`, 0, deadline);
+      }
     } catch (e) {
       ctx.enumerationComplete = false;
       if (ctx.errors && ctx.errors.length < 5) ctx.errors.push(`Caixa não enumerada: ${u.userPrincipalName || u.id} — ${e.message}`);
