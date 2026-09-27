@@ -56,6 +56,56 @@ export default async function(req) {
       return Response.json({ success: false, error: 'Storage de destino invalido para restore' }, { status: 200 });
     }
 
+    // Diagnóstico administrativo somente de metadados. Não retorna assunto,
+    // remetente nem conteúdo: compara a contagem direta informada pelo Graph
+    // com os diretórios lógicos do manifesto mais recente.
+    if (action === 'diagnose_exchange') {
+      if (source.provider !== 'exchange_mail') {
+        return Response.json({ success: false, error: 'Diagnóstico disponível apenas para Exchange' }, { status: 200 });
+      }
+      const clientId = Deno.env.get('M365_CLIENT_ID');
+      const clientSecret = Deno.env.get('M365_CLIENT_SECRET');
+      if (!clientId || !clientSecret || !source.tenant_id) {
+        return Response.json({ success: false, error: 'Credenciais M365 indisponíveis' }, { status: 200 });
+      }
+      const token = await getM365Token(source.tenant_id, clientId, clientSecret);
+      const selections = Array.isArray(source.mailbox_selection)
+        ? source.mailbox_selection.filter(s => s?.user_id)
+        : [];
+      const mailboxes = [];
+      for (const sel of selections.slice(0, 20)) {
+        const inbox = await graphGet(token,
+          `/users/${sel.user_id}/mailFolders/inbox?$select=id,displayName,totalItemCount,unreadItemCount,childFolderCount,parentFolderId`)
+          .catch(error => ({ error: error.message }));
+        mailboxes.push({ user_id: sel.user_id, email: sel.user_email || '', inbox });
+      }
+
+      const manifest = await loadManifest(storage, source, 'manifest-latest').catch(() => null);
+      const sourceRoot = `saas/${source.provider}/${source.tenant_id}/`;
+      const pathCounts = new Map();
+      for (const entry of Object.values(manifest?.files || {})) {
+        const logical = String(entry?.logical_key || '');
+        let relative = logical.startsWith(sourceRoot) ? logical.slice(sourceRoot.length) : logical;
+        const segments = relative.split('/').filter(Boolean);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(segments[0] || '')) segments.shift();
+        const mailbox = segments.shift() || '';
+        segments.pop();
+        const folder = segments.join('/');
+        const key = `${mailbox}/${folder}`;
+        pathCounts.set(key, (pathCounts.get(key) || 0) + 1);
+      }
+      const manifest_paths = [...pathCounts.entries()]
+        .map(([path, count]) => ({ path, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 200);
+      return Response.json({
+        success: true,
+        manifest_count: Object.keys(manifest?.files || {}).length,
+        mailboxes,
+        manifest_paths
+      }, { status: 200 });
+    }
+
     try {
       checkPassword(source, body?.password);
     } catch (e) {
