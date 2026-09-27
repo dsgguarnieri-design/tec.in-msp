@@ -125,7 +125,7 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
         ...form,
         display_name: form.display_name || providerLabel,
       };
-      if (sourceData.provider !== "onedrive") sourceData.folder_selection = [];
+      if (!["onedrive", "sharepoint"].includes(sourceData.provider)) sourceData.folder_selection = [];
       if (sourceData.provider !== "exchange_mail") sourceData.mailbox_selection = [];
       if (editItem) {
         await saveBackupConfiguration("source", editItem.id, sourceData, currentPassword);
@@ -205,15 +205,17 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
             )}
           </div>
 
-          {form.provider === "onedrive" && (
+          {["onedrive", "sharepoint"].includes(form.provider) && (
             <div className="rounded-lg border p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <Label className="text-xs">Escopo de Pastas (OneDrive)</Label>
+                  <Label className="text-xs">Escopo de Pastas ({form.provider === "sharepoint" ? "SharePoint" : "OneDrive"})</Label>
                   <p className="text-xs text-foreground/40">
                     {form.folder_selection.length === 0
-                      ? "Sem seleção: todas as pastas de todos os usuários"
-                      : `${form.folder_selection.length} pasta(s) selecionada(s)`}
+                      ? (form.provider === "sharepoint"
+                          ? "Sem seleção: todos os sites e bibliotecas"
+                          : "Sem seleção: todas as pastas de todos os usuários")
+                      : `${form.folder_selection.length} item(ns) selecionado(s)`}
                   </p>
                 </div>
                 <div className="flex gap-1.5 shrink-0">
@@ -233,7 +235,7 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
                     <div key={`${s.user_id}-${s.folder_id}`} className="truncate">
                       {s.user_email} →{" "}
                       {s.folder_id === "root"
-                        ? "OneDrive inteiro"
+                        ? (form.provider === "sharepoint" ? "biblioteca inteira" : "OneDrive inteiro")
                         : String(s.folder_id || "").startsWith("file:")
                           ? `arquivo: ${s.folder_name}`
                           : `/${s.path}`}
@@ -286,6 +288,10 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
             <Label className="text-xs">E-mail do Admin (consentimento)</Label>
             <Input
               placeholder="admin@empresa.com.br"
+              name="saas-admin-consent-new"
+              autoComplete="off"
+              data-lpignore="true"
+              data-1p-ignore="true"
               value={form.admin_consent_email}
               onChange={e => setForm(f => ({ ...f, admin_consent_email: e.target.value }))}
             />
@@ -320,6 +326,10 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
               <Label className="text-xs">Senha de Criptografia *</Label>
               <Input
                 type="password"
+                name="saas-encryption-password-new"
+                autoComplete="new-password"
+                data-lpignore="true"
+                data-1p-ignore="true"
                 placeholder={editItem?.has_encryption_password ? "Deixe vazio para manter a senha atual" : "Senha para cifrar/decifrar backups"}
                 value={form.encryption_password}
                 onChange={e => setForm(f => ({ ...f, encryption_password: e.target.value }))}
@@ -392,6 +402,7 @@ export default function AddSaaSSourceDialog({ clients, connections, onClose, onS
         {showFolders && (
           <SaasFolderPicker
             tenantId={form.tenant_id}
+            provider={form.provider}
             selection={form.folder_selection}
             onClose={() => setShowFolders(false)}
             onConfirm={(sel) => { setForm(f => ({ ...f, folder_selection: sel })); setShowFolders(false); }}
