@@ -38,7 +38,7 @@ export default async function(req: Request): Promise<Response> {
     if (provider === 'sharepoint') {
       if (!body?.user_id) {
         const sites = await graphGetAll(token,
-          '/sites?$select=id,displayName,webUrl&$top=100', 10);
+          '/sites?search=*&$select=id,displayName,webUrl&$top=100', 10);
         const libraries = [];
         for (const site of sites.slice(0, 100)) {
           try {
