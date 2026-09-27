@@ -75,6 +75,14 @@ test('Exchange logical paths append every mail folder exactly once', () => {
   assert.doesNotMatch(source, /objectKeyPrefix}\/\$\{safeSegment\(folderName\)}/);
 });
 
+test('Exchange fully enumerates large mail folders and never hides listing failures', () => {
+  const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
+  assert.match(source, /mailFolders\/\$\{folderId\}\/messages[\s\S]*?receivedDateTime`,\s*500\)/);
+  assert.ok(source.includes('ctx.enumerationComplete = false'));
+  assert.ok(source.includes('Mensagens da pasta ${folderId} não enumeradas'));
+  assert.doesNotMatch(source, /catch \(e\) \{\s*messages = \[\];\s*\}/);
+});
+
 test('manifest-backed backup cannot report success without a restore point', () => {
   const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
   assert.ok(source.includes('saveManifestNow && !snapshotId'));
