@@ -6,7 +6,7 @@ import { getM365Token, graphFetch, graphGet, graphGetAll, graphDownloadRange, gr
 // Limites operacionais — evita estourar tempo/memória da função em tenants grandes
 // (MAX_FILE_BYTES vem de ../../shared/saasUpload.ts)
 const MAX_USERS = 200;                    // usuários por tenant
-const MAX_DEPTH = 10;                     // profundidade de subpastas
+const MAX_DEPTH = 50;                     // profundidade de subpastas (SharePoint permite árvores extensas)
 const MAX_ITEMS_PER_SOURCE = 5000;        // total de itens por fonte SaaS
 const RUN_BUDGET_MS = 4 * 60 * 1000;       // margem antes do limite de 5 min: pausa e persiste para retomar
 
@@ -324,6 +324,9 @@ Deno.serve(async (req) => {
         const realErrorMsgs = [
           ...(backupResult.errors || []),
           ...(backupResult.skipped || []).map(s => `Arquivo ignorado: ${s}`),
+          ...(backupResult.enumeration_complete === false
+            ? ['Enumeração incompleta: nem todo o conteúdo selecionado foi percorrido']
+            : []),
         ];
         let snapshotId = null;
         // Publica o ponto de restauração somente quando a visão lógica terminou
@@ -628,18 +631,26 @@ async function maybeUpdateProgress(ctx) {
   }
 }
 
+// Reaproveita imediatamente itens inalterados do manifesto. A checagem ocorre
+// durante a enumeração (antes da fila) para que milhares de arquivos já
+// protegidos não ocupem o limite reservado aos itens novos/alterados.
+function reuseUnchangedDriveItem(ctx, driveId, item, objectKey) {
+  const mKey = `${driveId}/${item.id}`;
+  const itemEtag = item.eTag || item.etag || '';
+  const base = (ctx.baseline || {})[mKey];
+  if (!base || !base.etag || !itemEtag || base.etag !== itemEtag || base.size !== item.size) return false;
+  ctx.manifest[mKey] = { ...base, logical_key: objectKey };
+  ctx.unchanged++;
+  return true;
+}
+
 // Copia um arquivo de drive novo/alterado (respeitando o manifesto
 // incremental) e atualiza o contexto da execucao.
 // Retorna 'unchanged' | 'uploaded' | 'paused' | 'failed' | 'scanned'.
 async function copyDriveFileItem(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, item, objectKey, deadline) {
   const mKey = `${driveId}/${item.id}`;
   const itemEtag = item.eTag || item.etag || '';
-  const base = (ctx.baseline || {})[mKey];
-  if (base && base.etag && itemEtag && base.etag === itemEtag && base.size === item.size) {
-    ctx.manifest[mKey] = { ...base, logical_key: objectKey };
-    ctx.unchanged++;
-    return 'unchanged';
-  }
+  if (reuseUnchangedDriveItem(ctx, driveId, item, objectKey)) return 'unchanged';
   // Modo scan (pre-backup): conta no total sem copiar
   if (ctx.scanOnly) {
     ctx.totalItems++;
