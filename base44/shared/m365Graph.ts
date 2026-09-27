@@ -64,6 +64,9 @@ export async function graphGetAll(accessToken, pathOrUrl, maxPages = 50) {
     next = resp?.['@odata.nextLink'] || null;
     pages++;
   }
+  if (next) {
+    throw new Error(`Graph API: paginação excedeu ${maxPages} páginas; resultado parcial rejeitado`);
+  }
   return items;
 }
 
