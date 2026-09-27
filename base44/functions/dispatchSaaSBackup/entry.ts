@@ -1202,15 +1202,16 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
           const item = await graphGet(accessToken,
             `/drives/${driveId}/items/${itemId}?$select=id,name,size,file,eTag,lastModifiedDateTime`);
           if (item?.file) {
-            const objectKey = `${drivePrefix}/${safeSegment(sel.path || '')}/${safeSegment(item.name || sel.folder_name || itemId)}`
-              .replace(/\/{2,}/g, '/');
+            const safePath = String(sel.path || '').split('/').filter(Boolean).map(safeSegment).join('/');
+            const objectKey = `${drivePrefix}${safePath ? `/${safePath}` : ''}/${safeSegment(item.name || sel.folder_name || itemId)}`;
             ctx.queue.push(async () => {
               const status = await copyDriveFileItem(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, item, objectKey, deadline);
               if (status === 'failed' && ctx.errors.length < 5) ctx.errors.push(`Upload falhou: ${objectKey}`);
             });
           }
         } else {
-          const prefix = `${drivePrefix}/${safeSegment(sel.path || sel.folder_name || sel.folder_id)}`;
+          const safePath = String(sel.path || sel.folder_name || sel.folder_id).split('/').filter(Boolean).map(safeSegment).join('/');
+          const prefix = `${drivePrefix}/${safePath}`;
           await walkDriveFolder(base44, accessToken, storage, source, secondaryStorage, ctx, driveId,
             `/drives/${driveId}/items/${sel.folder_id}/children`, prefix, 0, deadline);
         }
