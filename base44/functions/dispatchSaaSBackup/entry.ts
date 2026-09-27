@@ -1235,7 +1235,7 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
   }
 
   const sites = await graphGetAll(accessToken,
-    `/sites?$select=id,displayName,webUrl&$top=100`);
+    `/sites?search=*&$select=id,displayName,webUrl&$top=100`);
   const newDelta = {};
 
   for (const site of sites) {
