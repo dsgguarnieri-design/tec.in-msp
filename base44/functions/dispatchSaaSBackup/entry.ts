@@ -781,6 +781,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/onedrive/${source.tenant_id}/${datePart}`;
   const ctx = inCtx || { items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null, queue: [], removed: [] };
+  ctx.enumerationComplete = ctx.enumerationComplete !== false;
 
   // Escopo: se houver pastas selecionadas, faz backup apenas delas
   const selection = Array.isArray(source.folder_selection)
@@ -835,6 +836,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
           }
         }
       } catch (e) {
+        ctx.enumerationComplete = false;
         if (ctx.errors.length < 5) ctx.errors.push(`raiz ${selUserEmail || selUserId}: ${e.message}`);
       }
     }
@@ -873,11 +875,13 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
         await walkDriveFolder(base44, accessToken, storage, source, secondaryStorage, ctx, driveId,
           `/drives/${driveId}/items/${sel.folder_id}/children`, prefix, 0, deadline);
       } catch (e) {
+        ctx.enumerationComplete = false;
         if (ctx.errors.length < 5) ctx.errors.push(`pasta ${sel.path || sel.folder_id}: ${e.message}`);
       }
     }
     // Pastas selecionadas empilham copias na fila: drena em paralelo
     await drainCopyQueue(ctx, deadline);
+    if (ctx.limitReached) ctx.timedOut = true;
     return {
       items_count: ctx.items,
       size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
@@ -888,6 +892,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
       timed_out: !!ctx.timedOut,
       manifest: ctx.manifest,
       unchanged: ctx.unchanged,
+      enumeration_complete: ctx.enumerationComplete !== false,
       removed: ctx.removed
     };
   }
@@ -925,6 +930,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
           userPrefix, 0, deadline);
       }
     } catch (e) {
+      ctx.enumerationComplete = false;
       if (ctx.errors.length < 5) {
         ctx.errors.push(`usuario ${u.userPrincipalName || u.id}: ${e.message}`);
       }
@@ -933,6 +939,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
 
   // Drena a fila de copias com uploads simultaneos
   await drainCopyQueue(ctx, deadline);
+  if (ctx.limitReached) ctx.timedOut = true;
 
   return {
     items_count: ctx.items,
@@ -944,6 +951,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
     timed_out: !!ctx.timedOut,
     manifest: ctx.manifest,
     unchanged: ctx.unchanged,
+    enumeration_complete: ctx.enumerationComplete !== false,
     // Pausa por tempo NAO avanca os tokens: o que ficou na fila precisa
     // reaparecer na retomada (a mesma consulta delta e reexecutada)
     delta_links: ctx.timedOut ? {} : newDelta,
@@ -1224,6 +1232,7 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
   const basePath = `saas/sharepoint/${source.tenant_id}/${datePart}`;
   const ctx = inCtx || { items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null, queue: [], removed: [] };
   ctx.errors = ctx.errors || [];
+  ctx.enumerationComplete = ctx.enumerationComplete !== false;
 
   // Escopo granular do SharePoint. Cada seleção usa user_id como ID da
   // biblioteca (drive) e folder_id como raiz, pasta ou arquivo específico.
@@ -1247,6 +1256,7 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
           if (item?.file) {
             const safePath = String(sel.path || '').split('/').filter(Boolean).map(safeSegment).join('/');
             const objectKey = `${drivePrefix}${safePath ? `/${safePath}` : ''}/${safeSegment(item.name || sel.folder_name || itemId)}`;
+            if (reuseUnchangedDriveItem(ctx, driveId, item, objectKey)) continue;
             ctx.queue.push(async () => {
               const status = await copyDriveFileItem(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, item, objectKey, deadline);
               if (status === 'failed' && ctx.errors.length < 5) ctx.errors.push(`Upload falhou: ${objectKey}`);
@@ -1259,10 +1269,12 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
             `/drives/${driveId}/items/${sel.folder_id}/children`, prefix, 0, deadline);
         }
       } catch (error) {
+        ctx.enumerationComplete = false;
         if (ctx.errors.length < 5) ctx.errors.push(`Escopo SharePoint ${sel.path || sel.folder_id}: ${error.message}`);
       }
     }
     await drainCopyQueue(ctx, deadline);
+    if (ctx.limitReached) ctx.timedOut = true;
     return {
       items_count: ctx.items,
       size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
@@ -1273,6 +1285,7 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
       timed_out: !!ctx.timedOut,
       manifest: ctx.manifest,
       unchanged: ctx.unchanged,
+      enumeration_complete: ctx.enumerationComplete !== false,
       delta_links: {},
       removed: ctx.removed
     };
@@ -1306,16 +1319,19 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
               drivePrefix, 0, deadline);
           }
         } catch (e) {
-          // skip drive errors
+          ctx.enumerationComplete = false;
+          if (ctx.errors.length < 5) ctx.errors.push(`Biblioteca SharePoint ${drive.name || drive.id}: ${e.message}`);
         }
       }
     } catch (e) {
-      // skip site errors
+      ctx.enumerationComplete = false;
+      if (ctx.errors.length < 5) ctx.errors.push(`Site SharePoint ${site.displayName || site.id}: ${e.message}`);
     }
   }
 
   // Drena a fila de copias com uploads simultaneos
   await drainCopyQueue(ctx, deadline);
+  if (ctx.limitReached) ctx.timedOut = true;
 
   return {
     items_count: ctx.items,
@@ -1327,6 +1343,7 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
     timed_out: !!ctx.timedOut,
     manifest: ctx.manifest,
     unchanged: ctx.unchanged,
+    enumeration_complete: ctx.enumerationComplete !== false,
     delta_links: ctx.timedOut ? {} : newDelta,
     removed: ctx.removed
   };
