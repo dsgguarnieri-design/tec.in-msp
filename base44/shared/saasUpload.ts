@@ -57,10 +57,13 @@ export async function saveManifest(storage, source, secondaryStorage, name, mani
     : new TextEncoder().encode(json);
   const ok = await s3Upload(storage.endpoint, storage.region, storage.bucket,
     storage.access_key_id, storage.secret_access_key, key, bytes);
-  if (ok && secondaryStorage) {
-    await s3Upload(secondaryStorage.endpoint, secondaryStorage.region, secondaryStorage.bucket,
+  if (!ok) throw new Error(`Falha ao gravar manifesto ${name} no storage primário`);
+  if (secondaryStorage) {
+    const secondaryOk = await s3Upload(secondaryStorage.endpoint, secondaryStorage.region, secondaryStorage.bucket,
       secondaryStorage.access_key_id, secondaryStorage.secret_access_key, key, bytes);
+    if (!secondaryOk) throw new Error(`Falha ao gravar manifesto ${name} no storage de DR`);
   }
+  return true;
 }
 
 export async function loadManifest(storage, source, name) {
