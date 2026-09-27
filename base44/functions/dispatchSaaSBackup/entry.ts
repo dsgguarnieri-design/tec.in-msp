@@ -12,7 +12,7 @@ const RUN_BUDGET_MS = 4 * 60 * 1000;       // margem antes do limite de 5 min: p
 
 // Aceleração de cópia: uploads simultâneos (a latência Graph->S3 domina
 // o tempo total; paralelismo multiplica a vazão sem multiplicar o custo)
-const PARALLEL_UPLOADS = 4;               // arquivos/e-mails copiados simultaneamente
+const PARALLEL_UPLOADS = 6;               // arquivos/e-mails copiados simultaneamente
 
 Deno.serve(async (req) => {
   try {
@@ -45,10 +45,21 @@ Deno.serve(async (req) => {
       }, { status: 200 });
     }
 
-    // Modo retomada: continua apenas transferências grandes pendentes
+    // Modo retomada: continua apenas transferências grandes pendentes.
+    // Não inicia uma nova cópia e por isso pode rodar pelo workflow técnico.
     if (body?.resume_only) {
       const resumeResult = await resumePendingTransfers(base44, clientId, clientSecret);
       return Response.json({ success: true, ...resumeResult }, { status: 200 });
+    }
+
+    // Toda NOVA execução precisa apontar uma fonte concreta. Isso bloqueia
+    // workflows legados ou chamadas vazias de iniciarem backup de todas as
+    // fontes sem que exista uma rotina configurada pelo usuário.
+    if (!manualSourceId && !body?.continue_paused) {
+      return Response.json({
+        success: false,
+        error: 'Informe a fonte do backup. Execuções em massa sem rotina foram desativadas.'
+      }, { status: 200 });
     }
 
     const deadline = Date.now() + RUN_BUDGET_MS;
@@ -181,7 +192,11 @@ Deno.serve(async (req) => {
         // Scan pre-backup (so metadados, sem download): mede o volume total
         // desta execucao para alimentar a barra de progresso no painel
         let totals = null;
-        if (isDriveProvider || isExchange) {
+        // A pré-varredura é útil para drives, mas no Exchange ela repetia
+        // toda a enumeração de pastas/mensagens antes da cópia, praticamente
+        // dobrando o tempo. Para e-mail, o progresso passa a ser atualizado
+        // diretamente durante a transferência.
+        if (isDriveProvider) {
           try {
             const scanCtx = {
               items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [],
