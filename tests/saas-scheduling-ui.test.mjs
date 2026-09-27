@@ -1,0 +1,29 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+
+const read = relative => readFileSync(new URL(`../${relative}`, import.meta.url), 'utf8');
+
+test('SaaS backups require an explicit source and the legacy daily workflow is gone', () => {
+  const dispatcher = read('base44/functions/dispatchSaaSBackup/entry.ts');
+  assert.ok(dispatcher.includes('if (!manualSourceId && !body?.continue_paused)'));
+  assert.ok(dispatcher.includes('Execuções em massa sem rotina foram desativadas'));
+  assert.equal(existsSync(new URL('../base44/workflows/BackupDiarioSaaS.jsonc', import.meta.url)), false);
+});
+
+test('Exchange avoids duplicate pre-scan and SharePoint supports granular scope', () => {
+  const dispatcher = read('base44/functions/dispatchSaaSBackup/entry.ts');
+  const picker = read('src/components/tecin/backup/SaasFolderPicker.jsx');
+  assert.equal(dispatcher.includes('if (isDriveProvider || isExchange) {'), false);
+  assert.ok(dispatcher.includes('Escopo granular do SharePoint'));
+  assert.ok(picker.includes('provider === "sharepoint"'));
+});
+
+test('new SaaS credentials resist autofill and source order persists', () => {
+  const dialog = read('src/components/tecin/backup/AddSaaSSourceDialog.jsx');
+  const panel = read('src/components/tecin/backup/SaaSSourcePanel.jsx');
+  assert.ok(dialog.includes('autoComplete="new-password"'));
+  assert.ok(dialog.includes('data-lpignore="true"'));
+  assert.ok(panel.includes('sentix-saas-order'));
+  assert.ok(panel.includes('draggable={layoutMode === "manual"}'));
+});
