@@ -211,17 +211,9 @@ export default function SaasRestoreBrowser({ files, rootPrefix, onConfirm }) {
         .filter(f => stripStorageSuffix(f.name).toLowerCase().includes(searchLower))
         .sort(byDateDesc);
     }
-    // Pasta sem arquivos proprios (ex.: so subpastas de e-mail): lista os
-    // itens das subpastas tambem, com o caminho relativo de cada um
-    if (currentNode.files.length === 0 && currentFolder !== "" && currentNode.children.size > 0) {
-      const list = [];
-      const walk = (n, rel) => {
-        n.files.forEach(f => list.push({ ...f, relPath: rel }));
-        for (const c of n.children.values()) walk(c, rel ? `${rel}/${c.name}` : c.name);
-      };
-      walk(currentNode, "");
-      return list.sort(byDateDesc);
-    }
+    // A lista da direita representa somente a pasta aberta. Arquivos de
+    // subpastas aparecem apenas quando a respectiva subpasta é selecionada;
+    // o checkbox da árvore continua restaurando toda a hierarquia.
     return [...currentNode.files].sort(byDateDesc);
   }, [searchLower, currentNode, currentFolder, tree]);
 
