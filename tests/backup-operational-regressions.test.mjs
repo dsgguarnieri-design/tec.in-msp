@@ -89,6 +89,13 @@ test('restore recovers orphan snapshots and trusts the completed catalog', () =>
   assert.doesNotMatch(source, /availableIds\.has\(p\.id\)/);
 });
 
+test('restore browser lists only files directly inside the selected folder', () => {
+  const source = read('src/components/tecin/backup/SaasRestoreBrowser.jsx');
+  assert.ok(source.includes('return [...currentNode.files].sort(byDateDesc);'));
+  assert.doesNotMatch(source, /currentNode\.files\.length === 0[\s\S]*walk\(currentNode/);
+  assert.ok(source.includes('const eligible = descendantFiles(node)'));
+});
+
 test('backup UI coalesces realtime refreshes and keeps loaded data on transient failures', () => {
   const page = read('src/pages/intranet/BackupService.jsx');
   const panel = read('src/components/tecin/backup/SaaSSourcePanel.jsx');
