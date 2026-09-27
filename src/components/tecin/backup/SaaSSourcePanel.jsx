@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
-import { Cloud, Plus, Mail, Files, MessageSquare, HardDrive } from "lucide-react";
+import { Cloud, Plus, Mail, Files, MessageSquare, HardDrive, GripVertical } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import AddSaaSSourceDialog from "./AddSaaSSourceDialog";
 import SaasSourceCard from "./SaasSourceCard";
 
@@ -34,7 +35,52 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
   const [transfers, setTransfers] = useState([]);
   const [running, setRunning] = useState([]);
   const liveRefreshTimerRef = useRef(null);
+  const [layoutMode, setLayoutMode] = useState(() => localStorage.getItem("sentix-saas-layout") || "manual");
+  const [manualOrder, setManualOrder] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("sentix-saas-order") || "[]"); } catch { return []; }
+  });
+  const [draggedId, setDraggedId] = useState(null);
   const { toast } = useToast();
+
+  useEffect(() => {
+    const ids = sources.map(s => s.id);
+    setManualOrder(current => {
+      const next = [...current.filter(id => ids.includes(id)), ...ids.filter(id => !current.includes(id))];
+      if (next.join("|") !== current.join("|")) localStorage.setItem("sentix-saas-order", JSON.stringify(next));
+      return next;
+    });
+  }, [sources]);
+
+  const displaySources = useMemo(() => {
+    const list = [...sources];
+    if (layoutMode === "client") {
+      return list.sort((a, b) => getClientName(a.client_id).localeCompare(getClientName(b.client_id), "pt-BR") ||
+        (PROVIDER_CONFIG[a.provider]?.label || a.provider).localeCompare(PROVIDER_CONFIG[b.provider]?.label || b.provider, "pt-BR"));
+    }
+    if (layoutMode === "provider") {
+      return list.sort((a, b) => (PROVIDER_CONFIG[a.provider]?.label || a.provider).localeCompare(PROVIDER_CONFIG[b.provider]?.label || b.provider, "pt-BR") ||
+        getClientName(a.client_id).localeCompare(getClientName(b.client_id), "pt-BR"));
+    }
+    const positions = new Map(manualOrder.map((id, index) => [id, index]));
+    return list.sort((a, b) => (positions.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (positions.get(b.id) ?? Number.MAX_SAFE_INTEGER));
+  }, [sources, clients, layoutMode, manualOrder]);
+
+  const changeLayout = (value) => {
+    setLayoutMode(value);
+    localStorage.setItem("sentix-saas-layout", value);
+  };
+
+  const dropBefore = (targetId) => {
+    if (layoutMode !== "manual" || !draggedId || draggedId === targetId) return;
+    setManualOrder(current => {
+      const next = current.filter(id => id !== draggedId);
+      const targetIndex = next.indexOf(targetId);
+      next.splice(targetIndex < 0 ? next.length : targetIndex, 0, draggedId);
+      localStorage.setItem("sentix-saas-order", JSON.stringify(next));
+      return next;
+    });
+    setDraggedId(null);
+  };
 
   const loadTasks = useCallback(async () => {
     try {
