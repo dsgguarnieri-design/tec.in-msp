@@ -1179,7 +1179,60 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
 async function backupSharePoint(base44, accessToken, storage, source, secondaryStorage, deadline, baseline, inCtx, progress, deltaMap) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/sharepoint/${source.tenant_id}/${datePart}`;
-  const ctx = inCtx || { items: 0, sizeBytes: 0, skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null, queue: [], removed: [] };
+  const ctx = inCtx || { items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null, queue: [], removed: [] };
+  ctx.errors = ctx.errors || [];
+
+  // Escopo granular do SharePoint. Cada seleção usa user_id como ID da
+  // biblioteca (drive) e folder_id como raiz, pasta ou arquivo específico.
+  // Sem seleção, preservamos o comportamento de copiar todos os sites.
+  const selection = Array.isArray(source.folder_selection)
+    ? source.folder_selection.filter(s => s?.user_id && s?.folder_id)
+    : [];
+  if (selection.length > 0) {
+    for (const sel of selection) {
+      if ((ctx.scanOnly ? ctx.totalItems : ctx.items) + ctx.queue.length >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) break;
+      const driveId = sel.user_id;
+      const drivePrefix = `${basePath}/${safeSegment(sel.user_email || driveId)}`;
+      try {
+        if (sel.folder_id === 'root') {
+          await walkDriveFolder(base44, accessToken, storage, source, secondaryStorage, ctx, driveId,
+            `/drives/${driveId}/root/children`, drivePrefix, 0, deadline);
+        } else if (String(sel.folder_id).startsWith('file:')) {
+          const itemId = String(sel.folder_id).slice(5);
+          const item = await graphGet(accessToken,
+            `/drives/${driveId}/items/${itemId}?$select=id,name,size,file,eTag,lastModifiedDateTime`);
+          if (item?.file) {
+            const objectKey = `${drivePrefix}/${safeSegment(sel.path || '')}/${safeSegment(item.name || sel.folder_name || itemId)}`
+              .replace(/\/{2,}/g, '/');
+            ctx.queue.push(async () => {
+              const status = await copyDriveFileItem(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, item, objectKey, deadline);
+              if (status === 'failed' && ctx.errors.length < 5) ctx.errors.push(`Upload falhou: ${objectKey}`);
+            });
+          }
+        } else {
+          const prefix = `${drivePrefix}/${safeSegment(sel.path || sel.folder_name || sel.folder_id)}`;
+          await walkDriveFolder(base44, accessToken, storage, source, secondaryStorage, ctx, driveId,
+            `/drives/${driveId}/items/${sel.folder_id}/children`, prefix, 0, deadline);
+        }
+      } catch (error) {
+        if (ctx.errors.length < 5) ctx.errors.push(`Escopo SharePoint ${sel.path || sel.folder_id}: ${error.message}`);
+      }
+    }
+    await drainCopyQueue(ctx, deadline);
+    return {
+      items_count: ctx.items,
+      size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100,
+      backup_path: basePath,
+      errors: ctx.errors,
+      skipped: ctx.skipped,
+      pending_notes: ctx.pendingNotes || [],
+      timed_out: !!ctx.timedOut,
+      manifest: ctx.manifest,
+      unchanged: ctx.unchanged,
+      delta_links: {},
+      removed: ctx.removed
+    };
+  }
 
   const sites = await graphGetAll(accessToken,
     `/sites?$select=id,displayName,webUrl&$top=100`);
