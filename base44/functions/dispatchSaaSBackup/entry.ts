@@ -1141,10 +1141,21 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
 
   let messages = [];
   try {
+    // Caixas com milhares de mensagens ultrapassam o limite padrão de 50
+    // páginas do helper. O Exchange precisa enumerar a pasta inteira antes de
+    // publicar o snapshot; o limite de 500 páginas cobre até 50 mil mensagens
+    // por pasta com $top=100.
     messages = await graphGetAll(accessToken,
-      `/users/${userId}/mailFolders/${folderId}/messages?$top=100&$select=id,subject,receivedDateTime`);
+      `/users/${userId}/mailFolders/${folderId}/messages?$top=100&$select=id,subject,receivedDateTime`,
+      500);
   } catch (e) {
-    messages = [];
+    // Nunca transforme falha de enumeração em pasta vazia: isso removia os
+    // e-mails diretos da Caixa de Entrada e ainda permitia concluir a cópia.
+    ctx.enumerationComplete = false;
+    if (ctx.errors && ctx.errors.length < 5) {
+      ctx.errors.push(`Mensagens da pasta ${folderId} não enumeradas: ${e.message}`);
+    }
+    return;
   }
 
   // objectKeyPrefix já contém o caminho completo da pasta atual. Nas versões
