@@ -77,7 +77,25 @@ export default async function(req) {
         const inbox = await graphGet(token,
           `/users/${sel.user_id}/mailFolders/inbox?$select=id,displayName,totalItemCount,unreadItemCount,childFolderCount,parentFolderId`)
           .catch(error => ({ error: error.message }));
-        mailboxes.push({ user_id: sel.user_id, email: sel.user_email || '', inbox });
+        let listed_message_count = null;
+        let listed_message_error = null;
+        if (inbox?.id) {
+          try {
+            const listed = await graphGetAll(token,
+              `/users/${sel.user_id}/mailFolders/${inbox.id}/messages?$top=100&$select=id`,
+              500);
+            listed_message_count = listed.length;
+          } catch (error) {
+            listed_message_error = error.message;
+          }
+        }
+        mailboxes.push({
+          user_id: sel.user_id,
+          email: sel.user_email || '',
+          inbox,
+          listed_message_count,
+          listed_message_error
+        });
       }
 
       const manifest = await loadManifest(storage, source, 'manifest-latest').catch(() => null);
