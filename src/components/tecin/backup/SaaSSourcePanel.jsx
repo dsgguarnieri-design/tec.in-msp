@@ -53,13 +53,14 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
 
   const displaySources = useMemo(() => {
     const list = [...sources];
+    const clientName = (clientId) => clients.find(c => c.id === clientId)?.name || "—";
     if (layoutMode === "client") {
-      return list.sort((a, b) => getClientName(a.client_id).localeCompare(getClientName(b.client_id), "pt-BR") ||
+      return list.sort((a, b) => clientName(a.client_id).localeCompare(clientName(b.client_id), "pt-BR") ||
         (PROVIDER_CONFIG[a.provider]?.label || a.provider).localeCompare(PROVIDER_CONFIG[b.provider]?.label || b.provider, "pt-BR"));
     }
     if (layoutMode === "provider") {
       return list.sort((a, b) => (PROVIDER_CONFIG[a.provider]?.label || a.provider).localeCompare(PROVIDER_CONFIG[b.provider]?.label || b.provider, "pt-BR") ||
-        getClientName(a.client_id).localeCompare(getClientName(b.client_id), "pt-BR"));
+        clientName(a.client_id).localeCompare(clientName(b.client_id), "pt-BR"));
     }
     const positions = new Map(manualOrder.map((id, index) => [id, index]));
     return list.sort((a, b) => (positions.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (positions.get(b.id) ?? Number.MAX_SAFE_INTEGER));
@@ -248,9 +249,21 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
           <h2 className="text-lg font-semibold text-foreground">Backup SaaS (Cloud-to-Cloud)</h2>
           <p className="text-sm text-foreground/50">Backup nativo de OneDrive, Exchange, SharePoint e Teams do tenant Microsoft 365</p>
         </div>
-        <Button size="sm" onClick={() => { setEditItem(null); setShowAdd(true); }}>
-          <Plus className="w-4 h-4 mr-1.5" /> Adicionar Fonte
-        </Button>
+        <div className="flex items-center gap-2">
+          <Select value={layoutMode} onValueChange={changeLayout}>
+            <SelectTrigger className="h-8 w-[190px] text-xs" aria-label="Organizar fontes">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="manual">Ordem manual (arrastar)</SelectItem>
+              <SelectItem value="client">Agrupar por empresa</SelectItem>
+              <SelectItem value="provider">Agrupar por tipo de fonte</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button size="sm" onClick={() => { setEditItem(null); setShowAdd(true); }}>
+            <Plus className="w-4 h-4 mr-1.5" /> Adicionar Fonte
+          </Button>
+        </div>
       </div>
 
       {sources.length === 0 ? (
@@ -263,11 +276,24 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
         </Card>
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
-          {sources.map(source => {
+          {displaySources.map(source => {
             const cfg = PROVIDER_CONFIG[source.provider] || { label: source.provider, icon: Cloud, color: "" };
             return (
-              <SaasSourceCard
+              <div
                 key={source.id}
+                draggable={layoutMode === "manual"}
+                onDragStart={() => setDraggedId(source.id)}
+                onDragEnd={() => setDraggedId(null)}
+                onDragOver={event => { if (layoutMode === "manual") event.preventDefault(); }}
+                onDrop={() => dropBefore(source.id)}
+                className={`relative ${draggedId === source.id ? "opacity-50" : ""}`}
+              >
+                {layoutMode === "manual" && (
+                  <div className="absolute right-2 top-1 z-10 flex items-center gap-1 text-[10px] text-foreground/35 pointer-events-none">
+                    <GripVertical className="w-3 h-3" /> arraste
+                  </div>
+                )}
+                <SaasSourceCard
                 source={source}
                 cfg={cfg}
                 clientName={getClientName(source.client_id)}
@@ -287,6 +313,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
                   scanning: scanning === source.id,
                 }}
               />
+              </div>
             );
           })}
         </div>
