@@ -78,6 +78,9 @@ test('Exchange logical paths append every mail folder exactly once', () => {
 test('Exchange fully enumerates large mail folders and never hides listing failures', () => {
   const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
   assert.match(source, /mailFolders\/\$\{folderId\}\/messages[\s\S]*?receivedDateTime`,\s*500\)/);
+  assert.ok(source.includes('/mailFolders/inbox?$select=id,displayName,childFolderCount,totalItemCount'));
+  assert.ok(source.includes('ctx.visitedMailFolders = ctx.visitedMailFolders || new Set()'));
+  assert.ok(source.includes('if (ctx.visitedMailFolders.has(visitKey)) return'));
   assert.ok(source.includes('ctx.enumerationComplete = false'));
   assert.ok(source.includes('Mensagens da pasta ${folderId} não enumeradas'));
   assert.doesNotMatch(source, /catch \(e\) \{\s*messages = \[\];\s*\}/);
