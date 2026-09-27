@@ -30,6 +30,48 @@ export default async function(req: Request): Promise<Response> {
     }
 
     const token = await getM365Token(tenantId, clientId, clientSecret);
+    const provider = String(body?.provider || 'onedrive');
+
+    // SharePoint: a primeira camada exibe sites/bibliotecas; a segunda
+    // navega pastas e arquivos da biblioteca selecionada. O formato de
+    // retorno é compatível com o seletor de árvore usado pelo OneDrive.
+    if (provider === 'sharepoint') {
+      if (!body?.user_id) {
+        const sites = await graphGetAll(token,
+          '/sites?$select=id,displayName,webUrl&$top=100', 10);
+        const libraries = [];
+        for (const site of sites.slice(0, 100)) {
+          try {
+            const drives = await graphGetAll(token,
+              `/sites/${site.id}/drives?$select=id,name,driveType`, 10);
+            for (const drive of drives) {
+              libraries.push({
+                id: drive.id,
+                name: `${site.displayName || site.id} · ${drive.name || 'Documentos'}`,
+                email: site.webUrl || site.displayName || site.id,
+              });
+            }
+          } catch (_error) { /* site sem acesso: ignora e continua */ }
+        }
+        return Response.json({ success: true, users: libraries }, { status: 200 });
+      }
+
+      const driveId = String(body.user_id);
+      const folderId = body?.folder_id || null;
+      const childrenUrl = folderId
+        ? `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${folderId}/children?$select=id,name,size,folder,file&$top=200`
+        : `https://graph.microsoft.com/v1.0/drives/${driveId}/root/children?$select=id,name,size,folder,file&$top=200`;
+      const children = await graphGetAll(token, childrenUrl, 10);
+      return Response.json({
+        success: true,
+        folders: children.filter(c => c.folder).map(c => ({
+          id: c.id, name: c.name || 'sem_nome', child_count: c.folder?.childCount || 0
+        })),
+        files: children.filter(c => c.file).map(c => ({
+          id: c.id, name: c.name || 'sem_nome', size: c.size || 0
+        }))
+      }, { status: 200 });
+    }
 
     // Modo 1: sem user_id -> lista os usuarios do tenant
     if (!body?.user_id) {
