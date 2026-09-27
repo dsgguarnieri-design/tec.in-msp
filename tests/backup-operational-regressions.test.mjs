@@ -68,6 +68,27 @@ test('manifest publication fails loudly when primary or DR storage rejects it', 
   assert.ok(source.includes('Falha ao gravar manifesto'));
 });
 
+test('Exchange logical paths append every mail folder exactly once', () => {
+  const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
+  assert.ok(source.includes("const currentFolderPrefix = folderId === 'root'"));
+  assert.ok(source.includes('const logicalKey = `${currentFolderPrefix}/${fileName}.gz`;'));
+  assert.doesNotMatch(source, /objectKeyPrefix}\/\$\{safeSegment\(folderName\)}/);
+});
+
+test('manifest-backed backup cannot report success without a restore point', () => {
+  const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
+  assert.ok(source.includes('saveManifestNow && !snapshotId'));
+  assert.ok(source.includes('O backup foi gravado, mas o ponto de restauração não foi publicado'));
+  assert.ok(source.includes("console.log('[snapshot] publicado:'"));
+});
+
+test('restore recovers orphan snapshots and trusts the completed catalog', () => {
+  const source = read('base44/functions/restoreSaaSBackup/entry.ts');
+  assert.ok(source.includes('const orphanIds = snapshotIds.filter'));
+  assert.ok(source.includes('const indexedIds = new Set()'));
+  assert.doesNotMatch(source, /availableIds\.has\(p\.id\)/);
+});
+
 test('backup UI coalesces realtime refreshes and keeps loaded data on transient failures', () => {
   const page = read('src/pages/intranet/BackupService.jsx');
   const panel = read('src/components/tecin/backup/SaaSSourcePanel.jsx');
