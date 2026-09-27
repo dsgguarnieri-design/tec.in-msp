@@ -38,6 +38,36 @@ test('restore list filters empty or incomplete snapshots', () => {
   assert.match(source, /Object\.keys\(manifest\.files \|\| \{\}\)\.length === 0/);
 });
 
+test('SharePoint backup cannot report success after partial enumeration', () => {
+  const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
+  assert.ok(source.includes('Enumeração incompleta: nem todo o conteúdo selecionado foi percorrido'));
+  assert.ok(source.includes('ctx.enumerationComplete = false'));
+  assert.ok(source.includes('if (ctx.limitReached) ctx.timedOut = true'));
+  assert.ok(source.includes('enumeration_complete: ctx.enumerationComplete !== false'));
+  assert.ok(source.includes('Biblioteca SharePoint'));
+  assert.ok(source.includes('Site SharePoint'));
+});
+
+test('drive continuation reuses unchanged objects before filling the upload queue', () => {
+  const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
+  assert.ok(source.includes('function reuseUnchangedDriveItem'));
+  assert.ok(source.includes('if (reuseUnchangedDriveItem(ctx, driveId, item, objectKey)) continue;'));
+  assert.ok(source.includes('return (ctx.timedOut || ctx.limitReached)'));
+});
+
+test('Graph pagination refuses a silently truncated collection', () => {
+  const source = read('base44/shared/m365Graph.ts');
+  assert.ok(source.includes('if (next) {'));
+  assert.ok(source.includes('resultado parcial rejeitado'));
+});
+
+test('manifest publication fails loudly when primary or DR storage rejects it', () => {
+  const source = read('base44/shared/saasUpload.ts');
+  assert.ok(source.includes('if (!ok) throw new Error'));
+  assert.ok(source.includes('if (!secondaryOk) throw new Error'));
+  assert.ok(source.includes('Falha ao gravar manifesto'));
+});
+
 test('backup UI coalesces realtime refreshes and keeps loaded data on transient failures', () => {
   const page = read('src/pages/intranet/BackupService.jsx');
   const panel = read('src/components/tecin/backup/SaaSSourcePanel.jsx');
