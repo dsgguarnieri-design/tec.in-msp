@@ -110,7 +110,7 @@ function FolderNode({ user, folder, parentPath, depth, childrenCache, loadingNod
   );
 }
 
-export default function SaasFolderPicker({ tenantId, selection = [], onClose, onConfirm }) {
+export default function SaasFolderPicker({ tenantId, provider = "onedrive", selection = [], onClose, onConfirm }) {
   const [users, setUsers] = useState(null);
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [childrenCache, setChildrenCache] = useState({});
@@ -120,12 +120,14 @@ export default function SaasFolderPicker({ tenantId, selection = [], onClose, on
     () => new Map(selection.map(s => [cacheKey(s.user_id, s.folder_id), s]))
   );
   const { toast } = useToast();
+  const isSharePoint = provider === "sharepoint";
+  const containerLabel = isSharePoint ? "biblioteca" : "usuário";
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const resp = await base44.functions.invoke("listSaasFolders", { tenant_id: tenantId });
+        const resp = await base44.functions.invoke("listSaasFolders", { tenant_id: tenantId, provider });
         if (cancelled) return;
         if (resp.data?.success) {
           setUsers(resp.data.users || []);
@@ -143,7 +145,7 @@ export default function SaasFolderPicker({ tenantId, selection = [], onClose, on
       }
     })();
     return () => { cancelled = true; };
-  }, [tenantId]);
+  }, [tenantId, provider]);
 
   const loadChildren = useCallback(async (userId, folderId) => {
     const key = cacheKey(userId, folderId);
@@ -152,6 +154,7 @@ export default function SaasFolderPicker({ tenantId, selection = [], onClose, on
     try {
       const resp = await base44.functions.invoke("listSaasFolders", {
         tenant_id: tenantId,
+        provider,
         user_id: userId,
         folder_id: folderId || undefined,
       });
@@ -167,7 +170,7 @@ export default function SaasFolderPicker({ tenantId, selection = [], onClose, on
     } finally {
       setLoadingNodes(s => ({ ...s, [key]: false }));
     }
-  }, [tenantId, childrenCache, loadingNodes]);
+  }, [tenantId, provider, childrenCache, loadingNodes]);
 
   const onToggleNode = (user, folder) => {
     const key = cacheKey(user.id, folder.id);
@@ -238,20 +241,22 @@ export default function SaasFolderPicker({ tenantId, selection = [], onClose, on
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-xl max-h-[85vh] flex flex-col">
         <DialogHeader>
-          <DialogTitle>Selecionar Conteúdo do OneDrive</DialogTitle>
+          <DialogTitle>{isSharePoint ? "Selecionar Conteúdo do SharePoint" : "Selecionar Conteúdo do OneDrive"}</DialogTitle>
         </DialogHeader>
         <p className="text-xs text-foreground/50">
-          Escolha pastas, arquivos avulsos ou o usuário inteiro. Sem seleção, todo o conteúdo de todos os usuários é backupeado.
+          {isSharePoint
+            ? "Escolha bibliotecas inteiras, pastas ou arquivos. Sem seleção, todo o SharePoint é incluído."
+            : "Escolha pastas, arquivos avulsos ou o usuário inteiro. Sem seleção, todo o conteúdo de todos os usuários é backupeado."}
         </p>
 
         <div className="flex-1 overflow-y-auto border rounded-md p-2 min-h-[200px] max-h-[55vh]">
           {loadingUsers ? (
             <div className="flex items-center justify-center py-10 gap-2 text-foreground/40">
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span className="text-xs">Carregando usuários do tenant…</span>
+              <span className="text-xs">Carregando {isSharePoint ? "sites e bibliotecas" : "usuários do tenant"}…</span>
             </div>
           ) : !users || users.length === 0 ? (
-            <p className="text-xs text-foreground/40 text-center py-10">Nenhum usuário encontrado no tenant</p>
+            <p className="text-xs text-foreground/40 text-center py-10">Nenhum conteúdo encontrado no tenant</p>
           ) : users.map(u => {
             const uKey = cacheKey(u.id, null);
             const isUserExpanded = expanded.has(uKey);
@@ -290,10 +295,10 @@ export default function SaasFolderPicker({ tenantId, selection = [], onClose, on
                           checked={isWholeSelected}
                           onChange={() => onToggleWholeUser(u)}
                           className="accent-orange-500 w-3.5 h-3.5 shrink-0"
-                          aria-label={`Selecionar o OneDrive inteiro de ${u.name || u.email}`}
+                          aria-label={`Selecionar ${isSharePoint ? "a biblioteca inteira" : "o OneDrive inteiro"} de ${u.name || u.email}`}
                         />
                         <HardDrive className={`w-3.5 h-3.5 shrink-0 ${isWholeSelected ? "text-orange-500" : "text-foreground/40"}`} />
-                        <span className="text-xs font-medium">Usuário inteiro (pastas + arquivos)</span>
+                        <span className="text-xs font-medium">{isSharePoint ? "Biblioteca inteira" : "Usuário inteiro"} (pastas + arquivos)</span>
                       </label>
                       {rootFolders.map(f => (
                         <FolderNode
@@ -320,7 +325,7 @@ export default function SaasFolderPicker({ tenantId, selection = [], onClose, on
                         </div>
                       )}
                       {rootFolders.length === 0 && rootFiles.length === 0 && (
-                        <p className="text-[11px] text-foreground/35 py-1 pl-6">Nenhum conteúdo no OneDrive deste usuário</p>
+                        <p className="text-[11px] text-foreground/35 py-1 pl-6">Nenhum conteúdo nesta {containerLabel}</p>
                       )}
                     </>
                   )
