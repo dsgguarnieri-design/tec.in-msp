@@ -39,4 +39,8 @@ test('SaaS card exposes cancel and blocks deletion while a backup is running', (
   assert.ok(card.includes('Aguarde a confirmação do cancelamento'));
   assert.ok(panel.includes('cancelSaaSBackup'));
   assert.ok(panel.includes('Interrompa o backup em andamento'));
+  assert.ok(panel.includes('Exclusão iniciada'));
+  assert.ok(panel.includes('result.in_progress'));
+  assert.ok(card.includes('Exclusão no Wasabi em andamento'));
+  assert.ok(card.includes('animate-spin'));
 });
