@@ -1180,12 +1180,17 @@ async function fetchMailMimeWithRetry(base44, source, accessToken, userId, messa
 // ============================================================
 // Backup Exchange Mail (todos os usuarios, todas as pastas)
 // ============================================================
-async function backupExchangeMail(base44, accessToken, storage, source, secondaryStorage, deadline, baseline, inCtx, progress) {
+async function backupExchangeMail(base44, accessToken, storage, source, secondaryStorage, deadline, baseline, inCtx, progress, persistedMailState = null) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/exchange_mail/${source.tenant_id}/${datePart}`;
   const ctx = inCtx || { items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null, queue: [] };
   ctx.seen = ctx.seen || new Set();
   ctx.enumerationComplete = ctx.enumerationComplete !== false;
+  ctx.mailStateStarted = !!persistedMailState;
+  ctx.mailState = persistedMailState || { cursors: {}, messages_done: {}, completed: {} };
+  ctx.mailState.cursors = ctx.mailState.cursors || {};
+  ctx.mailState.messages_done = ctx.mailState.messages_done || {};
+  ctx.mailState.completed = ctx.mailState.completed || {};
 
   const users = await graphGetAll(accessToken,
     `/users?$select=id,displayName,mail,userPrincipalName&$top=100`);
