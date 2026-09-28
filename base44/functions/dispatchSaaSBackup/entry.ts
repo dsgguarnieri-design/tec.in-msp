@@ -496,20 +496,21 @@ Deno.serve(async (req) => {
           last_error: error.message
         }).catch(() => {});
         await base44.asServiceRole.entities.AuditLog.create({
-          action: 'saas_backup_failed',
+          action: cancelled ? 'saas_backup_cancelled_confirmed' : 'saas_backup_failed',
           entity_type: 'SaaSSource',
           entity_id: source.id,
           client_id: source.client_id,
-          description: `Backup SaaS falhou: ${error.message}`,
+          description: cancelled ? 'Backup SaaS cancelado pelo usuário' : `Backup SaaS falhou: ${error.message}`,
           user_email: user.email || 'system',
           user_role: user.role || 'admin',
-          metadata: { error: error.message, provider: source.provider }
+          metadata: { error: cancelled ? '' : error.message, provider: source.provider }
         }).catch(() => {});
         results.push({
           source_id: source.id,
           provider: source.provider,
-          success: false,
-          error: error.message
+          success: !!cancelled,
+          cancelled: !!cancelled,
+          error: cancelled ? '' : error.message
         });
       }
     }
