@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Play, ShieldCheck, Bug, Pencil, Trash2, ChevronDown, CircleAlert, CloudUpload, HardDriveDownload } from "lucide-react";
+import { Play, Square, ShieldCheck, Bug, Pencil, Trash2, ChevronDown, CircleAlert, CloudUpload, HardDriveDownload } from "lucide-react";
 import SaasTaskManager from "./SaasTaskManager";
 import SaasRestoreDialog from "./SaasRestoreDialog";
 
@@ -16,10 +16,11 @@ const BACKUP_STATUS_STYLES = {
   failed: "bg-red-100 text-red-700",
   partial: "bg-amber-100 text-amber-800",
   running: "bg-blue-100 text-blue-700 animate-pulse",
+  cancelled: "bg-gray-100 text-gray-700",
   never: "bg-gray-100 text-gray-500",
 };
 
-const BACKUP_STATUS_LABEL = { partial: "com pendências", success: "concluído", failed: "falhou", running: "executando", never: "nunca" };
+const BACKUP_STATUS_LABEL = { partial: "com pendências", success: "concluído", failed: "falhou", running: "executando", cancelled: "cancelado", never: "nunca" };
 
 function formatSize(mb) {
   if (!mb || mb <= 0) return "0 MB";
@@ -28,7 +29,7 @@ function formatSize(mb) {
 
 export default function SaasSourceCard({
   source, cfg, clientName, storageName, tasks, transfers = [], runProgress = null, onTaskChanged,
-  onBackup, onVerify, onScan, onEdit, onDelete, busy,
+  onBackup, onCancel, onVerify, onScan, onEdit, onDelete, busy,
 }) {
   const [expanded, setExpanded] = useState(false);
   const [showRestore, setShowRestore] = useState(false);
@@ -64,6 +65,7 @@ export default function SaasSourceCard({
   const runTotalBytes = (runProgress?.total_bytes || 0) > 0 ? runProgress.total_bytes : transfersTotalBytes;
   const runDoneBytes = (runProgress?.size_mb || 0) * 1048576 + transfersDoneBytes;
   const showRunProgress = !!runProgress || transfers.length > 0;
+  const isRunning = showRunProgress || source.last_backup_status === "running";
   const progressPct = runTotalBytes > 0 ? Math.min(100, Math.round((runDoneBytes / runTotalBytes) * 100)) : null;
   const progressLabel = progressPct !== null
     ? `${progressPct}% • ${formatSize(runDoneBytes / 1048576)} de ${formatSize(runTotalBytes / 1048576)}`
@@ -178,9 +180,14 @@ export default function SaasSourceCard({
           )}
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button size="sm" className="h-7 text-xs" disabled={busy.backing || showRunProgress} onClick={onBackup}>
-              <Play className="w-3 h-3 mr-1" /> {(busy.backing || showRunProgress) ? "Executando…" : "Backup agora"}
+            <Button size="sm" className="h-7 text-xs" disabled={busy.backing || isRunning || busy.cancelling} onClick={onBackup}>
+              <Play className="w-3 h-3 mr-1" /> {(busy.backing || isRunning) ? "Executando…" : "Backup agora"}
             </Button>
+            {isRunning && (
+              <Button size="sm" variant="destructive" className="h-7 text-xs" disabled={busy.cancelling} onClick={onCancel}>
+                <Square className="w-3 h-3 mr-1 fill-current" /> {busy.cancelling ? "Cancelando…" : "Cancelar"}
+              </Button>
+            )}
             <Button size="sm" variant="outline" className="h-7 text-xs" disabled={busy.verifying} onClick={onVerify}>
               <ShieldCheck className="w-3 h-3 mr-1" /> {busy.verifying ? "…" : "Verificar"}
             </Button>
@@ -194,7 +201,7 @@ export default function SaasSourceCard({
             <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={onEdit} aria-label="Editar fonte">
               <Pencil className="w-3.5 h-3.5" />
             </Button>
-            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-500" onClick={onDelete} aria-label="Excluir fonte">
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-500" disabled={isRunning || busy.deleting || busy.cancelling} onClick={onDelete} aria-label="Excluir fonte e backups do storage" title={isRunning ? "Cancele o backup antes de excluir" : "Excluir fonte e backups do Wasabi"}>
               <Trash2 className="w-3.5 h-3.5" />
             </Button>
           </div>
