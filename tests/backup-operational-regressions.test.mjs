@@ -90,6 +90,7 @@ test('Exchange stores messages only in their physical owner folder', () => {
 
 test('Exchange fully enumerates large mail folders and never hides listing failures', () => {
   const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
+  const graph = read('base44/shared/m365Graph.ts');
   assert.ok(source.includes('const batch = await graphGetBatch(accessToken, batchStart, 10, OUTLOOK_IMMUTABLE_HEADERS)'));
   assert.ok(source.includes('ctx.mailState.cursors[folderStateKey] = nextMailCursor'));
   assert.ok(source.includes('ctx.mailState.messages_done[folderStateKey] = true'));
