@@ -86,6 +86,23 @@ test('Exchange fully enumerates large mail folders and never hides listing failu
   assert.doesNotMatch(source, /catch \(e\) \{\s*messages = \[\];\s*\}/);
 });
 
+test('Exchange honors Graph throttling and pauses for automatic continuation', () => {
+  const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
+  assert.ok(source.includes('async function fetchMailMimeWithRetry'));
+  assert.ok(source.includes("lastResponse.headers.get('Retry-After')"));
+  assert.match(source, /const MAIL_PARALLEL_UPLOADS = 2/);
+  assert.ok(source.includes('drainCopyQueue(ctx, deadline, MAIL_PARALLEL_UPLOADS)'));
+  assert.ok(source.includes('ctx.mailThrottleUntil'));
+  assert.doesNotMatch(source, /for \(let attempt = 0; attempt < 3; attempt\+\+\)/);
+});
+
+test('drive continuation spends its budget copying instead of rescanning', () => {
+  const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
+  assert.ok(source.includes('if (isDriveProvider && !body?.continue_paused)'));
+  assert.ok(source.includes('backupResult.enumeration_complete === false && !backupResult.timed_out'));
+  assert.ok(source.includes('Execução pausada por limite de tempo'));
+});
+
 test('manifest-backed backup cannot report success without a restore point', () => {
   const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
   assert.ok(source.includes('saveManifestNow && !snapshotId'));
