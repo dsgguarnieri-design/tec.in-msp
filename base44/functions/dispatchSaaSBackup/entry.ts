@@ -1276,10 +1276,11 @@ async function backupExchangeMail(base44, accessToken, storage, source, secondar
 // empilhando cada mensagem como .eml comprimido na fila paralela
 async function walkMailFolder(base44, accessToken, storage, source, secondaryStorage, ctx, userId, folderId, objectKeyPrefix, depth, deadline) {
   ctx.visitedMailFolders = ctx.visitedMailFolders || new Set();
+  const folderStateKey = `${userId}/${folderId}`;
+  if (ctx.mailState?.completed?.[folderStateKey]) return;
   if (folderId !== 'root') {
-    const visitKey = `${userId}/${folderId}`;
-    if (ctx.visitedMailFolders.has(visitKey)) return;
-    ctx.visitedMailFolders.add(visitKey);
+    if (ctx.visitedMailFolders.has(folderStateKey)) return;
+    ctx.visitedMailFolders.add(folderStateKey);
   }
 
   const done = () => {
@@ -1305,17 +1306,19 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
     : `/users/${encodedUserId}/mailFolders/${encodedFolderId}/childFolders?$select=id,displayName,parentFolderId,childFolderCount,totalItemCount`;
 
   let messages = [];
-  // "root" é apenas o nó virtual usado para percorrer as pastas. Consultar
-  // /mailFolders/root/messages pode representar uma coleção agregada e fazia
-  // mensagens da caixa reaparecerem em pastas sem relação.
-  if (folderId !== 'root') {
+  let nextMailCursor = null;
+  // "root" é apenas o nó virtual usado para percorrer as pastas. Para uma
+  // pasta física, buscamos no máximo 10 páginas por lote e persistimos o
+  // nextLink. Assim cada retomada continua da página pendente, sem reler a
+  // caixa inteira antes de voltar a copiar.
+  if (folderId !== 'root' && !ctx.mailState.messages_done[folderStateKey]) {
+    const firstPage = `/users/${encodedUserId}/mailFolders/${encodedFolderId}/messages?$top=100&$select=id,subject,receivedDateTime,parentFolderId,internetMessageId`;
+    const batchStart = ctx.mailState.cursors[folderStateKey] || firstPage;
+    ctx.mailState.cursors[folderStateKey] = batchStart;
     try {
-      // parentFolderId é obrigatório para validar a pasta física proprietária.
-      // mailSearchFolder pode devolver mensagens de outras pastas; essas
-      // referências virtuais não devem virar cópias adicionais no backup.
-      messages = await graphGetAll(accessToken,
-        `/users/${encodedUserId}/mailFolders/${encodedFolderId}/messages?$top=100&$select=id,subject,receivedDateTime,parentFolderId,internetMessageId`,
-        500, OUTLOOK_IMMUTABLE_HEADERS);
+      const batch = await graphGetBatch(accessToken, batchStart, 10, OUTLOOK_IMMUTABLE_HEADERS);
+      messages = batch.items || [];
+      nextMailCursor = batch.nextLink || null;
     } catch (e) {
       // Nunca transforme falha de enumeração em pasta vazia: isso removia os
       // e-mails diretos da Caixa de Entrada e ainda permitia concluir a cópia.
@@ -1401,6 +1404,28 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
         }
       }
     });
+  }
+
+  if (folderId !== 'root' && !ctx.mailState.messages_done[folderStateKey]) {
+    // Confirma o cursor somente depois que todo o lote foi copiado. Se o
+    // orçamento acabar no meio, a mesma página volta e o manifesto pula os
+    // itens já persistidos, sem perder os restantes da fila.
+    await drainCopyQueue(base44, source, ctx, deadline, MAIL_PARALLEL_UPLOADS);
+    if (ctx.queue.length > 0 && (ctx.items >= MAX_ITEMS_PER_SOURCE || ctx.timedOut)) {
+      ctx.limitReached = ctx.items >= MAX_ITEMS_PER_SOURCE;
+      ctx.timedOut = true;
+      return;
+    }
+    if (ctx.timedOut || ctx.cancelled) return;
+    if (nextMailCursor) {
+      ctx.mailState.cursors[folderStateKey] = nextMailCursor;
+      ctx.visitedMailFolders.delete(folderStateKey);
+      await walkMailFolder(base44, accessToken, storage, source, secondaryStorage, ctx,
+        userId, folderId, objectKeyPrefix, depth, deadline);
+      return;
+    }
+    delete ctx.mailState.cursors[folderStateKey];
+    ctx.mailState.messages_done[folderStateKey] = true;
   }
 
   // Descende nas subpastas
