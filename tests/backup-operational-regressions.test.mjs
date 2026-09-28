@@ -103,9 +103,10 @@ test('Exchange honors Graph throttling and pauses for automatic continuation', (
   const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
   assert.ok(source.includes('async function fetchMailMimeWithRetry'));
   assert.ok(source.includes("lastResponse.headers.get('Retry-After')"));
-  assert.match(source, /const MAIL_PARALLEL_UPLOADS = 2/);
+  assert.match(source, /const MAIL_PARALLEL_UPLOADS = 6/);
   assert.ok(source.includes('drainCopyQueue(base44, source, ctx, deadline, MAIL_PARALLEL_UPLOADS)'));
   assert.ok(source.includes('ctx.mailThrottleUntil'));
+  assert.match(source, /Retry-After compartilhado/);
   assert.doesNotMatch(source, /for \(let attempt = 0; attempt < 3; attempt\+\+\)/);
 });
 
