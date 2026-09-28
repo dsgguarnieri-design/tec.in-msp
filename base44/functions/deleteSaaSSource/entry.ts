@@ -6,7 +6,8 @@ import {
   s3MultipartAbort
 } from "../../shared/s3Crypto.ts";
 
-const DELETE_CONCURRENCY = 12;
+const DELETE_CONCURRENCY = 30;
+const DELETE_BATCH_SIZE = 750;
 
 function safeSegment(value) {
   return String(value || '').replace(/[^a-zA-Z0-9@._-]/g, '_').slice(0, 120) || 'legacy';
@@ -28,40 +29,26 @@ function storageArgs(storage) {
   ];
 }
 
-async function listTargets(storage, prefix) {
+async function listTargetsBatch(storage, prefix) {
   const args = storageArgs(storage);
-  // Exige ListBucketVersions. Sem essa permissão não é possível afirmar que o
-  // conteúdo deixou de ocupar espaço em um bucket Wasabi versionado.
-  const versions = await s3ListObjectVersions(...args, prefix);
+  // Uma única página por chamada mantém a função abaixo do limite da
+  // plataforma. O frontend chama novamente até o prefixo ficar vazio.
+  const versions = await s3ListObjectVersions(...args, prefix, DELETE_BATCH_SIZE);
   if (versions.length > 0) return versions;
-  const keys = await s3ListKeys(...args, prefix);
+  const keys = await s3ListKeys(...args, prefix, DELETE_BATCH_SIZE, DELETE_BATCH_SIZE);
   return keys.map(key => ({ key, version_id: null }));
 }
 
-async function deletePrefixPermanently(storage, prefix) {
+async function deletePrefixBatch(storage, prefix) {
   const args = storageArgs(storage);
-  let deleted = 0;
-
-  // Novos delete markers podem aparecer enquanto versões antigas são
-  // removidas; repete até confirmar que o prefixo está realmente vazio.
-  for (let pass = 0; pass < 4; pass++) {
-    const targets = await listTargets(storage, prefix);
-    if (targets.length === 0) break;
-    for (let i = 0; i < targets.length; i += DELETE_CONCURRENCY) {
-      const batch = targets.slice(i, i + DELETE_CONCURRENCY);
-      await Promise.all(batch.map(item =>
-        s3DeleteObject(...args, item.key, item.version_id)
-      ));
-      deleted += batch.length;
-    }
+  const targets = await listTargetsBatch(storage, prefix);
+  for (let i = 0; i < targets.length; i += DELETE_CONCURRENCY) {
+    const batch = targets.slice(i, i + DELETE_CONCURRENCY);
+    await Promise.all(batch.map(item =>
+      s3DeleteObject(...args, item.key, item.version_id)
+    ));
   }
-
-  const remainingVersions = await s3ListObjectVersions(...args, prefix);
-  const remainingKeys = await s3ListKeys(...args, prefix);
-  if (remainingVersions.length > 0 || remainingKeys.length > 0) {
-    throw new Error(`O storage ainda contém ${Math.max(remainingVersions.length, remainingKeys.length)} objeto(s) da fonte; o cadastro foi preservado para permitir nova tentativa`);
-  }
-  return deleted;
+  return targets.length;
 }
 
 export default async function(req) {
