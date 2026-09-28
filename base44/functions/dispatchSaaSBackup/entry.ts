@@ -553,7 +553,8 @@ async function resumePendingTransfers(base44, clientId, clientSecret) {
 
   outer: for (const [sourceId, list] of bySource) {
     const source = await base44.asServiceRole.entities.SaaSSource.get(sourceId).catch(() => null);
-    if (!source || source.status !== 'connected' || !source.tenant_id) continue;
+    if (!source || source.status !== 'connected' || !source.tenant_id || source.last_backup_status === 'cancelled') continue;
+    source._run_started_at = Date.now();
     const storage = await base44.asServiceRole.entities.StorageConnection.get(list[0].storage_id).catch(() => null);
     if (!storage || storage.storage_type !== 's3_compatible') continue;
     let secondaryStorage = null;
