@@ -280,7 +280,7 @@ Deno.serve(async (req) => {
             backupResult = await backupSharePoint(base44, token, storage, source, secondaryStorage, deadline, baseline, null, progress, driveDeltaMap);
             break;
           case 'teams':
-            backupResult = await backupTeams(token, storage, source, secondaryStorage);
+            backupResult = await backupTeams(base44, token, storage, source, secondaryStorage);
             break;
           default:
             throw new Error(`Provider ${source.provider} nao suportado`);
@@ -1521,7 +1521,7 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
 // ============================================================
 // Backup Teams (mensagens dos canais de cada equipe)
 // ============================================================
-async function backupTeams(accessToken, storage, source, secondaryStorage) {
+async function backupTeams(base44, accessToken, storage, source, secondaryStorage) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/teams/${source.tenant_id}/${datePart}`;
   const ctx = { items: 0, sizeBytes: 0, skipped: [], pendingNotes: [], timedOut: false };
@@ -1530,12 +1530,14 @@ async function backupTeams(accessToken, storage, source, secondaryStorage) {
     `/teams?$select=id,displayName&$top=100`);
 
   for (const team of teams) {
+    if (await checkCancellation(base44, source, ctx)) break;
     if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) break;
     try {
       const channels = await graphGetAll(accessToken,
         `/teams/${team.id}/channels?$select=id,displayName&$top=100`);
 
       for (const channel of channels) {
+        if (await checkCancellation(base44, source, ctx)) break;
         if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) break;
         try {
           const messages = await graphGetAll(accessToken,
@@ -1581,7 +1583,8 @@ async function backupTeams(accessToken, storage, source, secondaryStorage) {
     backup_path: basePath,
     skipped: ctx.skipped,
     pending_notes: ctx.pendingNotes || [],
-    timed_out: !!ctx.timedOut
+    timed_out: !!ctx.timedOut,
+    cancelled: !!ctx.cancelled
   };
 }
 
