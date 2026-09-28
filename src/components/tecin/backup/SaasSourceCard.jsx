@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Play, Square, ShieldCheck, Bug, Pencil, Trash2, ChevronDown, CircleAlert, CloudUpload, HardDriveDownload } from "lucide-react";
+import { Play, Square, ShieldCheck, Bug, Pencil, Trash2, Loader2, ChevronDown, CircleAlert, CloudUpload, HardDriveDownload } from "lucide-react";
 import SaasTaskManager from "./SaasTaskManager";
 import SaasRestoreDialog from "./SaasRestoreDialog";
 
@@ -58,6 +58,7 @@ export default function SaasSourceCard({
   const cancelConfirmedAt = new Date(source.cancel_confirmed_at || 0).getTime();
   const cancellationPending = cancelRequestedAt > 0 && cancelConfirmedAt < cancelRequestedAt &&
     Date.now() - cancelRequestedAt < 6 * 60 * 1000;
+  const isDeleting = busy.deleting || source.deletion_status === "deleting";
   // Com transferencias grandes pendentes, o backup esta em andamento — nunca "concluído"
   const backupStatus = cancellationPending ? "cancelling" : (transfers.length > 0 || runProgress ? "running" : source.last_backup_status);
   // Progresso geral: a barra geral permanece enquanto houver execucao ativa OU
@@ -177,6 +178,13 @@ export default function SaasSourceCard({
             <div><span className="font-medium text-foreground">Retenção:</span> {source.retention_days > 0 ? `${source.retention_days} dias` : "sem limpeza automática"}</div>
           </div>
 
+          {isDeleting && (
+            <div className="flex items-center gap-2 text-xs text-blue-700 bg-blue-50 border border-blue-100 rounded-md p-2">
+              <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+              <span>Exclusão no Wasabi em andamento — {Number(source.deletion_deleted_objects || 0)} objeto(s)/versão(ões) removido(s). Não inicie um novo backup.</span>
+            </div>
+          )}
+
           {source.last_error && (
             <div className="flex items-start gap-1.5 text-xs text-red-600 bg-red-50 border border-red-100 rounded-md p-2">
               <CircleAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
@@ -185,7 +193,7 @@ export default function SaasSourceCard({
           )}
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button size="sm" className="h-7 text-xs" disabled={busy.backing || isRunning || busy.cancelling || cancellationPending} onClick={onBackup}>
+            <Button size="sm" className="h-7 text-xs" disabled={busy.backing || isRunning || busy.cancelling || cancellationPending || isDeleting} onClick={onBackup}>
               <Play className="w-3 h-3 mr-1" /> {(busy.backing || isRunning) ? "Executando…" : "Backup agora"}
             </Button>
             {isRunning && (
@@ -206,8 +214,8 @@ export default function SaasSourceCard({
             <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={onEdit} aria-label="Editar fonte">
               <Pencil className="w-3.5 h-3.5" />
             </Button>
-            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-500" disabled={isRunning || cancellationPending || busy.deleting || busy.cancelling} onClick={onDelete} aria-label="Excluir fonte e backups do storage" title={isRunning ? "Cancele o backup antes de excluir" : cancellationPending ? "Aguarde a confirmação do cancelamento" : "Excluir fonte e backups do Wasabi"}>
-              <Trash2 className="w-3.5 h-3.5" />
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-500" disabled={isRunning || cancellationPending || busy.deleting || busy.cancelling} onClick={onDelete} aria-label="Excluir fonte e backups do storage" title={isRunning ? "Cancele o backup antes de excluir" : cancellationPending ? "Aguarde a confirmação do cancelamento" : isDeleting ? "Continuar exclusão dos backups no Wasabi" : "Excluir fonte e backups do Wasabi"}>
+              {busy.deleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
             </Button>
           </div>
 
