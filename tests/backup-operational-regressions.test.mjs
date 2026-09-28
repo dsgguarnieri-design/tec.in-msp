@@ -91,7 +91,7 @@ test('Exchange honors Graph throttling and pauses for automatic continuation', (
   assert.ok(source.includes('async function fetchMailMimeWithRetry'));
   assert.ok(source.includes("lastResponse.headers.get('Retry-After')"));
   assert.match(source, /const MAIL_PARALLEL_UPLOADS = 2/);
-  assert.ok(source.includes('drainCopyQueue(ctx, deadline, MAIL_PARALLEL_UPLOADS)'));
+  assert.ok(source.includes('drainCopyQueue(base44, source, ctx, deadline, MAIL_PARALLEL_UPLOADS)'));
   assert.ok(source.includes('ctx.mailThrottleUntil'));
   assert.doesNotMatch(source, /for \(let attempt = 0; attempt < 3; attempt\+\+\)/);
 });
@@ -141,6 +141,33 @@ test('restore browser lists only files directly inside the selected folder', () 
   assert.ok(source.includes('return [...currentNode.files].sort(byDateDesc);'));
   assert.doesNotMatch(source, /currentNode\.files\.length === 0[\s\S]*walk\(currentNode/);
   assert.ok(source.includes('const eligible = descendantFiles(node)'));
+});
+
+test('running SaaS backups can be cancelled cooperatively without publishing a snapshot', () => {
+  const dispatcher = read('base44/functions/dispatchSaaSBackup/entry.ts');
+  const cancel = read('base44/functions/cancelSaaSBackup/entry.ts');
+  const upload = read('base44/shared/saasUpload.ts');
+  assert.ok(dispatcher.includes('async function checkCancellation'));
+  assert.ok(dispatcher.includes('!backupResult.cancelled'));
+  assert.ok(dispatcher.includes("last_backup_status: backupResult.cancelled ? 'cancelled'"));
+  assert.ok(cancel.includes("action: 'saas_backup_cancelled'"));
+  assert.ok(cancel.includes('s3MultipartAbort'));
+  assert.ok(upload.includes('return { cancelled: true }'));
+});
+
+test('source deletion removes Wasabi and DR data before deleting metadata', () => {
+  const remove = read('base44/functions/deleteSaaSSource/entry.ts');
+  const s3 = read('base44/shared/s3Crypto.ts');
+  const panel = read('src/components/tecin/backup/SaaSSourcePanel.jsx');
+  assert.ok(remove.includes('delete_storage_data !== true'));
+  assert.ok(remove.includes('deletePrefixPermanently(primary, rootPrefix)'));
+  assert.ok(remove.includes('deletePrefixPermanently(secondary, rootPrefix)'));
+  assert.ok(remove.indexOf('deletePrefixPermanently(primary, rootPrefix)') < remove.indexOf('entities.SaaSSource.delete(source.id)'));
+  assert.ok(remove.includes('a fonte foi preservada'));
+  assert.ok(s3.includes('export async function s3ListObjectVersions'));
+  assert.ok(s3.includes('versionId='));
+  assert.ok(panel.includes('delete_storage_data: true'));
+  assert.ok(panel.includes('TODOS os backups do Wasabi'));
 });
 
 test('backup UI coalesces realtime refreshes and keeps loaded data on transient failures', () => {
