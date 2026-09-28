@@ -103,6 +103,15 @@ test('drive continuation spends its budget copying instead of rescanning', () =>
   assert.ok(source.includes('Execução pausada por limite de tempo'));
 });
 
+test('automatic continuation closes orphan running histories after the platform limit', () => {
+  const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
+  assert.match(source, /const ACTIVE_RUN_WINDOW_MS = 6 \* 60 \* 1000/);
+  assert.ok(source.includes('const staleRuns = (recentRunning || []).filter'));
+  assert.ok(source.includes("status: 'partial'"));
+  assert.ok(source.includes('Execução interrompida pelo limite da plataforma'));
+  assert.doesNotMatch(source, /Date\.now\(\) - 15 \* 60 \* 1000/);
+});
+
 test('manifest-backed backup cannot report success without a restore point', () => {
   const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
   assert.ok(source.includes('saveManifestNow && !snapshotId'));
