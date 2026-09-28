@@ -197,6 +197,11 @@
       "type": "string",
       "description": "Administrador que solicitou o cancelamento"
     },
+    "cancel_confirmed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Data em que o worker confirmou que n\u00e3o far\u00e1 novos uploads"
+    },
     "connected_by": {
       "type": "string",
       "description": "E-mail de quem configurou"
