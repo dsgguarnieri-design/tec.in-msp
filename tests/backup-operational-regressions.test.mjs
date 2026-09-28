@@ -90,12 +90,18 @@ test('Exchange stores messages only in their physical owner folder', () => {
 
 test('Exchange fully enumerates large mail folders and never hides listing failures', () => {
   const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
-  assert.match(source, /mailFolders\/\$\{encodedFolderId\}\/messages[\s\S]*?parentFolderId[\s\S]*?500, OUTLOOK_IMMUTABLE_HEADERS\)/);
+  assert.ok(source.includes('const batch = await graphGetBatch(accessToken, batchStart, 10, OUTLOOK_IMMUTABLE_HEADERS)'));
+  assert.ok(source.includes('ctx.mailState.cursors[folderStateKey] = nextMailCursor'));
+  assert.ok(source.includes('ctx.mailState.messages_done[folderStateKey] = true'));
+  assert.ok(graph.includes('export async function graphGetBatch'));
+  assert.ok(graph.includes('return { items, nextLink: next, pages }'));
   assert.ok(source.includes('/mailFolders/inbox?$select=id,displayName,parentFolderId,childFolderCount,totalItemCount'));
   assert.ok(source.includes('ctx.visitedMailFolders = ctx.visitedMailFolders || new Set()'));
   assert.ok(source.includes('if (ctx.visitedMailFolders.has(visitKey)) return'));
   assert.ok(source.includes('ctx.enumerationComplete = false'));
   assert.ok(source.includes('Mensagens da pasta ${folderId} não enumeradas'));
+  assert.ok(source.includes('!ctx.mailStateStarted && !ctx.scanOnly'));
+  assert.ok(source.includes('mail_state: ctx.mailState'));
   assert.doesNotMatch(source, /catch \(e\) \{\s*messages = \[\];\s*\}/);
 });
 
