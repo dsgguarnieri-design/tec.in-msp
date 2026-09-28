@@ -10,8 +10,8 @@ test('SaaS backups require an explicit source and the legacy daily workflow is g
   assert.ok(dispatcher.includes('Execuções em massa sem rotina foram desativadas'));
   assert.equal(existsSync(new URL('../base44/workflows/BackupDiarioSaaS.jsonc', import.meta.url)), false);
   const continuation = read('base44/workflows/RetomarBackupsGrandes.jsonc');
-  assert.ok(continuation.includes('"cron_expression": "*/5 * * * *"'));
-  assert.ok(continuation.includes('a cada 5 minutos'));
+  assert.ok(continuation.includes('"cron_expression": "* * * * *"'));
+  assert.ok(continuation.includes('a cada minuto'));
 });
 
 test('Exchange avoids duplicate pre-scan and SharePoint supports granular scope', () => {
