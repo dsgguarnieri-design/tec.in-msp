@@ -198,7 +198,10 @@ Deno.serve(async (req) => {
         // toda a enumeração de pastas/mensagens antes da cópia, praticamente
         // dobrando o tempo. Para e-mail, o progresso passa a ser atualizado
         // diretamente durante a transferência.
-        if (isDriveProvider) {
+        // Em retomadas o manifesto já contém o progresso anterior. Repetir a
+        // pré-varredura consumia até 90 s sem copiar nada, deixando o SharePoint
+        // preso em ciclos de enumeração incompleta.
+        if (isDriveProvider && !body?.continue_paused) {
           try {
             const scanCtx = {
               items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [],
@@ -326,7 +329,7 @@ Deno.serve(async (req) => {
         const realErrorMsgs = [
           ...(backupResult.errors || []),
           ...(backupResult.skipped || []).map(s => `Arquivo ignorado: ${s}`),
-          ...(backupResult.enumeration_complete === false
+          ...(backupResult.enumeration_complete === false && !backupResult.timed_out
             ? ['Enumeração incompleta: nem todo o conteúdo selecionado foi percorrido']
             : []),
         ];
@@ -1161,8 +1164,9 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
     }
   }
 
-  // Mensagens .eml empilhadas na fila: downloads/uploads simultaneos
-  await drainCopyQueue(ctx, deadline);
+  // Mensagens .eml usam paralelismo menor que arquivos de drive: o Graph
+  // aplica throttle agressivo ao endpoint MIME ($value).
+  await drainCopyQueue(ctx, deadline, MAIL_PARALLEL_UPLOADS);
 
   // Limite de itens por execucao atingido: trata como pausa, nao como
   // conclusao — a cadeia continua na proxima execucao e o manifesto
@@ -1268,20 +1272,15 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
     // Copia na fila paralela: download Graph + gzip + upload S3
     ctx.queue.push(async () => {
       try {
-        // Retry em 429/5xx: downloads paralelos esbarram no throttle do Graph
-        let mimeResp = null;
-        for (let attempt = 0; attempt < 3; attempt++) {
-          if (attempt > 0) await new Promise(r => setTimeout(r, 1500 * attempt));
-          mimeResp = await fetch(`https://graph.microsoft.com/v1.0/users/${userId}/messages/${msg.id}/$value`, {
-            headers: { 'Authorization': `Bearer ${accessToken}` }
-          });
-          if (mimeResp.ok || (mimeResp.status !== 429 && mimeResp.status < 500)) break;
-        }
-        if (!mimeResp || !mimeResp.ok) {
-          // Falha de download e PENDENCIA, nao sucesso silencioso
+        const mimeResp = await fetchMailMimeWithRetry(accessToken, userId, msg.id, ctx, deadline);
+        // Throttle persistente ou orçamento encerrado: pausa retomável. O item
+        // continua ausente do manifesto e será tentado novamente no próximo ciclo.
+        if (!mimeResp) return;
+        if (!mimeResp.ok) {
+          // Erros permanentes (por exemplo 403/404) precisam ficar visíveis.
           ctx.failed = (ctx.failed || 0) + 1;
           if (ctx.errors && ctx.errors.length < 5) {
-            ctx.errors.push(`Mensagem não copiada (Graph ${mimeResp?.status || 'erro'}): ${msg.subject || String(msg.id).slice(-8)}`);
+            ctx.errors.push(`Mensagem não copiada (Graph ${mimeResp.status}): ${msg.subject || String(msg.id).slice(-8)}`);
           }
           return;
         }
