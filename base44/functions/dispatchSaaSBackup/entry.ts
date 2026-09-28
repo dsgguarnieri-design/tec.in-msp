@@ -1439,10 +1439,16 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
         if (String(child?.['@odata.type'] || '').toLowerCase().includes('mailsearchfolder')) continue;
         await walkMailFolder(base44, accessToken, storage, source, secondaryStorage, ctx,
           userId, child.id, `${objectKeyPrefix}/${safeSegment(child.displayName || child.id)}`, depth + 1, deadline);
+        if (ctx.timedOut || ctx.cancelled || ctx.limitReached) return;
       } catch (e) {
-        // skip subfolder errors
+        ctx.enumerationComplete = false;
+        if (ctx.errors && ctx.errors.length < 5) ctx.errors.push(`Subpasta de e-mail não enumerada: ${e.message}`);
+        return;
       }
     }
+    ctx.mailState.completed[folderStateKey] = true;
+    delete ctx.mailState.messages_done[folderStateKey];
+    delete ctx.mailState.cursors[folderStateKey];
   } catch (e) {
     ctx.enumerationComplete = false;
     if (ctx.errors && ctx.errors.length < 5) ctx.errors.push(`Pastas de e-mail não enumeradas: ${e.message}`);
