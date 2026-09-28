@@ -237,7 +237,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
     try {
       const resp = await base44.functions.invoke("cancelSaaSBackup", { source_id: source.id });
       if (!resp.data?.success) throw new Error(resp.data?.error || "Falha ao cancelar");
-      toast({ title: "Backup cancelado", description: "A execução e uploads multipart foram interrompidos. As cópias concluídas permanecem no storage." });
+      toast({ title: "Cancelamento solicitado", description: "A execução está finalizando com segurança. As cópias concluídas permanecem no storage; aguarde o status “cancelado” antes de excluir." });
       await Promise.all([onDataChange(), loadTransfers(), loadRunning()]);
     } catch (e) {
       toast({ title: "Cancelamento falhou", description: invokeErrorMessage(e, "Falha ao cancelar o backup"), variant: "destructive" });
@@ -247,6 +247,14 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
   };
 
   const handleDelete = async (source) => {
+    const cancelRequestedAt = new Date(source.cancel_requested_at || 0).getTime();
+    const cancelConfirmedAt = new Date(source.cancel_confirmed_at || 0).getTime();
+    const cancellationPending = cancelRequestedAt > 0 && cancelConfirmedAt < cancelRequestedAt &&
+      Date.now() - cancelRequestedAt < 6 * 60 * 1000;
+    if (cancellationPending) {
+      toast({ title: "Cancelamento em andamento", description: "Aguarde a confirmação de que o processo parou antes de excluir os backups do storage.", variant: "destructive" });
+      return;
+    }
     if (source.last_backup_status === "running" || running.some(h => h.backup_job_id === source.id)) {
       toast({ title: "Cancele primeiro", description: "Interrompa o backup em andamento antes de excluir a fonte e seus dados.", variant: "destructive" });
       return;
