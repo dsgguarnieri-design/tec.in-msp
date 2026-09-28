@@ -286,7 +286,7 @@ Deno.serve(async (req) => {
             throw new Error(`Provider ${source.provider} nao suportado`);
         }
 
-        if (backupResult.items_count === 0 && (backupResult.errors?.length || backupResult.skipped?.length)) {
+        if (!backupResult.cancelled && backupResult.items_count === 0 && (backupResult.errors?.length || backupResult.skipped?.length)) {
           const detail = [...(backupResult.errors || []), ...(backupResult.skipped || [])].join(' | ');
           throw new Error(`Backup gravou 0 itens. ${detail}`);
         }
@@ -324,7 +324,7 @@ Deno.serve(async (req) => {
             }
             await saveManifest(storage, source, secondaryStorage, 'manifest-latest', manifestData);
             finalManifestData = manifestData;
-            if ((mode === 'full' || !hadLastfull) && !backupResult.timed_out) {
+            if ((mode === 'full' || !hadLastfull) && !backupResult.timed_out && !backupResult.cancelled) {
               // A base diferencial nunca herda tokens da cadeia incremental
               await saveManifest(storage, source, secondaryStorage, 'manifest-lastfull', { ...manifestData, delta: undefined });
             }
@@ -340,7 +340,7 @@ Deno.serve(async (req) => {
         // Erros reais ficam em vermelho no painel; arquivos grandes em
         // andamento NAO sao erro — viram status "executando" + barra de
         // progresso no cartao da fonte
-        const realErrorMsgs = [
+        const realErrorMsgs = backupResult.cancelled ? [] : [
           ...(backupResult.errors || []),
           ...(backupResult.skipped || []).map(s => `Arquivo ignorado: ${s}`),
           ...(backupResult.enumeration_complete === false && !backupResult.timed_out
@@ -353,7 +353,7 @@ Deno.serve(async (req) => {
         // objetos físicos das demais retenções (deduplicação por conteúdo).
         const snapshotFileCount = Object.keys(finalManifestData?.files || {}).length;
         if (finalManifestData && snapshotFileCount > 0 && backupResult.enumeration_complete !== false &&
-            !backupResult.timed_out && pendingNotes.length === 0 && realErrorMsgs.length === 0) {
+            !backupResult.timed_out && !backupResult.cancelled && pendingNotes.length === 0 && realErrorMsgs.length === 0) {
           try {
             const snapshotName = snapshotManifestName(source, completedAt, history?.id);
             snapshotId = snapshotName.split('/').pop();
@@ -398,7 +398,7 @@ Deno.serve(async (req) => {
         // Uma fonte baseada em manifesto nunca pode terminar em verde sem um
         // ponto de restauração publicado. Isso cobre biblioteca vazia, falha
         // silenciosa de catálogo e qualquer condição futura não prevista.
-        if (saveManifestNow && !snapshotId && !backupResult.timed_out &&
+        if (saveManifestNow && !snapshotId && !backupResult.timed_out && !backupResult.cancelled &&
             pendingNotes.length === 0 && realErrorMsgs.length === 0) {
           realErrorMsgs.push(snapshotFileCount === 0
             ? 'Nenhum arquivo foi localizado para criar o ponto de restauração'
@@ -412,10 +412,12 @@ Deno.serve(async (req) => {
             '| pendências:', pendingNotes.length,
             '| erros:', realErrorMsgs.length);
         }
-        const issueMsgs = [
-          ...realErrorMsgs,
-          ...pendingNotes.map(p => `Arquivo grande em andamento (retomada automática): ${p}`),
-        ];
+        const issueMsgs = backupResult.cancelled
+          ? ['Cancelado pelo usuário']
+          : [
+              ...realErrorMsgs,
+              ...pendingNotes.map(p => `Arquivo grande em andamento (retomada automática): ${p}`),
+            ];
         const errorSummary = realErrorMsgs.length > 0
           ? `${realErrorMsgs.length} pendência(s): ${realErrorMsgs.slice(0, 3).join(' | ')}${realErrorMsgs.length > 3 ? ' …' : ''}`
           : '';
@@ -428,7 +430,7 @@ Deno.serve(async (req) => {
           : '';
 
         await base44.asServiceRole.entities.BackupHistory.update(history?.id, {
-          status: hasIssues ? 'partial' : 'success',
+          status: backupResult.cancelled ? 'cancelled' : hasIssues ? 'partial' : 'success',
           completed_at: completedAt.toISOString(),
           duration_ms: durationMs,
           files_backed_up: backupResult.items_count,
@@ -440,8 +442,8 @@ Deno.serve(async (req) => {
         // Pausa por tempo mantem o status "running": o workflow de continuacao
         // reexecuta esta fonte em cadeia ate completar todo o volume
         const sourceUpdate = {
-          last_backup_status: (backupResult.timed_out || pendingNotes.length > 0) ? 'running' : realErrorMsgs.length > 0 ? 'partial' : 'success',
-          last_error: errorSummary.slice(0, 500)
+          last_backup_status: backupResult.cancelled ? 'cancelled' : (backupResult.timed_out || pendingNotes.length > 0) ? 'running' : realErrorMsgs.length > 0 ? 'partial' : 'success',
+          last_error: backupResult.cancelled ? '' : errorSummary.slice(0, 500)
         };
         // Contadores CUMULATIVOS: a cadeia incremental copia um lote por
         // execucao (limite de tempo) e sobrescrever faria o cartao mostrar
@@ -453,11 +455,11 @@ Deno.serve(async (req) => {
         await base44.asServiceRole.entities.SaaSSource.update(source.id, sourceUpdate);
 
         await base44.asServiceRole.entities.AuditLog.create({
-          action: hasIssues ? 'saas_backup_partial' : 'saas_backup_success',
+          action: backupResult.cancelled ? 'saas_backup_cancelled_confirmed' : hasIssues ? 'saas_backup_partial' : 'saas_backup_success',
           entity_type: 'SaaSSource',
           entity_id: source.id,
           client_id: source.client_id,
-          description: `Backup SaaS ${hasIssues ? "com pendências" : "concluído"}: ${backupResult.items_count} itens, ${backupResult.size_mb} MB`,
+          description: `Backup SaaS ${backupResult.cancelled ? "cancelado" : hasIssues ? "com pendências" : "concluído"}: ${backupResult.items_count} itens, ${backupResult.size_mb} MB`,
           user_email: user.email || 'system',
           user_role: user.role || 'admin',
           metadata: { items_count: backupResult.items_count, size_mb: backupResult.size_mb, provider: source.provider }
@@ -471,18 +473,25 @@ Deno.serve(async (req) => {
           size_mb: backupResult.size_mb,
           has_issues: hasIssues,
           timed_out: !!backupResult.timed_out,
+          cancelled: !!backupResult.cancelled,
           issue_summary: issueSummary,
           snapshot_id: snapshotId
         });
       } catch (error) {
+        const freshSource = await base44.asServiceRole.entities.SaaSSource.get(source.id).catch(() => null);
+        const cancelled = freshSource?.last_backup_status === 'cancelled' &&
+          new Date(freshSource.cancel_requested_at || 0).getTime() >= Number(source._run_started_at || 0);
         if (history) {
           await base44.asServiceRole.entities.BackupHistory.update(history.id, {
-            status: 'failed',
+            status: cancelled ? 'cancelled' : 'failed',
             completed_at: new Date().toISOString(),
-            error_message: String(error.message || '').slice(0, 500)
+            error_message: cancelled ? 'Cancelado pelo usuário' : String(error.message || '').slice(0, 500)
           }).catch(() => {});
         }
-        await base44.asServiceRole.entities.SaaSSource.update(source.id, {
+        await base44.asServiceRole.entities.SaaSSource.update(source.id, cancelled ? {
+          last_backup_status: 'cancelled',
+          last_error: ''
+        } : {
           last_backup_status: 'failed',
           last_error: error.message
         }).catch(() => {});
