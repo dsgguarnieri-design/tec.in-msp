@@ -29,3 +29,13 @@ test('new SaaS credentials resist autofill and source order persists', () => {
   assert.ok(panel.includes('sentix-saas-order'));
   assert.ok(panel.includes('draggable={layoutMode === "manual"}'));
 });
+
+test('SaaS card exposes cancel and blocks deletion while a backup is running', () => {
+  const card = read('src/components/tecin/backup/SaasSourceCard.jsx');
+  const panel = read('src/components/tecin/backup/SaaSSourcePanel.jsx');
+  assert.ok(card.includes('onCancel'));
+  assert.ok(card.includes('Cancelando…'));
+  assert.ok(card.includes('disabled={isRunning || busy.deleting || busy.cancelling}'));
+  assert.ok(panel.includes('cancelSaaSBackup'));
+  assert.ok(panel.includes('Cancele o backup em andamento'));
+});
