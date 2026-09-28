@@ -25,17 +25,14 @@ export async function getM365Token(tenantId, clientId, clientSecret) {
   return data.access_token;
 }
 
-export async function graphFetch(accessToken, url) {
-  let resp = await fetch(url, {
-    headers: { 'Authorization': `Bearer ${accessToken}` }
-  });
+export async function graphFetch(accessToken, url, extraHeaders = {}) {
+  const headers = { 'Authorization': `Bearer ${accessToken}`, ...extraHeaders };
+  let resp = await fetch(url, { headers });
   // falha transitória do Graph (401/429/503 em pastas especiais, throttling):
   // uma nova tentativa antes de propagar o erro
   if (resp.status === 401 || resp.status === 429 || resp.status === 503) {
     await new Promise(r => setTimeout(r, 1500));
-    resp = await fetch(url, {
-      headers: { 'Authorization': `Bearer ${accessToken}` }
-    });
+    resp = await fetch(url, { headers });
   }
   if (!resp.ok) {
     const errText = await resp.text();
@@ -45,20 +42,20 @@ export async function graphFetch(accessToken, url) {
   return text ? JSON.parse(text) : null;
 }
 
-export async function graphGet(accessToken, path) {
-  return graphFetch(accessToken, `https://graph.microsoft.com/v1.0${path}`);
+export async function graphGet(accessToken, path, extraHeaders = {}) {
+  return graphFetch(accessToken, `https://graph.microsoft.com/v1.0${path}`, extraHeaders);
 }
 
 // Percorre todas as páginas (@odata.nextLink) de uma coleção Graph.
 // Aceita caminho relativo (ex: '/users?...') ou URL completa.
-export async function graphGetAll(accessToken, pathOrUrl, maxPages = 50) {
+export async function graphGetAll(accessToken, pathOrUrl, maxPages = 50, extraHeaders = {}) {
   const items = [];
   let next = pathOrUrl.startsWith('http')
     ? pathOrUrl
     : `https://graph.microsoft.com/v1.0${pathOrUrl}`;
   let pages = 0;
   while (next && pages < maxPages) {
-    const resp = await graphFetch(accessToken, next);
+    const resp = await graphFetch(accessToken, next, extraHeaders);
     const value = resp?.value || [];
     items.push(...value);
     next = resp?.['@odata.nextLink'] || null;
@@ -135,7 +132,7 @@ export async function graphGetDelta(accessToken, pathOrUrl, maxPages = 500) {
     : `https://graph.microsoft.com/v1.0${pathOrUrl}`;
   let pages = 0;
   while (next && pages < maxPages) {
-    const resp = await graphFetch(accessToken, next);
+    const resp = await graphFetch(accessToken, next, extraHeaders);
     items.push(...(resp?.value || []));
     if (resp?.['@odata.deltaLink']) {
       return { items, deltaLink: resp['@odata.deltaLink'] };
