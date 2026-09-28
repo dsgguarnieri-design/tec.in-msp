@@ -14,7 +14,7 @@ const ACTIVE_RUN_WINDOW_MS = 6 * 60 * 1000; // após o limite da plataforma, his
 // Aceleração de cópia: uploads simultâneos (a latência Graph->S3 domina
 // o tempo total; paralelismo multiplica a vazão sem multiplicar o custo)
 const PARALLEL_UPLOADS = 6;               // arquivos de drive copiados simultaneamente
-const MAIL_PARALLEL_UPLOADS = 2;          // Exchange: evita throttling 429 do Microsoft Graph
+const MAIL_PARALLEL_UPLOADS = 6;          // Exchange: 6 workers; Retry-After compartilhado desacelera todos em caso de 429
 const MAIL_RETRY_ATTEMPTS = 8;            // respeita Retry-After antes de pausar para retomada
 const OUTLOOK_IMMUTABLE_HEADERS = { 'Prefer': 'IdType="ImmutableId"' };
 
