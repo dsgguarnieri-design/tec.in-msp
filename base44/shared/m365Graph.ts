@@ -125,7 +125,7 @@ export async function graphDownloadRange(accessToken, contentUrl, startByte, end
 // proxima execucao incremental enumerar APENAS as mudancas do tenant.
 // Retorna { items, deltaLink } — deltaLink null se a paginacao nao
 // terminou dentro do limite de paginas (nao persistir nesse caso).
-export async function graphGetDelta(accessToken, pathOrUrl, maxPages = 500) {
+export async function graphGetDelta(accessToken, pathOrUrl, maxPages = 500, extraHeaders = {}) {
   const items = [];
   let next = pathOrUrl.startsWith('http')
     ? pathOrUrl
