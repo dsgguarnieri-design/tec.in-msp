@@ -261,19 +261,35 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
     }
     if (!confirm(`EXCLUSÃO DEFINITIVA\n\nRemover a fonte "${source.display_name || source.provider}", todas as rotinas, históricos e TODOS os backups do Wasabi${source.dr_replication_enabled ? " e da réplica DR" : ""}?\n\nEssa ação não pode ser desfeita.`)) return;
     setDeleting(source.id);
+    toast({
+      title: source.deletion_status === "deleting" ? "Continuando exclusão" : "Exclusão iniciada",
+      description: "Removendo os backups do Wasabi em lotes. Mantenha esta tela aberta; o cartão só será removido após a confirmação do storage."
+    });
     try {
-      const resp = await base44.functions.invoke("deleteSaaSSource", {
-        source_id: source.id,
-        delete_storage_data: true
-      });
-      if (resp.data?.success) {
-        const total = Number(resp.data.primary_objects_deleted || 0) + Number(resp.data.secondary_objects_deleted || 0);
-        toast({ title: "Fonte e backups removidos", description: `${total} objeto(s)/versão(ões) excluído(s) do storage. O cartão foi removido somente após a confirmação do Wasabi.` });
-        onDataChange();
-      } else {
-        toast({ title: "Exclusão não concluída", description: resp.data?.error || "Falha ao remover", variant: "destructive" });
+      let finalResult = null;
+      for (let round = 0; round < 250; round++) {
+        const resp = await base44.functions.invoke("deleteSaaSSource", {
+          source_id: source.id,
+          delete_storage_data: true
+        });
+        const result = resp.data || {};
+        if (!result.success) throw new Error(result.error || "Falha ao remover");
+        if (!result.in_progress) {
+          finalResult = result;
+          break;
+        }
+        // Atualiza periodicamente o contador no cartão sem bombardear a API.
+        if (round % 4 === 0) await onDataChange();
+        await new Promise(resolve => setTimeout(resolve, 750));
       }
+      if (!finalResult?.source_deleted) {
+        throw new Error("A exclusão continua pendente. Clique novamente na lixeira para retomar.");
+      }
+      const total = Number(finalResult.deleted_total || 0);
+      toast({ title: "Fonte e backups removidos", description: `${total} objeto(s)/versão(ões) excluído(s) do storage. O cartão foi removido somente após a confirmação do Wasabi.` });
+      await onDataChange();
     } catch (e) {
+      await onDataChange();
       toast({ title: "Exclusão não concluída", description: invokeErrorMessage(e, "Falha ao remover"), variant: "destructive" });
     } finally {
       setDeleting(null);
