@@ -37,5 +37,5 @@ test('SaaS card exposes cancel and blocks deletion while a backup is running', (
   assert.ok(card.includes('Cancelando…'));
   assert.ok(card.includes('disabled={isRunning || busy.deleting || busy.cancelling}'));
   assert.ok(panel.includes('cancelSaaSBackup'));
-  assert.ok(panel.includes('Cancele o backup em andamento'));
+  assert.ok(panel.includes('Interrompa o backup em andamento'));
 });
