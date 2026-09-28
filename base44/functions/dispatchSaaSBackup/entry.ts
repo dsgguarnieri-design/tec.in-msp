@@ -1311,7 +1311,7 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
   }
 
   const physicalMessages = messages.filter(msg =>
-    !msg.parentFolderId || String(msg.parentFolderId) === String(folderId));
+    String(msg.parentFolderId || '') === String(folderId));
 
   // objectKeyPrefix já contém o caminho completo da pasta atual. Nas versões
   // anteriores o displayName era acrescentado novamente aqui, produzindo
@@ -1335,7 +1335,7 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
     const logicalKey = `${currentFolderPrefix}/${fileName}.gz`;
     const base = (ctx.baseline || {})[mKey];
     if (base && base.etag && msg.receivedDateTime && base.etag === msg.receivedDateTime) {
-      ctx.manifest[mKey] = { ...base, logical_key: logicalKey };
+      ctx.manifest[mKey] = { ...base, logical_key: logicalKey, folder_id: folderId, internet_message_id: msg.internetMessageId || base.internet_message_id || '' };
       ctx.unchanged++;
       continue;
     }
