@@ -75,6 +75,19 @@ test('Exchange logical paths append every mail folder exactly once', () => {
   assert.doesNotMatch(source, /objectKeyPrefix}\/\$\{safeSegment\(folderName\)}/);
 });
 
+test('Exchange stores messages only in their physical owner folder', () => {
+  const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
+  const graph = read('base44/shared/m365Graph.ts');
+  assert.ok(source.includes('OUTLOOK_IMMUTABLE_HEADERS'));
+  assert.ok(source.includes('$select=id,subject,receivedDateTime,parentFolderId,internetMessageId'));
+  assert.ok(source.includes("String(msg.parentFolderId || '') === String(folderId)"));
+  assert.ok(source.includes("folderId !== 'root'"));
+  assert.ok(source.includes("includes('mailsearchfolder')"));
+  assert.ok(source.includes('folder_id: folderId'));
+  assert.ok(graph.includes('extraHeaders = {}'));
+  assert.ok(graph.includes('...extraHeaders'));
+});
+
 test('Exchange fully enumerates large mail folders and never hides listing failures', () => {
   const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
   assert.match(source, /mailFolders\/\$\{folderId\}\/messages[\s\S]*?receivedDateTime`,\s*500\)/);
