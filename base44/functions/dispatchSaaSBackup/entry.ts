@@ -1281,28 +1281,37 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
   // mata a execucao
   if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
 
+  const encodedUserId = encodeURIComponent(userId);
+  const encodedFolderId = encodeURIComponent(folderId);
   const folderPath = folderId === 'root'
-    ? `/users/${userId}/mailFolders?$select=id,displayName,childFolderCount`
-    : `/users/${userId}/mailFolders/${folderId}/childFolders?$select=id,displayName,childFolderCount`;
+    ? `/users/${encodedUserId}/mailFolders?$select=id,displayName,parentFolderId,childFolderCount,totalItemCount`
+    : `/users/${encodedUserId}/mailFolders/${encodedFolderId}/childFolders?$select=id,displayName,parentFolderId,childFolderCount,totalItemCount`;
 
   let messages = [];
-  try {
-    // Caixas com milhares de mensagens ultrapassam o limite padrão de 50
-    // páginas do helper. O Exchange precisa enumerar a pasta inteira antes de
-    // publicar o snapshot; o limite de 500 páginas cobre até 50 mil mensagens
-    // por pasta com $top=100.
-    messages = await graphGetAll(accessToken,
-      `/users/${userId}/mailFolders/${folderId}/messages?$top=100&$select=id,subject,receivedDateTime`,
-      500);
-  } catch (e) {
-    // Nunca transforme falha de enumeração em pasta vazia: isso removia os
-    // e-mails diretos da Caixa de Entrada e ainda permitia concluir a cópia.
-    ctx.enumerationComplete = false;
-    if (ctx.errors && ctx.errors.length < 5) {
-      ctx.errors.push(`Mensagens da pasta ${folderId} não enumeradas: ${e.message}`);
+  // "root" é apenas o nó virtual usado para percorrer as pastas. Consultar
+  // /mailFolders/root/messages pode representar uma coleção agregada e fazia
+  // mensagens da caixa reaparecerem em pastas sem relação.
+  if (folderId !== 'root') {
+    try {
+      // parentFolderId é obrigatório para validar a pasta física proprietária.
+      // mailSearchFolder pode devolver mensagens de outras pastas; essas
+      // referências virtuais não devem virar cópias adicionais no backup.
+      messages = await graphGetAll(accessToken,
+        `/users/${encodedUserId}/mailFolders/${encodedFolderId}/messages?$top=100&$select=id,subject,receivedDateTime,parentFolderId,internetMessageId`,
+        500, OUTLOOK_IMMUTABLE_HEADERS);
+    } catch (e) {
+      // Nunca transforme falha de enumeração em pasta vazia: isso removia os
+      // e-mails diretos da Caixa de Entrada e ainda permitia concluir a cópia.
+      ctx.enumerationComplete = false;
+      if (ctx.errors && ctx.errors.length < 5) {
+        ctx.errors.push(`Mensagens da pasta ${folderId} não enumeradas: ${e.message}`);
+      }
+      return;
     }
-    return;
   }
+
+  const physicalMessages = messages.filter(msg =>
+    !msg.parentFolderId || String(msg.parentFolderId) === String(folderId));
 
   // objectKeyPrefix já contém o caminho completo da pasta atual. Nas versões
   // anteriores o displayName era acrescentado novamente aqui, produzindo
