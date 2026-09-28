@@ -34,7 +34,8 @@
         "success",
         "failed",
         "running",
-        "partial"
+        "partial",
+        "cancelled"
       ],
       "default": "running"
     },
