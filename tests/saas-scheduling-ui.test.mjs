@@ -15,7 +15,7 @@ test('Exchange avoids duplicate pre-scan and SharePoint supports granular scope'
   const dispatcher = read('base44/functions/dispatchSaaSBackup/entry.ts');
   const picker = read('src/components/tecin/backup/SaasFolderPicker.jsx');
   const preScan = dispatcher.slice(dispatcher.indexOf('A pré-varredura é útil'), dispatcher.indexOf('Progresso ao vivo'));
-  assert.ok(preScan.includes('if (isDriveProvider) {'));
+  assert.ok(preScan.includes('if (isDriveProvider && !body?.continue_paused) {'));
   assert.equal(preScan.includes('if (isDriveProvider || isExchange) {'), false);
   assert.ok(dispatcher.includes('Escopo granular do SharePoint'));
   assert.ok(picker.includes('provider === "sharepoint"'));
