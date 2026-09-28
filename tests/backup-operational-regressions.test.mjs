@@ -186,7 +186,7 @@ test('source deletion removes Wasabi and DR data before deleting metadata', () =
   assert.ok(s3.includes('export async function s3ListObjectVersions'));
   assert.ok(s3.includes('versionId='));
   assert.ok(s3.includes('await resp.text()'));
-  assert.ok(panel.includes('for (let round = 0; round < 250; round++)');
+  assert.ok(panel.includes('for (let round = 0; round < 250; round++)'));
   assert.ok(panel.includes('delete_storage_data: true'));
   assert.ok(panel.includes('TODOS os backups do Wasabi'));
 });
