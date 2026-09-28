@@ -31,6 +31,8 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
   const [backing, setBacking] = useState(null);
   const [verifying, setVerifying] = useState(null);
   const [scanning, setScanning] = useState(null);
+  const [cancelling, setCancelling] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [transfers, setTransfers] = useState([]);
   const [running, setRunning] = useState([]);
@@ -138,7 +140,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
   const getStorageName = (storageId) => connections.find(c => c.id === storageId)?.display_name || "—";
 
   const handleBackup = async (source) => {
-    if (running.some(h => h.backup_job_id === source.id) || transfers.some(t => t.source_id === source.id)) {
+    if (source.last_backup_status === "running" || running.some(h => h.backup_job_id === source.id) || transfers.some(t => t.source_id === source.id)) {
       toast({ title: "Backup já em andamento", description: "Aguarde a execução atual terminar; uma segunda cópia não será iniciada." });
       return;
     }
@@ -154,7 +156,9 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
       if (resp.data?.success) {
         const r = resp.data.results?.find(x => x.source_id === source.id);
         if (!r || r.success !== true) throw new Error(r?.error || "Backup não confirmou sucesso para esta fonte");
-        if (r?.timed_out) {
+        if (r?.cancelled) {
+          toast({ title: "Backup cancelado", description: "A execução foi interrompida sem publicar uma cópia incompleta." });
+        } else if (r?.timed_out) {
           toast({ title: "Backup em andamento", description: "Arquivos grandes continuam sendo transferidos automaticamente — acompanhe o progresso no cartão da fonte." });
         } else if (r?.has_issues) {
           toast({ title: "Backup concluído com pendências", description: r.issue_summary, variant: "destructive" });
@@ -227,18 +231,44 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
     }
   };
 
-  const handleDelete = async (source) => {
-    if (!confirm(`Remover a fonte SaaS "${source.display_name || source.provider}"?\nRotinas e transferências em andamento desta fonte também serão canceladas.`)) return;
+  const handleCancel = async (source) => {
+    if (!confirm(`Cancelar o backup em andamento de "${source.display_name || source.provider}"?\nOs dados de cópias já concluídas serão mantidos.`)) return;
+    setCancelling(source.id);
     try {
-      const resp = await base44.functions.invoke("deleteSaaSSource", { source_id: source.id });
+      const resp = await base44.functions.invoke("cancelSaaSBackup", { source_id: source.id });
+      if (!resp.data?.success) throw new Error(resp.data?.error || "Falha ao cancelar");
+      toast({ title: "Backup cancelado", description: "A execução e uploads multipart foram interrompidos. As cópias concluídas permanecem no storage." });
+      await Promise.all([onDataChange(), loadTransfers(), loadRunning()]);
+    } catch (e) {
+      toast({ title: "Cancelamento falhou", description: invokeErrorMessage(e, "Falha ao cancelar o backup"), variant: "destructive" });
+    } finally {
+      setCancelling(null);
+    }
+  };
+
+  const handleDelete = async (source) => {
+    if (source.last_backup_status === "running" || running.some(h => h.backup_job_id === source.id)) {
+      toast({ title: "Cancele primeiro", description: "Interrompa o backup em andamento antes de excluir a fonte e seus dados.", variant: "destructive" });
+      return;
+    }
+    if (!confirm(`EXCLUSÃO DEFINITIVA\n\nRemover a fonte "${source.display_name || source.provider}", todas as rotinas, históricos e TODOS os backups do Wasabi${source.dr_replication_enabled ? " e da réplica DR" : ""}?\n\nEssa ação não pode ser desfeita.`)) return;
+    setDeleting(source.id);
+    try {
+      const resp = await base44.functions.invoke("deleteSaaSSource", {
+        source_id: source.id,
+        delete_storage_data: true
+      });
       if (resp.data?.success) {
-        toast({ title: "Fonte removida", description: "Rotinas e transferências canceladas — sem resíduos." });
+        const total = Number(resp.data.primary_objects_deleted || 0) + Number(resp.data.secondary_objects_deleted || 0);
+        toast({ title: "Fonte e backups removidos", description: `${total} objeto(s)/versão(ões) excluído(s) do storage. O cartão foi removido somente após a confirmação do Wasabi.` });
         onDataChange();
       } else {
-        toast({ title: "Erro", description: resp.data?.error || "Falha ao remover", variant: "destructive" });
+        toast({ title: "Exclusão não concluída", description: resp.data?.error || "Falha ao remover", variant: "destructive" });
       }
     } catch (e) {
-      toast({ title: "Erro", description: e.message, variant: "destructive" });
+      toast({ title: "Exclusão não concluída", description: invokeErrorMessage(e, "Falha ao remover"), variant: "destructive" });
+    } finally {
+      setDeleting(null);
     }
   };
 
@@ -303,6 +333,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
                 runProgress={running.find(h => h.backup_job_id === source.id)}
                 onTaskChanged={loadTasks}
                 onBackup={() => handleBackup(source)}
+                onCancel={() => handleCancel(source)}
                 onVerify={() => handleVerify(source)}
                 onScan={() => handleScanRansomware(source)}
                 onEdit={() => { setEditItem(source); setShowAdd(true); }}
@@ -311,6 +342,8 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
                   backing: backing === source.id,
                   verifying: verifying === source.id,
                   scanning: scanning === source.id,
+                  cancelling: cancelling === source.id,
+                  deleting: deleting === source.id,
                 }}
               />
               </div>
