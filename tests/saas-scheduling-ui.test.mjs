@@ -35,7 +35,8 @@ test('SaaS card exposes cancel and blocks deletion while a backup is running', (
   const panel = read('src/components/tecin/backup/SaaSSourcePanel.jsx');
   assert.ok(card.includes('onCancel'));
   assert.ok(card.includes('Cancelando…'));
-  assert.ok(card.includes('disabled={isRunning || busy.deleting || busy.cancelling}'));
+  assert.ok(card.includes('disabled={isRunning || cancellationPending || busy.deleting || busy.cancelling}'));
+  assert.ok(card.includes('Aguarde a confirmação do cancelamento'));
   assert.ok(panel.includes('cancelSaaSBackup'));
   assert.ok(panel.includes('Interrompa o backup em andamento'));
 });
