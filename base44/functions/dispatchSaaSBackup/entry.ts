@@ -1053,6 +1053,60 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
   }
 }
 
+// Download MIME com controle cooperativo de throttle. O Retry-After do Graph
+// coordena todos os workers da mesma execução, evitando novas rajadas enquanto
+// o serviço pediu espera. Se o orçamento terminar, a mensagem fica pendente e
+// será retomada automaticamente, sem virar erro definitivo no painel.
+async function fetchMailMimeWithRetry(accessToken, userId, messageId, ctx, deadline) {
+  const url = `https://graph.microsoft.com/v1.0/users/${userId}/messages/${messageId}/$value`;
+  let lastResponse = null;
+
+  for (let attempt = 0; attempt < MAIL_RETRY_ATTEMPTS; attempt++) {
+    const sharedWait = Math.max(0, Number(ctx.mailThrottleUntil || 0) - Date.now());
+    if (sharedWait > 0) {
+      if (deadline && Date.now() + sharedWait >= deadline) {
+        ctx.timedOut = true;
+        return null;
+      }
+      await new Promise(resolve => setTimeout(resolve, sharedWait));
+    }
+
+    lastResponse = await fetch(url, {
+      headers: { 'Authorization': `Bearer ${accessToken}` }
+    });
+    if (lastResponse.ok) return lastResponse;
+
+    const retryable = lastResponse.status === 429 || lastResponse.status >= 500;
+    if (!retryable) return lastResponse;
+
+    const retryAfterRaw = lastResponse.headers.get('Retry-After');
+    const retryAfterSeconds = Number(retryAfterRaw);
+    const retryAfterDate = retryAfterRaw && !Number.isFinite(retryAfterSeconds)
+      ? Date.parse(retryAfterRaw)
+      : NaN;
+    const serverDelay = Number.isFinite(retryAfterSeconds)
+      ? retryAfterSeconds * 1000
+      : Number.isFinite(retryAfterDate)
+        ? Math.max(0, retryAfterDate - Date.now())
+        : 0;
+    const exponentialDelay = Math.min(30000, 1000 * (2 ** attempt));
+    const delay = Math.max(serverDelay, exponentialDelay) + Math.floor(Math.random() * 500);
+    ctx.mailThrottleUntil = Math.max(Number(ctx.mailThrottleUntil || 0), Date.now() + delay);
+
+    if (deadline && Date.now() + delay >= deadline) {
+      ctx.timedOut = true;
+      return null;
+    }
+  }
+
+  // 429/5xx persistente é uma pausa retomável, não uma perda definitiva.
+  if (lastResponse?.status === 429 || (lastResponse?.status || 0) >= 500) {
+    ctx.timedOut = true;
+    return null;
+  }
+  return lastResponse;
+}
+
 // ============================================================
 // Backup Exchange Mail (todos os usuarios, todas as pastas)
 // ============================================================
