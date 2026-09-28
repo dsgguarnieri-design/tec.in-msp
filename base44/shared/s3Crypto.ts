@@ -456,7 +456,7 @@ function buildListQuery(params) {
 }
 
 // Lista todas as chaves sob um prefixo (paginando via continuation-token)
-export async function s3ListKeys(endpoint, region, bucket, accessKey, secretKey, prefix, maxKeys = 1000) {
+export async function s3ListKeys(endpoint, region, bucket, accessKey, secretKey, prefix, maxKeys = 1000, maxItems = Number.POSITIVE_INFINITY) {
   const epHost = assertPublicEndpoint(endpoint);
   if (!bucket) throw new Error('Bucket obrigatorio para S3');
   const keys = [];
@@ -472,6 +472,7 @@ export async function s3ListKeys(endpoint, region, bucket, accessKey, secretKey,
     const keyRegex = /<Key>([^<]+)<\/Key>/g;
     let m;
     while ((m = keyRegex.exec(xml)) !== null) keys.push(decodeXmlEntities(m[1]));
+    if (keys.length >= maxItems) return keys.slice(0, maxItems);
     const tokMatch = xml.match(/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/);
     if (!/<IsTruncated>true<\/IsTruncated>/.test(xml) || !tokMatch) break;
     token = tokMatch[1];
@@ -561,14 +562,15 @@ export async function s3BucketUsageBytes(endpoint, region, bucket, accessKey, se
 // Lista todas as versões e delete markers sob um prefixo. Em buckets Wasabi
 // com versionamento, DELETE sem versionId cria apenas um marcador e o conteúdo
 // continua ocupando espaço; por isso a exclusão definitiva usa esta listagem.
-export async function s3ListObjectVersions(endpoint, region, bucket, accessKey, secretKey, prefix) {
+export async function s3ListObjectVersions(endpoint, region, bucket, accessKey, secretKey, prefix, maxItems = Number.POSITIVE_INFINITY) {
   const epHost = assertPublicEndpoint(endpoint);
   if (!bucket) throw new Error('Bucket obrigatorio para S3');
   const versions = [];
   let keyMarker = '';
   let versionIdMarker = '';
   for (;;) {
-    const params = { 'max-keys': '1000', prefix: prefix || '', versions: '' };
+    const pageSize = Math.max(1, Math.min(1000, Number.isFinite(maxItems) ? maxItems - versions.length : 1000));
+    const params = { 'max-keys': String(pageSize), prefix: prefix || '', versions: '' };
     if (keyMarker) params['key-marker'] = keyMarker;
     if (versionIdMarker) params['version-id-marker'] = versionIdMarker;
     const canonicalQuery = buildListQuery(params);
@@ -583,6 +585,7 @@ export async function s3ListObjectVersions(endpoint, region, bucket, accessKey, 
       const versionId = match[2].match(/<VersionId>([^<]+)<\/VersionId>/)?.[1];
       if (key) versions.push({ key: decodeXmlEntities(key), version_id: versionId ? decodeXmlEntities(versionId) : null });
     }
+    if (versions.length >= maxItems) return versions.slice(0, maxItems);
     const nextKey = xml.match(/<NextKeyMarker>([^<]+)<\/NextKeyMarker>/)?.[1];
     const nextVersion = xml.match(/<NextVersionIdMarker>([^<]+)<\/NextVersionIdMarker>/)?.[1];
     if (!/<IsTruncated>true<\/IsTruncated>/.test(xml) || !nextKey) break;
@@ -601,8 +604,11 @@ export async function s3DeleteObject(endpoint, region, bucket, accessKey, secret
   const { headers } = await signRequest('DELETE', epHost, bucket, canonicalUri, canonicalQuery, EMPTY_PAYLOAD_HASH, accessKey, secretKey, region);
   const url = `https://${epHost}${canonicalUri}${canonicalQuery ? '?' + canonicalQuery : ''}`;
   const resp = await fetch(url, { method: 'DELETE', headers, signal: AbortSignal.timeout(30000) });
+  // Consome o corpo para que o runtime encerre a conexão antes de responder;
+  // sem isso o Base44 reporta requisições S3 ainda em voo e pode descartar a resposta.
+  const responseBody = await resp.text().catch(() => '');
   if (resp.status >= 200 && resp.status < 300) return true;
-  throw new Error(`S3 DELETE ${resp.status}`);
+  throw new Error(`S3 DELETE ${resp.status}${responseBody ? `: ${responseBody.slice(0, 160)}` : ''}`);
 }
 
 // ============================================================
