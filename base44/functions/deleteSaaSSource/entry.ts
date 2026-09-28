@@ -52,8 +52,10 @@ async function deletePrefixBatch(storage, prefix) {
 }
 
 export default async function(req) {
+  let base44 = null;
+  let source = null;
   try {
-    const base44 = createClientFromRequest(req);
+    base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch(() => null);
     if (!user || user.role !== 'admin') {
       return Response.json({ success: false, error: 'Apenas administradores podem remover fontes SaaS' }, { status: user ? 403 : 401 });
@@ -68,7 +70,7 @@ export default async function(req) {
       }, { status: 200 });
     }
 
-    const source = await base44.asServiceRole.entities.SaaSSource.get(sourceId).catch(() => null);
+    source = await base44.asServiceRole.entities.SaaSSource.get(sourceId).catch(() => null);
     if (!source) {
       return Response.json({ success: true, source_deleted: false, already_deleted: true }, { status: 200 });
     }
@@ -222,6 +224,13 @@ export default async function(req) {
       transfers_removed: transfers.length
     }, { status: 200 });
   } catch (error) {
+    if (base44 && source?.id) {
+      await base44.asServiceRole.entities.SaaSSource.update(source.id, {
+        deletion_status: 'failed',
+        last_error: `Exclusão no storage: ${String(error.message || error).slice(0, 420)}`
+      }).catch(() => {});
+    }
+    console.error('[delete] falhou:', source?.id || 'sem-fonte', error.message || error);
     return Response.json({
       success: false,
       error: `A exclusão no storage falhou; a fonte foi preservada. ${error.message}`
