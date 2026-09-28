@@ -1247,7 +1247,10 @@ async function backupExchangeMail(base44, accessToken, storage, source, secondar
   if (ctx.limitReached) ctx.timedOut = true;
   // Exclusões só são aplicadas quando toda a enumeração terminou sem falhas;
   // isso impede apagar do snapshot mensagens apenas temporariamente inacessíveis.
-  const removed = (!ctx.scanOnly && !ctx.timedOut && ctx.enumerationComplete)
+  // Uma cadeia retomada não possui o conjunto seen completo em uma única
+  // invocação. Nesse caso preservamos itens antigos em vez de confundir
+  // "não visto neste lote" com exclusão real e apagar conteúdo válido.
+  const removed = (!ctx.mailStateStarted && !ctx.scanOnly && !ctx.timedOut && ctx.enumerationComplete)
     ? Object.keys(ctx.baseline || {}).filter(k => !ctx.seen.has(k))
     : [];
 
@@ -1264,6 +1267,7 @@ async function backupExchangeMail(base44, accessToken, storage, source, secondar
     manifest: ctx.manifest,
     unchanged: ctx.unchanged,
     enumeration_complete: ctx.enumerationComplete !== false,
+    mail_state: ctx.mailState,
     removed
   };
 }
