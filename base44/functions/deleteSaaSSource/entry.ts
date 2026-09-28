@@ -1,89 +1,191 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
-import { s3MultipartAbort } from "../../shared/s3Crypto.ts";
+import {
+  s3DeleteObject,
+  s3ListKeys,
+  s3ListObjectVersions,
+  s3MultipartAbort
+} from "../../shared/s3Crypto.ts";
 
-// Exclusão completa de uma fonte SaaS: remove a fonte, suas rotinas de
-// backup e cancela transferências grandes em andamento — abortando os
-// uploads multipart no storage para não deixar partes órfãs (que
-// continuam sendo cobradas pelo bucket) nem registros residuais.
-// Idempotente: se a fonte já foi excluída, ainda limpa o que sobrou.
+const DELETE_CONCURRENCY = 12;
+
+function safeSegment(value) {
+  return String(value || '').replace(/[^a-zA-Z0-9@._-]/g, '_').slice(0, 120) || 'legacy';
+}
+
+function storageArgs(storage) {
+  if (!storage || storage.storage_type !== 's3_compatible') {
+    throw new Error('Storage S3/Wasabi da fonte não encontrado');
+  }
+  if (!storage.access_key_id || !storage.secret_access_key) {
+    throw new Error('Credenciais do storage indisponíveis para excluir os backups');
+  }
+  return [
+    storage.endpoint || '',
+    storage.region || '',
+    storage.bucket || '',
+    storage.access_key_id || '',
+    storage.secret_access_key || ''
+  ];
+}
+
+async function listTargets(storage, prefix) {
+  const args = storageArgs(storage);
+  // Exige ListBucketVersions. Sem essa permissão não é possível afirmar que o
+  // conteúdo deixou de ocupar espaço em um bucket Wasabi versionado.
+  const versions = await s3ListObjectVersions(...args, prefix);
+  if (versions.length > 0) return versions;
+  const keys = await s3ListKeys(...args, prefix);
+  return keys.map(key => ({ key, version_id: null }));
+}
+
+async function deletePrefixPermanently(storage, prefix) {
+  const args = storageArgs(storage);
+  let deleted = 0;
+
+  // Novos delete markers podem aparecer enquanto versões antigas são
+  // removidas; repete até confirmar que o prefixo está realmente vazio.
+  for (let pass = 0; pass < 4; pass++) {
+    const targets = await listTargets(storage, prefix);
+    if (targets.length === 0) break;
+    for (let i = 0; i < targets.length; i += DELETE_CONCURRENCY) {
+      const batch = targets.slice(i, i + DELETE_CONCURRENCY);
+      await Promise.all(batch.map(item =>
+        s3DeleteObject(...args, item.key, item.version_id)
+      ));
+      deleted += batch.length;
+    }
+  }
+
+  const remainingVersions = await s3ListObjectVersions(...args, prefix);
+  const remainingKeys = await s3ListKeys(...args, prefix);
+  if (remainingVersions.length > 0 || remainingKeys.length > 0) {
+    throw new Error(`O storage ainda contém ${Math.max(remainingVersions.length, remainingKeys.length)} objeto(s) da fonte; o cadastro foi preservado para permitir nova tentativa`);
+  }
+  return deleted;
+}
+
 export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) return Response.json({ success: false, error: 'Nao autorizado' }, { status: 401 });
-    if (user.role !== 'admin') {
-      return Response.json({ success: false, error: 'Apenas administradores podem remover fontes SaaS' }, { status: 403 });
+    const user = await base44.auth.me().catch(() => null);
+    if (!user || user.role !== 'admin') {
+      return Response.json({ success: false, error: 'Apenas administradores podem remover fontes SaaS' }, { status: user ? 403 : 401 });
     }
 
     const body = await req.json().catch(() => ({}));
     const sourceId = body?.source_id;
-    if (!sourceId) {
-      return Response.json({ success: false, error: 'source_id obrigatorio' }, { status: 200 });
+    if (!sourceId || body?.delete_storage_data !== true) {
+      return Response.json({
+        success: false,
+        error: 'Confirme a exclusão definitiva da fonte e dos dados no storage'
+      }, { status: 200 });
     }
 
-    // A fonte pode ja ter sido excluida: a limpeza continua mesmo assim
     const source = await base44.asServiceRole.entities.SaaSSource.get(sourceId).catch(() => null);
+    if (!source) {
+      return Response.json({ success: true, source_deleted: false, already_deleted: true }, { status: 200 });
+    }
+    if (!source.provider || !source.tenant_id) {
+      return Response.json({ success: false, error: 'Fonte sem provedor/tenant; exclusão segura do storage não é possível' }, { status: 200 });
+    }
 
-    // 1. Cancela transferencias grandes pendentes: aborta o multipart no
-    //    bucket (primario e secundario DR) e remove o registro de estado
+    const running = await base44.asServiceRole.entities.BackupHistory
+      .filter({ backup_job_id: source.id, status: 'running' }, '-started_at', 20).catch(() => []);
+    if (source.last_backup_status === 'running' || running.length > 0) {
+      return Response.json({
+        success: false,
+        requires_cancel: true,
+        error: 'Cancele o backup em andamento e aguarde o status “cancelado” antes de excluir a fonte'
+      }, { status: 200 });
+    }
+
+    // O layout legado usa provider+tenant como raiz. Se duas fontes dividirem
+    // essa raiz, apagar tudo removeria dados da fonte vizinha; falha fechada.
+    const sameRoot = await base44.asServiceRole.entities.SaaSSource
+      .filter({ provider: source.provider, tenant_id: source.tenant_id }, '-created_date', 50).catch(() => []);
+    const siblings = sameRoot.filter(item => item.id !== source.id);
+    if (siblings.length > 0) {
+      return Response.json({
+        success: false,
+        error: 'Outra fonte usa o mesmo provedor e tenant no storage. Separe/migre essa fonte antes da exclusão para evitar apagar backups compartilhados.'
+      }, { status: 200 });
+    }
+
+    const primary = await base44.asServiceRole.entities.StorageConnection
+      .get(source.destination_storage_id).catch(() => null);
+    if (!primary) {
+      return Response.json({ success: false, error: 'Storage primário não encontrado; a fonte foi preservada' }, { status: 200 });
+    }
+    let secondary = null;
+    if (source.dr_replication_enabled && source.secondary_storage_connection_id) {
+      secondary = await base44.asServiceRole.entities.StorageConnection
+        .get(source.secondary_storage_connection_id).catch(() => null);
+      if (!secondary) {
+        return Response.json({ success: false, error: 'Storage de DR não encontrado; a fonte foi preservada' }, { status: 200 });
+      }
+    }
+
+    // Interrompe qualquer multipart residual antes de apagar os objetos.
     const transfers = await base44.asServiceRole.entities.SaaSLargeTransfer
-      .filter({ source_id: sourceId }, '-created_date', 100).catch(() => []);
-    let aborted = 0;
-    const storageCache = new Map();
-    const getStorage = async (id) => {
-      if (!id) return null;
-      if (!storageCache.has(id)) {
-        storageCache.set(id, await base44.asServiceRole.entities.StorageConnection.get(id).catch(() => null));
+      .filter({ source_id: source.id }, '-created_date', 200).catch(() => []);
+    for (const transfer of transfers) {
+      if (transfer.upload_id && transfer.object_key) {
+        await s3MultipartAbort(...storageArgs(primary), transfer.object_key, transfer.upload_id).catch(() => {});
       }
-      return storageCache.get(id);
-    };
-    for (const st of transfers) {
-      const storage = await getStorage(st.storage_id || source?.destination_storage_id);
-      if (storage && storage.storage_type === 's3_compatible' && st.upload_id && st.object_key) {
-        await s3MultipartAbort(storage.endpoint, storage.region, storage.bucket,
-          storage.access_key_id, storage.secret_access_key, st.object_key, st.upload_id).catch(() => {});
-        aborted++;
+      if (secondary && transfer.secondary_upload_id && transfer.object_key) {
+        await s3MultipartAbort(...storageArgs(secondary), transfer.object_key, transfer.secondary_upload_id).catch(() => {});
       }
-      const sec = await getStorage(source?.secondary_storage_connection_id);
-      if (sec && sec.storage_type === 's3_compatible' && st.secondary_upload_id && st.object_key) {
-        await s3MultipartAbort(sec.endpoint, sec.region, sec.bucket,
-          sec.access_key_id, sec.secret_access_key, st.object_key, st.secondary_upload_id).catch(() => {});
-      }
-      await base44.asServiceRole.entities.SaaSLargeTransfer.delete(st.id).catch(() => {});
     }
 
-    // 2. Remove as rotinas de backup da fonte (senao o despachante
-    //    agendado continua tentando executar para uma fonte que nao existe)
+    const rootPrefix = `saas/${source.provider}/${source.tenant_id}/`;
+    const primaryDeleted = await deletePrefixPermanently(primary, rootPrefix);
+    const secondaryDeleted = secondary
+      ? await deletePrefixPermanently(secondary, rootPrefix)
+      : 0;
+
+    // Metadados só desaparecem depois que Wasabi/DR confirmam prefixo vazio.
     const tasks = await base44.asServiceRole.entities.SaaSBackupTask
-      .filter({ source_id: sourceId }, '-created_date', 50).catch(() => []);
-    for (const t of tasks) {
-      await base44.asServiceRole.entities.SaaSBackupTask.delete(t.id).catch(() => {});
-    }
+      .filter({ source_id: source.id }, '-created_date', 200).catch(() => []);
+    const histories = await base44.asServiceRole.entities.BackupHistory
+      .filter({ backup_job_id: source.id }, '-started_at', 500).catch(() => []);
 
-    // 3. Remove a propria fonte (ignora se ja foi excluida)
-    if (source) {
-      await base44.asServiceRole.entities.SaaSSource.delete(source.id).catch(() => {});
-    }
+    await Promise.all(transfers.map(item => base44.asServiceRole.entities.SaaSLargeTransfer.delete(item.id).catch(() => {})));
+    await Promise.all(tasks.map(item => base44.asServiceRole.entities.SaaSBackupTask.delete(item.id).catch(() => {})));
+    await Promise.all(histories.map(item => base44.asServiceRole.entities.BackupHistory.delete(item.id).catch(() => {})));
+    await base44.asServiceRole.entities.SaaSSource.delete(source.id);
 
     await base44.asServiceRole.entities.AuditLog.create({
       action: 'saas_source_deleted',
       entity_type: 'SaaSSource',
-      entity_id: sourceId,
-      client_id: source?.client_id || '',
-      description: `Fonte SaaS removida: ${source?.display_name || source?.provider || sourceId} — ${transfers.length} transferência(s) cancelada(s), ${tasks.length} rotina(s) removida(s)`,
+      entity_id: source.id,
+      client_id: source.client_id || '',
+      description: `Fonte SaaS e backups removidos definitivamente do storage: ${source.display_name || source.provider}`,
       user_email: user.email || 'admin',
       user_role: user.role || 'admin',
-      metadata: { uploads_aborted: aborted, routines_removed: tasks.length }
+      metadata: {
+        primary_objects_deleted: primaryDeleted,
+        secondary_objects_deleted: secondaryDeleted,
+        routines_removed: tasks.length,
+        histories_removed: histories.length,
+        transfers_removed: transfers.length,
+        storage_prefix: rootPrefix
+      }
     }).catch(() => {});
 
     return Response.json({
       success: true,
-      transfers_cancelled: transfers.length,
-      uploads_aborted: aborted,
+      source_deleted: true,
+      storage_data_deleted: true,
+      primary_objects_deleted: primaryDeleted,
+      secondary_objects_deleted: secondaryDeleted,
       routines_removed: tasks.length,
-      source_deleted: !!source
+      histories_removed: histories.length,
+      transfers_removed: transfers.length
     }, { status: 200 });
   } catch (error) {
-    return Response.json({ success: false, error: error.message }, { status: 200 });
+    return Response.json({
+      success: false,
+      error: `A exclusão no storage falhou; a fonte foi preservada. ${error.message}`
+    }, { status: 200 });
   }
 }
