@@ -97,7 +97,7 @@ test('Exchange fully enumerates large mail folders and never hides listing failu
   assert.ok(graph.includes('return { items, nextLink: next, pages }'));
   assert.ok(source.includes('/mailFolders/inbox?$select=id,displayName,parentFolderId,childFolderCount,totalItemCount'));
   assert.ok(source.includes('ctx.visitedMailFolders = ctx.visitedMailFolders || new Set()'));
-  assert.ok(source.includes('if (ctx.visitedMailFolders.has(visitKey)) return'));
+  assert.ok(source.includes('if (ctx.visitedMailFolders.has(folderStateKey)) return'));
   assert.ok(source.includes('ctx.enumerationComplete = false'));
   assert.ok(source.includes('Mensagens da pasta ${folderId} não enumeradas'));
   assert.ok(source.includes('!ctx.mailStateStarted && !ctx.scanOnly'));
