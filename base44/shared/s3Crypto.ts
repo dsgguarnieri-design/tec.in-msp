@@ -558,13 +558,49 @@ export async function s3BucketUsageBytes(endpoint, region, bucket, accessKey, se
   return total;
 }
 
-// DELETE Object
-export async function s3DeleteObject(endpoint, region, bucket, accessKey, secretKey, objectKey) {
+// Lista todas as versões e delete markers sob um prefixo. Em buckets Wasabi
+// com versionamento, DELETE sem versionId cria apenas um marcador e o conteúdo
+// continua ocupando espaço; por isso a exclusão definitiva usa esta listagem.
+export async function s3ListObjectVersions(endpoint, region, bucket, accessKey, secretKey, prefix) {
+  const epHost = assertPublicEndpoint(endpoint);
+  if (!bucket) throw new Error('Bucket obrigatorio para S3');
+  const versions = [];
+  let keyMarker = '';
+  let versionIdMarker = '';
+  for (;;) {
+    const params = { 'max-keys': '1000', prefix: prefix || '', versions: '' };
+    if (keyMarker) params['key-marker'] = keyMarker;
+    if (versionIdMarker) params['version-id-marker'] = versionIdMarker;
+    const canonicalQuery = buildListQuery(params);
+    const { headers } = await signRequest('GET', epHost, bucket, `/${bucket}`, canonicalQuery, EMPTY_PAYLOAD_HASH, accessKey, secretKey, region);
+    const resp = await fetch(`https://${epHost}/${bucket}?${canonicalQuery}`, { method: 'GET', headers, signal: AbortSignal.timeout(30000) });
+    if (!resp.ok) throw new Error(`S3 ListObjectVersions falhou: ${resp.status}`);
+    const xml = await resp.text();
+    const blockRegex = /<(Version|DeleteMarker)>([\s\S]*?)<\/\1>/g;
+    let match;
+    while ((match = blockRegex.exec(xml)) !== null) {
+      const key = match[2].match(/<Key>([^<]+)<\/Key>/)?.[1];
+      const versionId = match[2].match(/<VersionId>([^<]+)<\/VersionId>/)?.[1];
+      if (key) versions.push({ key: decodeXmlEntities(key), version_id: versionId ? decodeXmlEntities(versionId) : null });
+    }
+    const nextKey = xml.match(/<NextKeyMarker>([^<]+)<\/NextKeyMarker>/)?.[1];
+    const nextVersion = xml.match(/<NextVersionIdMarker>([^<]+)<\/NextVersionIdMarker>/)?.[1];
+    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml) || !nextKey) break;
+    keyMarker = decodeXmlEntities(nextKey);
+    versionIdMarker = nextVersion ? decodeXmlEntities(nextVersion) : '';
+  }
+  return versions;
+}
+
+// DELETE Object (ou uma versão específica).
+export async function s3DeleteObject(endpoint, region, bucket, accessKey, secretKey, objectKey, versionId = null) {
   const epHost = assertPublicEndpoint(endpoint);
   if (!bucket) throw new Error('Bucket obrigatorio para S3');
   const canonicalUri = `/${bucket}/${encodeS3Path(objectKey)}`;
-  const { headers } = await signRequest('DELETE', epHost, bucket, canonicalUri, '', EMPTY_PAYLOAD_HASH, accessKey, secretKey, region);
-  const resp = await fetch(`https://${epHost}${canonicalUri}`, { method: 'DELETE', headers });
+  const canonicalQuery = versionId ? `versionId=${encodeURIComponent(versionId)}` : '';
+  const { headers } = await signRequest('DELETE', epHost, bucket, canonicalUri, canonicalQuery, EMPTY_PAYLOAD_HASH, accessKey, secretKey, region);
+  const url = `https://${epHost}${canonicalUri}${canonicalQuery ? '?' + canonicalQuery : ''}`;
+  const resp = await fetch(url, { method: 'DELETE', headers, signal: AbortSignal.timeout(30000) });
   if (resp.status >= 200 && resp.status < 300) return true;
   throw new Error(`S3 DELETE ${resp.status}`);
 }
