@@ -166,10 +166,12 @@ Deno.serve(async (req) => {
         // sempre a base de deduplicação, independentemente do rótulo full/
         // incremental/differential; somente conteúdo novo ou alterado é enviado.
         let deltaBaseline = null;
+        let mailStateBaseline = null;
         if (isDriveProvider || isExchange) {
           const latest = await loadManifest(storage, source, 'manifest-latest');
           baseline = latest?.files || {};
           deltaBaseline = latest?.delta || {};
+          mailStateBaseline = isExchange ? (latest?.mail_state || null) : null;
           const lastFull = await loadManifest(storage, source, 'manifest-lastfull');
           hadLastfull = !!lastFull;
         }
@@ -275,7 +277,7 @@ Deno.serve(async (req) => {
             backupResult = await backupOneDrive(base44, token, storage, source, secondaryStorage, deadline, baseline, null, progress, driveDeltaMap);
             break;
           case 'exchange_mail':
-            backupResult = await backupExchangeMail(base44, token, storage, source, secondaryStorage, deadline, baseline, null, progress);
+            backupResult = await backupExchangeMail(base44, token, storage, source, secondaryStorage, deadline, baseline, null, progress, mailStateBaseline);
             break;
           case 'sharepoint':
             backupResult = await backupSharePoint(base44, token, storage, source, secondaryStorage, deadline, baseline, null, progress, driveDeltaMap);
@@ -317,6 +319,11 @@ Deno.serve(async (req) => {
               mode,
               files
             };
+            // Cursor técnico do Exchange existe apenas enquanto a visão lógica
+            // está incompleta. Ao concluir ou cancelar ele é removido do latest.
+            if (isExchange && backupResult.timed_out && !backupResult.cancelled && backupResult.mail_state) {
+              manifestData.mail_state = backupResult.mail_state;
+            }
             // Tokens delta por drive: apenas na cadeia incremental (latest);
             // execucao pausada NAO avanca o token — o que ficou na fila precisa
             // ser enumerado de novo na retomada
@@ -696,7 +703,8 @@ async function maybeUpdateProgress(ctx) {
     await ctx.progress.saveManifest({
       version: 1,
       updated_at: new Date().toISOString(),
-      files
+      files,
+      ...(ctx.mailState ? { mail_state: ctx.mailState } : {})
     }).catch(() => {});
   }
 }
