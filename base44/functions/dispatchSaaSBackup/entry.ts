@@ -16,6 +16,7 @@ const ACTIVE_RUN_WINDOW_MS = 6 * 60 * 1000; // após o limite da plataforma, his
 const PARALLEL_UPLOADS = 6;               // arquivos de drive copiados simultaneamente
 const MAIL_PARALLEL_UPLOADS = 2;          // Exchange: evita throttling 429 do Microsoft Graph
 const MAIL_RETRY_ATTEMPTS = 8;            // respeita Retry-After antes de pausar para retomada
+const OUTLOOK_IMMUTABLE_HEADERS = { 'Prefer': 'IdType="ImmutableId"' };
 
 Deno.serve(async (req) => {
   try {
@@ -1118,7 +1119,7 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
 // o serviço pediu espera. Se o orçamento terminar, a mensagem fica pendente e
 // será retomada automaticamente, sem virar erro definitivo no painel.
 async function fetchMailMimeWithRetry(base44, source, accessToken, userId, messageId, ctx, deadline) {
-  const url = `https://graph.microsoft.com/v1.0/users/${userId}/messages/${messageId}/$value`;
+  const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(userId)}/messages/${encodeURIComponent(messageId)}/$value`;
   let lastResponse = null;
 
   for (let attempt = 0; attempt < MAIL_RETRY_ATTEMPTS; attempt++) {
@@ -1133,7 +1134,7 @@ async function fetchMailMimeWithRetry(base44, source, accessToken, userId, messa
     }
 
     lastResponse = await fetch(url, {
-      headers: { 'Authorization': `Bearer ${accessToken}` }
+      headers: { 'Authorization': `Bearer ${accessToken}`, ...OUTLOOK_IMMUTABLE_HEADERS }
     });
     if (lastResponse.ok) return lastResponse;
 
@@ -1204,7 +1205,8 @@ async function backupExchangeMail(base44, accessToken, storage, source, secondar
       // diretos do Inbox. Processamos o well-known folder explicitamente antes
       // da árvore restante; o conjunto visited evita uma segunda passagem.
       const inbox = await graphGet(accessToken,
-        `/users/${u.id}/mailFolders/inbox?$select=id,displayName,childFolderCount,totalItemCount`)
+        `/users/${encodeURIComponent(u.id)}/mailFolders/inbox?$select=id,displayName,parentFolderId,childFolderCount,totalItemCount`,
+        OUTLOOK_IMMUTABLE_HEADERS)
         .catch(() => null);
       if (inbox?.id) {
         await walkMailFolder(base44, accessToken, storage, source, secondaryStorage, ctx,
