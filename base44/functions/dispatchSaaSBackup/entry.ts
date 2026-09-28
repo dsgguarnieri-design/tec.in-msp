@@ -9,6 +9,7 @@ const MAX_USERS = 200;                    // usuários por tenant
 const MAX_DEPTH = 50;                     // profundidade de subpastas (SharePoint permite árvores extensas)
 const MAX_ITEMS_PER_SOURCE = 5000;        // total de itens por fonte SaaS
 const RUN_BUDGET_MS = 4 * 60 * 1000;       // margem antes do limite de 5 min: pausa e persiste para retomar
+const ACTIVE_RUN_WINDOW_MS = 6 * 60 * 1000; // após o limite da plataforma, histórico running é órfão
 
 // Aceleração de cópia: uploads simultâneos (a latência Graph->S3 domina
 // o tempo total; paralelismo multiplica a vazão sem multiplicar o custo)
@@ -75,13 +76,13 @@ Deno.serve(async (req) => {
       const recencyCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
       const runningSources = await base44.asServiceRole.entities.SaaSSource
         .filter({ last_backup_status: 'running' }, '-last_backup_at', 20);
-      // Guarda de concorrencia: fonte com execucao iniciada ha menos de 5 min
-      // esta com outro worker ativo e nao deve ser despachada em paralelo
+      // Guarda de concorrência: depois do limite máximo da função, um histórico
+      // ainda em running é órfão e não pode bloquear indefinidamente a retomada.
       const activeHistories = await base44.asServiceRole.entities.BackupHistory
         .filter({ status: 'running' }, '-started_at', 50).catch(() => []);
       const activeSources = new Set((activeHistories || [])
         .filter(h => h.backup_job_id && h.started_at &&
-          new Date(h.started_at).getTime() > Date.now() - 5 * 60 * 1000)
+          new Date(h.started_at).getTime() > Date.now() - ACTIVE_RUN_WINDOW_MS)
         .map(h => h.backup_job_id));
       sources = runningSources.filter(s =>
         s.status === 'connected' && s.tenant_id &&
@@ -122,7 +123,16 @@ Deno.serve(async (req) => {
           .filter({ backup_job_id: source.id, status: 'running' }, '-started_at', 10)
           .catch(() => []);
         const activeRun = (recentRunning || []).find(h => h.started_at &&
-          new Date(h.started_at).getTime() > Date.now() - 15 * 60 * 1000);
+          new Date(h.started_at).getTime() > Date.now() - ACTIVE_RUN_WINDOW_MS);
+        // A plataforma encerra a função em cerca de 5 min. Se ela não conseguiu
+        // finalizar o histórico, fecha o registro órfão antes de abrir a retomada.
+        const staleRuns = (recentRunning || []).filter(h => h.id && h.started_at &&
+          new Date(h.started_at).getTime() <= Date.now() - ACTIVE_RUN_WINDOW_MS);
+        await Promise.all(staleRuns.map(h => base44.asServiceRole.entities.BackupHistory.update(h.id, {
+          status: 'partial',
+          completed_at: new Date().toISOString(),
+          error_message: h.error_message || 'Execução interrompida pelo limite da plataforma — retomada automática pendente'
+        }).catch(() => {})));
         if (activeRun) {
           results.push({
             source_id: source.id,
