@@ -102,6 +102,10 @@ Deno.serve(async (req) => {
     for (const source of sources) {
       // Modo desta execucao: encadeamento forca incremental para nao reenviar
       const mode = forcedMode || backupMode;
+      const runStartedAt = Date.now();
+      // Marcador somente em memória: um pedido antigo de cancelamento não
+      // impede uma nova execução iniciada conscientemente pelo administrador.
+      source._run_started_at = runStartedAt;
       let history = null;
       try {
         if (!source.tenant_id) {
@@ -638,6 +642,25 @@ async function resumePendingTransfers(base44, clientId, clientSecret) {
   return { pending: states.length, completed, remaining: after.length, time_up: timeUp };
 }
 
+// Cancelamento cooperativo: consulta a fonte no máximo a cada 1,5 s. Os loops
+// longos encerram entre páginas/arquivos sem publicar snapshot incompleto.
+async function checkCancellation(base44, source, ctx) {
+  if (ctx.cancelled) return true;
+  const now = Date.now();
+  if (now - Number(ctx.lastCancelCheckAt || 0) < 1500) return false;
+  ctx.lastCancelCheckAt = now;
+  const fresh = await base44.asServiceRole.entities.SaaSSource.get(source.id).catch(() => null);
+  if (!fresh) { ctx.cancelled = true; return true; }
+  const requestedAt = new Date(fresh.cancel_requested_at || 0).getTime();
+  const runStartedAt = Number(source._run_started_at || ctx.runStartedAt || 0);
+  if (fresh.last_backup_status === 'cancelled' && requestedAt >= runStartedAt) {
+    ctx.cancelled = true;
+    ctx.cancelledAt = fresh.cancel_requested_at;
+    return true;
+  }
+  return false;
+}
+
 // Atualiza (com throttle de 5s) o registro de progresso do backup em curso
 async function maybeUpdateProgress(ctx) {
   if (!ctx.progress?.update) return;
@@ -681,6 +704,7 @@ function reuseUnchangedDriveItem(ctx, driveId, item, objectKey) {
 // incremental) e atualiza o contexto da execucao.
 // Retorna 'unchanged' | 'uploaded' | 'paused' | 'failed' | 'scanned'.
 async function copyDriveFileItem(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, item, objectKey, deadline) {
+  if (await checkCancellation(base44, source, ctx)) return 'cancelled';
   const mKey = `${driveId}/${item.id}`;
   const itemEtag = item.eTag || item.etag || '';
   if (reuseUnchangedDriveItem(ctx, driveId, item, objectKey)) return 'unchanged';
@@ -695,7 +719,8 @@ async function copyDriveFileItem(base44, accessToken, storage, source, secondary
     logical_object_key: objectKey,
     manifest_key: mKey,
     content_etag: itemEtag,
-    content_mtime: item.lastModifiedDateTime || ''
+    content_mtime: item.lastModifiedDateTime || '',
+    run_started_at: source._run_started_at || Date.now()
   };
   const res = await uploadDriveItem(base44, storage, accessToken, driveId, item.id, item.name, item.size, physicalKey, source, secondaryStorage, deadline, transferMeta);
   if (res === true) {
@@ -704,6 +729,10 @@ async function copyDriveFileItem(base44, accessToken, storage, source, secondary
     ctx.manifest[mKey] = { etag: itemEtag, size: item.size, key: physicalKey, logical_key: objectKey, mtime: item.lastModifiedDateTime || '' };
     await maybeUpdateProgress(ctx);
     return 'uploaded';
+  }
+  if (res && res.cancelled) {
+    ctx.cancelled = true;
+    return 'cancelled';
   }
   if (res && res.paused) {
     (ctx.pendingNotes = ctx.pendingNotes || []).push(item.name);
@@ -718,10 +747,11 @@ async function copyDriveFileItem(base44, accessToken, storage, source, secondary
 // e workers drenam com N uploads simultaneos. Cada tarefa captura o
 // proprio item/erro; a fila pertence ao contexto da execucao.
 // ============================================================
-async function drainCopyQueue(ctx, deadline, concurrency = PARALLEL_UPLOADS) {
+async function drainCopyQueue(base44, source, ctx, deadline, concurrency = PARALLEL_UPLOADS) {
   const worker = async () => {
     while (ctx.queue && ctx.queue.length > 0) {
-      if (ctx.timedOut) return;
+      if (ctx.timedOut || ctx.cancelled) return;
+      if (await checkCancellation(base44, source, ctx)) return;
       if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) return;
       if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
       const task = ctx.queue.shift();
@@ -764,6 +794,7 @@ async function copyDriveDelta(base44, accessToken, storage, source, secondarySto
   }
 
   for (const item of delta.items) {
+    if (await checkCancellation(base44, source, ctx)) break;
     if (ctx.timedOut) { ctx.enumerationComplete = false; break; }
     if ((ctx.scanOnly ? ctx.totalItems : ctx.items) + ctx.queue.length >= MAX_ITEMS_PER_SOURCE) {
       ctx.limitReached = true;
@@ -913,7 +944,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
       }
     }
     // Pastas selecionadas empilham copias na fila: drena em paralelo
-    await drainCopyQueue(ctx, deadline);
+    await drainCopyQueue(base44, source, ctx, deadline);
     if (ctx.limitReached) ctx.timedOut = true;
     return {
       items_count: ctx.items,
@@ -971,7 +1002,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
   }
 
   // Drena a fila de copias com uploads simultaneos
-  await drainCopyQueue(ctx, deadline);
+  await drainCopyQueue(base44, source, ctx, deadline);
   if (ctx.limitReached) ctx.timedOut = true;
 
   return {
@@ -1008,7 +1039,8 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
     if (ctx.errors.length < 5) ctx.errors.push(`Profundidade máxima excedida em ${objectKeyPrefix}`);
     return;
   }
-  if (done() || ctx.timedOut) return;
+  if (done() || ctx.timedOut || ctx.cancelled) return;
+  if (await checkCancellation(base44, source, ctx)) return;
   if (deadline && Date.now() > deadline) {
     ctx.timedOut = true;
     ctx.enumerationComplete = false;
@@ -1176,7 +1208,7 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
 
   // Mensagens .eml usam paralelismo menor que arquivos de drive: o Graph
   // aplica throttle agressivo ao endpoint MIME ($value).
-  await drainCopyQueue(ctx, deadline, MAIL_PARALLEL_UPLOADS);
+  await drainCopyQueue(base44, source, ctx, deadline, MAIL_PARALLEL_UPLOADS);
 
   // Limite de itens por execucao atingido: trata como pausa, nao como
   // conclusao — a cadeia continua na proxima execucao e o manifesto
@@ -1391,7 +1423,7 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
         if (ctx.errors.length < 5) ctx.errors.push(`Escopo SharePoint ${sel.path || sel.folder_id}: ${error.message}`);
       }
     }
-    await drainCopyQueue(ctx, deadline);
+    await drainCopyQueue(base44, source, ctx, deadline);
     if (ctx.limitReached) ctx.timedOut = true;
     return {
       items_count: ctx.items,
@@ -1448,7 +1480,7 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
   }
 
   // Drena a fila de copias com uploads simultaneos
-  await drainCopyQueue(ctx, deadline);
+  await drainCopyQueue(base44, source, ctx, deadline);
   if (ctx.limitReached) ctx.timedOut = true;
 
   return {
