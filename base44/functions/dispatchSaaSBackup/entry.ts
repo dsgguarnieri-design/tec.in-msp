@@ -443,7 +443,8 @@ Deno.serve(async (req) => {
         // reexecuta esta fonte em cadeia ate completar todo o volume
         const sourceUpdate = {
           last_backup_status: backupResult.cancelled ? 'cancelled' : (backupResult.timed_out || pendingNotes.length > 0) ? 'running' : realErrorMsgs.length > 0 ? 'partial' : 'success',
-          last_error: backupResult.cancelled ? '' : errorSummary.slice(0, 500)
+          last_error: backupResult.cancelled ? '' : errorSummary.slice(0, 500),
+          ...(backupResult.cancelled ? { cancel_confirmed_at: completedAt.toISOString() } : {})
         };
         // Contadores CUMULATIVOS: a cadeia incremental copia um lote por
         // execucao (limite de tempo) e sobrescrever faria o cartao mostrar
@@ -490,7 +491,8 @@ Deno.serve(async (req) => {
         }
         await base44.asServiceRole.entities.SaaSSource.update(source.id, cancelled ? {
           last_backup_status: 'cancelled',
-          last_error: ''
+          last_error: '',
+          cancel_confirmed_at: new Date().toISOString()
         } : {
           last_backup_status: 'failed',
           last_error: error.message
