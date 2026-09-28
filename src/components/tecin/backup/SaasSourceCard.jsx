@@ -16,11 +16,12 @@ const BACKUP_STATUS_STYLES = {
   failed: "bg-red-100 text-red-700",
   partial: "bg-amber-100 text-amber-800",
   running: "bg-blue-100 text-blue-700 animate-pulse",
+  cancelling: "bg-amber-100 text-amber-800 animate-pulse",
   cancelled: "bg-gray-100 text-gray-700",
   never: "bg-gray-100 text-gray-500",
 };
 
-const BACKUP_STATUS_LABEL = { partial: "com pendências", success: "concluído", failed: "falhou", running: "executando", cancelled: "cancelado", never: "nunca" };
+const BACKUP_STATUS_LABEL = { partial: "com pendências", success: "concluído", failed: "falhou", running: "executando", cancelling: "cancelando", cancelled: "cancelado", never: "nunca" };
 
 function formatSize(mb) {
   if (!mb || mb <= 0) return "0 MB";
@@ -53,8 +54,12 @@ export default function SaasSourceCard({
           ? `${source.mailbox_selection.length} caixa(s) de e-mail específica(s)`
           : "todas as contas de e-mail")
       : null;
+  const cancelRequestedAt = new Date(source.cancel_requested_at || 0).getTime();
+  const cancelConfirmedAt = new Date(source.cancel_confirmed_at || 0).getTime();
+  const cancellationPending = cancelRequestedAt > 0 && cancelConfirmedAt < cancelRequestedAt &&
+    Date.now() - cancelRequestedAt < 6 * 60 * 1000;
   // Com transferencias grandes pendentes, o backup esta em andamento — nunca "concluído"
-  const backupStatus = transfers.length > 0 || runProgress ? "running" : source.last_backup_status;
+  const backupStatus = cancellationPending ? "cancelling" : (transfers.length > 0 || runProgress ? "running" : source.last_backup_status);
   // Progresso geral: a barra geral permanece enquanto houver execucao ativa OU
   // transferencia grande pendente — apos a pausa por limite de tempo so os
   // registros de transferencia carregam o progresso, a barra nao pode sumir
@@ -180,7 +185,7 @@ export default function SaasSourceCard({
           )}
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button size="sm" className="h-7 text-xs" disabled={busy.backing || isRunning || busy.cancelling} onClick={onBackup}>
+            <Button size="sm" className="h-7 text-xs" disabled={busy.backing || isRunning || busy.cancelling || cancellationPending} onClick={onBackup}>
               <Play className="w-3 h-3 mr-1" /> {(busy.backing || isRunning) ? "Executando…" : "Backup agora"}
             </Button>
             {isRunning && (
@@ -201,7 +206,7 @@ export default function SaasSourceCard({
             <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={onEdit} aria-label="Editar fonte">
               <Pencil className="w-3.5 h-3.5" />
             </Button>
-            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-500" disabled={isRunning || busy.deleting || busy.cancelling} onClick={onDelete} aria-label="Excluir fonte e backups do storage" title={isRunning ? "Cancele o backup antes de excluir" : "Excluir fonte e backups do Wasabi"}>
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-red-500" disabled={isRunning || cancellationPending || busy.deleting || busy.cancelling} onClick={onDelete} aria-label="Excluir fonte e backups do storage" title={isRunning ? "Cancele o backup antes de excluir" : cancellationPending ? "Aguarde a confirmação do cancelamento" : "Excluir fonte e backups do Wasabi"}>
               <Trash2 className="w-3.5 h-3.5" />
             </Button>
           </div>
