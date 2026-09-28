@@ -181,7 +181,9 @@ export async function uploadLargeFileResumable(base44, storage, accessToken, dri
   requireReplica(source, secondaryStorage);
   const runStartedAt = Number(source._run_started_at || Date.parse(transferMeta?.run_started_at || existingState?.run_started_at || '') || Date.now());
   const cancellationRequested = async () => {
-    const fresh = await base44.asServiceRole.entities.SaaSSource.get(source.id).catch(() => null);
+    const sourceEntity = base44?.asServiceRole?.entities?.SaaSSource;
+    if (!sourceEntity?.get) return false;
+    const fresh = await sourceEntity.get(source.id).catch(() => null);
     if (!fresh) return true;
     const requestedAt = new Date(fresh.cancel_requested_at || 0).getTime();
     return fresh.last_backup_status === 'cancelled' && requestedAt >= runStartedAt;
