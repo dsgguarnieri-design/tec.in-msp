@@ -228,7 +228,7 @@ Deno.serve(async (req) => {
             } else if (source.provider === 'sharepoint') {
               await backupSharePoint(base44, token, storage, source, secondaryStorage, scanDeadline, baseline, scanCtx, null, driveDeltaMap);
             } else {
-              await backupExchangeMail(token, storage, source, secondaryStorage, scanDeadline, baseline, scanCtx);
+              await backupExchangeMail(base44, token, storage, source, secondaryStorage, scanDeadline, baseline, scanCtx);
             }
             if (!scanCtx.timedOut) totals = { items: scanCtx.totalItems, bytes: scanCtx.totalBytes };
           } catch (_e) { totals = null; }
@@ -274,7 +274,7 @@ Deno.serve(async (req) => {
             backupResult = await backupOneDrive(base44, token, storage, source, secondaryStorage, deadline, baseline, null, progress, driveDeltaMap);
             break;
           case 'exchange_mail':
-            backupResult = await backupExchangeMail(token, storage, source, secondaryStorage, deadline, baseline, null, progress);
+            backupResult = await backupExchangeMail(base44, token, storage, source, secondaryStorage, deadline, baseline, null, progress);
             break;
           case 'sharepoint':
             backupResult = await backupSharePoint(base44, token, storage, source, secondaryStorage, deadline, baseline, null, progress, driveDeltaMap);
@@ -954,6 +954,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
       skipped: ctx.skipped,
       pending_notes: ctx.pendingNotes,
       timed_out: !!ctx.timedOut,
+      cancelled: !!ctx.cancelled,
       manifest: ctx.manifest,
       unchanged: ctx.unchanged,
       enumeration_complete: ctx.enumerationComplete !== false,
@@ -1013,6 +1014,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
     skipped: ctx.skipped,
     pending_notes: ctx.pendingNotes,
     timed_out: !!ctx.timedOut,
+    cancelled: !!ctx.cancelled,
     manifest: ctx.manifest,
     unchanged: ctx.unchanged,
     enumeration_complete: ctx.enumerationComplete !== false,
@@ -1102,11 +1104,12 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
 // coordena todos os workers da mesma execução, evitando novas rajadas enquanto
 // o serviço pediu espera. Se o orçamento terminar, a mensagem fica pendente e
 // será retomada automaticamente, sem virar erro definitivo no painel.
-async function fetchMailMimeWithRetry(accessToken, userId, messageId, ctx, deadline) {
+async function fetchMailMimeWithRetry(base44, source, accessToken, userId, messageId, ctx, deadline) {
   const url = `https://graph.microsoft.com/v1.0/users/${userId}/messages/${messageId}/$value`;
   let lastResponse = null;
 
   for (let attempt = 0; attempt < MAIL_RETRY_ATTEMPTS; attempt++) {
+    if (await checkCancellation(base44, source, ctx)) return null;
     const sharedWait = Math.max(0, Number(ctx.mailThrottleUntil || 0) - Date.now());
     if (sharedWait > 0) {
       if (deadline && Date.now() + sharedWait >= deadline) {
@@ -1155,7 +1158,7 @@ async function fetchMailMimeWithRetry(accessToken, userId, messageId, ctx, deadl
 // ============================================================
 // Backup Exchange Mail (todos os usuarios, todas as pastas)
 // ============================================================
-async function backupExchangeMail(accessToken, storage, source, secondaryStorage, deadline, baseline, inCtx, progress) {
+async function backupExchangeMail(base44, accessToken, storage, source, secondaryStorage, deadline, baseline, inCtx, progress) {
   const datePart = new Date().toISOString().slice(0, 10);
   const basePath = `saas/exchange_mail/${source.tenant_id}/${datePart}`;
   const ctx = inCtx || { items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [], timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0, progress: progress || null, queue: [] };
@@ -1191,13 +1194,13 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
         `/users/${u.id}/mailFolders/inbox?$select=id,displayName,childFolderCount,totalItemCount`)
         .catch(() => null);
       if (inbox?.id) {
-        await walkMailFolder(accessToken, storage, source, secondaryStorage, ctx,
+        await walkMailFolder(base44, accessToken, storage, source, secondaryStorage, ctx,
           u.id, inbox.id,
           `${basePath}/${userEmail}/${safeSegment(inbox.displayName || 'Inbox')}`,
           0, deadline);
       }
       if (!ctx.timedOut && !ctx.limitReached) {
-        await walkMailFolder(accessToken, storage, source, secondaryStorage, ctx,
+        await walkMailFolder(base44, accessToken, storage, source, secondaryStorage, ctx,
           u.id, 'root', `${basePath}/${userEmail}`, 0, deadline);
       }
     } catch (e) {
@@ -1229,6 +1232,7 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
     skipped: ctx.skipped,
     pending_notes: ctx.pendingNotes || [],
     timed_out: !!ctx.timedOut,
+    cancelled: !!ctx.cancelled,
     manifest: ctx.manifest,
     unchanged: ctx.unchanged,
     enumeration_complete: ctx.enumerationComplete !== false,
@@ -1238,7 +1242,7 @@ async function backupExchangeMail(accessToken, storage, source, secondaryStorage
 
 // Percorre recursivamente as pastas de e-mail de um usuario,
 // empilhando cada mensagem como .eml comprimido na fila paralela
-async function walkMailFolder(accessToken, storage, source, secondaryStorage, ctx, userId, folderId, objectKeyPrefix, depth, deadline) {
+async function walkMailFolder(base44, accessToken, storage, source, secondaryStorage, ctx, userId, folderId, objectKeyPrefix, depth, deadline) {
   ctx.visitedMailFolders = ctx.visitedMailFolders || new Set();
   if (folderId !== 'root') {
     const visitKey = `${userId}/${folderId}`;
@@ -1255,7 +1259,8 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
     }
     return false;
   };
-  if (depth > MAX_DEPTH || done()) return;
+  if (depth > MAX_DEPTH || done() || ctx.cancelled) return;
+  if (await checkCancellation(base44, source, ctx)) return;
   // pausa antes do limite de tempo da funcao: o status e atualizado com
   // pendencia em vez de ficar travado em "running" quando a plataforma
   // mata a execucao
@@ -1293,7 +1298,8 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
     : objectKeyPrefix;
 
   for (const msg of messages) {
-    if (done() || ctx.timedOut) return;
+    if (done() || ctx.timedOut || ctx.cancelled) return;
+    if (await checkCancellation(base44, source, ctx)) return;
     // checa o relogio a cada mensagem: uma pasta grande pode consumir
     // minutos so no proprio loop, estourando o limite da funcao
     if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
@@ -1314,7 +1320,7 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
     // Copia na fila paralela: download Graph + gzip + upload S3
     ctx.queue.push(async () => {
       try {
-        const mimeResp = await fetchMailMimeWithRetry(accessToken, userId, msg.id, ctx, deadline);
+        const mimeResp = await fetchMailMimeWithRetry(base44, source, accessToken, userId, msg.id, ctx, deadline);
         // Throttle persistente ou orçamento encerrado: pausa retomável. O item
         // continua ausente do manifesto e será tentado novamente no próximo ciclo.
         if (!mimeResp) return;
@@ -1362,7 +1368,7 @@ async function walkMailFolder(accessToken, storage, source, secondaryStorage, ct
     for (const child of childFolders) {
       if (done() || ctx.timedOut) return;
       try {
-        await walkMailFolder(accessToken, storage, source, secondaryStorage, ctx,
+        await walkMailFolder(base44, accessToken, storage, source, secondaryStorage, ctx,
           userId, child.id, `${objectKeyPrefix}/${safeSegment(child.displayName || child.id)}`, depth + 1, deadline);
       } catch (e) {
         // skip subfolder errors
@@ -1433,6 +1439,7 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
       skipped: ctx.skipped,
       pending_notes: ctx.pendingNotes || [],
       timed_out: !!ctx.timedOut,
+      cancelled: !!ctx.cancelled,
       manifest: ctx.manifest,
       unchanged: ctx.unchanged,
       enumeration_complete: ctx.enumerationComplete !== false,
@@ -1491,6 +1498,7 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
     skipped: ctx.skipped,
     pending_notes: ctx.pendingNotes || [],
     timed_out: !!ctx.timedOut,
+    cancelled: !!ctx.cancelled,
     manifest: ctx.manifest,
     unchanged: ctx.unchanged,
     enumeration_complete: ctx.enumerationComplete !== false,
