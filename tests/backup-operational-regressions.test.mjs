@@ -91,7 +91,7 @@ test('Exchange stores messages only in their physical owner folder', () => {
 test('Exchange fully enumerates large mail folders and never hides listing failures', () => {
   const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
   assert.match(source, /mailFolders\/\$\{encodedFolderId\}\/messages[\s\S]*?parentFolderId[\s\S]*?500, OUTLOOK_IMMUTABLE_HEADERS\)/);
-  assert.ok(source.includes('/mailFolders/inbox?$select=id,displayName,childFolderCount,totalItemCount'));
+  assert.ok(source.includes('/mailFolders/inbox?$select=id,displayName,parentFolderId,childFolderCount,totalItemCount'));
   assert.ok(source.includes('ctx.visitedMailFolders = ctx.visitedMailFolders || new Set()'));
   assert.ok(source.includes('if (ctx.visitedMailFolders.has(visitKey)) return'));
   assert.ok(source.includes('ctx.enumerationComplete = false'));
