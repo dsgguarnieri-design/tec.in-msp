@@ -136,10 +136,53 @@ export default async function(req) {
     }
 
     const rootPrefix = `saas/${source.provider}/${source.tenant_id}/`;
-    const primaryDeleted = await deletePrefixPermanently(primary, rootPrefix);
-    const secondaryDeleted = secondary
-      ? await deletePrefixPermanently(secondary, rootPrefix)
-      : 0;
+    const deletedBefore = Number(source.deletion_deleted_objects || 0);
+    const startedAt = source.deletion_started_at || new Date().toISOString();
+    await base44.asServiceRole.entities.SaaSSource.update(source.id, {
+      deletion_status: 'deleting',
+      deletion_started_at: startedAt,
+      deletion_stage: 'storage_primary',
+      last_error: ''
+    }).catch(() => {});
+
+    // A exclusão é retomável. Cada chamada remove no máximo um lote para não
+    // ultrapassar o limite da função em fontes com dezenas de milhares de itens.
+    const primaryDeleted = await deletePrefixBatch(primary, rootPrefix);
+    if (primaryDeleted > 0) {
+      const deletedTotal = deletedBefore + primaryDeleted;
+      await base44.asServiceRole.entities.SaaSSource.update(source.id, {
+        deletion_status: 'deleting',
+        deletion_stage: 'storage_primary',
+        deletion_deleted_objects: deletedTotal
+      });
+      console.log('[delete] lote primário:', primaryDeleted, '| total:', deletedTotal, '| fonte:', source.id);
+      return Response.json({
+        success: true,
+        in_progress: true,
+        stage: 'storage_primary',
+        deleted_this_batch: primaryDeleted,
+        deleted_total: deletedTotal
+      }, { status: 200 });
+    }
+
+    const secondaryDeleted = secondary ? await deletePrefixBatch(secondary, rootPrefix) : 0;
+    if (secondaryDeleted > 0) {
+      const deletedTotal = deletedBefore + secondaryDeleted;
+      await base44.asServiceRole.entities.SaaSSource.update(source.id, {
+        deletion_status: 'deleting',
+        deletion_stage: 'storage_dr',
+        deletion_deleted_objects: deletedTotal
+      });
+      console.log('[delete] lote DR:', secondaryDeleted, '| total:', deletedTotal, '| fonte:', source.id);
+      return Response.json({
+        success: true,
+        in_progress: true,
+        stage: 'storage_dr',
+        deleted_this_batch: secondaryDeleted,
+        deleted_total: deletedTotal
+      }, { status: 200 });
+    }
+    const deletedTotal = deletedBefore;
 
     // Metadados só desaparecem depois que Wasabi/DR confirmam prefixo vazio.
     const tasks = await base44.asServiceRole.entities.SaaSBackupTask
