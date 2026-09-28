@@ -204,8 +204,7 @@ export default async function(req) {
       user_email: user.email || 'admin',
       user_role: user.role || 'admin',
       metadata: {
-        primary_objects_deleted: primaryDeleted,
-        secondary_objects_deleted: secondaryDeleted,
+        objects_deleted: deletedTotal,
         routines_removed: tasks.length,
         histories_removed: histories.length,
         transfers_removed: transfers.length,
@@ -217,8 +216,7 @@ export default async function(req) {
       success: true,
       source_deleted: true,
       storage_data_deleted: true,
-      primary_objects_deleted: primaryDeleted,
-      secondary_objects_deleted: secondaryDeleted,
+      deleted_total: deletedTotal,
       routines_removed: tasks.length,
       histories_removed: histories.length,
       transfers_removed: transfers.length
