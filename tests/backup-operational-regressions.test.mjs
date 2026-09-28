@@ -150,6 +150,7 @@ test('running SaaS backups can be cancelled cooperatively without publishing a s
   assert.ok(dispatcher.includes('async function checkCancellation'));
   assert.ok(dispatcher.includes('!backupResult.cancelled'));
   assert.ok(dispatcher.includes("last_backup_status: backupResult.cancelled ? 'cancelled'"));
+  assert.ok(dispatcher.includes('cancel_confirmed_at: completedAt.toISOString()'));
   assert.ok(cancel.includes("action: 'saas_backup_cancelled'"));
   assert.ok(cancel.includes('s3MultipartAbort'));
   assert.ok(upload.includes('return { cancelled: true }'));
@@ -164,6 +165,8 @@ test('source deletion removes Wasabi and DR data before deleting metadata', () =
   assert.ok(remove.includes('deletePrefixPermanently(secondary, rootPrefix)'));
   assert.ok(remove.indexOf('deletePrefixPermanently(primary, rootPrefix)') < remove.indexOf('entities.SaaSSource.delete(source.id)'));
   assert.ok(remove.includes('a fonte foi preservada'));
+  assert.ok(remove.includes('cancellationMayStillBeRunning'));
+  assert.ok(remove.includes('Cancelamento ainda sendo finalizado'));
   assert.ok(s3.includes('export async function s3ListObjectVersions'));
   assert.ok(s3.includes('versionId='));
   assert.ok(panel.includes('delete_storage_data: true'));
