@@ -67,6 +67,24 @@ export async function graphGetAll(accessToken, pathOrUrl, maxPages = 50, extraHe
   return items;
 }
 
+// Lê um lote paginado sem exigir a coleção inteira. O nextLink devolvido
+// permite que backups extensos persistam um cursor e retomem exatamente da
+// página pendente, sem reenumerar milhares de itens já processados.
+export async function graphGetBatch(accessToken, pathOrUrl, maxPages = 10, extraHeaders = {}) {
+  const items = [];
+  let next = pathOrUrl.startsWith('http')
+    ? pathOrUrl
+    : `https://graph.microsoft.com/v1.0${pathOrUrl}`;
+  let pages = 0;
+  while (next && pages < maxPages) {
+    const resp = await graphFetch(accessToken, next, extraHeaders);
+    items.push(...(resp?.value || []));
+    next = resp?.['@odata.nextLink'] || null;
+    pages++;
+  }
+  return { items, nextLink: next, pages };
+}
+
 // Baixa o conteudo de um arquivo do Graph em partes (Range requests),
 // liberando a memoria a cada parte — para arquivos grandes (GB).
 // Yields { data: ArrayBuffer, start, end } por parte.
