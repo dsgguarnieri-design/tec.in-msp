@@ -98,6 +98,17 @@ export default async function(req) {
         error: 'Cancele o backup em andamento e aguarde o status “cancelado” antes de excluir a fonte'
       }, { status: 200 });
     }
+    const cancelRequestedAt = new Date(source.cancel_requested_at || 0).getTime();
+    const cancelConfirmedAt = new Date(source.cancel_confirmed_at || 0).getTime();
+    const cancellationMayStillBeRunning = cancelRequestedAt > 0 && cancelConfirmedAt < cancelRequestedAt &&
+      Date.now() - cancelRequestedAt < 6 * 60 * 1000;
+    if (cancellationMayStillBeRunning) {
+      return Response.json({
+        success: false,
+        cancellation_pending: true,
+        error: 'Cancelamento ainda sendo finalizado. Aguarde alguns segundos antes de excluir os dados do storage.'
+      }, { status: 200 });
+    }
 
     // O layout legado usa provider+tenant como raiz. Se duas fontes dividirem
     // essa raiz, apagar tudo removeria dados da fonte vizinha; falha fechada.
