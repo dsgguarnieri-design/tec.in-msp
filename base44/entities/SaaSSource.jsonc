@@ -129,6 +129,7 @@
         "failed",
         "partial",
         "running",
+        "cancelled",
         "never"
       ],
       "default": "never"
@@ -186,6 +187,15 @@
     },
     "last_error": {
       "type": "string"
+    },
+    "cancel_requested_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Data em que o cancelamento da execu\u00e7\u00e3o atual foi solicitado"
+    },
+    "cancel_requested_by": {
+      "type": "string",
+      "description": "Administrador que solicitou o cancelamento"
     },
     "connected_by": {
       "type": "string",
