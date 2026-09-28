@@ -179,6 +179,14 @@ export async function uploadDriveItem(base44, storage, accessToken, driveId, ite
 // a cada janela concluida — worker morto no meio reenvia so a janela.
 export async function uploadLargeFileResumable(base44, storage, accessToken, driveId, itemId, fileName, totalBytes, plainObjectKey, source, secondaryStorage, deadline, existingState, transferMeta = null) {
   requireReplica(source, secondaryStorage);
+  const runStartedAt = Number(source._run_started_at || Date.parse(transferMeta?.run_started_at || existingState?.run_started_at || '') || Date.now());
+  const cancellationRequested = async () => {
+    const fresh = await base44.asServiceRole.entities.SaaSSource.get(source.id).catch(() => null);
+    if (!fresh) return true;
+    const requestedAt = new Date(fresh.cancel_requested_at || 0).getTime();
+    return fresh.last_backup_status === 'cancelled' && requestedAt >= runStartedAt;
+  };
+  if (await cancellationRequested()) return { cancelled: true };
   const encrypt = !!(source.encryption_enabled && source.encryption_password);
   let state = existingState || null;
 
@@ -233,6 +241,7 @@ export async function uploadLargeFileResumable(base44, storage, accessToken, dri
       chain_iv: null,
       encrypted: encrypt,
       fail_count: 0,
+      run_started_at: new Date(runStartedAt).toISOString(),
       status: 'pending'
     });
   }
@@ -267,6 +276,18 @@ export async function uploadLargeFileResumable(base44, storage, accessToken, dri
 
   try {
     while (offset < totalBytes) {
+      if (state.status === 'cancelled' || await cancellationRequested()) {
+        await s3MultipartAbort(storage.endpoint, storage.region, storage.bucket,
+          storage.access_key_id, storage.secret_access_key, state.object_key, state.upload_id).catch(() => {});
+        if (secActive) {
+          await s3MultipartAbort(secondaryStorage.endpoint, secondaryStorage.region, secondaryStorage.bucket,
+            secondaryStorage.access_key_id, secondaryStorage.secret_access_key, state.object_key, state.secondary_upload_id).catch(() => {});
+        }
+        await base44.asServiceRole.entities.SaaSLargeTransfer.update(state.id, {
+          status: 'cancelled', last_error: 'Cancelado pelo usuário'
+        }).catch(() => {});
+        return { cancelled: true };
+      }
       if (deadline && Date.now() > deadline) {
         // progresso ja persistido: a retomada continua do proximo byte
         return { paused: true, file_name: state.file_name, progress_mb: Math.round(offset / (1024 * 1024)) };
@@ -329,6 +350,16 @@ export async function uploadLargeFileResumable(base44, storage, accessToken, dri
         chain_iv: encrypt ? bufToHex(chainIv) : null,
         fail_count: 0
       });
+    }
+
+    // Não conclui um multipart se o cancelamento chegou na última janela.
+    if (await cancellationRequested()) {
+      await s3MultipartAbort(storage.endpoint, storage.region, storage.bucket,
+        storage.access_key_id, storage.secret_access_key, state.object_key, state.upload_id).catch(() => {});
+      if (secActive) await s3MultipartAbort(secondaryStorage.endpoint, secondaryStorage.region, secondaryStorage.bucket,
+        secondaryStorage.access_key_id, secondaryStorage.secret_access_key, state.object_key, state.secondary_upload_id).catch(() => {});
+      await base44.asServiceRole.entities.SaaSLargeTransfer.update(state.id, { status: 'cancelled', last_error: 'Cancelado pelo usuário' }).catch(() => {});
+      return { cancelled: true };
     }
 
     // Só concluir o primário após confirmação da réplica; preservar checkpoints para retry.
