@@ -12,7 +12,9 @@ const RUN_BUDGET_MS = 4 * 60 * 1000;       // margem antes do limite de 5 min: p
 
 // Aceleração de cópia: uploads simultâneos (a latência Graph->S3 domina
 // o tempo total; paralelismo multiplica a vazão sem multiplicar o custo)
-const PARALLEL_UPLOADS = 6;               // arquivos/e-mails copiados simultaneamente
+const PARALLEL_UPLOADS = 6;               // arquivos de drive copiados simultaneamente
+const MAIL_PARALLEL_UPLOADS = 2;          // Exchange: evita throttling 429 do Microsoft Graph
+const MAIL_RETRY_ATTEMPTS = 8;            // respeita Retry-After antes de pausar para retomada
 
 Deno.serve(async (req) => {
   try {
@@ -703,7 +705,7 @@ async function copyDriveFileItem(base44, accessToken, storage, source, secondary
 // e workers drenam com N uploads simultaneos. Cada tarefa captura o
 // proprio item/erro; a fila pertence ao contexto da execucao.
 // ============================================================
-async function drainCopyQueue(ctx, deadline) {
+async function drainCopyQueue(ctx, deadline, concurrency = PARALLEL_UPLOADS) {
   const worker = async () => {
     while (ctx.queue && ctx.queue.length > 0) {
       if (ctx.timedOut) return;
@@ -717,7 +719,7 @@ async function drainCopyQueue(ctx, deadline) {
       }
     }
   };
-  const n = Math.min(PARALLEL_UPLOADS, Math.max(1, ctx.queue.length));
+  const n = Math.min(concurrency, Math.max(1, ctx.queue.length));
   await Promise.all(Array.from({ length: n }, worker));
 }
 
