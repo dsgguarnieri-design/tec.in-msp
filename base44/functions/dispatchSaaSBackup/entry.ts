@@ -1321,7 +1321,7 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
     ? `${objectKeyPrefix}/root`
     : objectKeyPrefix;
 
-  for (const msg of messages) {
+  for (const msg of physicalMessages) {
     if (done() || ctx.timedOut || ctx.cancelled) return;
     if (await checkCancellation(base44, source, ctx)) return;
     // checa o relogio a cada mensagem: uma pasta grande pode consumir
@@ -1373,7 +1373,7 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
         if (uploaded) {
           ctx.items++;
           ctx.sizeBytes += mimeData.byteLength;
-          ctx.manifest[mKey] = { etag: msg.receivedDateTime || '', size: mimeData.byteLength, key: physicalKey, logical_key: logicalKey, mtime: msg.receivedDateTime || '' };
+          ctx.manifest[mKey] = { etag: msg.receivedDateTime || '', size: mimeData.byteLength, key: physicalKey, logical_key: logicalKey, mtime: msg.receivedDateTime || '', folder_id: folderId, internet_message_id: msg.internetMessageId || '' };
           await maybeUpdateProgress(ctx);
         }
       } catch (e) {
@@ -1388,10 +1388,13 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
 
   // Descende nas subpastas
   try {
-    const childFolders = await graphGetAll(accessToken, folderPath);
+    const childFolders = await graphGetAll(accessToken, folderPath, 50, OUTLOOK_IMMUTABLE_HEADERS);
     for (const child of childFolders) {
       if (done() || ctx.timedOut) return;
       try {
+        // Pastas de pesquisa são visões virtuais que repetem mensagens das
+        // pastas físicas. O backup preserva somente a estrutura real.
+        if (String(child?.['@odata.type'] || '').toLowerCase().includes('mailsearchfolder')) continue;
         await walkMailFolder(base44, accessToken, storage, source, secondaryStorage, ctx,
           userId, child.id, `${objectKeyPrefix}/${safeSegment(child.displayName || child.id)}`, depth + 1, deadline);
       } catch (e) {
