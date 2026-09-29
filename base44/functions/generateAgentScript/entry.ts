@@ -1564,7 +1564,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            if (((Get-Date) - $lastUpdate).TotalMinutes -lt 5) { return $false }');
   L.push('        }');
   L.push('        New-Item -Path $updateMarker -ItemType File -Force | Out-Null');
-  L.push('        $updateBody = @{ client_id = $CLIENT_ID } | ConvertTo-Json');
+  L.push('        $updateBody = @{ client_id = $CLIENT_ID; agent_version = $AGENT_VERSION; hostname = $env:COMPUTERNAME } | ConvertTo-Json');
   L.push('        $updateBodyBytes = [System.Text.Encoding]::UTF8.GetBytes($updateBody)');
   L.push(`        $updateResp = Invoke-RestMethod -Uri $URL_UPDATE -Method POST -ContentType "application/json; charset=utf-8" -Body $updateBodyBytes -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 60`);
   L.push('        if (-not $updateResp.success) { Write-UpdateLog "Resposta de atualizacao invalida."; return $false }');
