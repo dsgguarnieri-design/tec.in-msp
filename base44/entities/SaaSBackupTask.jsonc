@@ -20,10 +20,11 @@
         "hourly",
         "every_6h",
         "daily",
-        "weekly"
+        "weekly",
+        "monthly"
       ],
       "default": "daily",
-      "description": "Frequencia de execucao do backup"
+      "description": "Frequencia de execucao do backup. hourly/every_6h sao mantidos apenas para rotinas legadas."
     },
     "backup_mode": {
       "type": "string",
@@ -33,15 +34,36 @@
         "differential"
       ],
       "default": "full",
-      "description": "Modo de backup da rotina: completo, incremental (desde a ultima execucao) ou diferencial (desde o ultimo completo)"
+      "description": "Campo legado. Novas rotinas sempre criam um ponto de restauracao logico completo com reaproveitamento de conteudo."
+    },
+    "run_at_times": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Horarios de execucao HH:MM no horario de Brasilia"
+    },
+    "days_of_week": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "description": "Dias das rotinas semanais (0=domingo, 1=segunda, ... 6=sabado)"
+    },
+    "days_of_month": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "description": "Dias das rotinas mensais (1 a 31)"
     },
     "run_at_time": {
       "type": "string",
-      "description": "Horario de execucao HH:MM (horario de Brasilia) para rotinas diarias/semanais"
+      "description": "Primeiro horario da rotina, mantido para compatibilidade com registros legados"
     },
     "day_of_week": {
       "type": "number",
-      "description": "Dia da semana para rotinas semanais (0=domingo, 1=segunda, ... 6=sabado)"
+      "description": "Primeiro dia semanal, mantido para compatibilidade com registros legados"
     },
     "enabled": {
       "type": "boolean",
