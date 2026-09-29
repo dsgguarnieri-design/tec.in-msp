@@ -97,7 +97,7 @@ export default function FolderExplorer({ open, onOpenChange, assetId, hostname, 
             <div className="flex flex-col items-center justify-center h-full py-12">
               <Loader2 className="w-8 h-8 text-primary animate-spin mb-2" />
               <p className="text-sm text-foreground/60">Aguardando o agente responder...</p>
-              <p className="text-xs text-foreground/40">O agente verifica a cada 45 segundos</p>
+              <p className="text-xs text-foreground/40">O agente consulta novas tarefas a cada poucos segundos</p>
             </div>
           ) : folders.length === 0 ? (
             <div className="text-center py-12 text-foreground/40 text-sm">
