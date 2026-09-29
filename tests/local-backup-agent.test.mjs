@@ -43,9 +43,9 @@ test('storage and job secrets are injected only when the agent polls', () => {
   assert.ok(poller.includes('enrichedParams.source_password'));
 });
 
-test('agent 4.10.1 creates complete snapshots without loading uploads into memory', () => {
+test('agent 4.10.2 creates complete snapshots without loading uploads into memory', () => {
   const generator = read('base44/functions/generateAgentScript/entry.ts');
-  assert.ok(generator.includes('const AGENT_VERSION = "4.10.1"'));
+  assert.ok(generator.includes('const AGENT_VERSION = "4.10.2"'));
   assert.ok(generator.includes('$backupType = "full"'));
   assert.equal(generator.includes('$backupType -eq "incremental"'), false);
   assert.ok(generator.includes('-InFile $FilePath'));
@@ -65,8 +65,8 @@ test('deleting a local job removes its Wasabi objects before metadata', () => {
   assert.ok(deletion.includes('Aguarde o backup terminar antes de excluir o job'));
 });
 
-test('agent 4.10.1 is advertised consistently for downloads, health and automatic update', () => {
-  const expected = 'const LATEST_AGENT_VERSION = "4.10.1"';
+test('agent 4.10.2 is advertised consistently for downloads, health and automatic update', () => {
+  const expected = 'const LATEST_AGENT_VERSION = "4.10.2"';
   assert.ok(read('base44/functions/checkRefreshRequest/entry.ts').includes(expected));
   assert.ok(read('base44/functions/registerAssetFromAgent/entry.ts').includes(expected));
   assert.ok(read('src/pages/intranet/Ativos.jsx').includes(expected));
@@ -84,5 +84,26 @@ test('passive activity monitor cannot consume the automatic update offer', () =>
   assert.ok(generator.includes('update_capable = $false'));
   assert.ok(generator.includes('agent_version = $AGENT_VERSION'));
   assert.ok(generator.includes('payload_sha256: agent_version ? payloadSha256 : null'));
+});
+
+test('local folder explorer lists root files and reuses cached paths', () => {
+  const generator = read('base44/functions/generateAgentScript/entry.ts');
+  const browser = read('base44/functions/browseAssetFolders/entry.ts');
+  const explorer = read('src/components/tecin/backup/FolderExplorer.jsx');
+  assert.ok(generator.includes('$files = @(Get-ChildItem -Path $targetPath -File'));
+  assert.ok(generator.includes('folders = $dirs; files = $files'));
+  assert.ok(browser.includes('files: updated.result?.files || []') || browser.includes('const files = updated.result?.files || []'));
+  assert.ok(explorer.includes('const folderExplorerCache = new Map()'));
+  assert.ok(explorer.includes('files.map(file =>'));
+  assert.ok(explorer.includes('CACHE_TTL_MS'));
+  assert.ok(explorer.includes('force: true'));
+});
+
+test('local job cards expose operational data in a responsive layout', () => {
+  const panel = read('src/components/tecin/backup/BackupJobPanel.jsx');
+  assert.ok(panel.includes('grid grid-cols-1 xl:grid-cols-2'));
+  assert.ok(panel.includes('Origens do backup'));
+  assert.ok(panel.includes('Última execução'));
+  assert.ok(panel.includes('Executar agora'));
 });
 
