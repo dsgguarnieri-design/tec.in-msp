@@ -79,12 +79,15 @@ Deno.serve(async (req) => {
       // Históricos SaaS não são jobs de endpoint; nunca remover sua cadeia aqui.
       if (!job) continue;
       const retentionPolicy = job?.retention_policy || 'simple';
-      const retentionDays = job?.retention_days || 30;
+      const retentionDays = Number(job?.retention_days ?? 30);
 
       const completedAt = h.completed_at || h.started_at;
       if (!completedAt) continue;
 
       const ageDays = (now.getTime() - new Date(completedAt).getTime()) / (24 * 60 * 60 * 1000);
+
+      // Retenção zero significa preservar todas as versões deste job.
+      if (retentionPolicy === 'simple' && retentionDays === 0) continue;
 
       if (retentionPolicy === 'tiered') {
         if (keepIds.has(h.id)) continue;
