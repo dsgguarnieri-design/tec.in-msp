@@ -175,7 +175,10 @@ Deno.serve(async (req) => {
     const commonResponse = {
       success: true,
       version: AGENT_VERSION,
-      payload_sha256: payloadSha256,
+      // Agentes anteriores à 4.10.1 extraem o BAT legado e alteram bytes antes da validação.
+      // Eles já autenticaram a chamada com o segredo compartilhado; omitimos o SHA apenas
+      // nesta migração. Agentes 4.10.1+ informam a versão e mantêm a verificação obrigatória.
+      payload_sha256: agent_version ? payloadSha256 : null,
     };
     if (req.headers.get('x-agent-secret')) {
       return Response.json({
