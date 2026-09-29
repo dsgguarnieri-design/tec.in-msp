@@ -40,5 +40,5 @@
       "ends_after_count": null
     }
   },
-  "description": "Despacha as rotinas autom\u00e1ticas de backup SaaS configuradas por fonte (di\u00e1rias, semanais, a cada 6 horas ou hor\u00e1rias), executando o backup das fontes vencidas"
+  "description": "Despacha rotinas automaticas de backup SaaS com frequencia diaria, semanal ou mensal e multiplos horarios por rotina"
 }
