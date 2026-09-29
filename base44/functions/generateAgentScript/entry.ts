@@ -122,7 +122,7 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
-    const { client_id } = await req.json();
+    const { client_id, agent_version } = await req.json();
 
     if (!client_id) {
       return Response.json({ success: false, error: 'client_id é obrigatório' }, { status: 200 });
