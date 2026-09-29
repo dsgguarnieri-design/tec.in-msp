@@ -82,5 +82,7 @@ test('passive activity monitor cannot consume the automatic update offer', () =>
   assert.ok(checker.includes('const pending = autoUpdateNeeded || forceUpdate ? [] : queuedUninstalls'));
   assert.ok(generator.includes('update_capable = $true'));
   assert.ok(generator.includes('update_capable = $false'));
+  assert.ok(generator.includes('agent_version = $AGENT_VERSION'));
+  assert.ok(generator.includes('payload_sha256: agent_version ? payloadSha256 : null'));
 });
 
