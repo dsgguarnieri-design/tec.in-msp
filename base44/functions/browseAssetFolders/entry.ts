@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
     await base44.asServiceRole.entities.AssetTask.delete(task.id).catch(() => null);
     return Response.json({
       success: false,
-      error: 'Tempo limite excedido. O agente pode estar offline. Tente novamente.',
+      error: 'Tempo limite excedido. O agente não confirmou a tarefa de navegação. Tente novamente em instantes.',
     }, { status: 200 });
   } catch (error) {
     return Response.json({ success: false, error: error.message }, { status: 200 });
