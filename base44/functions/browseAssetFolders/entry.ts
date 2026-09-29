@@ -41,11 +41,14 @@ Deno.serve(async (req) => {
       await new Promise(resolve => setTimeout(resolve, 2000));
       const updated = await base44.asServiceRole.entities.AssetTask.get(task.id).catch(() => null);
       if (updated && updated.status === 'completed') {
-        console.log(`[FOLDER_BROWSE] concluido task=${task.id} folders=${updated.result?.folders?.length || 0}`);
+        const folders = updated.result?.folders || [];
+        const files = updated.result?.files || [];
+        console.log(`[FOLDER_BROWSE] concluido task=${task.id} folders=${folders.length} files=${files.length}`);
         await base44.asServiceRole.entities.AssetTask.delete(task.id).catch(() => null);
         return Response.json({
           success: true,
-          folders: updated.result?.folders || [],
+          folders,
+          files,
         }, { status: 200 });
       }
       if (updated && updated.status === 'failed') {
