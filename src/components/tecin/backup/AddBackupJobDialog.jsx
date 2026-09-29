@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -6,95 +6,122 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { FolderOpen } from "lucide-react";
+import { FolderOpen, HardDrive, Plus, Server, Trash2, Wifi, WifiOff } from "lucide-react";
 import FolderExplorer from "./FolderExplorer";
+
+const FREQUENCIES = [
+  { value: "daily", label: "Diário" },
+  { value: "weekly", label: "Semanal" },
+  { value: "monthly", label: "Mensal" },
+];
+const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const MONTH_DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
+const TIME_SUGGESTIONS = [...new Set([
+  "08:00", "12:00", "18:00", "22:00", "02:00",
+  ...Array.from({ length: 48 }, (_, index) => `${String(Math.floor(index / 2)).padStart(2, "0")}:${index % 2 ? "30" : "00"}`),
+])];
+
+const normalizeTimes = (value, legacySchedule) => {
+  const fallback = legacySchedule === "hourly" || legacySchedule === "every_6h" ? ["02:00"] : ["02:00"];
+  const source = Array.isArray(value) && value.length ? value : fallback;
+  return [...new Set(source.filter(time => /^\d{2}:\d{2}$/.test(time)))].sort();
+};
+
+const normalizeNumbers = (value, min, max, fallback) => {
+  const source = Array.isArray(value) && value.length ? value : fallback;
+  return [...new Set(source.map(Number).filter(number => Number.isInteger(number) && number >= min && number <= max))].sort((a, b) => a - b);
+};
+
+const initialForm = item => item ? {
+  client_id: item.client_id || "",
+  asset_id: item.asset_id || "",
+  storage_connection_id: item.storage_connection_id || "",
+  job_name: item.job_name || "",
+  source_paths: (item.source_paths || []).join("\n"),
+  source_username: item.source_username || "",
+  source_password: "",
+  schedule: ["daily", "weekly", "monthly"].includes(item.schedule) ? item.schedule : "daily",
+  run_at_times: normalizeTimes(item.run_at_times, item.schedule),
+  days_of_week: normalizeNumbers(item.days_of_week, 0, 6, [1]),
+  days_of_month: normalizeNumbers(item.days_of_month, 1, 31, [1]),
+  encryption_enabled: item.encryption_enabled !== false,
+  encryption_password: "",
+  retention_days: item.retention_days ?? 30,
+  database_backup_enabled: item.database_backup_enabled === true,
+  database_type: item.database_type || "",
+  database_connection_string: "",
+} : {
+  client_id: "", asset_id: "", storage_connection_id: "", job_name: "", source_paths: "",
+  source_username: "", source_password: "", schedule: "daily", run_at_times: ["02:00"],
+  days_of_week: [1], days_of_month: [1], encryption_enabled: true, encryption_password: "",
+  retention_days: 30, database_backup_enabled: false, database_type: "", database_connection_string: "",
+};
+
+function isAgentOnline(asset) {
+  const lastSeen = asset?.last_seen_at ? new Date(asset.last_seen_at).getTime() : 0;
+  return asset?.registered_by_agent === true && lastSeen > Date.now() - 10 * 60 * 1000;
+}
 
 export default function AddBackupJobDialog({ open, onOpenChange, clients, connections, assets, onCreated, editItem }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showExplorer, setShowExplorer] = useState(false);
+  const [form, setForm] = useState(() => initialForm(editItem));
 
-  const handleExplorerApply = (paths) => {
-    const existing = form.source_paths.split("\n").map(s => s.trim()).filter(Boolean);
-    const merged = [...new Set([...existing, ...paths])];
-    setForm({ ...form, source_paths: merged.join("\n") });
+  const filteredConnections = useMemo(
+    () => connections.filter(connection => connection.client_id === form.client_id && connection.storage_type === "s3_compatible"),
+    [connections, form.client_id]
+  );
+  const filteredAssets = useMemo(
+    () => assets.filter(asset => asset.client_id === form.client_id && asset.registered_by_agent === true),
+    [assets, form.client_id]
+  );
+  const selectedAsset = assets.find(asset => asset.id === form.asset_id);
+  const hasUncPath = form.source_paths.split("\n").some(path => path.trim().startsWith("\\\\"));
+
+  const handleExplorerApply = paths => {
+    const existing = form.source_paths.split("\n").map(value => value.trim()).filter(Boolean);
+    setForm(current => ({ ...current, source_paths: [...new Set([...existing, ...paths])].join("\n") }));
   };
-  const [form, setForm] = useState(editItem ? {
-    client_id: editItem.client_id || "",
-    asset_id: editItem.asset_id || "",
-    storage_connection_id: editItem.storage_connection_id || "",
-    job_name: editItem.job_name || "",
-    source_paths: (editItem.source_paths || []).join("\n"),
-    schedule: editItem.schedule || "daily",
-    backup_type: editItem.backup_type || "incremental",
-    encryption_enabled: editItem.encryption_enabled ?? true,
-    encryption_password: editItem.encryption_password || "",
-    retention_days: editItem.retention_days || 30,
-    retention_policy: editItem.retention_policy || "simple",
-    retention_daily_days: editItem.retention_daily_days || 7,
-    retention_weekly_weeks: editItem.retention_weekly_weeks || 4,
-    retention_monthly_months: editItem.retention_monthly_months || 12,
-    database_backup_enabled: editItem.database_backup_enabled || false,
-    database_type: editItem.database_type || "",
-    database_connection_string: editItem.database_connection_string || "",
-  } : {
-    client_id: "",
-    asset_id: "",
-    storage_connection_id: "",
-    job_name: "",
-    source_paths: "",
-    schedule: "daily",
-    backup_type: "incremental",
-    encryption_enabled: true,
-    encryption_password: "",
-    retention_days: 30,
-    retention_policy: "simple",
-    retention_daily_days: 7,
-    retention_weekly_weeks: 4,
-    retention_monthly_months: 12,
-    database_backup_enabled: false,
-    database_type: "",
-    database_connection_string: "",
+
+  const toggleNumber = (field, value) => {
+    setForm(current => {
+      const selected = current[field].includes(value);
+      const next = selected ? current[field].filter(item => item !== value) : [...current[field], value];
+      return { ...current, [field]: next.sort((a, b) => a - b) };
+    });
+  };
+
+  const addTime = () => setForm(current => {
+    const suggestion = TIME_SUGGESTIONS.find(time => !current.run_at_times.includes(time));
+    return suggestion ? { ...current, run_at_times: [...current.run_at_times, suggestion] } : current;
   });
 
-  const filteredConnections = connections.filter(c => c.client_id === form.client_id);
-  const filteredAssets = assets.filter(a => a.client_id === form.client_id);
-
   const handleSubmit = async () => {
-    if (!form.client_id || !form.storage_connection_id || !form.job_name) return;
+    if (!form.client_id || !form.asset_id || !form.storage_connection_id || !form.job_name.trim()) {
+      setError("Cliente, máquina com agente, storage e nome são obrigatórios.");
+      return;
+    }
+    if (!editItem && form.encryption_enabled && !form.encryption_password) {
+      setError("Defina e guarde a senha de criptografia; ela será necessária para restaurar os arquivos.");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
-      const asset = form.asset_id ? assets.find(a => a.id === form.asset_id) : null;
-      const jobData = {
-        client_id: form.client_id,
-        asset_id: form.asset_id || null,
-        hostname: asset?.hostname || null,
-        storage_connection_id: form.storage_connection_id,
-        job_name: form.job_name,
-        source_paths: form.source_paths.split("\n").map(s => s.trim()).filter(Boolean),
-        schedule: form.schedule,
-        backup_type: form.backup_type,
-        encryption_enabled: form.encryption_enabled,
-        encryption_password: form.encryption_password || undefined,
-        retention_days: form.retention_days,
-        retention_policy: form.retention_policy,
-        retention_daily_days: form.retention_policy === "tiered" ? form.retention_daily_days : undefined,
-        retention_weekly_weeks: form.retention_policy === "tiered" ? form.retention_weekly_weeks : undefined,
-        retention_monthly_months: form.retention_policy === "tiered" ? form.retention_monthly_months : undefined,
-        database_backup_enabled: form.database_backup_enabled,
-        database_type: form.database_backup_enabled ? form.database_type : undefined,
-        database_connection_string: form.database_backup_enabled ? form.database_connection_string : undefined,
-      };
-      if (editItem) {
-        await base44.entities.BackupJob.update(editItem.id, jobData);
-      } else {
-        await base44.entities.BackupJob.create({ ...jobData, status: "active", last_run_status: "never", total_backup_size_mb: 0, last_run_size_mb: 0 });
-      }
+      const response = await base44.functions.invoke("saveBackupJob", {
+        id: editItem?.id,
+        data: {
+          ...form,
+          source_paths: form.source_paths.split("\n").map(path => path.trim()).filter(Boolean),
+          retention_days: Number(form.retention_days),
+        },
+      });
+      if (!response.data?.success) throw new Error(response.data?.error || "Falha ao salvar o job");
       onCreated();
       onOpenChange(false);
     } catch (err) {
-      setError(err.message);
+      setError(err.response?.data?.error || err.message);
     } finally {
       setLoading(false);
     }
@@ -102,175 +129,190 @@ export default function AddBackupJobDialog({ open, onOpenChange, clients, connec
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{editItem ? "Editar Job" : "Novo Job de Backup"}</DialogTitle>
+          <DialogTitle>{editItem ? "Editar Job Local" : "Novo Job de Backup Local"}</DialogTitle>
         </DialogHeader>
-        <div className="space-y-3">
-          <div>
-            <Label>Cliente</Label>
-            <Select value={form.client_id} onValueChange={v => setForm({ ...form, client_id: v, asset_id: "", storage_connection_id: "" })}>
-              <SelectTrigger><SelectValue placeholder="Selecione o cliente" /></SelectTrigger>
-              <SelectContent>
-                {clients.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
+        <div className="space-y-4">
+          <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
+            <div className="flex items-start gap-2">
+              <Server className="w-4 h-4 mt-0.5 shrink-0" />
+              <span>O Sentix Agent da máquina selecionada lê as pastas locais ou compartilhadas e envia a cópia criptografada ao Wasabi. O navegador nunca acessa diretamente os arquivos do servidor.</span>
+            </div>
           </div>
-          <div>
-            <Label>Storage</Label>
-            <Select value={form.storage_connection_id} onValueChange={v => setForm({ ...form, storage_connection_id: v })} disabled={!form.client_id}>
-              <SelectTrigger><SelectValue placeholder="Selecione o storage" /></SelectTrigger>
-              <SelectContent>
-                {filteredConnections.map(c => <SelectItem key={c.id} value={c.id}>{c.display_name}</SelectItem>)}
-              </SelectContent>
-            </Select>
+
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <Label>Cliente *</Label>
+              <Select value={form.client_id} disabled={!!editItem} onValueChange={value => setForm(current => ({ ...current, client_id: value, asset_id: "", storage_connection_id: "" }))}>
+                <SelectTrigger><SelectValue placeholder="Selecione o cliente" /></SelectTrigger>
+                <SelectContent>{clients.map(client => <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Máquina com Sentix Agent *</Label>
+              <Select value={form.asset_id} disabled={!form.client_id || !!editItem} onValueChange={value => setForm(current => ({ ...current, asset_id: value }))}>
+                <SelectTrigger><SelectValue placeholder="Selecione a máquina" /></SelectTrigger>
+                <SelectContent>
+                  {filteredAssets.map(asset => (
+                    <SelectItem key={asset.id} value={asset.id}>{asset.hostname} — {isAgentOnline(asset) ? "online" : "offline"}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {form.client_id && filteredAssets.length === 0 && <p className="text-xs text-red-500 mt-1">Nenhum Sentix Agent instalado para este cliente.</p>}
+            </div>
           </div>
-          <div>
-            <Label>Ativo (opcional)</Label>
-            <Select value={form.asset_id} onValueChange={v => setForm({ ...form, asset_id: v })} disabled={!form.client_id}>
-              <SelectTrigger><SelectValue placeholder="Sem ativo vinculado" /></SelectTrigger>
-              <SelectContent>
-                {filteredAssets.map(a => <SelectItem key={a.id} value={a.id}>{a.hostname}</SelectItem>)}
-              </SelectContent>
-            </Select>
+
+          {selectedAsset && (
+            <div className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs ${isAgentOnline(selectedAsset) ? "border-green-200 bg-green-50 text-green-700" : "border-amber-200 bg-amber-50 text-amber-700"}`}>
+              {isAgentOnline(selectedAsset) ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
+              {isAgentOnline(selectedAsset)
+                ? `Agente online — ${selectedAsset.hostname}`
+                : `Agente offline — o job pode ser salvo, mas só executará quando ${selectedAsset.hostname} voltar a comunicar.`}
+            </div>
+          )}
+
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <Label>Storage S3/Wasabi *</Label>
+              <Select value={form.storage_connection_id} disabled={!form.client_id || !!editItem} onValueChange={value => setForm(current => ({ ...current, storage_connection_id: value }))}>
+                <SelectTrigger><SelectValue placeholder="Selecione o storage" /></SelectTrigger>
+                <SelectContent>{filteredConnections.map(connection => <SelectItem key={connection.id} value={connection.id}>{connection.display_name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Nome do Job *</Label>
+              <Input value={form.job_name} onChange={event => setForm(current => ({ ...current, job_name: event.target.value }))} placeholder="Ex: Arquivos do servidor principal" />
+            </div>
           </div>
-          <div>
-            <Label>Nome do Job</Label>
-            <Input value={form.job_name} onChange={e => setForm({ ...form, job_name: e.target.value })} placeholder="Ex: Documentos - Servidor Principal" />
-          </div>
+
           <div>
             <div className="flex items-center justify-between mb-1">
-              <Label>Pastas para Backup</Label>
-              <Button type="button" variant="outline" size="sm" onClick={() => setShowExplorer(true)} disabled={!form.asset_id}>
-                <FolderOpen className="w-3.5 h-3.5 mr-1" /> Explorar
+              <Label>Pastas locais ou compartilhamentos *</Label>
+              <Button type="button" variant="outline" size="sm" onClick={() => setShowExplorer(true)} disabled={!form.asset_id || !isAgentOnline(selectedAsset)}>
+                <FolderOpen className="w-3.5 h-3.5 mr-1" /> Explorar na máquina
               </Button>
             </div>
             <textarea
-              className="w-full min-h-[80px] rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="w-full min-h-[90px] rounded-md border border-input bg-background px-3 py-2 text-sm"
               value={form.source_paths}
-              onChange={e => setForm({ ...form, source_paths: e.target.value })}
-              placeholder={"Clique em Explorar ou digite manualmente (uma por linha)"}
+              onChange={event => setForm(current => ({ ...current, source_paths: event.target.value }))}
+              placeholder={"C:\\Dados\n\\\\servidor\\compartilhamento"}
             />
-            {!form.asset_id && (
-              <p className="text-xs text-foreground/40 mt-1">Selecione um ativo para explorar as pastas da máquina</p>
-            )}
+            <p className="text-xs text-foreground/40 mt-1">Uma origem por linha. A exploração depende do agente estar online.</p>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label>Agendamento</Label>
-              <Select value={form.schedule} onValueChange={v => setForm({ ...form, schedule: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="hourly">A cada hora</SelectItem>
-                  <SelectItem value="every_6h">A cada 6 horas</SelectItem>
-                  <SelectItem value="daily">Diário</SelectItem>
-                  <SelectItem value="weekly">Semanal</SelectItem>
-                  <SelectItem value="monthly">Mensal</SelectItem>
-                </SelectContent>
-              </Select>
+
+          {hasUncPath && (
+            <div className="rounded-lg border p-3 space-y-3">
+              <div>
+                <Label className="text-sm">Credencial do compartilhamento (opcional)</Label>
+                <p className="text-xs text-foreground/40">Deixe em branco se a conta da máquina já tiver permissão no caminho UNC.</p>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <Input value={form.source_username} onChange={event => setForm(current => ({ ...current, source_username: event.target.value }))} placeholder="DOMINIO\\usuario" autoComplete="off" />
+                <Input type="password" value={form.source_password} onChange={event => setForm(current => ({ ...current, source_password: event.target.value }))} placeholder={editItem ? "Senha preservada se ficar vazio" : "Senha"} autoComplete="new-password" data-lpignore="true" />
+              </div>
             </div>
-            <div>
-              <Label>Tipo</Label>
-              <Select value={form.backup_type} onValueChange={v => setForm({ ...form, backup_type: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="incremental">Incremental</SelectItem>
-                  <SelectItem value="full">Completo</SelectItem>
-                  <SelectItem value="baremetal">Bare-Metal (Imagem de Disco)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+          )}
+
           <div>
-            <Label>Política de Retenção</Label>
-            <Select value={form.retention_policy} onValueChange={v => setForm({ ...form, retention_policy: v })}>
+            <Label>Frequência *</Label>
+            <Select value={form.schedule} onValueChange={value => setForm(current => ({ ...current, schedule: value }))}>
               <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="simple">Simples (N dias)</SelectItem>
-                <SelectItem value="tiered">Em Camadas (GFS: Diário/Semanal/Mensal)</SelectItem>
-              </SelectContent>
+              <SelectContent>{FREQUENCIES.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
             </Select>
           </div>
-          {form.retention_policy === "simple" ? (
+
+          {form.schedule === "weekly" && (
             <div>
-              <Label>Retenção (dias)</Label>
-              <Input type="number" value={form.retention_days} onChange={e => setForm({ ...form, retention_days: Number(e.target.value) })} />
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <Label>Diário (dias)</Label>
-                <Input type="number" value={form.retention_daily_days} onChange={e => setForm({ ...form, retention_daily_days: Number(e.target.value) })} />
-              </div>
-              <div>
-                <Label>Semanal (semanas)</Label>
-                <Input type="number" value={form.retention_weekly_weeks} onChange={e => setForm({ ...form, retention_weekly_weeks: Number(e.target.value) })} />
-              </div>
-              <div>
-                <Label>Mensal (meses)</Label>
-                <Input type="number" value={form.retention_monthly_months} onChange={e => setForm({ ...form, retention_monthly_months: Number(e.target.value) })} />
+              <Label>Dias da semana *</Label>
+              <div className="grid grid-cols-7 gap-1.5 mt-1.5">
+                {WEEKDAYS.map((day, index) => {
+                  const selected = form.days_of_week.includes(index);
+                  return <button key={day} type="button" aria-pressed={selected} onClick={() => toggleNumber("days_of_week", index)} className={`h-9 rounded-md border text-xs font-medium ${selected ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background hover:bg-secondary"}`}>{day}</button>;
+                })}
               </div>
             </div>
           )}
-          <div className="flex items-center gap-2">
-            <Switch checked={form.encryption_enabled} onCheckedChange={v => setForm({ ...form, encryption_enabled: v })} />
-            <Label>Criptografar backups</Label>
+
+          {form.schedule === "monthly" && (
+            <div>
+              <Label>Dias do mês *</Label>
+              <div className="grid grid-cols-7 gap-1.5 mt-1.5">
+                {MONTH_DAYS.map(day => {
+                  const selected = form.days_of_month.includes(day);
+                  return <button key={day} type="button" aria-pressed={selected} onClick={() => toggleNumber("days_of_month", day)} className={`h-8 rounded-md border text-xs font-medium ${selected ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background hover:bg-secondary"}`}>{day}</button>;
+                })}
+              </div>
+              <p className="text-xs text-foreground/40 mt-1">Dias inexistentes em meses mais curtos são ignorados.</p>
+            </div>
+          )}
+
+          <div>
+            <div className="flex items-center justify-between gap-3">
+              <Label>Horários (Brasília) *</Label>
+              <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={addTime} disabled={form.run_at_times.length >= TIME_SUGGESTIONS.length}>
+                <Plus className="w-3 h-3 mr-1" /> Adicionar horário
+              </Button>
+            </div>
+            <div className="space-y-2 mt-1.5">
+              {form.run_at_times.map((time, index) => (
+                <div key={index} className="flex items-center gap-2">
+                  <Input type="time" value={time} onChange={event => setForm(current => ({ ...current, run_at_times: current.run_at_times.map((item, itemIndex) => itemIndex === index ? event.target.value : item) }))} />
+                  <Button type="button" size="sm" variant="ghost" className="h-9 w-9 p-0 text-red-500" disabled={form.run_at_times.length === 1} onClick={() => setForm(current => ({ ...current, run_at_times: current.run_at_times.filter((_, itemIndex) => itemIndex !== index) }))}>
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              ))}
+            </div>
           </div>
-          {form.encryption_enabled && (
+
+          <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <Label>Senha de Criptografia</Label>
-              <Input type="password" value={form.encryption_password} onChange={e => setForm({ ...form, encryption_password: e.target.value })} placeholder="Deixe vazio para gerar automático" />
+              <Label>Retenção (dias) *</Label>
+              <Input type="number" min="0" max="3650" value={form.retention_days} onChange={event => setForm(current => ({ ...current, retention_days: Number(event.target.value) }))} />
+              <p className="text-xs text-foreground/40 mt-1">Use 0 para preservar todas as versões.</p>
             </div>
-          )}
-          <div className="border-t border-border pt-3">
+            <div className="rounded-lg border px-3 py-2 text-xs text-foreground/60 flex items-center gap-2">
+              <HardDrive className="w-4 h-4 text-primary shrink-0" />
+              Cada execução cria um ponto de restauração completo e independente.
+            </div>
+          </div>
+
+          <div className="rounded-lg border p-3 space-y-3">
+            <div className="flex items-center justify-between">
+              <div><Label>Criptografia AES-256</Label><p className="text-xs text-foreground/40">A senha não volta para a tela e é obrigatória para restaurar.</p></div>
+              <Switch checked={form.encryption_enabled} onCheckedChange={value => setForm(current => ({ ...current, encryption_enabled: value }))} />
+            </div>
+            {form.encryption_enabled && <Input type="password" value={form.encryption_password} onChange={event => setForm(current => ({ ...current, encryption_password: event.target.value }))} placeholder={editItem ? "Senha preservada se ficar vazio" : "Defina a senha de criptografia"} autoComplete="new-password" data-lpignore="true" />}
+          </div>
+
+          <div className="rounded-lg border p-3">
             <div className="flex items-center gap-2 mb-2">
-              <Switch checked={form.database_backup_enabled} onCheckedChange={v => setForm({ ...form, database_backup_enabled: v })} />
-              <Label>Incluir backup de banco de dados</Label>
+              <Switch checked={form.database_backup_enabled} onCheckedChange={value => setForm(current => ({ ...current, database_backup_enabled: value }))} />
+              <Label>Incluir dump de banco de dados</Label>
             </div>
             {form.database_backup_enabled && (
-              <div className="space-y-3 pl-1">
-                <div>
-                  <Label>Tipo de Banco</Label>
-                  <Select value={form.database_type} onValueChange={v => setForm({ ...form, database_type: v })}>
-                    <SelectTrigger><SelectValue placeholder="Selecione o banco" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="sqlserver">SQL Server</SelectItem>
-                      <SelectItem value="mysql">MySQL</SelectItem>
-                      <SelectItem value="postgresql">PostgreSQL</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label>String de Conexão</Label>
-                  <Input
-                    value={form.database_connection_string}
-                    onChange={e => setForm({ ...form, database_connection_string: e.target.value })}
-                    placeholder={form.database_type === "sqlserver" ? "Server=host;Database=db;User Id=user;Password=pass" : form.database_type === "mysql" ? "--host=host --user=user --password=pass dbname" : "postgresql://user:pass@host:5432/dbname"}
-                  />
-                  <p className="text-xs text-foreground/40 mt-1">
-                    {form.database_type === "sqlserver" ? "Requer sqlcmd instalado na máquina." : form.database_type === "mysql" ? "Requer mysqldump instalado na máquina." : "Requer pg_dump instalado na máquina."}
-                  </p>
-                </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <Select value={form.database_type} onValueChange={value => setForm(current => ({ ...current, database_type: value }))}>
+                  <SelectTrigger><SelectValue placeholder="Tipo do banco" /></SelectTrigger>
+                  <SelectContent><SelectItem value="sqlserver">SQL Server</SelectItem><SelectItem value="mysql">MySQL</SelectItem><SelectItem value="postgresql">PostgreSQL</SelectItem></SelectContent>
+                </Select>
+                <Input type="password" value={form.database_connection_string} onChange={event => setForm(current => ({ ...current, database_connection_string: event.target.value }))} placeholder={editItem ? "Conexão preservada se ficar vazio" : "String de conexão"} autoComplete="new-password" data-lpignore="true" />
               </div>
             )}
           </div>
+
           {error && <p className="text-sm text-destructive">{error}</p>}
         </div>
-        <FolderExplorer
-          open={showExplorer}
-          onOpenChange={setShowExplorer}
-          assetId={form.asset_id}
-          hostname={assets.find(a => a.id === form.asset_id)?.hostname}
-          selectedPaths={form.source_paths.split("\n").map(s => s.trim()).filter(Boolean)}
-          onApply={handleExplorerApply}
-        />
+
+        <FolderExplorer open={showExplorer} onOpenChange={setShowExplorer} assetId={form.asset_id} hostname={selectedAsset?.hostname} selectedPaths={form.source_paths.split("\n").map(path => path.trim()).filter(Boolean)} onApply={handleExplorerApply} />
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-          <Button onClick={handleSubmit} disabled={loading || !form.client_id || !form.storage_connection_id || !form.job_name}>
-            {loading ? "Salvando..." : editItem ? "Salvar Alterações" : "Criar Job"}
-          </Button>
+          <Button onClick={handleSubmit} disabled={loading}>{loading ? "Salvando..." : editItem ? "Salvar Alterações" : "Criar Job"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
+
