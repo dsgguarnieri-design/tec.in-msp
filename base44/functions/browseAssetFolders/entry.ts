@@ -33,12 +33,15 @@ Deno.serve(async (req) => {
       requested_by: 'folder_explorer',
     });
 
+    console.log(`[FOLDER_BROWSE] task=${task.id} asset_id=${asset_id} path=${path || '<drives>'}`);
+
     // Aguardar o agente processar (ate 90 segundos)
     const maxAttempts = 45;
     for (let i = 0; i < maxAttempts; i++) {
       await new Promise(resolve => setTimeout(resolve, 2000));
       const updated = await base44.asServiceRole.entities.AssetTask.get(task.id).catch(() => null);
       if (updated && updated.status === 'completed') {
+        console.log(`[FOLDER_BROWSE] concluido task=${task.id} folders=${updated.result?.folders?.length || 0}`);
         await base44.asServiceRole.entities.AssetTask.delete(task.id).catch(() => null);
         return Response.json({
           success: true,
@@ -55,6 +58,7 @@ Deno.serve(async (req) => {
     }
 
     // Timeout - limpar tarefa pendente
+    console.warn(`[FOLDER_BROWSE] timeout task=${task.id} asset_id=${asset_id}`);
     await base44.asServiceRole.entities.AssetTask.delete(task.id).catch(() => null);
     return Response.json({
       success: false,
