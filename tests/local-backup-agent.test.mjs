@@ -73,3 +73,13 @@ test('agent 4.10.1 is advertised consistently for downloads, health and automati
   assert.ok(read('src/pages/intranet/MonitoringDashboard.jsx').includes(expected));
 });
 
+test('passive activity monitor cannot consume the automatic update offer', () => {
+  const checker = read('base44/functions/checkRefreshRequest/entry.ts');
+  const generator = read('base44/functions/generateAgentScript/entry.ts');
+  assert.ok(checker.includes('const canInstallUpdate = update_capable !== false'));
+  assert.ok(checker.includes('forceUpdate || autoUpdateNeeded'));
+  assert.equal(checker.includes('autoUpdateNeeded && !leaseActive'), false);
+  assert.ok(generator.includes('update_capable = $true'));
+  assert.ok(generator.includes('update_capable = $false'));
+});
+
