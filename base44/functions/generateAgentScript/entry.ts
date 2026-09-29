@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.9.9.2";
+const AGENT_VERSION = "4.10.0";
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -926,9 +926,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    $now = [DateTime]::UtcNow');
   L.push('    $amzDate = $now.ToString("yyyyMMddTHHmmssZ")');
   L.push('    $dateStamp = $now.ToString("yyyyMMdd")');
-  L.push('    $fileBytes = [System.IO.File]::ReadAllBytes($FilePath)');
   L.push('    $sha = [System.Security.Cryptography.SHA256]::Create()');
-  L.push('    $payloadHash = -join ($sha.ComputeHash($fileBytes) | ForEach-Object { $_.ToString("x2") })');
+  L.push('    $payloadHash = (Get-FileHash -Path $FilePath -Algorithm SHA256).Hash.ToLowerInvariant()');
   L.push('    $canonicalUri = "/$Bucket/$ObjectKey"');
   L.push('    $canonicalHeaders = "host:$epHost`nx-amz-content-sha256:$payloadHash`nx-amz-date:$amzDate`n"');
   L.push('    $signedHeaders = "host;x-amz-content-sha256;x-amz-date"');
@@ -950,7 +949,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    $authHeader = "AWS4-HMAC-SHA256 Credential=$AccessKey/$scope, SignedHeaders=$signedHeaders, Signature=$signature"');
   L.push('    $uploadUrl = "https://$epHost/$Bucket/$ObjectKey"');
   L.push('    $headers = @{ Authorization = $authHeader; "x-amz-content-sha256" = $payloadHash; "x-amz-date" = $amzDate }');
-  L.push('    $resp = Invoke-WebRequest -Uri $uploadUrl -Method PUT -Headers $headers -Body $fileBytes -ContentType "application/octet-stream" -TimeoutSec 600 -UseBasicParsing');
+  L.push('    $resp = Invoke-WebRequest -Uri $uploadUrl -Method PUT -Headers $headers -InFile $FilePath -ContentType "application/octet-stream" -TimeoutSec 86400 -UseBasicParsing');
   L.push('    return ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300)');
   L.push('}');
   L.push('');
@@ -1132,14 +1131,24 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        New-Item -ItemType Directory -Path $stagingDir -Force | Out-Null');
   L.push('        $fileCount = 0');
   L.push('        $paths = @($p.source_paths)');
-  L.push('        $backupType = if ($p.backup_type) { $p.backup_type } else { "incremental" }');
+  L.push('        $backupType = "full" # cada execucao publica um ponto de restauracao completo');
+  L.push('        $mappedShares = @()');
+  L.push('        if ($p.source_username -and $p.source_password) {');
+  L.push('            foreach ($srcPath in $paths) {');
+  L.push('                if ($srcPath.Length -ge 2 -and $srcPath[0] -eq [char]92 -and $srcPath[1] -eq [char]92) {');
+  L.push('                    $shareRoot = Split-Path -Path $srcPath -Qualifier');
+  L.push('                    if ($shareRoot -and $mappedShares -notcontains $shareRoot) {');
+  L.push('                        & net.exe use $shareRoot $p.source_password "/user:$($p.source_username)" "/persistent:no" | Out-Null');
+  L.push('                        if ($LASTEXITCODE -ne 0 -and -not (Test-Path $shareRoot)) { throw "Sem acesso ao compartilhamento $shareRoot" }');
+  L.push('                        $mappedShares += $shareRoot');
+  L.push('                    }');
+  L.push('                }');
+  L.push('            }');
+  L.push('        }');
   L.push('        foreach ($srcPath in $paths) {');
   L.push('            if (Test-Path $srcPath -PathType Container) {');
   L.push('                $files = Get-ChildItem -Path $srcPath -Recurse -File -ErrorAction SilentlyContinue');
-  L.push('                if ($backupType -eq "incremental" -and $p.last_backup_at) {');
-  L.push('                    $lastBackupTime = [DateTime]::Parse($p.last_backup_at).ToUniversalTime()');
-  L.push('                    $files = $files | Where-Object { $_.LastWriteTimeUtc -gt $lastBackupTime }');
-  L.push('                }');
+  L.push('                # Snapshot logico completo: todos os arquivos selecionados entram nesta versao.');
   L.push('                foreach ($f in $files) {');
   L.push('                    $trimmed = $srcPath.TrimEnd([char]92)');
   L.push('                    $relPath = $f.FullName.Substring($trimmed.Length + 1)');
@@ -1176,12 +1185,13 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            $aes.KeySize = 256');
   L.push('            $aes.Key = [System.Security.Cryptography.SHA256]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes($p.encryption_password))');
   L.push('            $aes.GenerateIV()');
-  L.push('            $zipBytes = [System.IO.File]::ReadAllBytes($zipPath)');
-  L.push('            $encBytes = $aes.CreateEncryptor().TransformFinalBlock($zipBytes, 0, $zipBytes.Length)');
-  L.push('            $outBytes = New-Object byte[] ($aes.IV.Length + $encBytes.Length)');
-  L.push('            [Array]::Copy($aes.IV, 0, $outBytes, 0, $aes.IV.Length)');
-  L.push('            [Array]::Copy($encBytes, 0, $outBytes, $aes.IV.Length, $encBytes.Length)');
-  L.push('            [System.IO.File]::WriteAllBytes($encPath, $outBytes)');
+  L.push('            $sourceStream = [System.IO.File]::OpenRead($zipPath)');
+  L.push('            $destStream = [System.IO.File]::Create($encPath)');
+  L.push('            $destStream.Write($aes.IV, 0, $aes.IV.Length)');
+  L.push('            $cryptoStream = New-Object System.Security.Cryptography.CryptoStream($destStream, $aes.CreateEncryptor(), [System.Security.Cryptography.CryptoStreamMode]::Write)');
+  L.push('            $sourceStream.CopyTo($cryptoStream)');
+  L.push('            $cryptoStream.FlushFinalBlock()');
+  L.push('            $cryptoStream.Dispose(); $sourceStream.Dispose(); $destStream.Dispose()');
   L.push('            $uploadFile = $encPath; $uploadName = $encName; $aes.Dispose()');
   L.push('        }');
   L.push('        $sizeMb = [math]::Round((Get-Item $uploadFile).Length / 1MB, 2)');
@@ -1228,6 +1238,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    } catch {');
   L.push('        return @{ success = $false; message = $_.Exception.Message; files_backed_up = 0; size_mb = 0 }');
   L.push('    } finally {');
+  L.push('        foreach ($shareRoot in @($mappedShares)) { & net.exe use $shareRoot /delete /y | Out-Null }');
   L.push('        Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue');
   L.push('    }');
   L.push('}');
@@ -1374,12 +1385,13 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            $aes.KeySize = 256');
   L.push('            $aes.Key = [System.Security.Cryptography.SHA256]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes($p.encryption_password))');
   L.push('            $aes.GenerateIV()');
-  L.push('            $zipBytes = [System.IO.File]::ReadAllBytes($zipPath)');
-  L.push('            $encBytes = $aes.CreateEncryptor().TransformFinalBlock($zipBytes, 0, $zipBytes.Length)');
-  L.push('            $outBytes = New-Object byte[] ($aes.IV.Length + $encBytes.Length)');
-  L.push('            [Array]::Copy($aes.IV, 0, $outBytes, 0, $aes.IV.Length)');
-  L.push('            [Array]::Copy($encBytes, 0, $outBytes, $aes.IV.Length, $encBytes.Length)');
-  L.push('            [System.IO.File]::WriteAllBytes($encPath, $outBytes)');
+  L.push('            $sourceStream = [System.IO.File]::OpenRead($zipPath)');
+  L.push('            $destStream = [System.IO.File]::Create($encPath)');
+  L.push('            $destStream.Write($aes.IV, 0, $aes.IV.Length)');
+  L.push('            $cryptoStream = New-Object System.Security.Cryptography.CryptoStream($destStream, $aes.CreateEncryptor(), [System.Security.Cryptography.CryptoStreamMode]::Write)');
+  L.push('            $sourceStream.CopyTo($cryptoStream)');
+  L.push('            $cryptoStream.FlushFinalBlock()');
+  L.push('            $cryptoStream.Dispose(); $sourceStream.Dispose(); $destStream.Dispose()');
   L.push('            $uploadFile = $encPath; $uploadName = $encName; $aes.Dispose()');
   L.push('        }');
   L.push('        $sizeMb = [math]::Round((Get-Item $uploadFile).Length / 1MB, 2)');
