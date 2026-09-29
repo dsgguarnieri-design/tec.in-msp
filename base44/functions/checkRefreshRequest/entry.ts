@@ -65,7 +65,11 @@ Deno.serve(async (req) => {
       return Response.json({ refresh: false, removal: true, pending_uninstalls: [], screenshot_requested: false, activity_monitoring_enabled: false, latest_agent_version: versionFlag }, { status: 200 });
     }
 
-    const pending = Array.isArray(asset.pending_uninstalls) ? asset.pending_uninstalls : [];
+    const queuedUninstalls = Array.isArray(asset.pending_uninstalls) ? asset.pending_uninstalls : [];
+    // Atualização do agente tem prioridade sobre remoções de software. Clientes antigos podem
+    // ficar presos indefinidamente em um desinstalador e nunca alcançar o auto-update; a fila
+    // permanece salva no ativo e volta a ser entregue após a confirmação da versão atual.
+    const pending = autoUpdateNeeded || forceUpdate ? [] : queuedUninstalls;
     const hasRefresh = asset.refresh_requested;
     const activityEnabled = asset.activity_monitoring_enabled !== false;
 
