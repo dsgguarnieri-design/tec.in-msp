@@ -79,6 +79,7 @@ test('passive activity monitor cannot consume the automatic update offer', () =>
   assert.ok(checker.includes('const canInstallUpdate = update_capable !== false'));
   assert.ok(checker.includes('forceUpdate || autoUpdateNeeded'));
   assert.equal(checker.includes('autoUpdateNeeded && !leaseActive'), false);
+  assert.ok(checker.includes('const pending = autoUpdateNeeded || forceUpdate ? [] : queuedUninstalls'));
   assert.ok(generator.includes('update_capable = $true'));
   assert.ok(generator.includes('update_capable = $false'));
 });
