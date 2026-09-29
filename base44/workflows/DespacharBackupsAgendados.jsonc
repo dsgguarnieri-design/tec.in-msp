@@ -16,21 +16,21 @@
           },
           "then": "end",
           "x-base44": {
-            "title": "Despachar backups",
-            "description": "Verifica jobs devidos e cria tarefas"
+            "title": "Despachar backups locais",
+            "description": "Verifica hor\u00e1rios e entrega tarefas aos Sentix Agents"
           }
         }
       }
     ]
   },
-  "name": "Despachar Backups Agendados",
+  "name": "Despachar Backups Locais Agendados",
   "trigger": {
     "condition": null,
     "config": {
       "trigger_type": "scheduled",
       "events": [],
       "schedule_mode": "recurring",
-      "cron_expression": "0 * * * *",
+      "cron_expression": "*/15 * * * *",
       "one_time_date": null,
       "timezone": "America/Sao_Paulo",
       "interval_value": null,
@@ -41,5 +41,5 @@
       "ends_after_count": null
     }
   },
-  "description": "Verifica e despacha jobs de backup devidos para os agentes remotos a cada hora"
+  "description": "Despacha jobs de pastas locais e compartilhamentos para o agente correto a cada 15 minutos"
 }
