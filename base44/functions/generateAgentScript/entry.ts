@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.10.1";
+const AGENT_VERSION = "4.10.2";
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -1985,7 +1985,10 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('                                    try { $hasChildren = @(Get-ChildItem -Path $_.FullName -Directory -ErrorAction SilentlyContinue).Count -gt 0 } catch {}');
   L.push('                                    @{ name = $_.Name; path = $_.FullName; has_children = $hasChildren }');
   L.push('                                })');
-  L.push('                                $taskResult = @{ success = $true; folders = $dirs; output = "$($dirs.Count) pastas" }');
+  L.push('                                $files = @(Get-ChildItem -Path $targetPath -File -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {');
+  L.push('                                    @{ name = $_.Name; path = $_.FullName; size_bytes = [long]$_.Length; modified_at = $_.LastWriteTimeUtc.ToString("o") }');
+  L.push('                                })');
+  L.push('                                $taskResult = @{ success = $true; folders = $dirs; files = $files; output = "$($dirs.Count) pastas, $($files.Count) arquivos" }');
   L.push('                            } catch { $taskResult = @{ success = $false; message = $_.Exception.Message } }');
   L.push('                        }');
   L.push('                    }');
@@ -2341,7 +2344,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.10.1',
+    '# TEC.IN MSP - Monitor de Atividade v4.10.2',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
