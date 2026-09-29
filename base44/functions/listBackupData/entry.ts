@@ -33,9 +33,9 @@ export default async function(req) {
     return Response.json({
       success:true,
       connections:scope(connections).map(c => ({...sanitize(c),has_credentials:Boolean(c.secret_access_key || c.cloud_access_token || c.smb_password)})),
-      jobs:sanitize(scope(jobs)), history:sanitize(scope(history)),
+      jobs:scope(jobs).map(j=>({...sanitize(j),has_encryption_password:Boolean(j.encryption_password),has_source_password:Boolean(j.source_password)})), history:sanitize(scope(history)),
       clients:allowed.map(c=>({id:c.id,name:c.name})),
-      assets:scope(assets).map(a=>({id:a.id,hostname:a.hostname,client_id:a.client_id,operating_system:a.operating_system})),
+      assets:scope(assets).map(a=>({id:a.id,hostname:a.hostname,client_id:a.client_id,operating_system:a.operating_system,status:a.status,last_seen_at:a.last_seen_at,registered_by_agent:a.registered_by_agent,agent_version:a.agent_version})),
       partners:sanitize(partners),
       sources:scope(sources).map(s=>({...sanitize(s),has_encryption_password:Boolean(s.encryption_password)})),
       audit:sanitize(scope(audit))
