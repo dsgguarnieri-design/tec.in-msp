@@ -43,6 +43,8 @@ export default async function(req) {
     for (const field of SECRET_FIELDS) {
       if (current && (data[field] === '' || data[field] == null)) delete data[field];
     }
+    // Limpar a credencial UNC somente quando o usuário também apagar o nome.
+    if (current && incoming.source_username === '' && incoming.source_password === '') data.source_password = null;
     const next = { ...(current || {}), ...data };
 
     if (!next.client_id || !next.asset_id || !next.storage_connection_id || !String(next.job_name || '').trim()) {
