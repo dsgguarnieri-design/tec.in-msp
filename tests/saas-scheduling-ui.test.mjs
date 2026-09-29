@@ -47,3 +47,23 @@ test('SaaS card exposes cancel and blocks deletion while a backup is running', (
   assert.ok(card.includes('Exclusão no Wasabi em andamento'));
   assert.ok(card.includes('animate-spin'));
 });
+
+test('SaaS routines use complete versioned snapshots with flexible schedules', () => {
+  const manager = read('src/components/tecin/backup/SaasTaskManager.jsx');
+  const scheduler = read('base44/functions/runSaaSTasks/entry.ts');
+  const entity = read('base44/entities/SaaSBackupTask.jsonc');
+  assert.equal(manager.includes('Modo de backup'), false);
+  assert.equal(manager.includes('A cada 6 horas'), false);
+  assert.equal(manager.includes('A cada hora'), false);
+  assert.ok(manager.includes('{ value: "monthly", label: "Mensal" }'));
+  assert.ok(manager.includes('run_at_times'));
+  assert.ok(manager.includes('days_of_week'));
+  assert.ok(manager.includes('days_of_month'));
+  assert.ok(manager.includes('Adicionar horário'));
+  assert.ok(manager.includes('Cada execução cria um ponto de restauração completo'));
+  assert.ok(scheduler.includes("task.frequency === 'monthly'"));
+  assert.ok(scheduler.includes("backup_mode: 'full'"));
+  assert.ok(entity.includes('"monthly"'));
+  assert.ok(entity.includes('"run_at_times"'));
+});
+
