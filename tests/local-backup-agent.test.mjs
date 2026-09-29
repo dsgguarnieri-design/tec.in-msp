@@ -45,7 +45,7 @@ test('storage and job secrets are injected only when the agent polls', () => {
 
 test('agent 4.10 creates complete snapshots without loading uploads into memory', () => {
   const generator = read('base44/functions/generateAgentScript/entry.ts');
-  assert.ok(generator.includes('const AGENT_VERSION = "4.10.0"'));
+  assert.ok(generator.includes('const AGENT_VERSION = "4.10.1"'));
   assert.ok(generator.includes('$backupType = "full"'));
   assert.equal(generator.includes('$backupType -eq "incremental"'), false);
   assert.ok(generator.includes('-InFile $FilePath'));
@@ -64,7 +64,7 @@ test('deleting a local job removes its Wasabi objects before metadata', () => {
 });
 
 test('agent 4.10 is advertised consistently for downloads, health and automatic update', () => {
-  const expected = 'const LATEST_AGENT_VERSION = "4.10.0"';
+  const expected = 'const LATEST_AGENT_VERSION = "4.10.1"';
   assert.ok(read('base44/functions/checkRefreshRequest/entry.ts').includes(expected));
   assert.ok(read('base44/functions/registerAssetFromAgent/entry.ts').includes(expected));
   assert.ok(read('src/pages/intranet/Ativos.jsx').includes(expected));
