@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.10.0";
+const AGENT_VERSION = "4.10.1";
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -905,7 +905,9 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    }');
   L.push('    if (-not $uninstallCmd) { return @{ name = $ProgramName; success = $false; message = "Comando de desinstalacao indisponivel" } }');
   L.push('    try {');
-  L.push('        $process = Start-Process cmd.exe -ArgumentList "/d /s /c `"$uninstallCmd`"" -Wait -PassThru -WindowStyle Hidden');
+  L.push('        $process = Start-Process cmd.exe -ArgumentList "/d /s /c `"$uninstallCmd`"" -PassThru -WindowStyle Hidden');
+  L.push('        if (-not $process.WaitForExit(120000)) { try { $process.Kill() } catch { }; return @{ name = $ProgramName; success = $false; message = "Tempo limite de 2 minutos excedido na desinstalacao" } }');
+  L.push('        $process.Refresh()');
   L.push('        $ok = $process.ExitCode -in @(0, 1605, 1614, 1641, 3010)');
   L.push('        return @{ name = $ProgramName; success = $ok; exit_code = $process.ExitCode; message = $(if ($ok) { "Desinstalado" } else { "Falha, codigo $($process.ExitCode)" }) }');
   L.push('    } catch { return @{ name = $ProgramName; success = $false; message = $_.Exception.Message } }');
@@ -1856,19 +1858,6 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            Start-Process cmd.exe -ArgumentList \'/c timeout /t 3 & rmdir /s /q "C:\\Program Files\\TECIN-MSP"\' -WindowStyle Hidden');
   L.push('            exit');
   L.push('        }');
-  L.push('        # Desinstalar programas');
-  L.push('        if ($response.pending_uninstalls -and $response.pending_uninstalls.Count -gt 0) {');
-  L.push('            $uninstallChanged = $false');
-  L.push('            foreach ($progName in $response.pending_uninstalls) {');
-  L.push('                $uninstallResult = Uninstall-Program -ProgramName $progName');
-  L.push('                if ($uninstallResult.success) { $uninstallChanged = $true }');
-  L.push('            }');
-  L.push('            if ($uninstallChanged) {');
-  L.push('                Start-Sleep -Seconds 2');
-  L.push('                $asset = Collect-Inventory');
-  L.push('                Send-Inventory -AssetData $asset | Out-Null');
-  L.push('            }');
-  L.push('        }');
   L.push('        # Refresh do inventario');
   L.push('        if ($response.refresh -eq $true) {');
   L.push('            $asset = Collect-Inventory');
@@ -2045,6 +2034,19 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            }');
   L.push('        }');
   L.push('    } catch { }');
+  L.push('    # Desinstalacoes podem bloquear por varios minutos; tarefas remotas sempre sao processadas primeiro.');
+  L.push('    if ($response -and ($hbCounter % 12) -eq 0 -and $response.pending_uninstalls -and $response.pending_uninstalls.Count -gt 0) {');
+  L.push('        $uninstallChanged = $false');
+  L.push('        foreach ($progName in $response.pending_uninstalls) {');
+  L.push('            $uninstallResult = Uninstall-Program -ProgramName $progName');
+  L.push('            if ($uninstallResult.success) { $uninstallChanged = $true }');
+  L.push('        }');
+  L.push('        if ($uninstallChanged) {');
+  L.push('            Start-Sleep -Seconds 2');
+  L.push('            $asset = Collect-Inventory');
+  L.push('            Send-Inventory -AssetData $asset | Out-Null');
+  L.push('        }');
+  L.push('    }');
   L.push('        # Poll de chat: buscar mensagens do admin e exibir como popup na sessao do usuario');
   L.push('        if ($hbCounter % 6 -eq 0) {');
   L.push('            try {');
@@ -2336,7 +2338,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.10.0',
+    '# TEC.IN MSP - Monitor de Atividade v4.10.1',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
