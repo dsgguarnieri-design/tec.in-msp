@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
-    const { hostname, client_id, cpu_usage_pct, memory_usage_pct, performance_collected_at } = await req.json();
+    const { hostname, client_id, cpu_usage_pct, memory_usage_pct, performance_collected_at, update_capable } = await req.json();
 
     if (!hostname || !client_id) {
       return Response.json(emptyResp, { status: 200 });
@@ -49,8 +49,12 @@ Deno.serve(async (req) => {
       && Number.isFinite(leaseUntil)
       && leaseUntil > 0
       && leaseUntil <= Date.now();
-    // Entrega a atualizacao uma vez e abre nova tentativa apos o lease, evitando dois instaladores concorrentes.
-    const versionFlag = forceUpdate || (autoUpdateNeeded && !leaseActive) ? LATEST_AGENT_VERSION : null;
+    // A resposta de versão não é consumível: monitores auxiliares também consultam este
+    // endpoint e podem ignorá-la. Entregamos a versão em todas as consultas aptas enquanto
+    // o ativo estiver desatualizado; o agente possui mutex e throttle locais contra concorrência.
+    // Clientes legados não enviam update_capable e continuam aptos por compatibilidade.
+    const canInstallUpdate = update_capable !== false;
+    const versionFlag = canInstallUpdate && (forceUpdate || autoUpdateNeeded) ? LATEST_AGENT_VERSION : null;
 
     console.log(`[CHECK_REFRESH] host=${hostname} asset_id=${asset.id} agent_version=${asset.agent_version} push_version=${versionFlag} refresh=${asset.refresh_requested} pending=${JSON.stringify(asset.pending_uninstalls)} removal=${asset.removal_requested}`);
 
@@ -93,7 +97,7 @@ Deno.serve(async (req) => {
       bulkRecord.force_agent_update = false;
     }
 
-    if (versionFlag) {
+    if (versionFlag && (forceUpdate || !leaseActive)) {
       bulkRecord.agent_update_target_version = LATEST_AGENT_VERSION;
       bulkRecord.agent_update_lease_until = new Date(Date.now() + UPDATE_LEASE_MS).toISOString();
       bulkRecord.agent_update_status = 'pending';
