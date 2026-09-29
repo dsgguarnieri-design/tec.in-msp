@@ -13,6 +13,7 @@ Deno.serve(async (req) => {
     const configuredSecret = Deno.env.get('AGENT_SHARED_SECRET');
     const agentSecret = req.headers.get('x-agent-secret');
     if (!configuredSecret || !agentSecret || agentSecret !== configuredSecret) {
+      console.warn('[TASK_POLL] requisicao rejeitada: segredo ausente ou invalido');
       return Response.json({ ...emptyResp, error: 'Nao autorizado' }, { status: 200 });
     }
 
@@ -44,6 +45,8 @@ Deno.serve(async (req) => {
     if (!pending || pending.length === 0) {
       return Response.json(emptyResp, { status: 200 });
     }
+
+    console.log(`[TASK_POLL] host=${hostname} asset_id=${asset.id} pending=${pending.length}`);
 
     // Retornar os dados para o agente executar, injetando credenciais em tempo de resposta
     // (credenciais NAO sao persistidas na entidade AssetTask por seguranca)
@@ -110,6 +113,7 @@ Deno.serve(async (req) => {
 
     return Response.json({ tasks }, { status: 200 });
   } catch (error) {
+    console.error('[TASK_POLL] falha:', error?.message || error);
     return Response.json({ ...emptyResp, error: error.message }, { status: 200 });
   }
 });
