@@ -9,7 +9,8 @@
       "type": "string"
     },
     "asset_id": {
-      "type": "string"
+      "type": "string",
+      "description": "Maquina com Sentix Agent que executa a copia"
     },
     "hostname": {
       "type": "string"
@@ -26,6 +27,18 @@
         "type": "string"
       }
     },
+    "source_username": {
+      "type": "string",
+      "description": "Usuario opcional para leitura de compartilhamentos UNC"
+    },
+    "source_password": {
+      "type": "string",
+      "description": "Senha opcional para leitura de compartilhamentos UNC",
+      "rls": {
+        "read": false,
+        "write": false
+      }
+    },
     "schedule": {
       "type": "string",
       "enum": [
@@ -35,7 +48,33 @@
         "weekly",
         "monthly"
       ],
-      "default": "daily"
+      "default": "daily",
+      "description": "Frequencia. hourly/every_6h permanecem apenas para jobs legados."
+    },
+    "run_at_times": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Horarios HH:MM em Brasilia"
+    },
+    "days_of_week": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "description": "Dias semanais (0=domingo a 6=sabado)"
+    },
+    "days_of_month": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "description": "Dias mensais (1 a 31)"
+    },
+    "next_run_at": {
+      "type": "string",
+      "format": "date-time"
     },
     "backup_type": {
       "type": "string",
@@ -44,14 +83,19 @@
         "incremental",
         "baremetal"
       ],
-      "default": "incremental"
+      "default": "full",
+      "description": "Campo legado. Jobs de arquivos criam pontos de restauracao completos e versionados."
     },
     "encryption_enabled": {
       "type": "boolean",
       "default": true
     },
     "encryption_password": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": false,
+        "write": false
+      }
     },
     "retention_days": {
       "type": "number",
@@ -94,7 +138,11 @@
       ]
     },
     "database_connection_string": {
-      "type": "string"
+      "type": "string",
+      "rls": {
+        "read": false,
+        "write": false
+      }
     },
     "status": {
       "type": "string",
@@ -113,8 +161,10 @@
       "type": "string",
       "enum": [
         "success",
+        "partial",
         "failed",
         "running",
+        "cancelled",
         "never"
       ],
       "default": "never"
@@ -137,13 +187,15 @@
     "is_demo": {
       "type": "boolean",
       "default": false,
-      "description": "Marca registros de demonstra\u00e7\u00e3o isolados da produ\u00e7\u00e3o"
+      "description": "Marca registros de demonstracao isolados da producao"
     }
   },
   "required": [
     "client_id",
+    "asset_id",
     "storage_connection_id",
-    "job_name"
+    "job_name",
+    "source_paths"
   ],
   "rls": {
     "create": {
