@@ -1755,7 +1755,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        Register-AllTasks');
   L.push('    }');
   L.push('    # Backup auto-update: verificar versao mesmo no modo Silent (caso o heartbeat tenha caido)');
-  L.push('    $checkBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json');
+  L.push('    $checkBody = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; update_capable = $true } | ConvertTo-Json');
   L.push('    $checkBodyBytes = [System.Text.Encoding]::UTF8.GetBytes($checkBody)');
   L.push('    try {');
   L.push(`        $checkResp = Invoke-RestMethod -Uri $URL_CHECK -Method POST -ContentType "application/json; charset=utf-8" -Body $checkBodyBytes -TimeoutSec 15`);
@@ -1793,7 +1793,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    $sessionCheckCounter = 0');
   L.push('    while ($true) {');
   L.push('    $hbCounter++');
-  L.push('    $checkPayload = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID }');
+  L.push('    $checkPayload = @{ hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; update_capable = $true }');
   L.push('    if (($hbCounter % 12) -eq 0) {');
   L.push('        try {');
   L.push('            $checkPayload.cpu_usage_pct = [math]::Round((Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average, 0)');
@@ -2423,7 +2423,7 @@ function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
     '    $now = Get-Date',
     '    # Verificar screenshot solicitado (a cada iteracao = 10s)',
     '    try {',
-    '        $checkBody = @{ hostname = $hostname; client_id = $clientId } | ConvertTo-Json',
+    '        $checkBody = @{ hostname = $hostname; client_id = $clientId; update_capable = $false } | ConvertTo-Json',
     '        $checkResp = Invoke-RestMethod -Uri $checkUrl -Method POST -ContentType "application/json" -Body $checkBody -TimeoutSec 10',
     '        if ($checkResp.screenshot_requested) {',
     '            $ssFile = Capture-Screenshot',
