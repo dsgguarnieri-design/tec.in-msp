@@ -63,3 +63,11 @@ test('deleting a local job removes its Wasabi objects before metadata', () => {
   assert.ok(deletion.includes('Aguarde o backup terminar antes de excluir o job'));
 });
 
+test('agent 4.10 is advertised consistently for downloads, health and automatic update', () => {
+  const expected = 'const LATEST_AGENT_VERSION = "4.10.0"';
+  assert.ok(read('base44/functions/checkRefreshRequest/entry.ts').includes(expected));
+  assert.ok(read('base44/functions/registerAssetFromAgent/entry.ts').includes(expected));
+  assert.ok(read('src/pages/intranet/Ativos.jsx').includes(expected));
+  assert.ok(read('src/pages/intranet/MonitoringDashboard.jsx').includes(expected));
+});
+
