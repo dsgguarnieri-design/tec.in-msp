@@ -117,6 +117,7 @@ export default async function(req) {
       const activeTasks = [
         ...await base44.asServiceRole.entities.AssetTask.filter({ backup_job_id: job.id, status: 'pending' }, '-created_date', 1).catch(() => []),
         ...await base44.asServiceRole.entities.AssetTask.filter({ backup_job_id: job.id, status: 'running' }, '-created_date', 1).catch(() => []),
+        ...await base44.asServiceRole.entities.AssetTask.filter({ backup_job_id: job.id, status: 'cancel_requested' }, '-created_date', 1).catch(() => []),
       ];
       if (activeTasks.length) { skipped.push({ job_id: job.id, reason: 'Já existe uma tarefa deste job em andamento' }); continue; }
 
