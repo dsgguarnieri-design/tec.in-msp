@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "4.10.2";
+const LATEST_AGENT_VERSION = "4.10.3";
 // Propaga automaticamente a versão atual, incluindo o fluxo de backup local.
 // Máquinas v5-enrolled usam o Sentix Updater independente e ignoram este caminho.
 const PUSH_AUTO_UPDATE = true;
