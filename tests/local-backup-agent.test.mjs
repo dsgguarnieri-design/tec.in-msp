@@ -43,9 +43,9 @@ test('storage and job secrets are injected only when the agent polls', () => {
   assert.ok(poller.includes('enrichedParams.source_password'));
 });
 
-test('agent 4.10.3 creates complete snapshots without loading uploads into memory', () => {
+test('agent 4.10.7 creates complete snapshots without loading uploads into memory', () => {
   const generator = read('base44/functions/generateAgentScript/entry.ts');
-  assert.ok(generator.includes('const AGENT_VERSION = "4.10.3"'));
+  assert.ok(generator.includes('const AGENT_VERSION = "4.10.7"'));
   assert.ok(generator.includes('$backupType = "full"'));
   assert.equal(generator.includes('$backupType -eq "incremental"'), false);
   assert.ok(generator.includes('-InFile $FilePath'));
@@ -65,8 +65,8 @@ test('deleting a local job removes its Wasabi objects before metadata', () => {
   assert.ok(deletion.includes('Aguarde o backup terminar antes de excluir o job'));
 });
 
-test('agent 4.10.3 is advertised consistently for downloads, health and automatic update', () => {
-  const expected = 'const LATEST_AGENT_VERSION = "4.10.3"';
+test('agent 4.10.7 is advertised consistently for downloads, health and automatic update', () => {
+  const expected = 'const LATEST_AGENT_VERSION = "4.10.7"';
   assert.ok(read('base44/functions/checkRefreshRequest/entry.ts').includes(expected));
   assert.ok(read('base44/functions/registerAssetFromAgent/entry.ts').includes(expected));
   assert.ok(read('src/pages/intranet/Ativos.jsx').includes(expected));
@@ -93,7 +93,7 @@ test('local folder explorer lists root files and reuses cached paths', () => {
   const taskSchema = read('base44/entities/AssetTask.jsonc');
   assert.ok(generator.includes('$files = @(Get-ChildItem -Path $targetPath -File'));
   assert.ok(generator.includes('folders = $dirs; files = $files'));
-  assert.ok(taskSchema.includes('"description": "Arquivos encontrados (browse_folders)"'));
+  assert.ok(taskSchema.includes('"description": "Arquivos encontrados na raiz ou pasta (browse_folders)"'));
   assert.ok(taskSchema.includes('"size_bytes"'));
   assert.ok(taskSchema.includes('"modified_at"'));
   assert.ok(browser.includes('files: updated.result?.files || []') || browser.includes('const files = updated.result?.files || []'));
@@ -128,5 +128,34 @@ test('local job cards expose operational data in a responsive layout', () => {
   assert.ok(panel.includes('Origens do backup'));
   assert.ok(panel.includes('Última execução'));
   assert.ok(panel.includes('Executar agora'));
+});
+
+test('local backups can be cancelled by an independent agent monitor', () => {
+  const panel = read('src/components/tecin/backup/BackupJobPanel.jsx');
+  const cancel = read('base44/functions/cancelBackupJob/entry.ts');
+  const monitor = read('base44/functions/checkBackupCancellation/entry.ts');
+  const generator = read('base44/functions/generateAgentScript/entry.ts');
+  const submit = read('base44/functions/submitTaskResult/entry.ts');
+  assert.ok(panel.includes('cancelBackupJob'));
+  assert.ok(panel.includes('activeTasks.find'));
+  assert.ok(cancel.includes("status: 'cancel_requested'"));
+  assert.ok(monitor.includes("action === 'poll'"));
+  assert.ok(monitor.includes("status: 'cancelled'"));
+  assert.ok(generator.includes('-CancelMonitor'));
+  assert.ok(generator.includes('TECIN_MSP_Backup_Cancel_Monitor'));
+  assert.ok(generator.includes('Stop-Process -Id $heartbeatProcess.ProcessId'));
+  assert.ok(submit.includes("task.status === 'cancel_requested'"));
+});
+
+test('local restore selects a completed version and destination folder', () => {
+  const panel = read('src/components/tecin/backup/BackupJobPanel.jsx');
+  const dialog = read('src/components/tecin/backup/RestoreDialog.jsx');
+  const dispatcher = read('base44/functions/dispatchRestore/entry.ts');
+  assert.ok(panel.includes('restoreVersions'));
+  assert.ok(dialog.includes('Cópia de'));
+  assert.ok(dialog.includes('Restauração completa'));
+  assert.ok(dialog.includes('Arquivos ou pastas'));
+  assert.ok(dialog.includes('restore_path'));
+  assert.ok(dispatcher.includes("restore_path: destination"));
 });
 
