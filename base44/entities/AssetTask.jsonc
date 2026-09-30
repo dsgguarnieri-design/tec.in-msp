@@ -296,7 +296,7 @@
         },
         "files": {
           "type": "array",
-          "description": "Arquivos encontrados (browse_folders)",
+          "description": "Arquivos encontrados na raiz ou pasta (browse_folders)",
           "items": {
             "type": "object",
             "properties": {
