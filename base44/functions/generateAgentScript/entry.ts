@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.10.3";
-// Release 4.10.3: backup ZIP compativel com datas antigas e arquivos bloqueados.
+const AGENT_VERSION = "4.10.7";
+// Release 4.10.7: cancelamento cooperativo de backups locais e restore pelo painel.
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -116,22 +116,29 @@ function bytesToBase64(bytes: Uint8Array) {
   return btoa(chunks.join(''));
 }
 
+function jsonUtf8(data: unknown, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8' },
+  });
+}
+
 Deno.serve(async (req) => {
   try {
     if (req.method !== 'POST') {
-      return Response.json({ success: false, error: 'Method not allowed' }, { status: 200 });
+      return jsonUtf8({ success: false, error: 'Method not allowed' });
     }
 
     const base44 = createClientFromRequest(req);
     const { client_id, agent_version } = await req.json();
 
     if (!client_id) {
-      return Response.json({ success: false, error: 'client_id é obrigatório' }, { status: 200 });
+      return jsonUtf8({ success: false, error: 'client_id é obrigatório' });
     }
 
     const client = await base44.asServiceRole.entities.Client.get(client_id).catch(() => null);
     if (!client) {
-      return Response.json({ success: false, error: 'Cliente não encontrado' }, { status: 200 });
+      return jsonUtf8({ success: false, error: 'Cliente não encontrado' });
     }
 
     const clientName = client.name || 'Cliente';
@@ -149,6 +156,7 @@ Deno.serve(async (req) => {
       checkBlock: `${API_BASE}/checkUserBlockSchedule`,
       chatPoll: `${API_BASE}/pollAssetChat`,
       chatConfirm: `${API_BASE}/confirmChatDelivery`,
+      backupCancellation: `${API_BASE}/checkBackupCancellation`,
     };
 
     const activityMonitorB64 = buildActivityMonitorBase64(client_id, urls.activity, urls.check);
@@ -182,7 +190,7 @@ Deno.serve(async (req) => {
       payload_sha256: agent_version ? payloadSha256 : null,
     };
     if (req.headers.get('x-agent-secret')) {
-      return Response.json({
+      return jsonUtf8({
         ...commonResponse,
         // Mantido somente para agentes antigos que ainda extraem o marcador do BAT.
         script,
@@ -190,7 +198,7 @@ Deno.serve(async (req) => {
         payload,
       });
     }
-    return Response.json({
+    return jsonUtf8({
       ...commonResponse,
       // Fallback garante atualizacao de agentes legados caso um proxy remova o cabecalho customizado.
       script,
@@ -199,7 +207,7 @@ Deno.serve(async (req) => {
       installer_filename: `agente-tecin-v${AGENT_VERSION}.zip`,
     });
   } catch (error) {
-    return Response.json({ success: false, error: error.message }, { status: 200 });
+    return jsonUtf8({ success: false, error: error.message });
   }
 });
 
@@ -269,7 +277,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push(`# Client ID: ${clientId}`);
   L.push('# ============================================================');
   L.push('');
-  L.push('param([switch]$Heartbeat, [switch]$Silent, [switch]$UpdateTasks)');
+  L.push('param([switch]$Heartbeat, [switch]$Silent, [switch]$UpdateTasks, [switch]$CancelMonitor)');
   L.push('');
   L.push(`$AGENT_VERSION = "${version}"`);
   L.push(`$CLIENT_ID = "${clientId}"`);
@@ -285,6 +293,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push(`$URL_CHECK_BLOCK = "${urls.checkBlock}"`);
   L.push(`$URL_CHAT_POLL = "${urls.chatPoll}"`);
   L.push(`$URL_CHAT_CONFIRM = "${urls.chatConfirm}"`);
+  L.push(`$URL_BACKUP_CANCELLATION = "${urls.backupCancellation}"`);
   L.push(`$AGENT_SECRET = "${Deno.env.get('AGENT_SHARED_SECRET') || ''}"`);
   L.push('');
   L.push('$ErrorActionPreference = "SilentlyContinue"');
@@ -1126,6 +1135,14 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('# ============================================================');
   L.push('# FUNCAO: Executar tarefa de backup (compactar + criptografar + upload)');
   L.push('# ============================================================');
+  L.push('function Write-Log {');
+  L.push('    param([string]$Message, [string]$Level = "INFO")');
+  L.push('    try {');
+  L.push('        $logPath = Join-Path $INSTALL_DIR "agent.log"');
+  L.push('        Add-Content -LiteralPath $logPath -Value ("[" + (Get-Date).ToString("yyyy-MM-dd HH:mm:ss") + "] [" + $Level + "] " + $Message) -Encoding UTF8 -ErrorAction SilentlyContinue');
+  L.push('    } catch { }');
+  L.push('}');
+  L.push('');
   L.push('function Get-BackupSourceFiles {');
   L.push('    param([string]$RootPath)');
   L.push('    $rootItem = Get-Item -LiteralPath $RootPath -Force -ErrorAction Stop');
@@ -1245,7 +1262,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        $uploadFile = $zipPath');
   L.push('        $uploadName = $zipName');
   L.push('        if ($p.encryption_enabled -and $p.encryption_password) {');
-  L.push('            $encName = $zipName -replace [regex]::Escape(".zip") + "$", ".enc"');
+  L.push('            $encName = [System.IO.Path]::ChangeExtension($zipName, ".enc")');
   L.push('            $encPath = Join-Path $tempDir $encName');
   L.push('            $aes = [System.Security.Cryptography.Aes]::Create()');
   L.push('            $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC');
@@ -1263,7 +1280,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            $uploadFile = $encPath; $uploadName = $encName; $aes.Dispose()');
   L.push('        }');
   L.push('        $sizeMb = [math]::Round((Get-Item $uploadFile).Length / 1MB, 2)');
-  L.push('        $subfolder = $p.subfolder.Trim("/")');
+  L.push('        $subfolder = ([string]$p.subfolder).Trim("/")');
   L.push('        $datePart = (Get-Date).ToString("yyyy-MM-dd")');
   L.push('        $objectKey = ""; $uploaded = $false');
   L.push('        switch ($p.storage_type) {');
@@ -1304,7 +1321,10 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        $durationMs = [math]::Round(((Get-Date) - $startTime).TotalMilliseconds, 0)');
   L.push('        return @{ success = $true; message = "Backup: $fileCount arquivos, $sizeMb MB ($skippedCount ignorados)"; files_backed_up = $fileCount; size_mb = $sizeMb; backup_file_path = $objectKey; duration_ms = $durationMs }');
   L.push('    } catch {');
-  L.push('        return @{ success = $false; message = $_.Exception.Message; files_backed_up = 0; size_mb = 0 }');
+  L.push('        $detail = $_.Exception.Message');
+  L.push('        if ($_.InvocationInfo.ScriptLineNumber) { $detail += " (linha $($_.InvocationInfo.ScriptLineNumber))" }');
+  L.push('        Write-Log "Falha no backup: $detail" "ERROR"');
+  L.push('        return @{ success = $false; message = $detail; files_backed_up = 0; size_mb = 0 }');
   L.push('    } finally {');
   L.push('        foreach ($shareRoot in @($mappedShares)) { & net.exe use $shareRoot /delete /y | Out-Null }');
   L.push('        Remove-Item -Path $tempDir -Recurse -Force -ErrorAction SilentlyContinue');
@@ -1445,7 +1465,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        $uploadFile = $zipPath');
   L.push('        $uploadName = $zipName');
   L.push('        if ($p.encryption_enabled -and $p.encryption_password) {');
-  L.push('            $encName = $zipName -replace [regex]::Escape(".zip") + "$", ".enc"');
+  L.push('            $encName = [System.IO.Path]::ChangeExtension($zipName, ".enc")');
   L.push('            $encPath = Join-Path $tempDir $encName');
   L.push('            $aes = [System.Security.Cryptography.Aes]::Create()');
   L.push('            $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC');
@@ -1463,7 +1483,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            $uploadFile = $encPath; $uploadName = $encName; $aes.Dispose()');
   L.push('        }');
   L.push('        $sizeMb = [math]::Round((Get-Item $uploadFile).Length / 1MB, 2)');
-  L.push('        $subfolder = $p.subfolder.Trim("/")');
+  L.push('        $subfolder = ([string]$p.subfolder).Trim("/")');
   L.push('        $datePart = (Get-Date).ToString("yyyy-MM-dd")');
   L.push('        $objectKey = if ($subfolder) { "$subfolder/${env:COMPUTERNAME}/baremetal/$datePart/$uploadName" } else { "${env:COMPUTERNAME}/baremetal/$datePart/$uploadName" }');
   L.push('        $uploaded = Invoke-S3Upload -FilePath $uploadFile -Endpoint $p.endpoint -Region $p.region -Bucket $p.bucket -AccessKey $p.access_key_id -SecretKey $p.secret_access_key -ObjectKey $objectKey');
@@ -1770,7 +1790,16 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    Register-ScheduledTask -TaskName $taskNameHb -Action $actionHb -Trigger @($triggerHb1, $triggerHb2) -Settings $settingsHb -Principal $principalHb -Description "TEC.IN MSP - heartbeat (loop 5s)" -Force | Out-Null');
   L.push('    Start-ScheduledTask -TaskName $taskNameHb -ErrorAction SilentlyContinue');
   L.push('    if ((Get-ScheduledTask -TaskName $taskNameHb -ErrorAction SilentlyContinue).State -ne "Running") { schtasks /run /tn $taskNameHb 2>$null | Out-Null }');
-  L.push('    # --- Tarefa 3: Monitor de atividade (apps/sites/sessoes/screenshots) ---');
+  L.push('    # --- Tarefa 3: Monitor independente de cancelamento de backup ---');
+  L.push('    $taskNameCancel = "TECIN_MSP_Backup_Cancel_Monitor"');
+  L.push('    Unregister-ScheduledTask -TaskName $taskNameCancel -Confirm:$false -ErrorAction SilentlyContinue');
+  L.push('    $actionCancel = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -NonInteractive -WindowStyle Hidden -File `"$SCRIPT_PATH`" -CancelMonitor"');
+  L.push('    $triggerCancel1 = New-ScheduledTaskTrigger -AtStartup');
+  L.push('    $triggerCancel2 = New-ScheduledTaskTrigger -Once -At (Get-Date).AddSeconds(15) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 3650)');
+  L.push('    $settingsCancel = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Days 3650)');
+  L.push('    Register-ScheduledTask -TaskName $taskNameCancel -Action $actionCancel -Trigger @($triggerCancel1, $triggerCancel2) -Settings $settingsCancel -Principal $principalHb -Description "TEC.IN MSP - cancelamento de backup" -Force | Out-Null');
+  L.push('    Start-ScheduledTask -TaskName $taskNameCancel -ErrorAction SilentlyContinue');
+  L.push('    # --- Tarefa 4: Monitor de atividade (apps/sites/sessoes/screenshots) ---');
   L.push('    $activityScriptPath = Join-Path $INSTALL_DIR "activity-monitor.ps1"');
   L.push(`    $activityB64 = "${activityMonitorB64}"`);
   L.push('    [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($activityB64)) | Set-Content -Path $activityScriptPath -Force -Encoding UTF8');
@@ -1841,6 +1870,38 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    $asset = Collect-Inventory');
   L.push('    Send-Inventory -AssetData $asset | Out-Null');
   L.push('    exit');
+  L.push('}');
+  L.push('');
+
+  // ============================================================
+  // MODO: -CancelMonitor (processo independente do backup)
+  // ============================================================
+  L.push('# ============================================================');
+  L.push('# MODO: -CancelMonitor (interrompe o heartbeat que executa o backup)');
+  L.push('# ============================================================');
+  L.push('if ($CancelMonitor) {');
+  L.push('    $cancelMutex = New-Object System.Threading.Mutex($false, "TECIN_MSP_Backup_Cancel_Mutex")');
+  L.push('    if (-not $cancelMutex.WaitOne(0, $false)) { exit }');
+  L.push('    while ($true) {');
+  L.push('        try {');
+  L.push('            $pollPayload = @{ action = "poll"; hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID } | ConvertTo-Json -Depth 4');
+  L.push('            $pollBytes = [System.Text.Encoding]::UTF8.GetBytes($pollPayload)');
+  L.push('            $cancelResponse = Invoke-RestMethod -Uri $URL_BACKUP_CANCELLATION -Method POST -ContentType "application/json; charset=utf-8" -Body $pollBytes -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 15');
+  L.push('            if ($cancelResponse.success -and $cancelResponse.tasks -and $cancelResponse.tasks.Count -gt 0) {');
+  L.push('                $heartbeatProcesses = @(Get-CimInstance Win32_Process -Filter "Name=\'powershell.exe\'" -ErrorAction SilentlyContinue | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match "agente-tecin\\.ps1" -and $_.CommandLine -match "-Heartbeat" })');
+  L.push('                foreach ($heartbeatProcess in $heartbeatProcesses) { Stop-Process -Id $heartbeatProcess.ProcessId -Force -ErrorAction SilentlyContinue }');
+  L.push('                Start-Sleep -Seconds 2');
+  L.push('                Get-ChildItem -Path $env:TEMP -Directory -Filter "tecin_backup_*" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue');
+  L.push('                $taskIds = @($cancelResponse.tasks | ForEach-Object { $_.id })');
+  L.push('                $confirmPayload = @{ action = "confirm"; hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; task_ids = $taskIds } | ConvertTo-Json -Depth 5');
+  L.push('                $confirmBytes = [System.Text.Encoding]::UTF8.GetBytes($confirmPayload)');
+  L.push('                Invoke-RestMethod -Uri $URL_BACKUP_CANCELLATION -Method POST -ContentType "application/json; charset=utf-8" -Body $confirmBytes -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 15 | Out-Null');
+  L.push('                Start-Sleep -Seconds 1');
+  L.push('                Start-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -ErrorAction SilentlyContinue');
+  L.push('            }');
+  L.push('        } catch { }');
+  L.push('        Start-Sleep -Seconds 3');
+  L.push('    }');
   L.push('}');
   L.push('');
 
@@ -1920,6 +1981,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push(`            try { Invoke-RestMethod -Uri $URL_CONFIRM_REMOVAL -Method POST -ContentType "application/json; charset=utf-8" -Body $removeBodyBytes -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 15 } catch { }`);
   L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Agente_Inventario" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -Confirm:$false -ErrorAction SilentlyContinue');
+  L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Backup_Cancel_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('            Unregister-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('            Start-Process cmd.exe -ArgumentList \'/c timeout /t 3 & rmdir /s /q "C:\\Program Files\\TECIN-MSP"\' -WindowStyle Hidden');
   L.push('            exit');
@@ -2298,6 +2360,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push(`    try { Invoke-RestMethod -Uri $URL_CONFIRM_REMOVAL -Method POST -ContentType "application/json" -Body $removeBody -Headers @{ "x-agent-secret" = $AGENT_SECRET } -TimeoutSec 15 } catch { }`);
   L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Agente_Inventario" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Check_Refresh" -Confirm:$false -ErrorAction SilentlyContinue');
+  L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Backup_Cancel_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('    Unregister-ScheduledTask -TaskName "TECIN_MSP_Activity_Monitor" -Confirm:$false -ErrorAction SilentlyContinue');
   L.push('    Remove-Item "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\TECIN_MSP_Agente" -Recurse -Force -ErrorAction SilentlyContinue');
   L.push('    Remove-Item "C:\\Program Files\\TECIN-MSP" -Recurse -Force -ErrorAction SilentlyContinue');
@@ -2407,7 +2470,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
 
 function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   const lines = [
-    '# TEC.IN MSP - Monitor de Atividade v4.10.3',
+    '# TEC.IN MSP - Monitor de Atividade v4.10.6',
     '$ErrorActionPreference = "SilentlyContinue"',
     '[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12',
     '',
@@ -2574,3 +2637,4 @@ function buildActivityMonitorBase64(clientId, submitUrl, checkUrl) {
   }
   return btoa(binary);
 }
+
