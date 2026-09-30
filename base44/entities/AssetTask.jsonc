@@ -294,6 +294,27 @@
             }
           }
         },
+        "files": {
+          "type": "array",
+          "description": "Arquivos encontrados (browse_folders)",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "size_bytes": {
+                "type": "number"
+              },
+              "modified_at": {
+                "type": "string"
+              }
+            }
+          }
+        },
         "output": {
           "type": "string"
         },
