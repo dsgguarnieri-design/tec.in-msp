@@ -7,7 +7,7 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
-    const { task_id, result } = await req.json();
+    const { task_id, result, hostname, client_id } = await req.json().catch(() => ({}));
 
     if (!task_id) {
       return Response.json({ success: false, error: 'task_id é obrigatório' }, { status: 200 });
@@ -19,6 +19,33 @@ Deno.serve(async (req) => {
     // Buscar a tarefa para verificar tipo e parametros (backup)
     const task = await base44.asServiceRole.entities.AssetTask.get(task_id).catch(() => null);
 
+    if (!task) {
+      return Response.json({ success: false, error: 'Task not found' }, { status: 404 });
+    }
+    if (task.status === 'completed' || task.status === 'failed') {
+      return Response.json({ success: true, duplicate: true });
+    }
+    if (task.status === 'cancel_requested' || task.status === 'cancelled') {
+      return Response.json({ success: true, cancelled: true, ignored: true });
+    }
+    if (hostname && task.hostname && hostname !== task.hostname) {
+      return Response.json({ success: false, error: 'Task does not belong to this device' }, { status: 403 });
+    }
+    if (client_id && task.asset_id) {
+      const asset = await base44.asServiceRole.entities.Asset.get(task.asset_id).catch(() => null);
+      if (!asset || asset.client_id !== client_id) {
+        return Response.json({ success: false, error: 'Task does not belong to this company' }, { status: 403 });
+      }
+    }
+
+    const params = task.parameters || {};
+    const jobId = params.backup_job_id || task.backup_job_id || '';
+    const sizeMb = Number(result?.size_mb) || 0;
+    const completedAt = now;
+    const startedAt = task.claimed_at || task.created_date || now;
+    const durationMs = Math.max(0, new Date(completedAt).getTime() - new Date(startedAt).getTime());
+    const backupStatus = status === 'completed' ? 'success' : 'failed';
+
     await base44.asServiceRole.entities.AssetTask.update(task_id, {
       status,
       result: result || {},
@@ -26,23 +53,8 @@ Deno.serve(async (req) => {
     });
 
     // Se for tarefa de backup, atualizar BackupHistory e BackupJob
-    if (task && task.task_type && task.task_type.startsWith('backup_')) {
-      const params = task.parameters || {};
-      const jobId = params.backup_job_id;
-      const backupStatus = status === 'completed' ? 'success' : 'failed';
-      const linkedJob = jobId
-        ? await base44.asServiceRole.entities.BackupJob.get(jobId).catch(() => null)
-        : null;
-      const linkedClient = linkedJob?.client_id
-        ? await base44.asServiceRole.entities.Client.get(linkedJob.client_id).catch(() => null)
-        : null;
-      const isDemoBackup = linkedJob?.is_demo === true || linkedClient?.is_demo === true;
+    if (task.task_type && task.task_type.startsWith('backup_')) {
       try {
-        const sizeMb = result?.size_mb || 0;
-        const completedAt = now;
-        const startedAt = task.created_date || now;
-        const durationMs = Math.max(0, new Date(completedAt).getTime() - new Date(startedAt).getTime());
-
         if (task.task_type === 'backup_restore') {
           // Restore: criar novo registro de historico (run_type: restore)
           // NAO atualizar o backup original nem o total do job
@@ -66,7 +78,6 @@ Deno.serve(async (req) => {
               size_mb: 0,
               error_message: result?.message || null,
               backup_file_path: params.backup_file_path || null,
-              is_demo: isDemoBackup,
             }).catch(() => null);
           }
         } else if (task.task_type !== 'backup_verify') {
@@ -100,7 +111,7 @@ Deno.serve(async (req) => {
 
       // Retry automatico: se backup falhou e ainda ha tentativas restantes
       let suppressFailureEmail = false;
-      if (backupStatus === 'failed' && task.task_type !== 'backup_restore' && task.task_type !== 'backup_verify' && !params.is_retry) {
+      if (backupStatus === 'failed' && jobId && task.task_type !== 'backup_restore' && task.task_type !== 'backup_verify' && !params.is_retry) {
         try {
           const job = jobId ? await base44.asServiceRole.entities.BackupJob.get(jobId).catch(() => null) : null;
           const retryCount = (job?.retry_count || 0) + 1;
@@ -115,7 +126,6 @@ Deno.serve(async (req) => {
               run_type: params.backup_type === 'full' ? 'full' : 'incremental',
               status: 'running',
               started_at: new Date().toISOString(),
-              is_demo: isDemoBackup,
             }).catch(() => null);
             const retryParams = { ...params, is_retry: true };
             if (retryHistory) retryParams.backup_history_id = retryHistory.id;
@@ -135,7 +145,7 @@ Deno.serve(async (req) => {
       }
 
       // Enviar e-mail de alerta se backup falhou (nao restore nem verify, nao retry suprimido)
-      if (!isDemoBackup && backupStatus === 'failed' && task.task_type !== 'backup_restore' && task.task_type !== 'backup_verify' && !suppressFailureEmail) {
+      if (backupStatus === 'failed' && task.task_type !== 'backup_restore' && task.task_type !== 'backup_verify' && !suppressFailureEmail) {
         try {
           const job = jobId ? await base44.asServiceRole.entities.BackupJob.get(jobId).catch(() => null) : null;
           const client = job?.client_id ? await base44.asServiceRole.entities.Client.get(job.client_id).catch(() => null) : null;
@@ -160,7 +170,7 @@ Deno.serve(async (req) => {
       }
 
       // Enviar e-mail se verificacao de integridade falhou
-      if (!isDemoBackup && backupStatus === 'failed' && task.task_type === 'backup_verify') {
+      if (backupStatus === 'failed' && task.task_type === 'backup_verify') {
         try {
           const job = jobId ? await base44.asServiceRole.entities.BackupJob.get(jobId).catch(() => null) : null;
           const client = job?.client_id ? await base44.asServiceRole.entities.Client.get(job.client_id).catch(() => null) : null;
@@ -185,8 +195,9 @@ Deno.serve(async (req) => {
       }
     }
 
-    return Response.json({ success: true }, { status: 200 });
+    return Response.json({ success: true });
   } catch (error) {
-    return Response.json({ success: false, error: error.message }, { status: 200 });
+    return Response.json({ success: false, error: error.message }, { status: 500 });
   }
 });
+
