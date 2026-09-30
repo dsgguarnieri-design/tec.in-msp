@@ -12,7 +12,7 @@ Deno.serve(async (req) => {
       return Response.json({ success: false, error: 'Não autorizado' }, { status: 200 });
     }
 
-    const { history_id, restore_selected_files } = await req.json();
+    const { history_id, restore_selected_files, restore_path } = await req.json();
     if (!history_id) {
       return Response.json({ success: false, error: 'history_id é obrigatório' }, { status: 200 });
     }
@@ -40,6 +40,11 @@ Deno.serve(async (req) => {
       ? await base44.asServiceRole.entities.BackupJob.get(history.backup_job_id).catch(() => null)
       : null;
 
+    const destination = String(restore_path || 'C:\\RestoredBackup').trim();
+    if (!/^[A-Za-z]:\\[^:*?"<>|]+/.test(destination) || destination.length <= 3) {
+      return Response.json({ success: false, error: 'Informe uma pasta local válida para a restauração' }, { status: 200 });
+    }
+
     const task = await base44.asServiceRole.entities.AssetTask.create({
       asset_id: history.asset_id,
       hostname: history.hostname || '',
@@ -58,7 +63,7 @@ Deno.serve(async (req) => {
         backup_file_path: history.backup_file_path,
         encryption_enabled: job?.encryption_enabled !== false,
         encryption_password: job?.encryption_password || '',
-        restore_path: '',
+        restore_path: destination,
         restore_selected_files: restore_selected_files || [],
       },
       requested_by: user.email || 'admin',
@@ -69,3 +74,4 @@ Deno.serve(async (req) => {
     return Response.json({ success: false, error: error.message }, { status: 200 });
   }
 });
+
