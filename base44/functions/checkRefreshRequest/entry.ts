@@ -1,7 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "4.10.3";
-// Release 4.10.3: Explorer com arquivos e backup local resiliente.
+const LATEST_AGENT_VERSION = "4.10.7";
 // Propaga automaticamente a versão atual, incluindo o fluxo de backup local.
 // Máquinas v5-enrolled usam o Sentix Updater independente e ignoram este caminho.
 const PUSH_AUTO_UPDATE = true;
@@ -133,3 +132,4 @@ Deno.serve(async (req) => {
     return Response.json({ ...emptyResp, error: error.message }, { status: 200 });
   }
 });
+
