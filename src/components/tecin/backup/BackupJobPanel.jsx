@@ -25,7 +25,7 @@ function scheduleLabel(job) {
 }
 const isOnline = asset => asset?.registered_by_agent === true && asset.last_seen_at && new Date(asset.last_seen_at).getTime() > Date.now() - 10 * 60 * 1000;
 
-export default function BackupJobPanel({ jobs, clients, connections, assets, history = [], onDataChange }) {
+export default function BackupJobPanel({ jobs, clients, connections, assets, history = [], activeTasks = [], onDataChange }) {
   const { toast } = useToast();
   const [showAdd, setShowAdd] = useState(false);
   const [editItem, setEditItem] = useState(null);
@@ -100,8 +100,9 @@ export default function BackupJobPanel({ jobs, clients, connections, assets, his
             const asset = assets.find(item => item.id === job.asset_id);
             const online = isOnline(asset);
             const deleting = deletingJobIds.includes(job.id);
-            const cancelling = cancellingJobIds.includes(job.id);
-            const running = runningJobIds.includes(job.id) || job.last_run_status === "running";
+            const activeTask = activeTasks.find(task => task.backup_job_id === job.id);
+            const cancelling = cancellingJobIds.includes(job.id) || activeTask?.status === "cancel_requested";
+            const running = runningJobIds.includes(job.id) || job.last_run_status === "running" || Boolean(activeTask);
             const sources = job.source_paths || [];
             const restoreVersions = history.filter(item => item.backup_job_id === job.id && item.status === "success" && item.backup_file_path && item.run_type !== "restore");
             return (
