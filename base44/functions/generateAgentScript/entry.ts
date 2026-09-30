@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
 const AGENT_VERSION = "4.10.3";
+// Release 4.10.3: backup ZIP compativel com datas antigas e arquivos bloqueados.
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
