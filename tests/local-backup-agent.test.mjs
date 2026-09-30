@@ -90,13 +90,36 @@ test('local folder explorer lists root files and reuses cached paths', () => {
   const generator = read('base44/functions/generateAgentScript/entry.ts');
   const browser = read('base44/functions/browseAssetFolders/entry.ts');
   const explorer = read('src/components/tecin/backup/FolderExplorer.jsx');
+  const taskSchema = read('base44/entities/AssetTask.jsonc');
   assert.ok(generator.includes('$files = @(Get-ChildItem -Path $targetPath -File'));
   assert.ok(generator.includes('folders = $dirs; files = $files'));
+  assert.ok(taskSchema.includes('"description": "Arquivos encontrados (browse_folders)"'));
+  assert.ok(taskSchema.includes('"size_bytes"'));
+  assert.ok(taskSchema.includes('"modified_at"'));
   assert.ok(browser.includes('files: updated.result?.files || []') || browser.includes('const files = updated.result?.files || []'));
   assert.ok(explorer.includes('const folderExplorerCache = new Map()'));
   assert.ok(explorer.includes('files.map(file =>'));
   assert.ok(explorer.includes('CACHE_TTL_MS'));
   assert.ok(explorer.includes('force: true'));
+});
+
+test('local backup skips junction loops and creates ZIP-compatible snapshots', () => {
+  const generator = read('base44/functions/generateAgentScript/entry.ts');
+  assert.ok(generator.includes('function Get-BackupSourceFiles'));
+  assert.ok(generator.includes('[System.IO.FileAttributes]::ReparsePoint'));
+  assert.ok(generator.includes('Copy-Item -LiteralPath $f.FullName'));
+  assert.ok(generator.includes('$zipDateFloor = [datetime]"1980-01-01T00:00:00"'));
+  assert.ok(generator.includes('$copied.Attributes = [System.IO.FileAttributes]::Normal'));
+  assert.ok(generator.includes('function New-BackupZip'));
+  assert.ok(generator.includes('ZipFileExtensions]::CreateEntryFromFile'));
+  assert.ok(generator.includes('New-BackupZip -SourceDirectory $stagingDir'));
+  assert.equal(generator.includes('Compress-Archive -Path (Join-Path $stagingDir'), false);
+});
+
+test('backup history exposes the exact failure returned by the agent', () => {
+  const historyPanel = read('src/components/tecin/backup/BackupHistoryPanel.jsx');
+  assert.ok(historyPanel.includes('h.error_message'));
+  assert.ok(historyPanel.includes('title={h.error_message}'));
 });
 
 test('local job cards expose operational data in a responsive layout', () => {
