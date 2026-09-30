@@ -1240,7 +1240,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        $timestamp = (Get-Date).ToString("yyyyMMdd_HHmmss")');
   L.push('        $zipName = "${env:COMPUTERNAME}_${backupType}_${timestamp}.zip"');
   L.push('        $zipPath = Join-Path $tempDir $zipName');
-  L.push('        Compress-Archive -Path (Join-Path $stagingDir "*") -DestinationPath $zipPath -CompressionLevel Optimal -Force');
+  L.push('        New-BackupZip -SourceDirectory $stagingDir -DestinationPath $zipPath');
   L.push('        $uploadFile = $zipPath');
   L.push('        $uploadName = $zipName');
   L.push('        if ($p.encryption_enabled -and $p.encryption_password) {');
@@ -1301,7 +1301,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        }');
   L.push('        if (-not $uploaded) { return @{ success = $false; message = "Falha no upload ($($p.storage_type))"; files_backed_up = $fileCount; size_mb = $sizeMb } }');
   L.push('        $durationMs = [math]::Round(((Get-Date) - $startTime).TotalMilliseconds, 0)');
-  L.push('        return @{ success = $true; message = "Backup: $fileCount arquivos, $sizeMb MB"; files_backed_up = $fileCount; size_mb = $sizeMb; backup_file_path = $objectKey; duration_ms = $durationMs }');
+  L.push('        return @{ success = $true; message = "Backup: $fileCount arquivos, $sizeMb MB ($skippedCount ignorados)"; files_backed_up = $fileCount; size_mb = $sizeMb; backup_file_path = $objectKey; duration_ms = $durationMs }');
   L.push('    } catch {');
   L.push('        return @{ success = $false; message = $_.Exception.Message; files_backed_up = 0; size_mb = 0 }');
   L.push('    } finally {');
