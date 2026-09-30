@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 
-const LATEST_AGENT_VERSION = '4.10.2';
+const LATEST_AGENT_VERSION = '4.10.3';
 const SYSTEM_EMAIL = 'monitoramento@sentix.local';
 const ACTIVE_TICKET_STATUSES = new Set(['open', 'in_progress', 'service_completed', 'reopened']);
 
