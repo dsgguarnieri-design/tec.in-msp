@@ -22,6 +22,7 @@ export default function BackupService() {
   const [connections, setConnections] = useState([]);
   const [jobs, setJobs] = useState([]);
   const [history, setHistory] = useState([]);
+  const [activeTasks, setActiveTasks] = useState([]);
   const [clients, setClients] = useState([]);
   const [assets, setAssets] = useState([]);
   const [partners, setPartners] = useState([]);
@@ -37,11 +38,12 @@ export default function BackupService() {
     try {
       const response = await base44.functions.invoke("listBackupData", {include_demo: demoFilter.is_demo === true});
       if (!response.data?.success) throw new Error(response.data?.error || "Falha ao carregar backups");
-      const {connections:conns,jobs:jbs,history:hist,clients:clts,assets:asts,partners:prtnrs,sources:saas,audit} = response.data;
+      const {connections:conns,jobs:jbs,history:hist,clients:clts,assets:asts,partners:prtnrs,sources:saas,audit,active_tasks:active} = response.data;
       setError("");
       setConnections(conns || []);
       setJobs(jbs || []);
       setHistory(hist || []);
+      setActiveTasks(active || []);
       setClients(clts || []);
       setAssets(asts || []);
       setPartners(prtnrs || []);
@@ -146,7 +148,7 @@ export default function BackupService() {
           <StorageConnectionPanel connections={connections} clients={clients} assets={assets} onDataChange={scheduleDataRefresh} />
         </TabsContent>
         <TabsContent value="jobs">
-          <BackupJobPanel jobs={jobs} clients={clients} connections={connections} assets={assets} history={history} onDataChange={scheduleDataRefresh} />
+          <BackupJobPanel jobs={jobs} clients={clients} connections={connections} assets={assets} history={history} activeTasks={activeTasks} onDataChange={scheduleDataRefresh} />
         </TabsContent>
         <TabsContent value="saas">
           <SaaSSourcePanel sources={saasSources} clients={clients} connections={connections} onDataChange={scheduleDataRefresh} />
