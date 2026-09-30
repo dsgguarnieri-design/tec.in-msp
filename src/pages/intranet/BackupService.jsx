@@ -146,7 +146,7 @@ export default function BackupService() {
           <StorageConnectionPanel connections={connections} clients={clients} assets={assets} onDataChange={scheduleDataRefresh} />
         </TabsContent>
         <TabsContent value="jobs">
-          <BackupJobPanel jobs={jobs} clients={clients} connections={connections} assets={assets} onDataChange={scheduleDataRefresh} />
+          <BackupJobPanel jobs={jobs} clients={clients} connections={connections} assets={assets} history={history} onDataChange={scheduleDataRefresh} />
         </TabsContent>
         <TabsContent value="saas">
           <SaaSSourcePanel sources={saasSources} clients={clients} connections={connections} onDataChange={scheduleDataRefresh} />
