@@ -68,7 +68,14 @@ export default function BackupHistoryPanel({ history, jobs, clients, onDataChang
                       <td className="px-3 py-2">
                         <StatusIcon className={`w-4 h-4 ${statusInfo.color} ${h.status === "running" ? "animate-spin" : ""}`} />
                       </td>
-                      <td className="px-3 py-2 text-foreground">{getJobName(h.backup_job_id)}</td>
+                      <td className="px-3 py-2 text-foreground max-w-[320px]">
+                        <div>{getJobName(h.backup_job_id)}</div>
+                        {h.error_message && (
+                          <p className="mt-1 text-xs text-red-500 whitespace-normal break-words" title={h.error_message}>
+                            {h.error_message}
+                          </p>
+                        )}
+                      </td>
                       <td className="px-3 py-2 text-foreground/60 hidden md:table-cell">{getClientName(h.client_id)}</td>
                       <td className="px-3 py-2 text-foreground/60">{formatDate(h.started_at)}</td>
                       <td className="px-3 py-2 text-foreground/60 hidden sm:table-cell">{formatDuration(h.duration_ms)}</td>
