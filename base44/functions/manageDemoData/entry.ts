@@ -200,7 +200,7 @@ Deno.serve(async (req) => {
             manufacturer: pick(MANUFACTURERS), model: `${pick(['OptiPlex', 'PowerEdge', 'ThinkCentre', 'ProLiant', 'Latitude'])} ${rand(3000, 9000)}`,
             cpu: `${pick(['Intel i5', 'Intel i7', 'Intel Xeon', 'AMD Ryzen 5', 'AMD Ryzen 7'])} ${rand(1000, 9000)}`, ram: pick(['8 GB', '16 GB', '32 GB', '64 GB', '128 GB']),
             disk: pick(['256GB SSD', '512GB SSD', '1TB SSD', '2x 4TB SAS', '4x 2TB SAS RAID']), disks, location: `${city.city}/${city.region}`,
-            agent_version: '4.10.2', registered_by_agent: true, last_seen_at: status === 'offline' ? hoursAgo(rand(2, 48)) : minsAgo(rand(1, 30)),
+            agent_version: '4.10.3', registered_by_agent: true, last_seen_at: status === 'offline' ? hoursAgo(rand(2, 48)) : minsAgo(rand(1, 30)),
             cpu_usage_pct: cpuPct, memory_usage_pct: memPct, performance_collected_at: minsAgo(rand(1, 15)),
             logged_in_user: status === 'offline' ? undefined : personName(),
             geo_city: city.city, geo_region: city.region, geo_country: city.country,
