@@ -12,7 +12,7 @@ import { toast } from "@/components/ui/use-toast";
 import { getEffectiveAssetStatus } from "@/utils/assetStatus";
 import { PROD_FILTER } from "@/utils/prodFilter";
 
-const LATEST_AGENT_VERSION = "4.10.2";
+const LATEST_AGENT_VERSION = "4.10.3";
 
 function isAgentOutdated(version) {
   const parse = (value) => String(value || "").replace(/^v/i, "").split(".").map((part) => Number.parseInt(part, 10) || 0);
