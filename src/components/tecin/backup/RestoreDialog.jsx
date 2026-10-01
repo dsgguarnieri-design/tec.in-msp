@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { openLocalBackup, restoreLocalEntries } from "./localRestoreDownload";
 import { createLocalRestoreTransport } from "./localRestoreTransport";
 
+import {restorePathLabel} from "./localOriginPaths";
 const sizeText = bytes => bytes < 1024 ? bytes + " B" : bytes < 1048576 ? (bytes/1024).toFixed(1)+" KB" : bytes < 1073741824 ? (bytes/1048576).toFixed(1)+" MB" : (bytes/1073741824).toFixed(2)+" GB";
 const dateText = value => value ? new Date(value).toLocaleString("pt-BR") : "—";
 const displayName = name => name.replace(/^origem_\d+_/, "");
@@ -74,7 +75,7 @@ export default function RestoreDialog({ open, onOpenChange, backup, job, backups
       for(let i=1;i<parts.length;i++) paths.add(parts.slice(0,i).join("/"));
     }
     return [...paths].sort((a,b)=>a.localeCompare(b,"pt-BR")).map(path=>({
-      path, name:path ? displayName(path.split("/").at(-1)) : "Todos os arquivos",
+      path, name:path ? (/^[A-Za-z]$/.test(path) ? path + ":" : displayName(path.split("/").at(-1))) : "Todos os arquivos",
       parent:path.includes("/") ? path.slice(0,path.lastIndexOf("/")) : "",
       depth:path ? path.split("/").length : 0,
       files:entries.filter(entry=>!path || entry.filename.replace(/\\/g,"/").startsWith(path+"/"))
@@ -135,6 +136,7 @@ export default function RestoreDialog({ open, onOpenChange, backup, job, backups
           {error && <div role="alert" className="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">{error}</div>}
           {catalogReady && <>
             <div className="flex items-center gap-2"><Search className="w-4 h-4 text-foreground/50" /><input aria-label="Buscar arquivo no backup" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Buscar arquivo pelo nome..." className="h-9 flex-1 rounded-md border border-input bg-background px-3 text-sm" disabled={restoring} /><span className="text-xs text-foreground/50">{entries.length} arquivo(s)</span></div>
+            <p className="truncate rounded-md bg-secondary/30 px-3 py-2 font-mono text-xs" title={restorePathLabel(folder)}>{folder ? restorePathLabel(folder) : "Unidades e diretórios de origem"}</p>
             <div className="grid md:grid-cols-[260px_1fr] rounded-lg border border-border overflow-hidden">
               <div className="h-[320px] overflow-auto border-b md:border-b-0 md:border-r border-border bg-secondary/20 p-2">
                 <p className="px-2 py-1 text-xs text-foreground/45">PASTAS</p>
@@ -144,7 +146,7 @@ export default function RestoreDialog({ open, onOpenChange, backup, job, backups
                   return <div key={item.path} className={"flex items-center gap-1 rounded px-1 py-2 text-sm "+(folder===item.path ? "bg-secondary" : "")} style={{paddingLeft:4+item.depth*12}}>
                     <button aria-label={"Expandir "+item.name} disabled={!children || restoring} onClick={()=>setExpanded(prev=>{const next=new Set(prev);if(next.has(item.path))next.delete(item.path);else next.add(item.path);return next;})}>{expanded.has(item.path)?<ChevronDown className="w-3 h-3" />:<ChevronRight className="w-3 h-3" />}</button>
                     <input type="checkbox" aria-label={"Selecionar pasta "+item.name} checked={checked} disabled={restoring} onChange={()=>toggleFiles(item.files)} />
-                    <button onClick={()=>{setFolder(item.path);setQuery("");setExpanded(prev=>new Set([...prev,item.path]));}} className="min-w-0 flex flex-1 items-center gap-1 text-left" title={item.path || "Todos os arquivos"} disabled={restoring}><Folder className="w-4 h-4 shrink-0 text-primary" /><span className="truncate">{item.name}</span><span className="ml-auto text-xs text-foreground/40">{item.files.length}</span></button>
+                    <button onClick={()=>{setFolder(item.path);setQuery("");setExpanded(prev=>new Set([...prev,item.path]));}} className="min-w-0 flex flex-1 items-center gap-1 text-left" title={restorePathLabel(item.path) || "Todos os arquivos"} disabled={restoring}><Folder className="w-4 h-4 shrink-0 text-primary" /><span className="truncate">{item.name}</span><span className="ml-auto text-xs text-foreground/40">{item.files.length}</span></button>
                   </div>;
                 })}
               </div>
@@ -154,7 +156,7 @@ export default function RestoreDialog({ open, onOpenChange, backup, job, backups
                 {visibleEntries.map(entry=><label key={entry.filename} className="flex cursor-pointer items-center gap-3 border-t border-border px-3 py-3 hover:bg-secondary/30">
                   <input type="checkbox" checked={selected.has(entry.filename)} disabled={restoring} onChange={()=>toggleFiles([entry])} />
                   <File className="h-4 w-4 shrink-0 text-foreground/50" />
-                  <span className="min-w-0 flex-1"><span className="block truncate text-sm" title={entry.filename}>{displayName(entry.filename.split(/[\\/]/).at(-1))}</span>{query && <span className="block truncate text-xs text-foreground/40">{entry.filename}</span>}</span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-sm" title={entry.filename}>{displayName(entry.filename.split(/[\\/]/).at(-1))}</span><span className="block truncate text-xs font-mono text-foreground/50" title={entry.originalPath || restorePathLabel(entry.filename)}>{entry.originalPath || restorePathLabel(entry.filename)}</span></span>
                   <span className="text-right text-xs text-foreground/50">{dateText(entry.lastModDate)}<br />{sizeText(entry.uncompressedSize)}</span>
                 </label>)}
               </div>
