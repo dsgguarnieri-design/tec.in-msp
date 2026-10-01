@@ -980,7 +980,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            $outputStream = $request.GetRequestStream()');
   L.push('            Copy-BackupStream -InputStream $inputStream -OutputStream $outputStream -Phase "uploading" -Name (Split-Path $FilePath -Leaf) -Total $inputStream.Length');
   L.push('            $outputStream.Dispose(); $outputStream = $null');
-  L.push('            Send-BackupProgress -Phase "finalizing" -Force');
+  L.push('            Send-BackupProgress -Phase "finalizing"');
   L.push('            $response = $request.GetResponse()');
   L.push('            return ([int]$response.StatusCode -ge 200 -and [int]$response.StatusCode -lt 300)');
   L.push('        } catch {');
@@ -1219,7 +1219,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push("    param([string]$Phase, [string]$CurrentFile = \"\", [long]$Done = 0, [long]$Total = 0, [switch]$Force)");
   L.push("    if (-not $script:ProgressTask) { return }");
   L.push("    $now = Get-Date");
-  L.push("    if (-not $Force -and $script:ProgressAt -and ($now - $script:ProgressAt).TotalSeconds -lt 30 -and $script:ProgressPhase -eq $Phase) { return }");
+  L.push("    if (-not $Force -and $script:ProgressAt -and ($now - $script:ProgressAt).TotalSeconds -lt 30) { return }");
   L.push("    $script:ProgressAt = $now; $script:ProgressPhase = $Phase");
   L.push("    try {");
   L.push("        $body = @{ task_id = $script:ProgressTask.id; hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; phase = $Phase; current_file = $CurrentFile; bytes_done = $Done; bytes_total = $Total; files_done = $script:ProgressFiles } | ConvertTo-Json -Depth 4 -Compress");
@@ -1298,6 +1298,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push("function Publish-LocalSnapshot {");
   L.push("    param($Task, [string]$StagingDir, [string]$TempDir)");
   L.push("    $p = $Task.parameters");
+  L.push("    Add-Type -AssemblyName System.IO.Compression");
+  L.push("    Add-Type -AssemblyName System.IO.Compression.FileSystem");
   L.push("    $root = (Get-Item -LiteralPath $StagingDir).FullName.TrimEnd([char]92)");
   L.push("    $prefix = \"local-jobs/$($p.backup_job_id)\"");
   L.push("    $keyHash = -join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes([string]$p.encryption_password)) | ForEach-Object { $_.ToString(\"x2\") })");
@@ -1400,7 +1402,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            if (Test-Path -LiteralPath $srcPath -PathType Container) {');
   L.push('                $sourceItem = Get-Item -LiteralPath $srcPath -Force -ErrorAction Stop');
   L.push('                $trimmed = $sourceItem.FullName.TrimEnd([char]92)');
-  L.push('                $leaf = $sourceItem.Name');
+  L.push('                $leaf = ("origem_" + $sourceIndex + "_" + ($sourceItem.Name -replace "[^A-Za-z0-9 ._-]", "_"))');
   L.push('                if ([string]::IsNullOrWhiteSpace($leaf)) { $leaf = (($sourceItem.FullName -replace "[^A-Za-z0-9_-]", "_").Trim("_")); if (-not $leaf) { $leaf = "origem_$sourceIndex" } }');
   L.push('                foreach ($f in @(Get-BackupSourceFiles -RootPath $sourceItem.FullName)) {');
   L.push('                    try {');
@@ -1441,7 +1443,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        }');
   L.push('        if ($skippedCount -gt 0) { throw "$skippedCount arquivo(s) ou origem(ns) não copiados. A cópia não será marcada como concluída." }');
   L.push('        if ($fileCount -eq 0) { return @{ success = $false; message = "Nenhum arquivo encontrado"; files_backed_up = 0; size_mb = 0 } }');
-  L.push('        if ($p.storage_type -eq "s3_compatible" -or $p.storage_type -eq "tecin_managed") { return (Publish-LocalSnapshot -Task $Task -StagingDir $stagingDir -TempDir $tempDir) }');
+  L.push('        if ($Task.task_type -in @("backup_full", "backup_incremental") -and ($p.storage_type -eq "s3_compatible" -or $p.storage_type -eq "tecin_managed")) { return (Publish-LocalSnapshot -Task $Task -StagingDir $stagingDir -TempDir $tempDir) }');
   L.push('        $timestamp = (Get-Date).ToString("yyyyMMdd_HHmmss")');
   L.push('        $zipName = "${env:COMPUTERNAME}_${backupType}_${timestamp}.zip"');
   L.push('        $zipPath = Join-Path $tempDir $zipName');
@@ -1647,7 +1649,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        $allFiles = Get-ChildItem -Path $tempDir -Recurse -File -ErrorAction SilentlyContinue');
   L.push('        $fileCount = $allFiles.Count');
   L.push('        if ($fileCount -eq 0) { return @{ success = $false; message = "Nenhum arquivo gerado"; files_backed_up = 0; size_mb = 0 } }');
-  L.push('        if ($p.storage_type -eq "s3_compatible" -or $p.storage_type -eq "tecin_managed") { return (Publish-LocalSnapshot -Task $Task -StagingDir $stagingDir -TempDir $tempDir) }');
+  L.push('        if ($Task.task_type -in @("backup_full", "backup_incremental") -and ($p.storage_type -eq "s3_compatible" -or $p.storage_type -eq "tecin_managed")) { return (Publish-LocalSnapshot -Task $Task -StagingDir $stagingDir -TempDir $tempDir) }');
   L.push('        $timestamp = (Get-Date).ToString("yyyyMMdd_HHmmss")');
   L.push('        $zipName = "${env:COMPUTERNAME}_baremetal_${timestamp}.zip"');
   L.push('        $zipPath = Join-Path $tempDir $zipName');
