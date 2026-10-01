@@ -114,7 +114,7 @@ test('local folder explorer lists root files and reuses cached paths', () => {
 test('local backup skips junction loops and creates ZIP-compatible snapshots', () => {
   const generator = read('base44/functions/generateAgentScript/entry.ts');
   assert.ok(generator.includes('function Get-BackupSourceFiles'));
-  assert.ok(generator.includes('[System.IO.FileAttributes]::ReparsePoint'));
+  assert.ok(generator.includes('LinkType') && generator.includes('Junction') && generator.includes('SymbolicLink'));
   assert.ok(generator.includes('Copy-BackupSource -Source $f.FullName'));
   assert.ok(generator.includes('$zipDateFloor = [datetime]"1980-01-01T00:00:00"'));
   assert.ok(generator.includes('$copied.Attributes = [System.IO.FileAttributes]::Normal'));
