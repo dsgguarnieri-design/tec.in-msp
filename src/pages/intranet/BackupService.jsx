@@ -40,6 +40,9 @@ export default function BackupService() {
   const mountedRef = useRef(false);
   const pendingLoadRef = useRef(false);
   const [syncing, setSyncing] = useState(false);
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+  const emptySaasRef = useRef(false);
   const demoFilter = useDemoFilter();
 
   const loadData = useCallback(async () => {
@@ -49,6 +52,7 @@ export default function BackupService() {
     try {
       const response = await base44.functions.invoke("listBackupData", { include_demo: demoFilter.is_demo === true, section: activeTab });
       if (!mountedRef.current) return;
+      if (activeTabRef.current !== activeTab) { pendingLoadRef.current = true; return; }
       if (!response.data?.success) throw new Error(response.data?.error || "Falha ao carregar backups");
       const {connections:conns,jobs:jbs,history:hist,clients:clts,assets:asts,partners:prtnrs,sources:saas,audit,active_tasks:active} = response.data;
       setError("");
@@ -60,7 +64,16 @@ export default function BackupService() {
       setClients(clts || []);
       setAssets(asts || []);
       if (activeTab === "partners") setPartners(prtnrs || []);
-      if (activeTab === "saas") setSaasSources(saas || []);
+      if (activeTab === "saas" && Array.isArray(saas)) {
+        if (saas.length || emptySaasRef.current || !saasSources.length) {
+          setSaasSources(saas);
+          emptySaasRef.current = false;
+        } else {
+          // Confirm an unexpected empty response before erasing visible sources.
+          emptySaasRef.current = true;
+          pendingLoadRef.current = true;
+        }
+      }
       if (activeTab === "audit") setAuditLogs(audit || []);
       hasLoadedDataRef.current = true;
       rateLimitRetryRef.current = 0;
@@ -71,7 +84,7 @@ export default function BackupService() {
       const rateLimited = err.response?.status === 429 || /rate limit|too many requests|429/i.test(message);
       if (rateLimited && !refreshTimerRef.current) {
         const retryAfter = Number(err.response?.headers?.['retry-after'] || 0) * 1000;
-        const delay = Math.max(retryAfter, Math.min(30000, 3000 * (2 ** Math.min(rateLimitRetryRef.current, 4))));
+        const delay = Math.max(retryAfter, Math.min(60000, 15000 * (2 ** Math.min(rateLimitRetryRef.current, 4))));
         rateLimitRetryRef.current += 1;
         refreshTimerRef.current = setTimeout(() => {
           refreshTimerRef.current = null;
@@ -108,7 +121,7 @@ export default function BackupService() {
 
   useEffect(() => {
     mountedRef.current = true;
-    loadData();
+    loadDataRef.current?.();
     const unsub1 = base44.entities.StorageConnection.subscribe(scheduleDataRefresh);
     const unsub2 = base44.entities.BackupJob.subscribe(scheduleDataRefresh);
     const unsub3 = base44.entities.BackupHistory.subscribe(scheduleDataRefresh);
