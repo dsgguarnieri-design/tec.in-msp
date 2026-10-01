@@ -56,7 +56,7 @@ Deno.serve(async req => {
     const bytes = encrypted ? decryptLocalZipRange(result.bytes,body.offset,body.length,body.password) : result.bytes;
     if (bytes.length !== body.length) throw new Error('Download incompleto');
     if (body.action === 'range_binary') return new Response(new Uint8Array(bytes), {
-      headers:{'Content-Type':'application/octet-stream','Cache-Control':'no-store','X-Backup-Etag':result.etag}
+      headers:{'Content-Type':'application/octet-stream','Cache-Control':'no-store','X-Backup-Etag':result.etag,'Access-Control-Expose-Headers':'X-Backup-Etag'}
     });
     const parts = [];
     for (let i=0;i<bytes.length;i+=32768) parts.push(String.fromCharCode(...bytes.subarray(i,i+32768)));
