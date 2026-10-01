@@ -170,13 +170,15 @@ Deno.serve(async (req) => {
         if (isDriveProvider || isExchange) {
           const latest = await loadManifest(storage, source, 'manifest-latest');
           baseline = latest?.files || {};
-          deltaBaseline = latest?.delta || {};
+          const scope = JSON.stringify((source.folder_selection || []).map(s => [s.user_id, s.folder_id, s.path || '']).sort());
+          deltaBaseline = latest?.delta_scope === scope ? (latest?.delta || {}) : {};
           mailStateBaseline = isExchange ? (latest?.mail_state || null) : null;
           const lastFull = await loadManifest(storage, source, 'manifest-lastfull');
           hadLastfull = !!lastFull;
         }
         // Delta do Graph reduz a enumeração, mas o snapshot final continua
         // completo porque herda todas as entradas inalteradas do latest.
+        const deltaScope = JSON.stringify((source.folder_selection || []).map(s => [s.user_id, s.folder_id, s.path || '']).sort());
         const driveDeltaMap = isDriveProvider ? (deltaBaseline || {}) : null;
 
         await base44.asServiceRole.entities.SaaSSource.update(source.id, {
@@ -204,6 +206,7 @@ Deno.serve(async (req) => {
           run_type: mode === 'full' ? 'full' : mode,
           status: 'running',
           started_at: now.toISOString(),
+          backup_progress: {phase:'analyzing', examined:0, unchanged:0, updated_at:now.toISOString()},
         }).catch(() => null);
 
         const token = await getM365Token(source.tenant_id, clientId, clientSecret);
@@ -221,7 +224,7 @@ Deno.serve(async (req) => {
               // no meio da execucao nao perde o progresso ja copiado — a
               // proxima execucao pula o que ja foi gravado em vez de recopiar
               saveManifest: (data) => {
-                if (driveDeltaMap) data.delta = { ...driveDeltaMap };
+                if (driveDeltaMap) { data.delta = { ...driveDeltaMap }; data.delta_scope = deltaScope; }
                 // Merge com o bucket: conclusões de retomada em paralelo gravam
                 // entradas durante a execução e o checkpoint não pode
                 // sobrescrevê-las com a base antiga carregada no início
@@ -296,6 +299,7 @@ Deno.serve(async (req) => {
             // ser enumerado de novo na retomada
             if (driveDeltaMap) {
               manifestData.delta = { ...(driveDeltaMap || {}), ...(backupResult.delta_links || {}) };
+              manifestData.delta_scope = deltaScope;
             }
             await saveManifest(storage, source, secondaryStorage, 'manifest-latest', manifestData);
             finalManifestData = manifestData;
@@ -635,9 +639,9 @@ async function resumePendingTransfers(base44, clientId, clientSecret) {
 async function checkCancellation(base44, source, ctx) {
   if (ctx.cancelled) return true;
   const now = Date.now();
-  if (now - Number(ctx.lastCancelCheckAt || 0) < 1500) return false;
+  if (now - Number(ctx.lastCancelCheckAt || 0) < 10000) return false;
   ctx.lastCancelCheckAt = now;
-  const fresh = await base44.asServiceRole.entities.SaaSSource.get(source.id).catch(() => null);
+  const fresh = await base44.asServiceRole.entities.SaaSSource.get(source.id);
   if (!fresh) { ctx.cancelled = true; return true; }
   const requestedAt = new Date(fresh.cancel_requested_at || 0).getTime();
   const runStartedAt = Number(source._run_started_at || ctx.runStartedAt || 0);
@@ -653,9 +657,10 @@ async function checkCancellation(base44, source, ctx) {
 async function maybeUpdateProgress(ctx) {
   if (!ctx.progress?.update) return;
   const now = Date.now();
-  if (now - (ctx.progress.lastUpdate || 0) < 5000) return;
+  if (now - (ctx.progress.lastUpdate || 0) < 15000) return;
   ctx.progress.lastUpdate = now;
   await ctx.progress.update({
+    backup_progress: {phase:ctx.phase || 'analyzing', examined:ctx.examined || 0, unchanged:ctx.unchanged || 0, copied:ctx.items || 0, pending:ctx.queue?.length || 0, current_file:ctx.currentFile || '', updated_at:new Date().toISOString()},
     files_backed_up: ctx.items,
     size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100
   });
