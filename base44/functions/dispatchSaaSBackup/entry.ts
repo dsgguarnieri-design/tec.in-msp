@@ -1437,6 +1437,7 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
   ctx.errors = ctx.errors || [];
   ctx.enumerationComplete = ctx.enumerationComplete !== false;
 
+  const selectedDelta = {};
   // Escopo granular do SharePoint. Cada seleção usa user_id como ID da
   // biblioteca (drive) e folder_id como raiz, pasta ou arquivo específico.
   // Sem seleção, preservamos o comportamento de copiar todos os sites.
@@ -1450,8 +1451,14 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
       const drivePrefix = `${basePath}/${safeSegment(sel.user_email || driveId)}`;
       try {
         if (sel.folder_id === 'root') {
+          const token = await copyDriveDelta(base44, accessToken, storage, source, secondaryStorage, ctx,
+            driveId, deltaMap?.[driveId] || null, drivePrefix, deadline);
+          if (token !== null) {
+            if (token) selectedDelta[driveId] = token;
+          } else {
           await walkDriveFolder(base44, accessToken, storage, source, secondaryStorage, ctx, driveId,
             `/drives/${driveId}/root/children`, drivePrefix, 0, deadline);
+          }
         } else if (String(sel.folder_id).startsWith('file:')) {
           const itemId = String(sel.folder_id).slice(5);
           const item = await graphGet(accessToken,
@@ -1490,7 +1497,7 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
       manifest: ctx.manifest,
       unchanged: ctx.unchanged,
       enumeration_complete: ctx.enumerationComplete !== false,
-      delta_links: {},
+      delta_links: ctx.timedOut || ctx.enumerationComplete === false ? {} : selectedDelta,
       removed: ctx.removed
     };
   }
