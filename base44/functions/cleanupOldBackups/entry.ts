@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
-import { s3ListCommonPrefixes, s3ListKeys, s3DeleteObject, s3Download, decryptData } from "../../shared/s3Crypto.ts";
+import { s3ListCommonPrefixes, s3ListKeys, s3ListKeysWithSizes, s3DeleteObject, s3Download, decryptData } from "../../shared/s3Crypto.ts";
 
+import { localJobPrefix, readLocalManifest, referencedLocalObjects } from "../../shared/localSnapshots.ts";
 Deno.serve(async (req) => {
   try {
     if (req.method !== 'POST') {
@@ -121,6 +122,43 @@ Deno.serve(async (req) => {
 
       await base44.asServiceRole.entities.BackupHistory.delete(h.id).catch(() => {});
       deleted++;
+    }
+
+    // Versioned local files are shared between complete snapshot catalogs.
+    // Never collect objects while a job is active or any catalog is unreadable.
+    for (const job of jobs) {
+      if (job.last_run_status === 'running') continue;
+      try {
+        const active = await base44.asServiceRole.entities.AssetTask.filter({ backup_job_id: job.id }, '-created_date', 500);
+        if (active.length === 500 || active.some(t => ['pending', 'running', 'cancel_requested'].includes(t.status))) continue;
+        const storage = await base44.asServiceRole.entities.StorageConnection.get(job.storage_connection_id);
+        if (!storage || storage.storage_type !== 's3_compatible') continue;
+        const args = [storage.endpoint || '', storage.region || '', storage.bucket || '', storage.access_key_id || '', storage.secret_access_key || ''];
+        const prefix = localJobPrefix(job.id);
+        const catalogs = await s3ListKeys(...args, prefix + 'snapshots/');
+        const manifests = [];
+        for (const key of catalogs) manifests.push(await readLocalManifest(storage, key, job.id));
+        const referenced = referencedLocalObjects(manifests);
+        const objects = await s3ListKeysWithSizes(...args, prefix + 'objects/');
+        let freed = 0;
+        for (const object of objects) {
+          if (!object.key.startsWith(prefix + 'objects/') || referenced.has(object.key)) continue;
+          const age = Date.now() - Date.parse(object.last_modified);
+          if (!Number.isFinite(age) || age < 86400000) continue;
+          const current = await base44.asServiceRole.entities.BackupJob.get(job.id);
+          if (current.last_run_status === 'running') break;
+          await s3DeleteObject(...args, object.key);
+          freed += object.size;
+        }
+        if (freed) {
+          await base44.asServiceRole.entities.BackupJob.update(job.id, {
+            total_backup_size_mb: Math.max(0, (job.total_backup_size_mb || 0) - freed / 1048576),
+          });
+        }
+      } catch (error) {
+        s3Errors++;
+        details.push({ job_id: job.id, error: 'Limpeza local preservada: ' + String(error.message || error) });
+      }
     }
 
     // ===== Retenção de cópias SaaS: pastas por data no bucket =====
