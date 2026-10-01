@@ -264,6 +264,7 @@ Deno.serve(async (req) => {
           throw new Error(`Backup gravou 0 itens. ${detail}`);
         }
 
+        if (progress?.update) await progress.update({backup_progress:{phase:'finalizing', copied:backupResult.items_count || 0, unchanged:backupResult.unchanged || 0, updated_at:new Date().toISOString()}});
         // Salva o manifesto de mudanças no bucket (merge com a base): mesmo em
         // pausa por tempo o progresso fica persistido, para a retomada em
         // cadeia nao reenviar o que ja foi gravado
@@ -415,6 +416,7 @@ Deno.serve(async (req) => {
           files_backed_up: backupResult.items_count,
           size_mb: backupResult.size_mb,
           backup_file_path: backupResult.backup_path,
+          backup_progress: {phase:backupResult.cancelled ? 'cancelled' : (backupResult.timed_out || pendingNotes.length) ? 'waiting' : hasIssues ? 'partial' : 'completed', copied:backupResult.items_count || 0, unchanged:backupResult.unchanged || 0, updated_at:completedAt.toISOString()},
           error_message: issueSummary.slice(0, 500)
         });
 
