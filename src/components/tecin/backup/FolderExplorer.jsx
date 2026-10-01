@@ -23,6 +23,10 @@ const formatModified = value => value
 export default function FolderExplorer({ open, onOpenChange, assetId, hostname, selectedPaths, onApply }) {
   const { toast } = useToast();
   const requestIdRef = useRef(0);
+  const selectedPathsRef = useRef(selectedPaths);
+  const toastRef = useRef(toast);
+  selectedPathsRef.current = selectedPaths;
+  toastRef.current = toast;
   const [currentPath, setCurrentPath] = useState("");
   const [folders, setFolders] = useState([]);
   const [files, setFiles] = useState([]);
@@ -65,11 +69,11 @@ export default function FolderExplorer({ open, onOpenChange, assetId, hostname, 
         if (folderExplorerCache.size > 200) folderExplorerCache.delete(folderExplorerCache.keys().next().value);
         applyView(normalizedPath, view);
       } else {
-        toast({ title: "Erro ao navegar", description: res.data?.error, variant: "destructive" });
+        toastRef.current({ title: "Erro ao navegar", description: res.data?.error, variant: "destructive" });
       }
     } catch (err) {
       if (requestId === requestIdRef.current) {
-        toast({ title: "Erro", description: err.message, variant: "destructive" });
+        toastRef.current({ title: "Erro", description: err.message, variant: "destructive" });
       }
     } finally {
       if (requestId === requestIdRef.current) {
@@ -77,18 +81,19 @@ export default function FolderExplorer({ open, onOpenChange, assetId, hostname, 
         setLoadingPath(null);
       }
     }
-  }, [assetId, applyView, toast]);
+  }, [assetId, applyView]);
 
   useEffect(() => {
     if (open && assetId) {
-      setChecked(selectedPaths || []);
+      setChecked(selectedPathsRef.current || []);
       browse("");
     } else if (!open) {
       requestIdRef.current += 1;
       setLoading(false);
       setLoadingPath(null);
     }
-  }, [open, assetId, selectedPaths, browse]);
+    return () => { requestIdRef.current += 1; };
+  }, [open, assetId, browse]);
 
   const toggleCheck = path => {
     setChecked(previous => previous.includes(path) ? previous.filter(item => item !== path) : [...previous, path]);
