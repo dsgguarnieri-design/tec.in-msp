@@ -41,7 +41,7 @@ export async function openLocalBackup(invoke, historyId, password, signal) {
       return bytes;
     }
   }
-  const reader = new ZipReader(new BackupReader(), {useWebWorkers:false});
+  const reader = new ZipReader(new BackupReader(), {useWebWorkers:false, chunkSize:MAX_RANGE});
   try {
     const entries = (await reader.getEntries()).filter(entry => !entry.directory);
     for (const entry of entries) safeLocalRestorePath(entry.filename);
@@ -76,7 +76,7 @@ export async function restoreLocalEntries(entries, directory, signal, onProgress
     const handle = await target.getFileHandle(parts.at(-1),{create:true});
     const writable = await handle.createWritable();
     try {
-      await entry.getData(writable,{signal,checkSignature:true,useWebWorkers:false,
+      await entry.getData(writable,{signal,checkSignature:true,useWebWorkers:false,chunkSize:MAX_RANGE,
         onprogress: loaded => onProgress?.(completed+loaded,total,entry.filename)});
     } catch(error) {
       await writable.abort().catch(()=>{});
