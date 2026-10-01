@@ -935,6 +935,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('# ============================================================');
   L.push('function Invoke-S3Upload {');
   L.push('    param([string]$FilePath, [string]$Endpoint, [string]$Region, [string]$Bucket, [string]$AccessKey, [string]$SecretKey, [string]$ObjectKey)');
+  L.push('    for ($attempt = 1; $attempt -le 3; $attempt++) {');
   L.push('    $service = "s3"');
   L.push('    $regionVal = if ($Region) { $Region } else { "us-east-1" }');
   L.push('    $epHost = $Endpoint -replace "^https?://", "" -replace "/.*$", ""');
@@ -966,7 +967,6 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    $headers = @{ Authorization = $authHeader; "x-amz-content-sha256" = $payloadHash; "x-amz-date" = $amzDate }');
   L.push('    # Stream the archive without WebRequest buffering or Expect: 100-continue.');
   L.push('    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12');
-  L.push('    for ($attempt = 1; $attempt -le 3; $attempt++) {');
   L.push('        $request = $null; $inputStream = $null; $outputStream = $null; $response = $null');
   L.push('        try {');
   L.push('            $request = [Net.HttpWebRequest]::Create($uploadUrl)');
