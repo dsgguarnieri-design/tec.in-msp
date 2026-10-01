@@ -36,16 +36,20 @@ export default function BackupService() {
   const lastLoadAtRef = useRef(0);
   const rateLimitRetryRef = useRef(0);
   const hasLoadedDataRef = useRef(false);
+  const loadDataRef = useRef(null);
+  const pendingLoadRef = useRef(false);
+  const [syncing, setSyncing] = useState(false);
   const demoFilter = useDemoFilter();
 
   const loadData = useCallback(async () => {
-    if (loadPromiseRef.current) return;
+    if (loadPromiseRef.current) { pendingLoadRef.current = true; return; }
     loadPromiseRef.current = true;
     try {
       const response = await base44.functions.invoke("listBackupData", { include_demo: demoFilter.is_demo === true, section: activeTab });
       if (!response.data?.success) throw new Error(response.data?.error || "Falha ao carregar backups");
       const {connections:conns,jobs:jbs,history:hist,clients:clts,assets:asts,partners:prtnrs,sources:saas,audit,active_tasks:active} = response.data;
       setError("");
+      setSyncing(false);
       setConnections(conns || []);
       setJobs(jbs || []);
       setHistory(hist || []);
@@ -60,23 +64,31 @@ export default function BackupService() {
       lastLoadAtRef.current = Date.now();
     } catch (err) {
       const message = err.response?.data?.error || err.message || "Não foi possível carregar os backups";
-      const rateLimited = /rate limit|too many requests|429/i.test(message);
-      if (rateLimited && rateLimitRetryRef.current < 3 && !refreshTimerRef.current) {
-        const delay = 750 * (2 ** rateLimitRetryRef.current);
+      const rateLimited = err.response?.status === 429 || /rate limit|too many requests|429/i.test(message);
+      if (rateLimited && !refreshTimerRef.current) {
+        const retryAfter = Number(err.response?.headers?.['retry-after'] || 0) * 1000;
+        const delay = Math.max(retryAfter, Math.min(30000, 3000 * (2 ** Math.min(rateLimitRetryRef.current, 4))));
         rateLimitRetryRef.current += 1;
         refreshTimerRef.current = setTimeout(() => {
           refreshTimerRef.current = null;
-          loadData();
+          loadDataRef.current?.();
         }, delay);
       }
-      if (!hasLoadedDataRef.current && (!rateLimited || !refreshTimerRef.current)) {
+      if (rateLimited) { setSyncing(true); setError(""); }
+      if (!hasLoadedDataRef.current && !rateLimited) {
         setError(rateLimited ? "O painel está sincronizando os dados. Tente novamente em alguns segundos." : message);
       }
     } finally {
       loadPromiseRef.current = null;
       if (!refreshTimerRef.current || hasLoadedDataRef.current) setLoading(false);
+      if (pendingLoadRef.current && !refreshTimerRef.current) {
+        pendingLoadRef.current = false;
+        refreshTimerRef.current = setTimeout(() => { refreshTimerRef.current = null; loadDataRef.current?.(); }, 1000);
+      }
     }
   }, [demoFilter.is_demo, activeTab]);
+
+  loadDataRef.current = loadData;
 
   const scheduleDataRefresh = useCallback(() => {
     if (refreshTimerRef.current) return;
@@ -84,7 +96,7 @@ export default function BackupService() {
     const delay = Math.max(2500, 5000 - elapsed);
     refreshTimerRef.current = setTimeout(() => {
       refreshTimerRef.current = null;
-      loadData();
+      loadDataRef.current?.();
     }, delay);
   }, [loadData]);
 
@@ -112,8 +124,9 @@ export default function BackupService() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20">
+      <div className="flex flex-col items-center justify-center gap-4 py-20">
         <div className="w-8 h-8 border-4 border-secondary border-t-primary rounded-full animate-spin"></div>
+        <p className="text-sm text-foreground/60">{syncing ? "Aguardando liberação de requisições. O painel tentará carregar automaticamente." : "Carregando backups..."}</p>
       </div>
     );
   }
@@ -138,6 +151,7 @@ export default function BackupService() {
 
   return (
     <div data-tour="backup-page">
+      {syncing && <p role="status" className="mb-3 rounded-md border border-border p-3 text-sm text-foreground/60">Atualização temporariamente limitada. Os dados carregados continuam disponíveis; nova tentativa automática em andamento.</p>}
       <div data-tour="backup-header" className="flex items-center justify-between gap-3 mb-6">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
