@@ -84,6 +84,30 @@ test('local browser restore fails closed if the stored object changes',async()=>
   };
   await assert.rejects(()=>openLocalBackup(changed,'history-test',password),/cópia mudou/);
 });
+test('restore removes an incomplete file and never writes unselected files',async()=>{
+  const removed=[];
+  const directory={
+    async getDirectoryHandle(name,options){if(!options?.create)throw new DOMException('Missing','NotFoundError');return this;},
+    async getFileHandle(){return {async createWritable(){return new WritableStream();}};},
+    async removeEntry(name){removed.push(name);}
+  };
+  const entry={filename:'origem_2_report.pdf',uncompressedSize:10,async getData(){throw new Error('CRC failed');}};
+  await assert.rejects(()=>restoreLocalEntries([entry],directory,new AbortController().signal),/CRC failed/);
+  assert.deepEqual(removed,['report.pdf']);
+});
+test('cancelled restore cannot finish and original filenames remain readable',async()=>{
+  const saved=[];
+  const directory={
+    async getDirectoryHandle(name,options){if(!options?.create)throw new DOMException('Missing','NotFoundError');return this;},
+    async getFileHandle(name){saved.push(name);return {async createWritable(){return new WritableStream();}};}
+  };
+  const entry={filename:'origem_2_cpuz.exe',uncompressedSize:0,async getData(writable){const w=writable.getWriter();await w.close();}};
+  await restoreLocalEntries([entry],directory,new AbortController().signal);
+  assert.deepEqual(saved,['cpuz.exe']);
+  const controller=new AbortController();controller.abort();
+  await assert.rejects(()=>restoreLocalEntries([entry],directory,controller.signal),error=>error.name==='AbortError');
+  assert.equal(saved.length,1);
+});
 test('local browser restore endpoint authorizes each request and never exposes storage credentials',()=>{
   const endpoint=readFileSync(new URL('../base44/functions/restoreLocalBackup/entry.ts',import.meta.url),'utf8');
   assert.ok(endpoint.includes("user.role !== 'admin'"));
