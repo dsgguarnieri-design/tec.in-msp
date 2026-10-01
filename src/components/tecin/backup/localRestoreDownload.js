@@ -2,7 +2,7 @@ import { Reader, ZipReader } from '@zip.js/zip.js';
 
 const MAX_RANGE = 4 * 1024 * 1024 - 32;
 export function safeLocalRestorePath(path) {
-  const parts = path.replace(/\/g, '/').split('/');
+  const parts = path.replace(/\\/g, '/').split('/');
   if (parts.some(part => !part || part === '.' || part === '..' || /[<>:"|?*\u0000-\u001f]/.test(part) || /[. ]$/.test(part) || /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(part)))
     throw new Error('Caminho inseguro no backup: ' + path);
   return parts;
