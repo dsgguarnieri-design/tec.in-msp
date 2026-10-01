@@ -1,5 +1,6 @@
 import { Reader, ZipReader } from '@zip.js/zip.js';
 
+import {originToRestorePath, inferLegacyOrigin} from './localOriginPaths.js';
 const MAX_RANGE = 4 * 1024 * 1024 - 32;
 export function safeLocalRestorePath(path) {
   const parts = path.replace(/\\/g, '/').split('/');
@@ -28,12 +29,14 @@ export async function openLocalBackup(invoke, historyId, password, signal) {
     if (!Array.isArray(meta.files) || !meta.files.length) throw new Error('Catálogo vazio');
     const seen = new Set();
     const entries = meta.files.map(file => {
-      safeLocalRestorePath(file.path);
-      const key=file.path.toLowerCase();
+      const originalPath = file.source_path || inferLegacyOrigin(file.path,meta.source_paths);
+      const visiblePath = originToRestorePath(originalPath) || file.path;
+      safeLocalRestorePath(visiblePath);
+      const key=visiblePath.toLowerCase();
       if(seen.has(key))throw new Error('Caminho duplicado no catálogo');
       seen.add(key);
       return {
-        filename:file.path,uncompressedSize:file.size,lastModDate:new Date(file.modified_at),
+        filename:visiblePath,originalPath,uncompressedSize:file.size,lastModDate:new Date(file.modified_at),
         async getData(writer,options) {
           const archive = await openLocalBackup(
             (data,requestOptions)=>invoke({...data,object_key:file.object_key},requestOptions),
