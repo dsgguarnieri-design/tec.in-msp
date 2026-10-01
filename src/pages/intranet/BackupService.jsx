@@ -76,7 +76,7 @@ export default function BackupService() {
       }
       if (rateLimited) { setSyncing(true); setError(""); }
       if (!hasLoadedDataRef.current && !rateLimited) {
-        setError(rateLimited ? "O painel está sincronizando os dados. Tente novamente em alguns segundos." : message);
+        setError(message);
       }
     } finally {
       loadPromiseRef.current = null;
