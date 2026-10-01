@@ -3,7 +3,7 @@ import { createHash, createDecipheriv } from 'node:crypto';
 export const MAX_LOCAL_RANGE = 4 * 1024 * 1024 - 32;
 
 export function localZipRange(offset, length, encrypted) {
-  if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length) || offset < 0 || length < 1 || length > MAX_LOCAL_RANGE)
+  if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length) || offset < 0 || length < 1 || length > MAX_LOCAL_RANGE || !Number.isSafeInteger(offset + length))
     throw new Error('Intervalo de restauração inválido');
   if (!encrypted) return { start: offset, end: offset + length - 1 };
   // One preceding block is the IV, including the first block of the stored object.
