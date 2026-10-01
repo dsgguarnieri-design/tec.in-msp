@@ -71,6 +71,12 @@ export async function restoreLocalEntries(entries, directory, signal, onProgress
   for (const entry of entries) {
     if (signal?.aborted) throw new DOMException('Restauração cancelada', 'AbortError');
     const parts = safeLocalRestorePath(entry.filename);
+    if (parts.length === 1) {
+      const originalName = parts[0].replace(/^origem_\d+_/, '');
+      // Old snapshots prefix individual sources; remove it only if names remain unique.
+      const matches = entries.filter(other => other.filename.replace(/^origem_\d+_/, '').toLowerCase() === originalName.toLowerCase());
+      if (matches.length === 1) parts[0] = safeLocalRestorePath(originalName)[0];
+    }
     let target = destination;
     for (const part of parts.slice(0,-1)) target = await target.getDirectoryHandle(part,{create:true});
     const handle = await target.getFileHandle(parts.at(-1),{create:true});
