@@ -48,7 +48,7 @@ test('agent 4.10.9 creates complete snapshots without loading uploads into memor
   assert.ok(generator.includes('const AGENT_VERSION = "4.10.9"'));
   assert.ok(generator.includes('$backupType = "full"'));
   assert.equal(generator.includes('$backupType -eq "incremental"'), false);
-  assert.ok(generator.includes('$inputStream.CopyTo($outputStream, 1048576)'));
+  assert.ok(generator.includes('Copy-BackupStream -InputStream $inputStream -OutputStream $outputStream'));
   assert.ok(generator.includes('$request.ContentLength = (Get-Item -LiteralPath $FilePath).Length'));
   assert.ok(generator.includes('$request.AllowWriteStreamBuffering = $false'));
   assert.ok(generator.includes('$request.ServicePoint.Expect100Continue = $false'));
@@ -115,7 +115,7 @@ test('local backup skips junction loops and creates ZIP-compatible snapshots', (
   const generator = read('base44/functions/generateAgentScript/entry.ts');
   assert.ok(generator.includes('function Get-BackupSourceFiles'));
   assert.ok(generator.includes('[System.IO.FileAttributes]::ReparsePoint'));
-  assert.ok(generator.includes('Copy-Item -LiteralPath $f.FullName'));
+  assert.ok(generator.includes('Copy-BackupSource -Source $f.FullName'));
   assert.ok(generator.includes('$zipDateFloor = [datetime]"1980-01-01T00:00:00"'));
   assert.ok(generator.includes('$copied.Attributes = [System.IO.FileAttributes]::Normal'));
   assert.ok(generator.includes('function New-BackupZip'));
