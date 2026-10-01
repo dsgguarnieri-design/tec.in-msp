@@ -89,7 +89,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
     try {
       setTasks(await base44.entities.SaaSBackupTask.list('-created_date', 200));
     } catch {
-      setTasks([]);
+      // Preserve the last confirmed data on transient failures.
     }
   }, []);
 
@@ -98,7 +98,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
     try {
       setTransfers(await base44.entities.SaaSLargeTransfer.filter({ status: "pending" }, "-updated_date", 100));
     } catch {
-      setTransfers([]);
+      // Preserve progress instead of erasing it on rate limiting.
     }
   }, []);
 
@@ -110,7 +110,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
       const fresh = Date.now() - 15 * 60 * 1000;
       setRunning(list.filter(h => h.started_at && new Date(h.started_at).getTime() > fresh));
     } catch {
-      setRunning([]);
+      // Preserve running tasks on transient failures.
     }
   }, []);
 
@@ -120,7 +120,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
       liveRefreshTimerRef.current = null;
       loadTransfers();
       loadRunning();
-    }, 1000);
+    }, 15000);
   }, [loadTransfers, loadRunning]);
 
   useEffect(() => {
