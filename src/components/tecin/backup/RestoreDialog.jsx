@@ -126,6 +126,7 @@ export default function RestoreDialog({ open, onOpenChange, backup, job, backups
             </select>
           </div>
           {encrypted && !catalogReady && <div className="flex items-end gap-2"><div className="flex-1"><Label htmlFor="local-restore-password">Senha de criptografia</Label><input id="local-restore-password" type="password" autoComplete="new-password" value={password} onChange={event=>setPassword(event.target.value)} disabled={catalogLoading} className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3" /></div><Button disabled={!password || catalogLoading} onClick={()=>loadCatalog(selectedBackup.id,password)}>Ver arquivos</Button></div>}
+          {!encrypted && !catalogReady && !catalogLoading && <Button variant="outline" onClick={()=>loadCatalog(selectedBackup.id,"")}>Carregar arquivos</Button>}
           {catalogLoading && <div className="flex items-center justify-center gap-2 py-12"><Loader className="w-5 h-5 animate-spin" />Lendo catálogo da cópia...</div>}
           {error && <div role="alert" className="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">{error}</div>}
           {catalogReady && <>
