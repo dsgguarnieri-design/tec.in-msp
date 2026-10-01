@@ -88,7 +88,7 @@ export default function BackupService() {
       if (!refreshTimerRef.current || hasLoadedDataRef.current) setLoading(false);
       if (pendingLoadRef.current && !refreshTimerRef.current) {
         pendingLoadRef.current = false;
-        refreshTimerRef.current = setTimeout(() => { refreshTimerRef.current = null; loadDataRef.current?.(); }, 1000);
+        refreshTimerRef.current = setTimeout(() => { refreshTimerRef.current = null; loadDataRef.current?.(); }, 15000);
       }
     }
   }, [demoFilter.is_demo, activeTab]);
@@ -99,7 +99,7 @@ export default function BackupService() {
     if (!mountedRef.current) return;
     if (refreshTimerRef.current) return;
     const elapsed = Date.now() - lastLoadAtRef.current;
-    const delay = Math.max(2500, 5000 - elapsed);
+    const delay = Math.max(15000, 15000 - elapsed);
     refreshTimerRef.current = setTimeout(() => {
       refreshTimerRef.current = null;
       loadDataRef.current?.();
@@ -112,8 +112,8 @@ export default function BackupService() {
     const unsub1 = base44.entities.StorageConnection.subscribe(scheduleDataRefresh);
     const unsub2 = base44.entities.BackupJob.subscribe(scheduleDataRefresh);
     const unsub3 = base44.entities.BackupHistory.subscribe(scheduleDataRefresh);
-    const unsub4 = base44.entities.SaaSSource.subscribe(scheduleDataRefresh);
-    const unsub5 = base44.entities.AuditLog.subscribe(scheduleDataRefresh);
+    const unsub4 = activeTab === "saas" ? base44.entities.SaaSSource.subscribe(scheduleDataRefresh) : () => {};
+    const unsub5 = activeTab === "audit" ? base44.entities.AuditLog.subscribe(scheduleDataRefresh) : () => {};
     return () => {
       mountedRef.current = false;
       unsub1(); unsub2(); unsub3(); unsub4(); unsub5();
