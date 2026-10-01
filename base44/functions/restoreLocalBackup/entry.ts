@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
 import { s3DownloadRange } from '../../shared/s3Crypto.ts';
+import { readLocalManifest } from '../../shared/localSnapshots.ts';
 import { localZipRange, decryptLocalZipRange, localZipSize } from '../../shared/localZipRanges.ts';
 
 const restoreContexts = new Map();
@@ -19,7 +20,8 @@ async function loadRestoreContext(entities, historyId) {
     ]);
     if (!job || !storage || !['s3_compatible','tecin_managed'].includes(storage.storage_type))
       throw new Error('Storage indisponível para restauração pelo navegador');
-    return {history,job,storage};
+    const manifest = history.backup_file_path.endsWith('.json') ? await readLocalManifest(storage,history.backup_file_path,job.id) : null;
+    return {history,job,storage,manifest};
   })();
   restoreContexts.set(historyId,{promise,expires:now+15000});
   try { return await promise; } catch(error) { restoreContexts.delete(historyId); throw error; }
@@ -33,11 +35,18 @@ Deno.serve(async req => {
     if (user.role !== 'admin') return Response.json({success:false,error:'Apenas administradores podem restaurar backups'}, {status:403});
     const body = await req.json();
     if (!body.history_id || !['metadata','range','range_binary'].includes(body.action)) throw new Error('Cópia e ação obrigatórias');
-    const {history,job,storage} = await loadRestoreContext(base44.asServiceRole.entities,body.history_id);
-    const encrypted = history.backup_file_path.endsWith('.enc');
+    const {history,job,storage,manifest} = await loadRestoreContext(base44.asServiceRole.entities,body.history_id);
+    let objectKey = history.backup_file_path;
+    if (manifest) {
+      if (job.encryption_enabled && (!body.password || body.password !== job.encryption_password)) throw new Error('Senha de descriptografia incorreta');
+      if (!body.object_key && body.action === 'metadata') return Response.json({success:true,format:manifest.format,files:manifest.files},{headers:{'Cache-Control':'no-store'}});
+      if (!manifest.files.some(file=>file.object_key===body.object_key)) throw new Error('Arquivo não pertence a esta cópia');
+      objectKey = body.object_key;
+    } else if (body.object_key) throw new Error('Objeto inválido para esta cópia');
+    const encrypted = objectKey.endsWith('.enc');
     if (encrypted && (!body.password || body.password !== job.encryption_password)) throw new Error('Senha de descriptografia incorreta');
     // Never accept object keys, credentials or endpoints from the browser.
-    const read = (start,end,etag) => s3DownloadRange(storage.endpoint,storage.region,storage.bucket,storage.access_key_id,storage.secret_access_key,history.backup_file_path,start,end,etag);
+    const read = (start,end,etag) => s3DownloadRange(storage.endpoint,storage.region,storage.bucket,storage.access_key_id,storage.secret_access_key,objectKey,start,end,etag);
     const noCache = {headers:{'Cache-Control':'no-store'}};
     if (body.action === 'metadata') {
       const first = await read(0,31,undefined);
