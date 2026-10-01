@@ -37,15 +37,18 @@ export default function BackupService() {
   const rateLimitRetryRef = useRef(0);
   const hasLoadedDataRef = useRef(false);
   const loadDataRef = useRef(null);
+  const mountedRef = useRef(false);
   const pendingLoadRef = useRef(false);
   const [syncing, setSyncing] = useState(false);
   const demoFilter = useDemoFilter();
 
   const loadData = useCallback(async () => {
+    if (!mountedRef.current) return;
     if (loadPromiseRef.current) { pendingLoadRef.current = true; return; }
     loadPromiseRef.current = true;
     try {
       const response = await base44.functions.invoke("listBackupData", { include_demo: demoFilter.is_demo === true, section: activeTab });
+      if (!mountedRef.current) return;
       if (!response.data?.success) throw new Error(response.data?.error || "Falha ao carregar backups");
       const {connections:conns,jobs:jbs,history:hist,clients:clts,assets:asts,partners:prtnrs,sources:saas,audit,active_tasks:active} = response.data;
       setError("");
@@ -63,6 +66,7 @@ export default function BackupService() {
       rateLimitRetryRef.current = 0;
       lastLoadAtRef.current = Date.now();
     } catch (err) {
+      if (!mountedRef.current) return;
       const message = err.response?.data?.error || err.message || "Não foi possível carregar os backups";
       const rateLimited = err.response?.status === 429 || /rate limit|too many requests|429/i.test(message);
       if (rateLimited && !refreshTimerRef.current) {
@@ -74,12 +78,13 @@ export default function BackupService() {
           loadDataRef.current?.();
         }, delay);
       }
-      if (rateLimited) { setSyncing(true); setError(""); }
+      if (rateLimited) { setSyncing(true); setError(""); if (!hasLoadedDataRef.current) setLoading(true); }
       if (!hasLoadedDataRef.current && !rateLimited) {
         setError(message);
       }
     } finally {
       loadPromiseRef.current = null;
+      if (!mountedRef.current) return;
       if (!refreshTimerRef.current || hasLoadedDataRef.current) setLoading(false);
       if (pendingLoadRef.current && !refreshTimerRef.current) {
         pendingLoadRef.current = false;
@@ -91,6 +96,7 @@ export default function BackupService() {
   loadDataRef.current = loadData;
 
   const scheduleDataRefresh = useCallback(() => {
+    if (!mountedRef.current) return;
     if (refreshTimerRef.current) return;
     const elapsed = Date.now() - lastLoadAtRef.current;
     const delay = Math.max(2500, 5000 - elapsed);
@@ -101,6 +107,7 @@ export default function BackupService() {
   }, [loadData]);
 
   useEffect(() => {
+    mountedRef.current = true;
     loadData();
     const unsub1 = base44.entities.StorageConnection.subscribe(scheduleDataRefresh);
     const unsub2 = base44.entities.BackupJob.subscribe(scheduleDataRefresh);
@@ -108,6 +115,7 @@ export default function BackupService() {
     const unsub4 = base44.entities.SaaSSource.subscribe(scheduleDataRefresh);
     const unsub5 = base44.entities.AuditLog.subscribe(scheduleDataRefresh);
     return () => {
+      mountedRef.current = false;
       unsub1(); unsub2(); unsub3(); unsub4(); unsub5();
       if (refreshTimerRef.current) { clearTimeout(refreshTimerRef.current); refreshTimerRef.current = null; }
     };
