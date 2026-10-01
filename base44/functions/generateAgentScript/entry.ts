@@ -1242,14 +1242,16 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push("}");
   L.push("function Copy-BackupSource {");
   L.push("    param([string]$Source, [string]$Destination)");
-  L.push("    $inputFile = $null; $outputFile = $null");
+  L.push("    $inputFile = $null; $outputFile = $null; $copyComplete = $false");
   L.push("    try {");
   L.push("        $inputFile = [IO.File]::OpenRead($Source)");
   L.push("        $outputFile = [IO.File]::Create($Destination)");
   L.push("        Copy-BackupStream -InputStream $inputFile -OutputStream $outputFile -Phase \"copying\" -Name $Source -Total $inputFile.Length");
+  L.push("        $copyComplete = $true");
   L.push("    } finally {");
   L.push("        if ($outputFile) { $outputFile.Dispose() }");
   L.push("        if ($inputFile) { $inputFile.Dispose() }");
+  L.push("        if (-not $copyComplete -and (Test-Path -LiteralPath $Destination)) { Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue }");
   L.push("    }");
   L.push("    $sourceInfo = Get-Item -LiteralPath $Source -Force");
   L.push("    (Get-Item -LiteralPath $Destination -Force).LastWriteTime = $sourceInfo.LastWriteTime");
