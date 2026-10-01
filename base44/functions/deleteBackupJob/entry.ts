@@ -23,6 +23,7 @@ export default async function(req) {
     if (!storage || storage.storage_type !== 's3_compatible') throw new Error('Storage S3 do job não está disponível');
     const history = await base44.asServiceRole.entities.BackupHistory.filter({ backup_job_id: job_id }, '-created_date', 500);
     const objects = await s3ListKeys(storage.endpoint || '', storage.region || '', storage.bucket || '', storage.access_key_id || '', storage.secret_access_key || '', localJobPrefix(job_id));
+    if (history.length >= 500) throw new Error('Histórico extenso: exclusão interrompida para não deixar cópias legadas órfãs');
     const keys = [...new Set([...objects, ...history.map(item => item.backup_file_path).filter(Boolean)])];
     for (const key of keys) {
       await s3DeleteObject(
