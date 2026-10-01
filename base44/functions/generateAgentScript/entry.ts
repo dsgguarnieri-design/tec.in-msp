@@ -980,6 +980,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            $outputStream = $request.GetRequestStream()');
   L.push('            Copy-BackupStream -InputStream $inputStream -OutputStream $outputStream -Phase "uploading" -Name (Split-Path $FilePath -Leaf) -Total $inputStream.Length');
   L.push('            $outputStream.Dispose(); $outputStream = $null');
+  L.push('            Send-BackupProgress -Phase "finalizing" -Force');
   L.push('            $response = $request.GetResponse()');
   L.push('            return ([int]$response.StatusCode -ge 200 -and [int]$response.StatusCode -lt 300)');
   L.push('        } catch {');
@@ -1198,7 +1199,13 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            $root = (Get-Item -LiteralPath $SourceDirectory -Force).FullName.TrimEnd([char]92)');
   L.push('            foreach ($zipFile in @(Get-ChildItem -LiteralPath $SourceDirectory -Recurse -File -Force -ErrorAction Stop)) {');
   L.push('                $entryName = $zipFile.FullName.Substring($root.Length).TrimStart([char]92).Replace([char]92, [char]47)');
-  L.push('                [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $zipFile.FullName, $entryName, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null');
+  L.push('                $entry = $archive.CreateEntry($entryName, [System.IO.Compression.CompressionLevel]::Optimal)');
+  L.push('                $entry.LastWriteTime = $zipFile.LastWriteTime');
+  L.push('                $zipInput = $null; $zipOutput = $null');
+  L.push('                try {');
+  L.push('                    $zipInput = [IO.File]::OpenRead($zipFile.FullName); $zipOutput = $entry.Open()');
+  L.push('                    Copy-BackupStream -InputStream $zipInput -OutputStream $zipOutput -Phase "compressing" -Name $entryName -Total $zipInput.Length');
+  L.push('                } finally { if ($zipOutput) { $zipOutput.Dispose() }; if ($zipInput) { $zipInput.Dispose() } }');
   L.push('            }');
   L.push('        } finally {');
   L.push('            if ($archive) { $archive.Dispose() }');
@@ -1212,8 +1219,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push("    param([string]$Phase, [string]$CurrentFile = \"\", [long]$Done = 0, [long]$Total = 0, [switch]$Force)");
   L.push("    if (-not $script:ProgressTask) { return }");
   L.push("    $now = Get-Date");
-  L.push("    if (-not $Force -and $script:ProgressAt -and ($now - $script:ProgressAt).TotalSeconds -lt 30) { return }");
-  L.push("    $script:ProgressAt = $now");
+  L.push("    if (-not $Force -and $script:ProgressAt -and ($now - $script:ProgressAt).TotalSeconds -lt 30 -and $script:ProgressPhase -eq $Phase) { return }");
+  L.push("    $script:ProgressAt = $now; $script:ProgressPhase = $Phase");
   L.push("    try {");
   L.push("        $body = @{ task_id = $script:ProgressTask.id; hostname = $env:COMPUTERNAME; client_id = $CLIENT_ID; phase = $Phase; current_file = $CurrentFile; bytes_done = $Done; bytes_total = $Total; files_done = $script:ProgressFiles } | ConvertTo-Json -Depth 4 -Compress");
   L.push("        $bytes = [Text.Encoding]::UTF8.GetBytes($body)");
