@@ -708,6 +708,8 @@ async function copyDriveFileItem(base44, accessToken, storage, source, secondary
     ctx.totalBytes += item.size || 0;
     return 'scanned';
   }
+  ctx.phase = 'copying'; ctx.currentFile = objectKey;
+  await maybeUpdateProgress(ctx);
   const physicalKey = await immutableObjectKey(source, objectKey, mKey, itemEtag || `${item.size}:${item.lastModifiedDateTime || ''}`);
   const transferMeta = {
     logical_object_key: objectKey,
@@ -748,6 +750,8 @@ async function drainCopyQueue(base44, source, ctx, deadline, concurrency = PARAL
       if (await checkCancellation(base44, source, ctx)) return;
       if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE) return;
       if (deadline && Date.now() > deadline) { ctx.timedOut = true; return; }
+      ctx.phase = 'copying';
+      await maybeUpdateProgress(ctx);
       const task = ctx.queue.shift();
       try {
         await task();
@@ -781,6 +785,8 @@ async function copyDriveDelta(base44, accessToken, storage, source, secondarySto
     || `/drives/${driveId}/root/delta?$select=id,name,size,file,folder,eTag,lastModifiedDateTime,parentReference,deleted,lastModifiedDateTime&$top=200`;
   let delta;
   try {
+    ctx.phase = 'analyzing'; ctx.currentFile = userPrefix;
+    await maybeUpdateProgress(ctx);
     delta = await graphGetDelta(accessToken, startUrl);
   } catch (_e) {
     // token expirado/invalido: a varredura completa cobre este drive
@@ -808,6 +814,9 @@ async function copyDriveDelta(base44, accessToken, storage, source, secondarySto
       continue;
     }
     if (!item.file) continue;
+    ctx.examined = (ctx.examined || 0) + 1;
+    ctx.currentFile = item.name || '';
+    await maybeUpdateProgress(ctx);
     if ((item.size || 0) > MAX_FILE_BYTES) {
       if (ctx.skipped && ctx.skipped.length < 20) {
         ctx.skipped.push(`${userPrefix}/${item.name} (${Math.round(item.size / (1024 * 1024 * 1024) * 100) / 100} GB)`);
@@ -876,6 +885,9 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
         for (const item of rootItems) {
           if ((ctx.scanOnly ? ctx.totalItems : ctx.items) >= MAX_ITEMS_PER_SOURCE || ctx.timedOut) break;
           if (!item.file) continue;
+    ctx.examined = (ctx.examined || 0) + 1;
+    ctx.currentFile = item.name || '';
+    await maybeUpdateProgress(ctx);
           if (item.size > MAX_FILE_BYTES) {
             if (ctx.skipped.length < 20) {
               ctx.skipped.push(`${rootPrefix}/${item.name} (${Math.round(item.size / (1024 * 1024 * 1024) * 100) / 100} GB)`);
@@ -1043,6 +1055,8 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
     return;
   }
 
+  ctx.phase = 'analyzing'; ctx.currentFile = objectKeyPrefix;
+  await maybeUpdateProgress(ctx);
   const items = await graphGetAll(accessToken,
     `${childrenPath}?$select=id,name,size,file,folder,eTag,lastModifiedDateTime&$top=200`);
 
@@ -1074,6 +1088,9 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
     }
 
     if (!item.file) continue;
+    ctx.examined = (ctx.examined || 0) + 1;
+    ctx.currentFile = item.name || '';
+    await maybeUpdateProgress(ctx);
 
     if (item.size > MAX_FILE_BYTES) {
       if (ctx.skipped.length < 20) {
