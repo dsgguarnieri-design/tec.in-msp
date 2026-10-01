@@ -69,6 +69,13 @@
       "type": "number",
       "default": 0
     },
+    "uploaded_size_mb": {
+      "type": "number",
+      "description": "Espaco fisico novo enviado nesta execucao"
+    },
+    "snapshot_format": {
+      "type": "string"
+    },
     "error_message": {
       "type": "string"
     },
