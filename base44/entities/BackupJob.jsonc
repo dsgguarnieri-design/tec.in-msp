@@ -2,6 +2,13 @@
   "name": "BackupJob",
   "type": "object",
   "properties": {
+    "backup_progress": {
+      "type": "object",
+      "description": "Andamento informado pelo Sentix Agent",
+      "rls": {
+        "write": false
+      }
+    },
     "client_id": {
       "type": "string"
     },
