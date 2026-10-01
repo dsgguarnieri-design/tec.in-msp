@@ -474,7 +474,8 @@ export async function s3ListKeys(endpoint, region, bucket, accessKey, secretKey,
     while ((m = keyRegex.exec(xml)) !== null) keys.push(decodeXmlEntities(m[1]));
     if (keys.length >= maxItems) return keys.slice(0, maxItems);
     const tokMatch = xml.match(/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/);
-    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml) || !tokMatch) break;
+    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml)) break;
+    if (!tokMatch || tokMatch[1] === token) throw new Error('Lista S3 incompleta; operacao interrompida');
     token = tokMatch[1];
   }
   return keys;
@@ -498,7 +499,8 @@ export async function s3ListCommonPrefixes(endpoint, region, bucket, accessKey, 
     let m;
     while ((m = cpRegex.exec(xml)) !== null) prefixes.push(decodeXmlEntities(m[1]));
     const tokMatch = xml.match(/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/);
-    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml) || !tokMatch) break;
+    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml)) break;
+    if (!tokMatch || tokMatch[1] === token) throw new Error('Lista S3 incompleta; operacao interrompida');
     token = tokMatch[1];
   }
   return prefixes;
@@ -524,10 +526,12 @@ export async function s3ListKeysWithSizes(endpoint, region, bucket, accessKey, s
     while ((m = blockRegex.exec(xml)) !== null) {
       const keyM = m[1].match(/<Key>([^<]+)<\/Key>/);
       const sizeM = m[1].match(/<Size>(\d+)<\/Size>/);
-      if (keyM) items.push({ key: decodeXmlEntities(keyM[1]), size: sizeM ? parseInt(sizeM[1], 10) : 0 });
+      const modified = m[1].match(/<LastModified>([^<]+)<\/LastModified>/);
+      if (keyM) items.push({ key: decodeXmlEntities(keyM[1]), size: sizeM ? parseInt(sizeM[1], 10) : 0, last_modified: modified?.[1] || '' });
     }
     const tokMatch = xml.match(/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/);
-    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml) || !tokMatch) break;
+    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml)) break;
+    if (!tokMatch || tokMatch[1] === token) throw new Error('Lista S3 incompleta; operacao interrompida');
     token = tokMatch[1];
   }
   return items;
@@ -553,7 +557,8 @@ export async function s3BucketUsageBytes(endpoint, region, bucket, accessKey, se
     const sizeRegex = /<Size>(\d+)<\/Size>/g;
     while ((m = sizeRegex.exec(xml)) !== null) total += parseInt(m[1], 10);
     const tokMatch = xml.match(/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/);
-    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml) || !tokMatch) break;
+    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml)) break;
+    if (!tokMatch || tokMatch[1] === token) throw new Error('Lista S3 incompleta; operacao interrompida');
     token = tokMatch[1];
   }
   return total;
