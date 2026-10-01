@@ -24,6 +24,10 @@ npx skills add base44/skills
 - `vite.config.js`: Vite config and Base44 Vite plugin setup.
 - `.env.local`: local-only environment values; never commit secrets.
 
+## Publication Policy
+
+- The user publishes manually through Base44. Do not deploy or publish automatically; finish with verified changes and a sandbox checkpoint ready for manual publication.
+
 ## Working Notes
 
 - Use `base44 dev` as the default local development command when you need the local Base44 backend. It can run the backend and frontend together.
