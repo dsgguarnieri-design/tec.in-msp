@@ -161,7 +161,7 @@ test('local restore selects a completed version and destination folder', () => {
   const dispatcher = read('base44/functions/dispatchRestore/entry.ts');
   assert.ok(panel.includes('restoreVersions'));
   assert.ok(dialog.includes('Cópia de'));
-  assert.ok(dialog.includes('restoreLocalBackup'));
+  assert.ok(dialog.includes('createLocalRestoreTransport'));
   assert.ok(dialog.includes('visibleEntries'));
   assert.ok(dialog.includes('window.showDirectoryPicker'));
   assert.ok(dialog.includes('Destino neste computador'));
