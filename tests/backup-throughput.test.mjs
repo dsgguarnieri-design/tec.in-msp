@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { ZipWriter, Uint8ArrayReader, Uint8ArrayWriter } from '@zip.js/zip.js';
+import { openLocalBackup } from '../src/components/tecin/backup/localRestoreDownload.js';
 import { createLocalRestoreTransport } from '../src/components/tecin/backup/localRestoreTransport.js';
 import { decryptLocalZipRange, localZipRange, localZipSize } from '../base44/shared/localZipRanges.ts';
 const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
@@ -20,6 +22,31 @@ test('restore transport uses native binary data without Base64 and forwards canc
   assert.equal(JSON.parse(options.body).action,'range_binary');
   assert.equal(Object.hasOwn(result.data,'content_base64'),false);
 });
+test('large selected ZIP files use bounded parallel read-ahead with byte-perfect output',async()=>{
+  const original=new Uint8Array(13*1024*1024+43);
+  for(let i=0;i<original.length;i++)original[i]=i%251;
+  const writer=new ZipWriter(new Uint8ArrayWriter(),{useWebWorkers:false});
+  await writer.add('large.pst',new Uint8ArrayReader(original),{level:0});
+  const zip=await writer.close();
+  let active=0,peak=0;
+  const largeReads=[];
+  const invoke=async data=>{
+    if(data.action==='metadata')return{data:{success:true,size:zip.length,etag:'fixed'}};
+    active++;peak=Math.max(peak,active);
+    if(data.length>65557)largeReads.push(data.offset);
+    await new Promise(resolve=>setTimeout(resolve,20));
+    active--;
+    return{data:{success:true,bytes:zip.slice(data.offset,data.offset+data.length),etag:'fixed'}};
+  };
+  const archive=await openLocalBackup(invoke,'h','',new AbortController().signal);
+  assert.equal(largeReads.length,0,'catalog listing must not prefetch archive bodies');
+  const restored=await archive.entries[0].getData(new Uint8ArrayWriter(),{useWebWorkers:false,checkSignature:true,chunkSize:4*1024*1024-32});
+  assert.deepEqual(restored,original);
+  assert.ok(peak>=2 && peak<=3,'no more than three range requests may be in flight');
+  assert.equal(new Set(largeReads).size,largeReads.length,'prefetched blocks must be reused');
+  await archive.reader.close();
+});
+
 test('binary transport preserves metadata, 429 errors and Retry-After',async()=>{
   const metadata=createLocalRestoreTransport({fetch:async()=>Response.json({success:true,size:20,etag:'fixed'})});
   assert.equal((await metadata({action:'metadata'})).data.size,20);
