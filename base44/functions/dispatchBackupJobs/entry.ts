@@ -169,6 +169,7 @@ export default async function(req) {
         await base44.asServiceRole.entities.BackupJob.update(job.id, {
           last_run_at: new Date(now).toISOString(),
           last_run_status: 'running',
+          backup_progress: {},
           next_run_at: computeNextRun(job, now),
         });
         dispatched.push({ job_id: job.id, task_id: task.id, history_id: history.id });
