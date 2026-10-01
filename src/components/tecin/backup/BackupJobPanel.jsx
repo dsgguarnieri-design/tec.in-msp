@@ -6,6 +6,7 @@ import { useToast } from "@/components/ui/use-toast";
 import AddBackupJobDialog from "./AddBackupJobDialog";
 import RestoreDialog from "./RestoreDialog";
 
+const phaseLabel = {preparing: "Preparando arquivos", copying: "Copiando arquivos locais", compressing: "Compactando cópia", encrypting: "Criptografando cópia", uploading: "Enviando ao Wasabi", finalizing: "Aguardando confirmação do storage"};
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const STATUS_STYLES = { active: "text-green-700 bg-green-50 border-green-200", paused: "text-amber-700 bg-amber-50 border-amber-200", error: "text-red-700 bg-red-50 border-red-200" };
 const STATUS_LABELS = { active: "Ativo", paused: "Pausado", error: "Com erro" };
@@ -103,6 +104,8 @@ export default function BackupJobPanel({ jobs, clients, connections, assets, his
             const activeTask = activeTasks.find(task => task.backup_job_id === job.id);
             const cancelling = cancellingJobIds.includes(job.id) || activeTask?.status === "cancel_requested";
             const running = runningJobIds.includes(job.id) || job.last_run_status === "running" || Boolean(activeTask);
+            const progress = job.backup_progress && Date.parse(job.backup_progress.updated_at) >= Date.parse(job.last_run_at || 0) ? job.backup_progress : null;
+            const percent = progress?.bytes_total > 0 ? Math.min(100, Math.max(0, Math.floor(progress.bytes_done / progress.bytes_total * 100))) : 0;
             const sources = job.source_paths || [];
             const restoreVersions = history.filter(item => item.backup_job_id === job.id && item.status === "success" && item.backup_file_path && item.run_type !== "restore");
             return (
@@ -124,6 +127,14 @@ export default function BackupJobPanel({ jobs, clients, connections, assets, his
                     <div className="rounded-lg bg-secondary/35 p-2.5"><div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-foreground/40 mb-1"><Database className="w-3 h-3" /> Armazenado</div><p className="text-xs font-medium text-foreground">{formatSize(job.total_backup_size_mb)}</p></div>
                     <div className="rounded-lg bg-secondary/35 p-2.5"><div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-foreground/40 mb-1"><History className="w-3 h-3" /> Última execução</div><p className="text-xs font-medium text-foreground">{formatDate(job.last_run_at)}</p><span className={`inline-flex mt-1 text-[9px] font-semibold px-1.5 py-0.5 rounded uppercase ${LAST_RUN_STYLES[job.last_run_status] || LAST_RUN_STYLES.never}`}>{LAST_RUN_LABELS[job.last_run_status] || job.last_run_status || "Nunca executado"}</span></div>
                   </div>
+                  {running && (
+                    <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 space-y-2">
+                      <div className="flex justify-between gap-2 text-xs"><span className="font-medium flex gap-2 items-center"><Loader className="w-3.5 h-3.5 animate-spin" />{cancelling ? "Cancelamento solicitado" : progress ? phaseLabel[progress.phase] || "Executando backup" : "Aguardando andamento do agente"}</span><span>{progress ? (progress.files_done || 0) + " arquivo(s) copiado(s)" : ""}</span></div>
+                      {progress?.current_file && <p className="text-xs text-foreground/60 truncate" title={progress.current_file}>{progress.current_file}</p>}
+                      {progress?.bytes_total > 0 && <><div className="h-2 rounded-full bg-secondary overflow-hidden" role="progressbar" aria-label="Progresso da etapa atual" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><div className="h-full bg-primary transition-all" style={{width: percent + "%"}} /></div><p className="text-xs text-foreground/60">{formatSize(progress.bytes_done / 1048576)} / {formatSize(progress.bytes_total / 1048576)} · {percent}% da {progress.phase === "copying" ? "cópia do arquivo atual" : "etapa atual"}</p></>}
+                      <p className="text-[11px] text-foreground/45">{progress ? "Última informação: " + formatDate(progress.updated_at) + (Date.now() - Date.parse(progress.updated_at) > 120000 ? " — aguardando nova informação; isso não confirma que a cópia parou." : "") : "Agentes anteriores à versão 4.10.9 não enviam andamento. O status final continua disponível."}</p>
+                    </div>
+                  )}
                   <div className="rounded-lg border border-border bg-secondary/20 p-3">
                     <div className="flex items-center justify-between gap-2 mb-2"><div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-foreground/45 font-semibold"><FolderOpen className="w-3.5 h-3.5 text-primary" /> Origens do backup</div><span className="text-[10px] text-foreground/40">{sources.length} item(ns)</span></div>
                     {sources.length ? <div className="flex flex-wrap gap-1.5">{sources.map(path => <span key={path} title={path} className="max-w-full truncate rounded-md border border-border bg-background px-2 py-1 text-[11px] font-mono text-foreground/65">{path}</span>)}</div> : <p className="text-xs text-foreground/40">Nenhuma origem configurada.</p>}
