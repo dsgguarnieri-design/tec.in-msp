@@ -28,9 +28,12 @@ export default function BackupService() {
   const [partners, setPartners] = useState([]);
   const [saasSources, setSaasSources] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [activeTab, setActiveTab] = useState("storage");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const refreshTimerRef = useRef(null);
+  const loadPromiseRef = useRef(null);
+  const lastLoadAtRef = useRef(0);
   const hasLoadedDataRef = useRef(false);
   const demoFilter = useDemoFilter();
 
@@ -134,7 +137,7 @@ export default function BackupService() {
 
       <div data-tour="backup-summary"><BackupSummaryCards connections={connections} jobs={jobs} history={history} /></div>
 
-      <Tabs defaultValue="storage" className="w-full">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList data-tour="backup-tabs" className="grid w-full grid-cols-7 mb-4 max-w-3xl">
           <TabsTrigger value="storage"><Cloud className="w-4 h-4 mr-1.5" /> Storage</TabsTrigger>
           <TabsTrigger value="jobs"><HardDrive className="w-4 h-4 mr-1.5" /> Jobs</TabsTrigger>
