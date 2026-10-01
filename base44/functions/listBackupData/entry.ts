@@ -30,7 +30,7 @@ async function readCached(key, operation) {
   if (cached) return cached.promise;
   if (entityReads.size >= 32) entityReads.delete(entityReads.keys().next().value);
   const promise = withRateLimitRetry(operation);
-  entityReads.set(key,{promise,expires:now+8000});
+  entityReads.set(key,{promise,expires:now+(key.startsWith('BackupJob:') ? 10000 : 30000)});
   try { return await promise; } catch(error) { entityReads.delete(key); throw error; }
 }
 
