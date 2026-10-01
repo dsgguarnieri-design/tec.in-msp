@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
-import { s3DeleteObject } from '../../shared/s3Crypto.ts';
+import { s3DeleteObject, s3ListKeys } from '../../shared/s3Crypto.ts';
 
+import { localJobPrefix } from '../../shared/localSnapshots.ts';
 export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
@@ -12,15 +13,17 @@ export default async function(req) {
     const job = await base44.asServiceRole.entities.BackupJob.get(job_id).catch(() => null);
     if (!job) return Response.json({ success: true, deleted: true }, { status: 200 });
     const active = [
-      ...await base44.asServiceRole.entities.AssetTask.filter({ backup_job_id: job_id, status: 'pending' }, '-created_date', 10).catch(() => []),
-      ...await base44.asServiceRole.entities.AssetTask.filter({ backup_job_id: job_id, status: 'running' }, '-created_date', 10).catch(() => []),
+      ...await base44.asServiceRole.entities.AssetTask.filter({ backup_job_id: job_id, status: 'pending' }, '-created_date', 10),
+      ...await base44.asServiceRole.entities.AssetTask.filter({ backup_job_id: job_id, status: 'running' }, '-created_date', 10),
+      ...await base44.asServiceRole.entities.AssetTask.filter({ backup_job_id: job_id, status: 'cancel_requested' }, '-created_date', 10),
     ];
     if (active.length) throw new Error('Aguarde o backup terminar antes de excluir o job');
 
     const storage = await base44.asServiceRole.entities.StorageConnection.get(job.storage_connection_id).catch(() => null);
     if (!storage || storage.storage_type !== 's3_compatible') throw new Error('Storage S3 do job não está disponível');
     const history = await base44.asServiceRole.entities.BackupHistory.filter({ backup_job_id: job_id }, '-created_date', 500);
-    const keys = [...new Set(history.map(item => item.backup_file_path).filter(Boolean))];
+    const objects = await s3ListKeys(storage.endpoint || '', storage.region || '', storage.bucket || '', storage.access_key_id || '', storage.secret_access_key || '', localJobPrefix(job_id));
+    const keys = [...new Set([...objects, ...history.map(item => item.backup_file_path).filter(Boolean)])];
     for (const key of keys) {
       await s3DeleteObject(
         storage.endpoint || '', storage.region || '', storage.bucket || '',
