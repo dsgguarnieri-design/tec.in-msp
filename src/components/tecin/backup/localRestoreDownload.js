@@ -24,6 +24,30 @@ export async function openLocalBackup(invoke, historyId, password, signal) {
     }
   };
   const meta = await call({action:'metadata'});
+  if (meta.format === 'sentix-local-v2') {
+    if (!Array.isArray(meta.files) || !meta.files.length) throw new Error('Catálogo vazio');
+    const seen = new Set();
+    const entries = meta.files.map(file => {
+      safeLocalRestorePath(file.path);
+      const key=file.path.toLowerCase();
+      if(seen.has(key))throw new Error('Caminho duplicado no catálogo');
+      seen.add(key);
+      return {
+        filename:file.path,uncompressedSize:file.size,lastModDate:new Date(file.modified_at),
+        async getData(writer,options) {
+          const archive = await openLocalBackup(
+            (data,requestOptions)=>invoke({...data,object_key:file.object_key},requestOptions),
+            historyId,password,signal
+          );
+          try {
+            if(archive.entries.length!==1 || archive.entries[0].uncompressedSize!==file.size)throw new Error('Conteúdo divergente do catálogo');
+            return await archive.entries[0].getData(writer,options);
+          } finally { await archive.reader.close(); }
+        }
+      };
+    });
+    return {reader:{async close(){}},entries};
+  }
   if (!Number.isSafeInteger(meta.size) || meta.size < 22 || !meta.etag) throw new Error('Catálogo inválido');
   const fetchBytes = async (offset,length) => {
     const data = await call({action:'range',offset,length,etag:meta.etag});
