@@ -35,7 +35,8 @@ export default function RestoreDialog({ open, onOpenChange, backup, job, backups
   const firstId = versions[0]?.id || "";
   const encrypted = selectedBackup?.backup_file_path?.endsWith(".enc");
 
-  useEffect(()=>{ if(open) setSelectedId(firstId); },[open,firstId]);
+  const wasOpenRef = useRef(false);
+  useEffect(()=>{ if(open && !wasOpenRef.current) setSelectedId(firstId); wasOpenRef.current=open; },[open,firstId]);
 
   const loadCatalog = useCallback(async (historyId, secret) => {
     const generation = ++generationRef.current;
@@ -80,6 +81,7 @@ export default function RestoreDialog({ open, onOpenChange, backup, job, backups
   },[entries]);
   const visibleFolders = folders.filter(item=>{
     if(!item.path) return true;
+    if(!expanded.has("")) return false;
     const ancestors=item.path.split("/");
     for(let i=1;i<ancestors.length;i++) if(!expanded.has(ancestors.slice(0,i).join("/"))) return false;
     return true;
