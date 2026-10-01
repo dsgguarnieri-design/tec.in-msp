@@ -70,9 +70,12 @@ export default function SaasSourceCard({
   const transfersDoneBytes = transfers.reduce((acc, t) => acc + Math.min(t.next_offset || 0, t.total_bytes || 0), 0);
   const runTotalBytes = (runProgress?.total_bytes || 0) > 0 ? runProgress.total_bytes : transfersTotalBytes;
   const runDoneBytes = (runProgress?.size_mb || 0) * 1048576 + transfersDoneBytes;
-  const showRunProgress = !!runProgress || transfers.length > 0;
+  const stage = runProgress?.backup_progress || {};
+  const phase = stage.phase || (transfers.length ? "copying" : runProgress ? "analyzing" : "waiting");
+  const phaseLabels = {analyzing:"Analisando alterações", copying:"Copiando arquivos", finalizing:"Finalizando versão", waiting:"Aguardando retomada/atualização"};
+  const showRunProgress = !!runProgress || transfers.length > 0 || source.last_backup_status === "running";
   const isRunning = showRunProgress || source.last_backup_status === "running";
-  const progressPct = runTotalBytes > 0 ? Math.min(100, Math.round((runDoneBytes / runTotalBytes) * 100)) : null;
+  const progressPct = phase === "copying" && runTotalBytes > 0 ? Math.min(100, Math.round((runDoneBytes / runTotalBytes) * 100)) : null;
   const progressLabel = progressPct !== null
     ? `${progressPct}% • ${formatSize(runDoneBytes / 1048576)} de ${formatSize(runTotalBytes / 1048576)}`
     : `${runProgress?.files_backed_up ? `${runProgress.files_backed_up} itens • ` : ""}${formatSize(runDoneBytes / 1048576)} copiados`;
@@ -114,8 +117,8 @@ export default function SaasSourceCard({
       {showRunProgress && (
         <div className="px-4 pb-3">
           <div className="flex items-center justify-between text-[11px] text-foreground/60 mb-0.5">
-            <span className="font-medium text-foreground">Backup em andamento</span>
-            <span className="font-medium">{progressLabel}</span>
+            <span className="font-medium text-foreground">{phaseLabels[phase] || "Backup em andamento"}</span>
+            <span className="font-medium">{phase === "analyzing" ? (stage.examined || 0) + " verificados • " + (stage.unchanged || 0) + " inalterados" : phase === "waiting" ? "Continuação automática" : progressLabel}</span>
           </div>
           <div className="h-1.5 rounded-full bg-secondary overflow-hidden" role="progressbar" aria-valuenow={progressPct ?? undefined} aria-valuemin={0} aria-valuemax={100}>
             {progressPct !== null ? (
@@ -127,6 +130,8 @@ export default function SaasSourceCard({
         </div>
       )}
 
+      {showRunProgress && stage.current_file && <p className="px-4 pb-2 truncate font-mono text-[11px] text-foreground/50" title={stage.current_file}>{stage.current_file}</p>}
+      {showRunProgress && stage.updated_at && <p className="px-4 pb-3 text-[11px] text-foreground/45">Último andamento: {new Date(stage.updated_at).toLocaleTimeString("pt-BR")}{Date.now() - Date.parse(stage.updated_at) > 90000 ? " — aguardando nova informação" : ""}</p>}
       {transfers.length > 0 && (
         <div className="px-4 pb-3 space-y-2">
           <div className="flex items-center gap-1.5 text-xs text-amber-700">
