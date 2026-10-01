@@ -58,7 +58,7 @@ test('agent 4.10.9 creates complete snapshots without loading uploads into memor
   assert.ok(generator.includes('$outputStream.Dispose()'));
   assert.ok(generator.includes('$request.Abort()'));
   assert.equal(generator.includes('ReadAllBytes($FilePath)'), false);
-  assert.ok(generator.includes('$sourceStream.CopyTo($cryptoStream)'));
+  assert.ok(generator.includes('Copy-BackupStream -InputStream $sourceStream -OutputStream $cryptoStream'));
   assert.ok(generator.includes('Sem acesso ao compartilhamento'));
   assert.ok(generator.includes('$process.WaitForExit(120000)'));
   assert.ok(generator.indexOf('# Executar tarefas remotas') < generator.indexOf('Desinstalacoes podem bloquear'));
