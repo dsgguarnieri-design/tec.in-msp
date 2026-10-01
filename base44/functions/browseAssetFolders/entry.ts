@@ -7,7 +7,7 @@ Deno.serve(async (req) => {
     }
 
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch(() => null);
+    const user = await base44.auth.me();
     if (!user || (user.role !== 'admin' && user.role !== 'tecnico')) {
       return Response.json({ success: false, error: 'Não autorizado' }, { status: 401 });
     }
@@ -18,7 +18,15 @@ Deno.serve(async (req) => {
       return Response.json({ success: false, error: 'asset_id é obrigatório' }, { status: 200 });
     }
 
-    const asset = await base44.asServiceRole.entities.Asset.get(asset_id).catch(() => null);
+    let asset;
+    try {
+      asset = await base44.asServiceRole.entities.Asset.get(asset_id);
+    } catch (error) {
+      if (error.status === 404 || error.response?.status === 404) {
+        return Response.json({ success: false, error: 'Ativo não encontrado' }, { status: 404 });
+      }
+      throw error;
+    }
     if (!asset) {
       return Response.json({ success: false, error: 'Ativo não encontrado' }, { status: 200 });
     }
@@ -39,7 +47,7 @@ Deno.serve(async (req) => {
     const maxAttempts = 45;
     for (let i = 0; i < maxAttempts; i++) {
       await new Promise(resolve => setTimeout(resolve, 2000));
-      const updated = await base44.asServiceRole.entities.AssetTask.get(task.id).catch(() => null);
+      const updated = await base44.asServiceRole.entities.AssetTask.get(task.id);
       if (updated && updated.status === 'completed') {
         const folders = updated.result?.folders || [];
         const files = updated.result?.files || [];
@@ -68,6 +76,10 @@ Deno.serve(async (req) => {
       error: 'Tempo limite excedido. O agente não confirmou a tarefa de navegação. Tente novamente em instantes.',
     }, { status: 200 });
   } catch (error) {
-    return Response.json({ success: false, error: error.message }, { status: 200 });
+    const rateLimited = error.status === 429 || error.response?.status === 429 || /rate limit|too many requests|429/i.test(error.message || '');
+    return Response.json({
+      success: false,
+      error: rateLimited ? 'Limite temporário de consultas. Aguarde alguns segundos e clique em atualizar.' : error.message,
+    }, { status: rateLimited ? 429 : 500, headers: rateLimited ? { 'Retry-After': '5' } : {} });
   }
 });
