@@ -636,7 +636,7 @@ async function resumePendingTransfers(base44, clientId, clientSecret) {
   return { pending: states.length, completed, remaining: after.length, time_up: timeUp };
 }
 
-// Cancelamento cooperativo: consulta a fonte no máximo a cada 1,5 s. Os loops
+// Cancelamento cooperativo: consulta a fonte no máximo a cada 10 s. Os loops
 // longos encerram entre páginas/arquivos sem publicar snapshot incompleto.
 async function checkCancellation(base44, source, ctx) {
   if (ctx.cancelled) return true;
@@ -655,14 +655,14 @@ async function checkCancellation(base44, source, ctx) {
   return false;
 }
 
-// Atualiza (com throttle de 5s) o registro de progresso do backup em curso
+// Atualiza (com throttle de 15s) o registro de progresso do backup em curso
 async function maybeUpdateProgress(ctx) {
   if (!ctx.progress?.update) return;
   const now = Date.now();
   if (now - (ctx.progress.lastUpdate || 0) < 15000) return;
   ctx.progress.lastUpdate = now;
   await ctx.progress.update({
-    backup_progress: {phase:ctx.phase || 'analyzing', examined:ctx.examined || 0, unchanged:ctx.unchanged || 0, copied:ctx.items || 0, pending:ctx.queue?.length || 0, current_file:ctx.currentFile || '', updated_at:new Date().toISOString()},
+    backup_progress: {phase:ctx.phase || 'analyzing', examined:Math.max(ctx.examined || 0, ctx.discovered || 0), unchanged:ctx.unchanged || 0, copied:ctx.items || 0, pending:ctx.queue?.length || 0, current_file:ctx.currentFile || '', updated_at:new Date().toISOString()},
     files_backed_up: ctx.items,
     size_mb: Math.round(ctx.sizeBytes / (1024 * 1024) * 100) / 100
   });
@@ -789,10 +789,19 @@ async function copyDriveDelta(base44, accessToken, storage, source, secondarySto
   try {
     ctx.phase = 'analyzing'; ctx.currentFile = userPrefix;
     await maybeUpdateProgress(ctx);
-    delta = await graphGetDelta(accessToken, startUrl);
+    delta = await graphGetDelta(accessToken, startUrl, 500, {}, async (page) => {
+      if (await checkCancellation(base44, source, ctx)) throw new Error('DELTA_CANCELLED');
+      if (deadline && Date.now() > deadline) { ctx.timedOut = true; throw new Error('DELTA_PAUSED'); }
+      ctx.discovered = (ctx.discovered || 0) + page.filter(item => item.file).length;
+      await maybeUpdateProgress(ctx);
+    });
   } catch (_e) {
-    // token expirado/invalido: a varredura completa cobre este drive
-    return null;
+    if (ctx.cancelled || ctx.timedOut) { ctx.enumerationComplete = false; return ''; }
+    // Transient errors must not trigger a second expensive full traversal.
+    if (deltaLink && /410|syncStateNotFound|resyncRequired/.test(String(_e.message))) {
+      return copyDriveDelta(base44, accessToken, storage, source, secondaryStorage, ctx, driveId, null, userPrefix, deadline);
+    }
+    throw _e;
   }
 
   for (const item of delta.items) {
@@ -840,7 +849,8 @@ async function copyDriveDelta(base44, accessToken, storage, source, secondarySto
   }
   // Token delta só avança quando todos os itens retornados foram processados.
   // String vazia sinaliza "não cair para full agora" sem persistir o token.
-  return (ctx.timedOut || ctx.limitReached) ? '' : delta.deltaLink;
+  if (!delta.deltaLink) ctx.enumerationComplete = false;
+  return (ctx.cancelled || ctx.timedOut || ctx.limitReached || !delta.deltaLink) ? '' : delta.deltaLink;
 }
 
 // ============================================================
@@ -1028,7 +1038,7 @@ async function backupOneDrive(base44, accessToken, storage, source, secondarySto
     enumeration_complete: ctx.enumerationComplete !== false,
     // Pausa por tempo NAO avanca os tokens: o que ficou na fila precisa
     // reaparecer na retomada (a mesma consulta delta e reexecutada)
-    delta_links: ctx.timedOut ? {} : newDelta,
+    delta_links: ctx.timedOut || ctx.cancelled || ctx.enumerationComplete === false || ctx.errors.length || ctx.skipped?.length || ctx.queue?.length ? {} : newDelta,
     removed: ctx.removed
   };
 }
@@ -1118,6 +1128,8 @@ async function walkDriveFolder(base44, accessToken, storage, source, secondarySt
 // o serviço pediu espera. Se o orçamento terminar, a mensagem fica pendente e
 // será retomada automaticamente, sem virar erro definitivo no painel.
 async function fetchMailMimeWithRetry(base44, source, accessToken, userId, messageId, ctx, deadline) {
+  ctx.phase = 'copying'; ctx.currentFile = messageId;
+  await maybeUpdateProgress(ctx);
   const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(userId)}/messages/${encodeURIComponent(messageId)}/$value`;
   let lastResponse = null;
 
@@ -1333,6 +1345,9 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
     : objectKeyPrefix;
 
   for (const msg of physicalMessages) {
+    ctx.phase = 'analyzing'; ctx.examined = (ctx.examined || 0) + 1;
+    ctx.currentFile = msg.subject || msg.id;
+    await maybeUpdateProgress(ctx);
     if (done() || ctx.timedOut || ctx.cancelled) return;
     if (await checkCancellation(base44, source, ctx)) return;
     // checa o relogio a cada mensagem: uma pasta grande pode consumir
@@ -1516,7 +1531,7 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
       manifest: ctx.manifest,
       unchanged: ctx.unchanged,
       enumeration_complete: ctx.enumerationComplete !== false,
-      delta_links: ctx.timedOut || ctx.enumerationComplete === false ? {} : selectedDelta,
+      delta_links: ctx.timedOut || ctx.cancelled || ctx.enumerationComplete === false || ctx.errors.length || ctx.skipped?.length || ctx.queue?.length ? {} : selectedDelta,
       removed: ctx.removed
     };
   }
@@ -1575,7 +1590,7 @@ async function backupSharePoint(base44, accessToken, storage, source, secondaryS
     manifest: ctx.manifest,
     unchanged: ctx.unchanged,
     enumeration_complete: ctx.enumerationComplete !== false,
-    delta_links: ctx.timedOut ? {} : newDelta,
+    delta_links: ctx.timedOut || ctx.cancelled || ctx.enumerationComplete === false || ctx.errors.length || ctx.skipped?.length || ctx.queue?.length ? {} : newDelta,
     removed: ctx.removed
   };
 }
