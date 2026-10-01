@@ -108,8 +108,9 @@ export default function RestoreDialog({ open, onOpenChange, backup, job, backups
     const chosen=entries.filter(entry=>selected.has(entry.filename));
     if(!destination || !chosen.length || !archiveRef.current) return;
     setRestoring(true); setError(""); setProgress({bytes:0,total:chosen.reduce((sum,e)=>sum+e.uncompressedSize,0),name:""});
+    const startedAt = performance.now();
     try {
-      const restoredFolder=await restoreLocalEntries(chosen,destination,controllerRef.current.signal,(bytes,total,name)=>setProgress({bytes,total,name}));
+      const restoredFolder=await restoreLocalEntries(chosen,destination,controllerRef.current.signal,(bytes,total,name)=>setProgress({bytes,total,name,rate:bytes/Math.max(1,(performance.now()-startedAt)/1000)}));
       toast({title:"Restauração concluída",description:chosen.length+" arquivo(s) em "+destination.name+"/"+restoredFolder});
       onDataChange?.();
     } catch(failure) {
@@ -161,7 +162,7 @@ export default function RestoreDialog({ open, onOpenChange, backup, job, backups
             <div className="flex items-center justify-between text-sm"><span>{selected.size} arquivo(s) selecionado(s)</span><Button variant="outline" size="sm" disabled={restoring} onClick={()=>toggleFiles(entries)}>{selected.size===entries.length?"Desmarcar tudo":"Selecionar tudo"}</Button></div>
             <div className="rounded-lg border border-border p-3"><Label>Destino neste computador</Label><div className="mt-2 flex items-center justify-between gap-2"><span className="text-sm text-foreground/60">{destination?.name || "Escolha uma pasta no computador em que está usando o navegador"}</span><Button variant="outline" disabled={restoring} onClick={chooseDestination}><FolderOpen className="mr-2 h-4 w-4" />Escolher pasta</Button></div><p className="mt-2 text-xs text-foreground/45">Chrome/Edge. Os arquivos serão gravados em uma nova subpasta, sem sobrescrever arquivos existentes. Não é necessário agente neste computador.</p></div>
           </>}
-          {restoring && <div className="space-y-1"><progress className="w-full" max={progress.total || 1} value={progress.bytes} /><p className="truncate text-xs text-foreground/60">{progress.name} • {sizeText(progress.bytes)} / {sizeText(progress.total)}</p></div>}
+          {restoring && <div className="space-y-1"><progress className="w-full" max={progress.total || 1} value={progress.bytes} /><p className="truncate text-xs text-foreground/60">{displayName(progress.name.split(/[\\/]/).at(-1))} • {sizeText(progress.bytes)} / {sizeText(progress.total)}{progress.rate > 0 && " • "+sizeText(progress.rate)+"/s • ~"+Math.ceil(Math.max(0,progress.total-progress.bytes)/progress.rate/60)+" min restantes"}</p></div>}
         </>}
         <DialogFooter><Button variant="outline" disabled={restoring} onClick={()=>onOpenChange(false)}>Fechar</Button>{restoring?<Button variant="destructive" onClick={()=>controllerRef.current?.abort()}>Cancelar restauração</Button>:<Button disabled={!catalogReady || !selected.size || !destination} onClick={restore}><RotateCcw className="mr-2 h-4 w-4" />Restaurar selecionados</Button>}</DialogFooter>
       </DialogContent>
