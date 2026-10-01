@@ -52,10 +52,12 @@ export default function BackupService() {
       setActiveTasks(active || []);
       setClients(clts || []);
       setAssets(asts || []);
-      setPartners(prtnrs || []);
-      setSaasSources(saas || []);
-      setAuditLogs(audit || []);
+      if (Array.isArray(prtnrs)) setPartners(prtnrs);
+      if (Array.isArray(saas)) setSaasSources(saas);
+      if (Array.isArray(audit)) setAuditLogs(audit);
       hasLoadedDataRef.current = true;
+      rateLimitRetryRef.current = 0;
+      lastLoadAtRef.current = Date.now();
     } catch (err) {
       const message = err.response?.data?.error || err.message || "Não foi possível carregar os backups";
       const rateLimited = /rate limit|too many requests|429/i.test(message);
