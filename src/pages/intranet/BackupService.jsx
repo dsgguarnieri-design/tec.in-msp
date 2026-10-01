@@ -34,12 +34,15 @@ export default function BackupService() {
   const refreshTimerRef = useRef(null);
   const loadPromiseRef = useRef(null);
   const lastLoadAtRef = useRef(0);
+  const rateLimitRetryRef = useRef(0);
   const hasLoadedDataRef = useRef(false);
   const demoFilter = useDemoFilter();
 
   const loadData = useCallback(async () => {
+    if (loadPromiseRef.current) return;
+    loadPromiseRef.current = true;
     try {
-      const response = await base44.functions.invoke("listBackupData", {include_demo: demoFilter.is_demo === true});
+      const response = await base44.functions.invoke("listBackupData", { include_demo: demoFilter.is_demo === true, section: activeTab });
       if (!response.data?.success) throw new Error(response.data?.error || "Falha ao carregar backups");
       const {connections:conns,jobs:jbs,history:hist,clients:clts,assets:asts,partners:prtnrs,sources:saas,audit,active_tasks:active} = response.data;
       setError("");
@@ -54,20 +57,33 @@ export default function BackupService() {
       setAuditLogs(audit || []);
       hasLoadedDataRef.current = true;
     } catch (err) {
-      if (!hasLoadedDataRef.current) {
-        setError(err.response?.data?.error || err.message || "Não foi possível carregar os backups");
+      const message = err.response?.data?.error || err.message || "Não foi possível carregar os backups";
+      const rateLimited = /rate limit|too many requests|429/i.test(message);
+      if (rateLimited && rateLimitRetryRef.current < 3 && !refreshTimerRef.current) {
+        const delay = 750 * (2 ** rateLimitRetryRef.current);
+        rateLimitRetryRef.current += 1;
+        refreshTimerRef.current = setTimeout(() => {
+          refreshTimerRef.current = null;
+          loadData();
+        }, delay);
+      }
+      if (!hasLoadedDataRef.current && (!rateLimited || rateLimitRetryRef.current >= 3)) {
+        setError(rateLimited ? "O painel está sincronizando os dados. Tente novamente em alguns segundos." : message);
       }
     } finally {
+      loadPromiseRef.current = null;
       setLoading(false);
     }
-  }, [JSON.stringify(demoFilter)]);
+  }, [demoFilter.is_demo, activeTab]);
 
   const scheduleDataRefresh = useCallback(() => {
     if (refreshTimerRef.current) return;
+    const elapsed = Date.now() - lastLoadAtRef.current;
+    const delay = Math.max(2500, 5000 - elapsed);
     refreshTimerRef.current = setTimeout(() => {
       refreshTimerRef.current = null;
       loadData();
-    }, 1500);
+    }, delay);
   }, [loadData]);
 
   useEffect(() => {
@@ -79,7 +95,7 @@ export default function BackupService() {
     const unsub5 = base44.entities.AuditLog.subscribe(scheduleDataRefresh);
     return () => {
       unsub1(); unsub2(); unsub3(); unsub4(); unsub5();
-      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      if (refreshTimerRef.current) { clearTimeout(refreshTimerRef.current); refreshTimerRef.current = null; }
     };
   }, [loadData, scheduleDataRefresh]);
 
