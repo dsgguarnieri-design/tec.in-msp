@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { getEffectiveAssetStatus, ASSET_HEARTBEAT_TIMEOUT_MS } from "@/utils/assetStatus";
 import { useIsDemoMode } from "@/contexts/DemoModeContext";
 
-const LATEST_AGENT_VERSION = "4.10.8";
+const LATEST_AGENT_VERSION = "4.10.9";
 
 const PERIOD_OPTIONS = [
   { value: "today", label: "Hoje" },
