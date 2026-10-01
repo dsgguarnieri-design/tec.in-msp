@@ -6,11 +6,12 @@ import { Label } from "@/components/ui/label";
 import { RotateCcw, Loader, Folder, File, ChevronRight, ChevronDown, Search, FolderOpen } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { openLocalBackup, restoreLocalEntries } from "./localRestoreDownload";
+import { createLocalRestoreTransport } from "./localRestoreTransport";
 
 const sizeText = bytes => bytes < 1024 ? bytes + " B" : bytes < 1048576 ? (bytes/1024).toFixed(1)+" KB" : bytes < 1073741824 ? (bytes/1048576).toFixed(1)+" MB" : (bytes/1073741824).toFixed(2)+" GB";
 const dateText = value => value ? new Date(value).toLocaleString("pt-BR") : "—";
 const displayName = name => name.replace(/^origem_\d+_/, "");
-const invoke = data => base44.functions.invoke("restoreLocalBackup", data);
+const invoke = createLocalRestoreTransport(base44.functions);
 
 export default function RestoreDialog({ open, onOpenChange, backup, job, backups = [], onDataChange }) {
   const { toast } = useToast();
