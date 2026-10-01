@@ -45,7 +45,7 @@ Deno.serve(async req => {
     } else if (body.object_key) throw new Error('Objeto inválido para esta cópia');
     const encrypted = objectKey.endsWith('.enc');
     if (encrypted && (!body.password || body.password !== job.encryption_password)) throw new Error('Senha de descriptografia incorreta');
-    // Never accept object keys, credentials or endpoints from the browser.
+    // Only catalog-owned keys are accepted; credentials/endpoints remain server-side.
     const read = (start,end,etag) => s3DownloadRange(storage.endpoint,storage.region,storage.bucket,storage.access_key_id,storage.secret_access_key,objectKey,start,end,etag);
     const noCache = {headers:{'Cache-Control':'no-store'}};
     if (body.action === 'metadata') {
