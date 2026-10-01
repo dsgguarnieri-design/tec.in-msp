@@ -39,7 +39,7 @@ Deno.serve(async req => {
     let objectKey = history.backup_file_path;
     if (manifest) {
       if (job.encryption_enabled && (!body.password || body.password !== job.encryption_password)) throw new Error('Senha de descriptografia incorreta');
-      if (!body.object_key && body.action === 'metadata') return Response.json({success:true,format:manifest.format,files:manifest.files},{headers:{'Cache-Control':'no-store'}});
+      if (!body.object_key && body.action === 'metadata') return Response.json({success:true,format:manifest.format,files:manifest.files,source_paths:job.source_paths || []},{headers:{'Cache-Control':'no-store'}});
       if (!manifest.files.some(file=>file.object_key===body.object_key)) throw new Error('Arquivo não pertence a esta cópia');
       objectKey = body.object_key;
     } else if (body.object_key) throw new Error('Objeto inválido para esta cópia');
