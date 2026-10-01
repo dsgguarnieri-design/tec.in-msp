@@ -43,6 +43,8 @@ export default function BackupService() {
   const activeTabRef = useRef(activeTab);
   activeTabRef.current = activeTab;
   const emptySaasRef = useRef(false);
+  const saasSourcesRef = useRef(saasSources);
+  saasSourcesRef.current = saasSources;
   const demoFilter = useDemoFilter();
 
   const loadData = useCallback(async () => {
@@ -65,7 +67,7 @@ export default function BackupService() {
       setAssets(asts || []);
       if (activeTab === "partners") setPartners(prtnrs || []);
       if (activeTab === "saas" && Array.isArray(saas)) {
-        if (saas.length || emptySaasRef.current || !saasSources.length) {
+        if (saas.length || emptySaasRef.current || !saasSourcesRef.current.length) {
           setSaasSources(saas);
           emptySaasRef.current = false;
         } else {
