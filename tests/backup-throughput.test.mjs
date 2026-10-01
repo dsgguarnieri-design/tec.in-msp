@@ -105,6 +105,6 @@ test('backup UI automatically recovers after rate limiting without a three-retry
   assert.equal(page.includes('rateLimitRetryRef.current < 3'),false);
   assert.ok(page.includes('setSyncing(true)'));
   assert.ok(page.includes('loadDataRef.current?.()'));
-  assert.ok(page.includes('30000'));
+  assert.ok(page.includes('60000'));
   assert.ok(page.includes('pendingLoadRef'));
 });
