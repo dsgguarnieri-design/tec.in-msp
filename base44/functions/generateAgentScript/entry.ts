@@ -1297,6 +1297,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('');
   L.push("function Publish-LocalSnapshot {");
   L.push("    param($Task, [string]$StagingDir, [string]$TempDir)");
+  L.push("    if (-not $script:BackupOriginalPaths) { $script:BackupOriginalPaths = @{} }");
   L.push("    $p = $Task.parameters");
   L.push("    Add-Type -AssemblyName System.IO.Compression");
   L.push("    Add-Type -AssemblyName System.IO.Compression.FileSystem");
