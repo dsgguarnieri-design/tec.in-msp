@@ -119,7 +119,7 @@ test('Exchange honors Graph throttling and pauses for automatic continuation', (
 
 test('drive continuation spends its budget copying instead of rescanning', () => {
   const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
-  assert.ok(source.includes('A enumeração e a cópia compartilham uma única passagem'));
+  assert.ok(source.includes('Enumeracao unica: delta/walk'));
   assert.ok(source.includes('backupResult.enumeration_complete === false && !backupResult.timed_out'));
   assert.ok(source.includes('Execução pausada por limite de tempo'));
 });
