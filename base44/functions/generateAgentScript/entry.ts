@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
 const AGENT_VERSION = "4.10.10";
-// Release 4.10.10: upload S3 em fluxo, sem buffering/Expect100Continue, com retry de falhas temporárias.
+// Release 4.10.10: snapshots completos com objetos imutaveis reutilizados; pastas recursivas incluindo OneDrive; progresso limitado a 30s.
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
