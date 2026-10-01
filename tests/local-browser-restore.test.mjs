@@ -114,8 +114,8 @@ test('local browser restore endpoint authorizes each request and never exposes s
   assert.ok(endpoint.includes("history.status !== 'success'"));
   assert.ok(endpoint.includes('body.password !== job.encryption_password'));
   assert.ok(endpoint.includes("history.backup_file_path"));
-  assert.ok(endpoint.includes('manifest.files.find'));
-  assert.ok(endpoint.includes('file.object_key === body.object_key'));
+  assert.ok(endpoint.includes('manifest.files.some'));
+  assert.ok(endpoint.includes('file.object_key===body.object_key'));
   const response=endpoint.slice(endpoint.indexOf('const parts = []'));
   assert.equal(response.includes('secret_access_key'),false);
   assert.equal(response.includes('encryption_password'),false);
