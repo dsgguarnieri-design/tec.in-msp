@@ -5,6 +5,7 @@ import { base44 } from "@/api/base44Client";
 import { ChevronRight, Folder, FolderOpen, Loader2, ArrowLeft, HardDrive, Check, Plus, File, RefreshCw } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 
+import { pathCovered, compactSelectedPaths, windowsPathKey } from "./localSourceSelection";
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const folderExplorerCache = new Map();
 
@@ -96,7 +97,11 @@ export default function FolderExplorer({ open, onOpenChange, assetId, hostname, 
   }, [open, assetId, browse]);
 
   const toggleCheck = path => {
-    setChecked(previous => previous.includes(path) ? previous.filter(item => item !== path) : [...previous, path]);
+    setChecked(previous => {
+      if (previous.some(item => windowsPathKey(item) === windowsPathKey(path))) return previous.filter(item => windowsPathKey(item) !== windowsPathKey(path));
+      if (pathCovered(path, previous)) return previous;
+      return compactSelectedPaths([...previous, path]);
+    });
   };
 
   const navigateTo = path => {
@@ -113,7 +118,7 @@ export default function FolderExplorer({ open, onOpenChange, assetId, hostname, 
   };
 
   const handleApply = () => {
-    onApply(checked);
+    onApply(compactSelectedPaths(checked));
     onOpenChange(false);
   };
 
@@ -176,7 +181,7 @@ export default function FolderExplorer({ open, onOpenChange, assetId, hostname, 
               )}
               <div className={`divide-y divide-border ${loading ? "opacity-60 pointer-events-none" : ""}`}>
                 {folders.map(folder => {
-                  const isChecked = checked.includes(folder.path);
+                  const isChecked = pathCovered(folder.path, checked);
                   return (
                     <div
                       key={folder.path}
@@ -200,7 +205,7 @@ export default function FolderExplorer({ open, onOpenChange, assetId, hostname, 
                   );
                 })}
                 {files.map(file => {
-                  const isChecked = checked.includes(file.path);
+                  const isChecked = pathCovered(file.path, checked);
                   return (
                     <div
                       key={file.path}
@@ -231,6 +236,7 @@ export default function FolderExplorer({ open, onOpenChange, assetId, hostname, 
           </div>
         )}
 
+        <p className="text-xs text-foreground/50">Selecionar uma pasta inclui todos os arquivos e subpastas. Para retirar essa seleção, desmarque a pasta de origem.</p>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
           <Button onClick={handleApply} disabled={checked.length === 0}>
