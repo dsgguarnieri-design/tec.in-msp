@@ -73,7 +73,7 @@ export default function FolderExplorer({ open, onOpenChange, assetId, hostname, 
       }
     } catch (err) {
       if (requestId === requestIdRef.current) {
-        toastRef.current({ title: "Erro", description: err.message, variant: "destructive" });
+        toastRef.current({ title: "Erro", description: err.response?.data?.error || err.message, variant: "destructive" });
       }
     } finally {
       if (requestId === requestIdRef.current) {
