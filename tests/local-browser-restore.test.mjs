@@ -36,7 +36,7 @@ async function fixture(encrypted) {
   const zip=new ZipWriter(new Uint8ArrayWriter(),{useWebWorkers:false});
   const original=randomBytes(5*1024*1024+13);
   await zip.add('Documents/large.bin',new Uint8ArrayReader(original),{level:0});
-  await zip.add('root.txt',new Uint8ArrayReader(new TextEncoder().encode('root content')),{level:0});
+  await zip.add('root.txt',new Uint8ArrayReader(new TextEncoder().encode('root content')),{level:6});
   const plaintext=await zip.close(), stored=encrypted?encrypt(plaintext):Buffer.from(plaintext);
   const calls=[];
   const invoke=async body=>{
@@ -57,6 +57,8 @@ for(const encrypted of [false,true]) {
     const signal=new AbortController().signal;
     const archive=await openLocalBackup(f.invoke,'history-test',encrypted?password:'',signal);
     assert.equal(archive.entries.length,2);
+    const compressedText = await archive.entries.find(e=>e.filename==='root.txt').getData(new Uint8ArrayWriter(),{useWebWorkers:false,checkSignature:true});
+    assert.equal(new TextDecoder().decode(compressedText),'root content');
     assert.ok(f.calls.filter(c=>c.action==='range').reduce((n,c)=>n+c.length,0)<200000,'catalog must not download the entire ZIP');
     const saved=new Map();
     const directory={
