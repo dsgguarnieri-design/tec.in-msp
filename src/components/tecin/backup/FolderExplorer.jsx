@@ -86,7 +86,7 @@ export default function FolderExplorer({ open, onOpenChange, assetId, hostname, 
 
   useEffect(() => {
     if (open && assetId) {
-      setChecked(selectedPathsRef.current || []);
+      setChecked(compactSelectedPaths(selectedPathsRef.current || []));
       browse("");
     } else if (!open) {
       requestIdRef.current += 1;
