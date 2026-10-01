@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
 
 const DemoModeContext = createContext(null);
 const STORAGE_KEY = "sentix_demo_mode";
@@ -47,7 +47,7 @@ export function useDemoMode() {
  */
 export function useDemoFilter() {
   const { demoMode } = useDemoMode();
-  return demoMode ? { is_demo: true } : { is_demo: { $ne: true } };
+  return useMemo(() => demoMode ? { is_demo: true } : { is_demo: { $ne: true } }, [demoMode]);
 }
 
 export function useIsDemoMode() {
