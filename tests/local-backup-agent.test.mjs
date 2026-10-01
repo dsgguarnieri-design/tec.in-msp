@@ -48,7 +48,15 @@ test('agent 4.10.7 creates complete snapshots without loading uploads into memor
   assert.ok(generator.includes('const AGENT_VERSION = "4.10.7"'));
   assert.ok(generator.includes('$backupType = "full"'));
   assert.equal(generator.includes('$backupType -eq "incremental"'), false);
-  assert.ok(generator.includes('-InFile $FilePath'));
+  assert.ok(generator.includes('$inputStream.CopyTo($outputStream, 1048576)'));
+  assert.ok(generator.includes('$request.ContentLength = (Get-Item -LiteralPath $FilePath).Length'));
+  assert.ok(generator.includes('$request.AllowWriteStreamBuffering = $false'));
+  assert.ok(generator.includes('$request.ServicePoint.Expect100Continue = $false'));
+  assert.ok(generator.includes('$request.KeepAlive = $false'));
+  assert.ok(generator.includes('$attempt -le 3'));
+  assert.ok(generator.includes('$httpStatus -eq 429'));
+  assert.ok(generator.includes('$outputStream.Dispose()'));
+  assert.ok(generator.includes('$request.Abort()'));
   assert.equal(generator.includes('ReadAllBytes($FilePath)'), false);
   assert.ok(generator.includes('$sourceStream.CopyTo($cryptoStream)'));
   assert.ok(generator.includes('Sem acesso ao compartilhamento'));
