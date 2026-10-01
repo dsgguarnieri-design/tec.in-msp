@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const AGENT_VERSION = "4.10.7";
-// Release 4.10.7: cancelamento cooperativo de backups locais e restore pelo painel.
+const AGENT_VERSION = "4.10.8";
+// Release 4.10.8: cancelamento cooperativo de backups locais e restore pelo painel.
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
