@@ -69,12 +69,12 @@ export default function BackupService() {
           loadData();
         }, delay);
       }
-      if (!hasLoadedDataRef.current && (!rateLimited || rateLimitRetryRef.current >= 3)) {
+      if (!hasLoadedDataRef.current && (!rateLimited || !refreshTimerRef.current)) {
         setError(rateLimited ? "O painel está sincronizando os dados. Tente novamente em alguns segundos." : message);
       }
     } finally {
       loadPromiseRef.current = null;
-      setLoading(false);
+      if (!refreshTimerRef.current || hasLoadedDataRef.current) setLoading(false);
     }
   }, [demoFilter.is_demo, activeTab]);
 
