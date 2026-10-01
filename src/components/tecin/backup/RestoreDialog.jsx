@@ -34,7 +34,7 @@ export default function RestoreDialog({ open, onOpenChange, backup, job, backups
   const controllerRef = useRef(null);
   const generationRef = useRef(0);
   const firstId = versions[0]?.id || "";
-  const encrypted = selectedBackup?.backup_file_path?.endsWith(".enc");
+  const encrypted = !!(selectedBackup?.backup_file_path?.endsWith(".enc") || (selectedBackup?.backup_file_path?.endsWith(".json") && job?.encryption_enabled));
 
   const wasOpenRef = useRef(false);
   useEffect(()=>{ if(open && !wasOpenRef.current) setSelectedId(firstId); wasOpenRef.current=open; },[open,firstId]);
@@ -74,7 +74,7 @@ export default function RestoreDialog({ open, onOpenChange, backup, job, backups
       for(let i=1;i<parts.length;i++) paths.add(parts.slice(0,i).join("/"));
     }
     return [...paths].sort((a,b)=>a.localeCompare(b,"pt-BR")).map(path=>({
-      path, name:path ? path.split("/").at(-1) : "Todos os arquivos",
+      path, name:path ? displayName(path.split("/").at(-1)) : "Todos os arquivos",
       parent:path.includes("/") ? path.slice(0,path.lastIndexOf("/")) : "",
       depth:path ? path.split("/").length : 0,
       files:entries.filter(entry=>!path || entry.filename.replace(/\\/g,"/").startsWith(path+"/"))
@@ -126,7 +126,7 @@ export default function RestoreDialog({ open, onOpenChange, backup, job, backups
         {!selectedBackup ? <p className="py-8 text-center text-foreground/50">Nenhuma cópia concluída disponível.</p> : <>
           <div><Label htmlFor="restore-version">Cópia de</Label>
             <select id="restore-version" disabled={restoring || catalogLoading} value={selectedBackup.id} onChange={event=>setSelectedId(event.target.value)} className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
-              {versions.map(item=><option key={item.id} value={item.id}>{dateText(item.started_at)} • {item.files_backed_up || 0} arquivo(s) • {sizeText((item.size_mb || 0)*1048576)}</option>)}
+              {versions.map(item=><option key={item.id} value={item.id}>{dateText(item.started_at)} • {item.files_backed_up || 0} arquivo(s) • {sizeText((item.size_mb || 0)*1048576)}{item.snapshot_format === "sentix-local-v2" ? " de conteúdo • " + sizeText((item.uploaded_size_mb || 0)*1048576) + " novos" : ""}</option>)}
             </select>
           </div>
           {encrypted && !catalogReady && <div className="flex items-end gap-2"><div className="flex-1"><Label htmlFor="local-restore-password">Senha de criptografia</Label><input id="local-restore-password" type="password" autoComplete="new-password" value={password} onChange={event=>setPassword(event.target.value)} disabled={catalogLoading} className="mt-1 h-10 w-full rounded-md border border-input bg-background px-3" /></div><Button disabled={!password || catalogLoading} onClick={()=>loadCatalog(selectedBackup.id,password)}>Ver arquivos</Button></div>}
