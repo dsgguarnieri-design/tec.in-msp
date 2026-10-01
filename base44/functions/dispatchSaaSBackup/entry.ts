@@ -208,41 +208,8 @@ Deno.serve(async (req) => {
 
         const token = await getM365Token(source.tenant_id, clientId, clientSecret);
 
-        // Scan pre-backup (so metadados, sem download): mede o volume total
-        // desta execucao para alimentar a barra de progresso no painel
-        let totals = null;
-        // A pré-varredura é útil para drives, mas no Exchange ela repetia
-        // toda a enumeração de pastas/mensagens antes da cópia, praticamente
-        // dobrando o tempo. Para e-mail, o progresso passa a ser atualizado
-        // diretamente durante a transferência.
-        // Em retomadas o manifesto já contém o progresso anterior. Repetir a
-        // pré-varredura consumia até 90 s sem copiar nada, deixando o SharePoint
-        // preso em ciclos de enumeração incompleta.
-        if (isDriveProvider && !body?.continue_paused) {
-          try {
-            const scanCtx = {
-              items: 0, sizeBytes: 0, errors: [], skipped: [], pendingNotes: [],
-              timedOut: false, baseline: baseline || {}, manifest: {}, unchanged: 0,
-              scanOnly: true, totalItems: 0, totalBytes: 0, queue: [], removed: []
-            };
-            const scanDeadline = Date.now() + 90 * 1000;
-            if (source.provider === 'onedrive') {
-              await backupOneDrive(base44, token, storage, source, secondaryStorage, scanDeadline, baseline, scanCtx, null, driveDeltaMap);
-            } else if (source.provider === 'sharepoint') {
-              await backupSharePoint(base44, token, storage, source, secondaryStorage, scanDeadline, baseline, scanCtx, null, driveDeltaMap);
-            } else {
-              await backupExchangeMail(base44, token, storage, source, secondaryStorage, scanDeadline, baseline, scanCtx);
-            }
-            if (!scanCtx.timedOut) totals = { items: scanCtx.totalItems, bytes: scanCtx.totalBytes };
-          } catch (_e) { totals = null; }
-          if (history?.id) {
-            await base44.asServiceRole.entities.BackupHistory.update(history.id, {
-              total_items: totals?.items || 0,
-              total_bytes: totals?.bytes || 0
-            }).catch(() => {});
-          }
-        }
-
+        // Enumeracao unica: delta/walk ja identifica alteracoes e alimenta progresso.
+        // Nao repetir uma pre-varredura de ate 90 segundos antes da copia.
         // Progresso ao vivo: callback com throttle atualiza o registro running
         const progress = history?.id
           ? {
