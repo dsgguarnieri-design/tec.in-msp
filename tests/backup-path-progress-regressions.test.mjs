@@ -23,7 +23,7 @@ test('demo filters preserve identity across equivalent renders and backup refres
  const hook=source.slice(source.indexOf('export function useDemoFilter'));
  let demoMode=false, previous, deps;
  const useMemo=(factory,next)=>{if(!deps||deps[0]!==next[0]){previous=factory();deps=next;}return previous;};
- const getFilter=new Function('useDemoMode','useMemo',hook.replace('export function','function')+';return useDemoFilter;')(()=>({demoMode}),useMemo);
+ const getFilter=new Function('useDemoMode','useMemo',hook.replaceAll('export function','function')+';return useDemoFilter;')(()=>({demoMode}),useMemo);
  const initial=getFilter();
  assert.strictEqual(getFilter(),initial);
  demoMode=true;assert.notStrictEqual(getFilter(),initial);
