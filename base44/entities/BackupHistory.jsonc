@@ -61,6 +61,13 @@
       "default": 0,
       "description": "Tamanho total em bytes identificado no scan pre-backup desta execucao (base da barra de progresso)"
     },
+    "backup_progress": {
+      "type": "object",
+      "description": "Etapa e contadores medidos da execucao SaaS",
+      "rls": {
+        "write": false
+      }
+    },
     "files_backed_up": {
       "type": "number",
       "default": 0
