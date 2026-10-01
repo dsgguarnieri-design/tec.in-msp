@@ -1378,7 +1378,17 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('        $stagingDir = Join-Path $tempDir "staging"');
   L.push('        New-Item -ItemType Directory -Path $stagingDir -Force | Out-Null');
   L.push('        $fileCount = 0');
-  L.push('        $paths = @($p.source_paths)');
+  L.push('        $paths = @()');
+  L.push('        foreach ($candidate in @($p.source_paths | Sort-Object { ([string]$_).Length })) {');
+  L.push('            $normalized = ([string]$candidate).Trim().Replace([char]47,[char]92).TrimEnd([char]92)');
+  L.push('            if (-not $normalized) { continue }');
+  L.push('            $covered = $false');
+  L.push('            foreach ($selectedSource in $paths) {');
+  L.push('                $parentKey = ([string]$selectedSource).TrimEnd([char]92)');
+  L.push('                if ($normalized.Equals($parentKey,[StringComparison]::OrdinalIgnoreCase) -or $normalized.StartsWith($parentKey + [char]92,[StringComparison]::OrdinalIgnoreCase)) { $covered = $true; break }');
+  L.push('            }');
+  L.push('            if (-not $covered) { $paths += $candidate }');
+  L.push('        }');
   L.push('        $backupType = "full" # cada execucao publica um ponto de restauracao completo');
   L.push('        $mappedShares = @()');
   L.push('        if ($p.source_username -and $p.source_password) {');
