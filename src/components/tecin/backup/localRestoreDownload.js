@@ -13,30 +13,53 @@ export async function openLocalBackup(invoke, historyId, password, signal) {
     for (let attempt=0; ; attempt++) {
       if (signal?.aborted) throw new DOMException('Operação cancelada', 'AbortError');
       try {
-        const response = await invoke({history_id:historyId,password,...data});
+        const response = await invoke({history_id:historyId,password,...data},{signal});
         if (signal?.aborted) throw new DOMException('Operação cancelada', 'AbortError');
-        if (!response.data?.success) throw new Error(response.data?.error || 'Falha ao ler o backup');
+        if (!response.data?.success) { const error = new Error(response.data?.error || 'Falha ao ler o backup'); if (/rate limit|too many requests|429/i.test(error.message)) error.response={status:429}; throw error; }
         return response.data;
       } catch(error) {
         if (attempt >= 3 || error.response?.status !== 429 || signal?.aborted) throw error;
-        await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 2000));
+        await new Promise(resolve => setTimeout(resolve, Math.max(Number(error.response?.headers?.['retry-after'] || 0)*1000, (attempt + 1) * 2000)));
       }
     }
   };
   const meta = await call({action:'metadata'});
   if (!Number.isSafeInteger(meta.size) || meta.size < 22 || !meta.etag) throw new Error('Catálogo inválido');
+  const fetchBytes = async (offset,length) => {
+    const data = await call({action:'range',offset,length,etag:meta.etag});
+    if (data.etag !== meta.etag) throw new Error('A cópia mudou durante a restauração');
+    const block = data.bytes instanceof Uint8Array ? data.bytes : Uint8Array.from(atob(data.content_base64),c=>c.charCodeAt(0));
+    if (block.length !== length) throw new Error('Bloco incompleto');
+    return block;
+  };
   class BackupReader extends Reader {
+    constructor() { super(); this.blocks = new Map(); }
     async init() { await super.init(); this.size = meta.size; }
+    chunk(offset) {
+      if (this.blocks.has(offset)) return this.blocks.get(offset);
+      // Three bounded blocks: current block plus two read-ahead requests.
+      if (this.blocks.size >= 3) this.blocks.delete(this.blocks.keys().next().value);
+      const promise = fetchBytes(offset,Math.min(MAX_RANGE,meta.size-offset));
+      promise.catch(()=>{}); // Prefetch failures are raised when the block is consumed.
+      this.blocks.set(offset,promise);
+      return promise;
+    }
     async readUint8Array(offset,length) {
       if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length) || offset < 0 || length < 0 || offset + length > meta.size) throw new Error('Intervalo fora da cópia');
+      // Catalogue and headers stay exact: do not fetch file bodies just to list names.
+      if (length <= 65557) return length ? fetchBytes(offset,length) : new Uint8Array();
       const bytes = new Uint8Array(length);
       for (let consumed=0;consumed<length;) {
-        const count = Math.min(MAX_RANGE,length-consumed);
-        const data = await call({action:'range',offset:offset+consumed,length:count,etag:meta.etag});
-        if (data.etag !== meta.etag) throw new Error('A cópia mudou durante a restauração');
-        const block = Uint8Array.from(atob(data.content_base64),c=>c.charCodeAt(0));
-        if (block.length !== count) throw new Error('Bloco incompleto');
-        bytes.set(block,consumed); consumed += count;
+        const position = offset+consumed;
+        const chunkOffset = Math.floor(position/MAX_RANGE)*MAX_RANGE;
+        const current = this.chunk(chunkOffset);
+        for (let ahead=1;ahead<=2;ahead++) {
+          const next=chunkOffset+ahead*MAX_RANGE;
+          if (next<meta.size) this.chunk(next);
+        }
+        const block=await current;
+        const skip=position-chunkOffset,count=Math.min(block.length-skip,length-consumed);
+        bytes.set(block.subarray(skip,skip+count),consumed); consumed+=count;
       }
       return bytes;
     }
