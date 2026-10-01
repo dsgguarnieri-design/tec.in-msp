@@ -80,8 +80,7 @@ export default function AddBackupJobDialog({ open, onOpenChange, clients, connec
   const hasUncPath = form.source_paths.split("\n").some(path => path.trim().startsWith("\\\\"));
 
   const handleExplorerApply = paths => {
-    const existing = form.source_paths.split("\n").map(value => value.trim()).filter(Boolean);
-    setForm(current => ({ ...current, source_paths: [...new Set([...existing, ...paths])].join("\n") }));
+    setForm(current => ({ ...current, source_paths: paths.join("\n") }));
   };
 
   const toggleNumber = (field, value) => {
