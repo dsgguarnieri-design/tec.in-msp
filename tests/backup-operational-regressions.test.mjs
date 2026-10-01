@@ -201,10 +201,17 @@ test('source deletion removes Wasabi and DR data before deleting metadata', () =
 
 test('backup UI coalesces realtime refreshes and keeps loaded data on transient failures', () => {
   const page = read('src/pages/intranet/BackupService.jsx');
+  const list = read('base44/functions/listBackupData/entry.ts');
   const panel = read('src/components/tecin/backup/SaaSSourcePanel.jsx');
   assert.match(page, /scheduleDataRefresh/);
   assert.match(page, /hasLoadedDataRef\.current/);
+  assert.match(page, /loadPromiseRef\.current/);
+  assert.match(page, /rate limit\|too many requests\|429/);
+  assert.match(page, /section: activeTab/);
   assert.doesNotMatch(page, /subscribe\(\(\) => loadData\(\)\)/);
+  assert.match(list, /withRateLimitRetry/);
+  assert.match(list, /section === 'saas'/);
+  assert.doesNotMatch(list, /AssetTask\.list/);
   assert.match(panel, /scheduleLiveRefresh/);
   assert.doesNotMatch(panel, /subscribe\(\(\) => \{ load(?:Transfers|Running)\(\); \}\)/);
 });
