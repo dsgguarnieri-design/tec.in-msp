@@ -46,13 +46,14 @@ export default function BackupService() {
   const saasSourcesRef = useRef(saasSources);
   saasSourcesRef.current = saasSources;
   const demoFilter = useDemoFilter();
+  const includeDemo = demoFilter.is_demo === true;
 
   const loadData = useCallback(async () => {
     if (!mountedRef.current) return;
     if (loadPromiseRef.current) { pendingLoadRef.current = true; return; }
     loadPromiseRef.current = true;
     try {
-      const response = await base44.functions.invoke("listBackupData", { include_demo: demoFilter.is_demo === true, section: activeTab });
+      const response = await base44.functions.invoke("listBackupData", { include_demo: includeDemo, section: activeTab });
       if (!mountedRef.current) return;
       if (activeTabRef.current !== activeTab) { pendingLoadRef.current = true; return; }
       if (!response.data?.success) throw new Error(response.data?.error || "Falha ao carregar backups");
@@ -106,7 +107,7 @@ export default function BackupService() {
         refreshTimerRef.current = setTimeout(() => { refreshTimerRef.current = null; loadDataRef.current?.(); }, 15000);
       }
     }
-  }, [demoFilter.is_demo, activeTab]);
+  }, [includeDemo, activeTab]);
 
   loadDataRef.current = loadData;
 
