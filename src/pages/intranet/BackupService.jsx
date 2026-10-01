@@ -52,9 +52,9 @@ export default function BackupService() {
       setActiveTasks(active || []);
       setClients(clts || []);
       setAssets(asts || []);
-      if (Array.isArray(prtnrs)) setPartners(prtnrs);
-      if (Array.isArray(saas)) setSaasSources(saas);
-      if (Array.isArray(audit)) setAuditLogs(audit);
+      if (activeTab === "partners") setPartners(prtnrs || []);
+      if (activeTab === "saas") setSaasSources(saas || []);
+      if (activeTab === "audit") setAuditLogs(audit || []);
       hasLoadedDataRef.current = true;
       rateLimitRetryRef.current = 0;
       lastLoadAtRef.current = Date.now();
