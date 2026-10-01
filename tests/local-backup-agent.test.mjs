@@ -119,7 +119,7 @@ test('local backup skips junction loops and creates ZIP-compatible snapshots', (
   assert.ok(generator.includes('$zipDateFloor = [datetime]"1980-01-01T00:00:00"'));
   assert.ok(generator.includes('$copied.Attributes = [System.IO.FileAttributes]::Normal'));
   assert.ok(generator.includes('function New-BackupZip'));
-  assert.ok(generator.includes('ZipFileExtensions]::CreateEntryFromFile'));
+  assert.ok(generator.includes('$archive.CreateEntry($entryName'));
   assert.ok(generator.includes('New-BackupZip -SourceDirectory $stagingDir'));
   assert.equal(generator.includes('Compress-Archive -Path (Join-Path $stagingDir'), false);
 });
