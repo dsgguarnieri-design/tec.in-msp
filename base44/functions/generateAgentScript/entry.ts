@@ -1178,9 +1178,9 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    $pending.Push($rootItem.FullName)');
   L.push('    while ($pending.Count -gt 0) {');
   L.push('        $current = $pending.Pop()');
-  L.push('        foreach ($entry in @(Get-ChildItem -LiteralPath $current -Force -ErrorAction SilentlyContinue)) {');
+  L.push('        foreach ($entry in @(Get-ChildItem -LiteralPath $current -Force -ErrorAction Stop)) {');
   L.push('            if ($entry.PSIsContainer) {');
-  L.push('                if (($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -eq 0) { $pending.Push($entry.FullName) }');
+  L.push('                if ($entry.LinkType -ne "Junction" -and $entry.LinkType -ne "SymbolicLink") { $pending.Push($entry.FullName) }');
   L.push('            } else {');
   L.push('                Write-Output $entry');
   L.push('            }');
@@ -1332,6 +1332,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            $dbDump = Invoke-DatabaseDump -DbType $p.database_type -ConnStr $p.database_connection_string -OutDir $stagingDir');
   L.push('            if ($dbDump) { $fileCount++ }');
   L.push('        }');
+  L.push('        if ($skippedCount -gt 0) { throw "$skippedCount arquivo(s) ou origem(ns) não copiados. A cópia não será marcada como concluída." }');
   L.push('        if ($fileCount -eq 0) { return @{ success = $false; message = "Nenhum arquivo encontrado"; files_backed_up = 0; size_mb = 0 } }');
   L.push('        $timestamp = (Get-Date).ToString("yyyyMMdd_HHmmss")');
   L.push('        $zipName = "${env:COMPUTERNAME}_${backupType}_${timestamp}.zip"');
