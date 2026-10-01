@@ -22,7 +22,7 @@ async function withRateLimitRetry(operation, attempts = 4) {
   throw lastError;
 }
 
-export default async function (req) {
+export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me().catch(() => null);
@@ -60,9 +60,9 @@ export default async function (req) {
       history: sanitize(scope(history)),
       clients: allowed.map(client => ({ id: client.id, name: client.name })),
       assets: scope(assets).map(asset => ({ id: asset.id, hostname: asset.hostname, client_id: asset.client_id, operating_system: asset.operating_system, status: asset.status, last_seen_at: asset.last_seen_at, registered_by_agent: asset.registered_by_agent, agent_version: asset.agent_version })),
-      ...(partners ? { partners: sanitize(partners) } : {}),
-      ...(sources ? { sources: scope(sources).map(source => ({ ...sanitize(source), has_encryption_password: Boolean(source.encryption_password) })) } : {}),
-      ...(audit ? { audit: sanitize(scope(audit)) } : {}),
+      partners: sanitize(partners || []),
+      sources: scope(sources || []).map(source => ({ ...sanitize(source), has_encryption_password: Boolean(source.encryption_password) })),
+      audit: sanitize(scope(audit || [])),
       active_tasks: activeTasks,
     });
   } catch (error) {
