@@ -1354,7 +1354,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push("        if ($storedLength -lt 22) { throw \"Objeto de backup inválido\" }");
   L.push("        $storedBytes += $storedLength");
   L.push("        $relative = $file.FullName.Substring($root.Length).TrimStart([char]92).Replace([char]92,[char]47)");
-  L.push("        $files.Add(@{ path = $relative; object_key = $objectKey; size = $file.Length; stored_size = $storedLength; modified_at = $file.LastWriteTimeUtc.ToString(\"o\"); sha256 = $hash })");
+  L.push("        $files.Add(@{ path = $relative; source_path = [string]$script:BackupOriginalPaths[$file.FullName]; object_key = $objectKey; size = $file.Length; stored_size = $storedLength; modified_at = $file.LastWriteTimeUtc.ToString(\"o\"); sha256 = $hash })");
   L.push("    }");
   L.push("    if ($files.Count -eq 0) { throw \"Nenhum arquivo para publicar\" }");
   L.push("    $manifest = @{ format = \"sentix-local-v2\"; job_id = $p.backup_job_id; created_at = [DateTime]::UtcNow.ToString(\"o\"); files = @($files.ToArray()) } | ConvertTo-Json -Depth 6 -Compress");
@@ -1377,6 +1377,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('    try {');
   L.push('        $stagingDir = Join-Path $tempDir "staging"');
   L.push('        New-Item -ItemType Directory -Path $stagingDir -Force | Out-Null');
+  L.push('        $script:BackupOriginalPaths = @{}');
   L.push('        $fileCount = 0');
   L.push('        $paths = @()');
   L.push('        foreach ($candidate in @($p.source_paths | Sort-Object { ([string]$_).Length })) {');
@@ -1421,6 +1422,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('                        $destDir = Split-Path $destFile -Parent');
   L.push('                        if (-not (Test-Path -LiteralPath $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }');
   L.push('                        Copy-BackupSource -Source $f.FullName -Destination $destFile');
+  L.push('                        $script:BackupOriginalPaths[$destFile] = $f.FullName');
   L.push('                        $copied = Get-Item -LiteralPath $destFile -Force -ErrorAction Stop');
   L.push('                        if ($copied.LastWriteTime -lt $zipDateFloor -or $copied.LastWriteTime -gt $zipDateCeiling) { $copied.LastWriteTime = Get-Date }');
   L.push('                        $copied.Attributes = [System.IO.FileAttributes]::Normal');
@@ -1434,6 +1436,7 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('                try {');
   L.push('                    $destFile = Join-Path $stagingDir ("origem_${sourceIndex}_" + (Split-Path $srcPath -Leaf))');
   L.push('                    Copy-BackupSource -Source $srcPath -Destination $destFile');
+  L.push('                    $script:BackupOriginalPaths[$destFile] = (Get-Item -LiteralPath $srcPath).FullName');
   L.push('                    $copied = Get-Item -LiteralPath $destFile -Force -ErrorAction Stop');
   L.push('                    if ($copied.LastWriteTime -lt $zipDateFloor -or $copied.LastWriteTime -gt $zipDateCeiling) { $copied.LastWriteTime = Get-Date }');
   L.push('                    $copied.Attributes = [System.IO.FileAttributes]::Normal');
