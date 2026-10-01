@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
 const AGENT_VERSION = "4.10.8";
-// Release 4.10.8: cancelamento cooperativo de backups locais e restore pelo painel.
+// Release 4.10.8: upload S3 em fluxo, sem buffering/Expect100Continue, com retry de falhas temporárias.
 
 async function sha256Hex(value: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
