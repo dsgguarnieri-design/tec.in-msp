@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 
-const LATEST_AGENT_VERSION = "4.10.9";
+const LATEST_AGENT_VERSION = "4.10.10";
 
 Deno.serve(async (req) => {
   try {

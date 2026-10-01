@@ -25,6 +25,7 @@ export async function readLocalManifest(storage,key,jobId,download=s3DownloadRan
  const read=(start,end,etag)=>download(storage.endpoint,storage.region,storage.bucket,storage.access_key_id,storage.secret_access_key,key,start,end,etag);
  const first=await read(0,31);
  if(!Number.isSafeInteger(first.total)||first.total<32||first.total>16*1024*1024)throw new Error('Catálogo excede o limite seguro');
+ if(!first.etag || first.bytes.length!==32)throw new Error('Cabeçalho do catálogo incompleto');
  const bytes=new Uint8Array(first.total);bytes.set(first.bytes);
  for(let offset=32;offset<bytes.length;offset+=4*1024*1024-32) {
   const count=Math.min(4*1024*1024-32,bytes.length-offset);
