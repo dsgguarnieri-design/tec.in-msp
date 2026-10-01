@@ -108,7 +108,7 @@ export default function SaaSSourcePanel({ sources, clients, connections, onDataC
       const list = await base44.entities.BackupHistory.filter({ status: "running" }, "-started_at", 50);
       // Execucoes "running" ha mais de 15 min sao residuais (run morto): ignora
       const fresh = Date.now() - 15 * 60 * 1000;
-      setRunning(list.filter(h => h.started_at && new Date(h.started_at).getTime() > fresh));
+      setRunning(list.filter(h => h.started_at && new Date(h.backup_progress?.updated_at || h.started_at).getTime() > fresh));
     } catch {
       // Preserve running tasks on transient failures.
     }
