@@ -983,8 +983,8 @@ function buildPs1Script(clientId, clientName, clientCompany, version, urls, acti
   L.push('            $response = $request.GetResponse()');
   L.push('            return ([int]$response.StatusCode -ge 200 -and [int]$response.StatusCode -lt 300)');
   L.push('        } catch {');
-  L.push('            $failure = $_.Exception; $cause = $failure.GetBaseException().Message');
-  L.push('            $httpStatus = 0; if ($failure.Response) { $httpStatus = [int]$failure.Response.StatusCode }');
+  L.push('            $failure = $_.Exception.GetBaseException(); $cause = $failure.Message');
+  L.push('            $httpStatus = 0; if ($failure.Response) { $response = $failure.Response; $httpStatus = [int]$response.StatusCode }');
   L.push('            $retryable = ($httpStatus -eq 0 -or $httpStatus -eq 408 -or $httpStatus -eq 429 -or $httpStatus -ge 500)');
   L.push('            if ($attempt -ge 3 -or -not $retryable) { throw "Falha ao enviar backup ao storage (HTTP $httpStatus, tentativa $attempt): $cause" }');
   L.push('        } finally {');
