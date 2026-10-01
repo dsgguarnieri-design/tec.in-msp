@@ -40,7 +40,8 @@ Deno.serve(async (req) => {
 
     const params = task.parameters || {};
     const jobId = params.backup_job_id || task.backup_job_id || '';
-    const sizeMb = Number(result?.size_mb) || 0;
+    const sizeMb = Math.max(0, Number(result?.size_mb) || 0);
+    const uploadedMb = status === 'completed' ? Math.max(0, Number(result?.uploaded_size_mb ?? sizeMb) || 0) : 0;
     const completedAt = now;
     const startedAt = task.claimed_at || task.created_date || now;
     const durationMs = Math.max(0, new Date(completedAt).getTime() - new Date(startedAt).getTime());
@@ -90,6 +91,8 @@ Deno.serve(async (req) => {
               duration_ms: durationMs,
               files_backed_up: result?.files_backed_up || 0,
               size_mb: sizeMb,
+              uploaded_size_mb: uploadedMb,
+              snapshot_format: result?.snapshot_format || 'legacy-zip',
               error_message: result?.message || result?.error || null,
               backup_file_path: result?.backup_file_path || null,
             }).catch(() => null);
@@ -98,7 +101,7 @@ Deno.serve(async (req) => {
           if (jobId) {
             const job = await base44.asServiceRole.entities.BackupJob.get(jobId).catch(() => null);
             if (job) {
-              const newTotal = (job.total_backup_size_mb || 0) + sizeMb;
+              const newTotal = (job.total_backup_size_mb || 0) + uploadedMb;
               await base44.asServiceRole.entities.BackupJob.update(jobId, {
                 last_run_status: backupStatus === 'success' ? 'success' : 'failed',
                 last_run_size_mb: sizeMb,
