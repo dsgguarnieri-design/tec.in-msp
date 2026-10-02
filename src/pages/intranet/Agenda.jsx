@@ -146,7 +146,11 @@ export default function Agenda() {
       const response = await base44.functions.invoke("calendarHub", { action: "listEvents", start: range.start.toISOString(), end: range.end.toISOString() });
       if (response.data?.error) throw new Error(response.data.error);
       setEvents(response.data?.events || []);
-      if (response.data?.errors?.length) toast({ title: "Sincronização parcial", description: `${response.data.errors.length} agenda(s) precisam ser reconectadas.`, variant: "destructive" });
+      if (response.data?.errors?.length) {
+        const permanent=response.data.errors.filter(item=>!/rate limit|too many|429/i.test(item.message || ''));
+        if(permanent.length) toast({title:"Sincronização parcial",description:permanent.length+" agenda(s) precisam de atenção.",variant:"destructive"});
+        if(permanent.length < response.data.errors.length && !eventsRetryRef.current) eventsRetryRef.current=window.setTimeout(()=>{eventsRetryRef.current=null;loadEventsRef.current?.();},60000);
+      }
     } catch (cause) {
       if (cause.response?.status === 429 || /rate limit|too many|429/i.test(cause.message)) {
         if(!eventsRetryRef.current) eventsRetryRef.current=window.setTimeout(()=>{eventsRetryRef.current=null;loadEventsRef.current?.();},30000);
