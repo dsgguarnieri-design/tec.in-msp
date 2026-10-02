@@ -93,6 +93,7 @@ async function createDefaultBoard(base44: any, user: any, name = 'Agenda Adminis
 }
 
 Deno.serve(async (req) => {
+  let writing = false;
   try {
     if (req.method !== 'POST') return error('Método não permitido.', 405);
     const base44 = createClientFromRequest(req);
@@ -141,6 +142,7 @@ Deno.serve(async (req) => {
     // Tudo o que vem a seguir modifica a agenda — exige agenda.write
     if (!canWrite) return error('Sem permissão para editar a agenda.', 403);
 
+    writing = true;
     invalidateAgendaReads();
 
     if (action === 'bootstrap') {
@@ -499,5 +501,7 @@ Deno.serve(async (req) => {
   } catch (cause) {
     const limited = isAgendaRateLimit(cause);
     return Response.json({ success: false, error: cause?.message || 'Falha ao processar a agenda.' }, { status: limited ? 429 : 500, headers: limited ? { 'Retry-After': '30', 'Cache-Control': 'no-store' } : { 'Cache-Control': 'no-store' } });
+  } finally {
+    if (writing) invalidateAgendaReads();
   }
 });
