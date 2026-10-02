@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
+import { computeNextRun, dueSlot } from '../../shared/localSchedule.ts';
 
 const PUBLIC_FIELDS = [
   'client_id', 'asset_id', 'storage_connection_id', 'job_name', 'source_paths',
@@ -112,7 +113,7 @@ export default async function(req) {
       backup_type: 'full',
       retention_policy: 'simple',
       retention_days: retention,
-      next_run_at: null,
+      next_run_at: current ? (dueSlot({...current, schedule:frequency, run_at_times:times, days_of_week:weekdays, days_of_month:monthDays}) || computeNextRun({schedule:frequency, run_at_times:times, days_of_week:weekdays, days_of_month:monthDays})) : computeNextRun({schedule:frequency, run_at_times:times, days_of_week:weekdays, days_of_month:monthDays}),
     };
 
     if (!next.database_backup_enabled) {
