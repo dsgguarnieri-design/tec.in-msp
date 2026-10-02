@@ -15,6 +15,7 @@ import AuditLogPanel from "@/components/tecin/backup/AuditLogPanel";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { useAuth } from "@/lib/AuthContext";
 import { useDemoFilter } from "@/contexts/DemoModeContext";
+import {readBackupView,saveBackupView} from "@/components/tecin/backup/backupViewCache";
 
 export default function BackupService() {
   const { user } = useAuth();
@@ -48,8 +49,23 @@ export default function BackupService() {
   const demoFilter = useDemoFilter();
   const includeDemo = demoFilter.is_demo === true;
 
+  const restoredViewRef = useRef('');
+  const applyCachedView = (data) => {
+    setConnections(data.connections || []); setJobs(data.jobs || []); setHistory(data.history || []);
+    setActiveTasks(data.active_tasks || []); setClients(data.clients || []); setAssets(data.assets || []);
+    if(activeTab === 'saas') setSaasSources(data.sources || []);
+    if(activeTab === 'partners') setPartners(data.partners || []);
+    if(activeTab === 'audit') setAuditLogs(data.audit || []);
+    hasLoadedDataRef.current=true;setLoading(false);
+  };
   const loadData = useCallback(async () => {
     if (!mountedRef.current) return;
+    const cacheScope=String(user?.id || '')+':'+user?.role+':'+includeDemo+':'+activeTab;
+    if(restoredViewRef.current!==cacheScope){
+      restoredViewRef.current=cacheScope;
+      const cached=readBackupView(user?.id,user?.role,includeDemo,activeTab);
+      if(cached) applyCachedView(cached);
+    }
     if (loadPromiseRef.current) { pendingLoadRef.current = true; return; }
     loadPromiseRef.current = true;
     try {
@@ -78,6 +94,7 @@ export default function BackupService() {
         }
       }
       if (activeTab === "audit") setAuditLogs(audit || []);
+      saveBackupView(user?.id,user?.role,includeDemo,activeTab,response.data);
       hasLoadedDataRef.current = true;
       rateLimitRetryRef.current = 0;
       lastLoadAtRef.current = Date.now();
@@ -107,7 +124,7 @@ export default function BackupService() {
         refreshTimerRef.current = setTimeout(() => { refreshTimerRef.current = null; loadDataRef.current?.(); }, 15000);
       }
     }
-  }, [includeDemo, activeTab]);
+  }, [includeDemo, activeTab, user?.id, user?.role]);
 
   loadDataRef.current = loadData;
 
