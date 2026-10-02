@@ -133,8 +133,11 @@ export default function Agenda() {
   }, [isAdmin, isDemoMode]);
 
   const loadingEventsRef = React.useRef(false);
+  const eventsRetryRef = React.useRef(null);
+  const loadEventsRef = React.useRef(null);
   const loadEvents = useCallback(async () => {
     if (isDemoMode) { setEvents([]); return; }
+    if (view === "board") return;
     if (!activeConnections.length) { setEvents([]); return; }
     if (loadingEventsRef.current) return;
     loadingEventsRef.current = true;
@@ -145,9 +148,13 @@ export default function Agenda() {
       setEvents(response.data?.events || []);
       if (response.data?.errors?.length) toast({ title: "Sincronização parcial", description: `${response.data.errors.length} agenda(s) precisam ser reconectadas.`, variant: "destructive" });
     } catch (cause) {
-      toast({ title: "Erro ao sincronizar agendas", description: cause.message, variant: "destructive" });
+      if (cause.response?.status === 429 || /rate limit|too many|429/i.test(cause.message)) {
+        if(!eventsRetryRef.current) eventsRetryRef.current=window.setTimeout(()=>{eventsRetryRef.current=null;loadEventsRef.current?.();},30000);
+      } else toast({ title: "Erro ao sincronizar agendas", description: cause.message, variant: "destructive" });
     } finally { setLoading(false); loadingEventsRef.current = false; }
-  }, [activeConnections.length, range.end, range.start, isDemoMode]);
+  }, [activeConnections.length, range.end, range.start, isDemoMode, view]);
+  loadEventsRef.current = loadEvents;
+  useEffect(()=>()=>{window.clearTimeout(eventsRetryRef.current);},[]);
 
   useEffect(() => { loadConnections(); }, [loadConnections]);
   useEffect(() => { loadEvents(); }, [loadEvents]);
