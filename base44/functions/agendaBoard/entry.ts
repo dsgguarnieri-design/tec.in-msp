@@ -1,5 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 
+import { cachedAgendaRead, invalidateAgendaReads, isAgendaRateLimit } from '../../shared/agendaReads.ts';
+
 const DEFAULT_COLUMNS = [
   { name: 'Caixa de entrada', color: '#64748b', position: 0, is_done: false },
   { name: 'Planejado', color: '#2563eb', position: 1, is_done: false },
@@ -107,11 +109,11 @@ Deno.serve(async (req) => {
     // Leitura (service role) — disponível para quem tem agenda.read
     if (action === 'list') {
       const boardFilter = body.demo_filter && typeof body.demo_filter === 'object' ? body.demo_filter : {};
-      const [boards, columns, cards] = await Promise.all([
-        base44.asServiceRole.entities.AgendaBoard.filter(boardFilter, 'position', 200),
-        base44.asServiceRole.entities.AgendaColumn.list('position', 500),
-        base44.asServiceRole.entities.AgendaCard.filter(boardFilter, 'position', 1000),
-      ]);
+      const scope = JSON.stringify(boardFilter);
+      // Coalesce repeated page/realtime loads and avoid a simultaneous burst of entity queries.
+      const boards = await cachedAgendaRead('boards:' + scope, () => base44.asServiceRole.entities.AgendaBoard.filter(boardFilter, 'position', 200));
+      const columns = await cachedAgendaRead('columns', () => base44.asServiceRole.entities.AgendaColumn.list('position', 500));
+      const cards = await cachedAgendaRead('cards:' + scope, () => base44.asServiceRole.entities.AgendaCard.filter(boardFilter, 'position', 1000));
       let visibleBoards = boards.filter((b: any) => !b.is_archived);
       let visibleColumns = columns.filter((c: any) => !c.is_archived);
       let visibleCards = cards;
@@ -132,12 +134,14 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'listHolidays') {
-      const holidays = await base44.asServiceRole.entities.AgendaHoliday.list('date', 500);
+      const holidays = await cachedAgendaRead('holidays', () => base44.asServiceRole.entities.AgendaHoliday.list('date', 500));
       return Response.json({ success: true, holidays });
     }
 
     // Tudo o que vem a seguir modifica a agenda — exige agenda.write
     if (!canWrite) return error('Sem permissão para editar a agenda.', 403);
+
+    invalidateAgendaReads();
 
     if (action === 'bootstrap') {
       const isDemo = Boolean(body.is_demo);
@@ -493,6 +497,7 @@ Deno.serve(async (req) => {
 
     return error('Ação inválida.');
   } catch (cause) {
-    return Response.json({ success: false, error: cause?.message || 'Falha ao processar a agenda.' }, { status: 500 });
+    const limited = isAgendaRateLimit(cause);
+    return Response.json({ success: false, error: cause?.message || 'Falha ao processar a agenda.' }, { status: limited ? 429 : 500, headers: limited ? { 'Retry-After': '30', 'Cache-Control': 'no-store' } : { 'Cache-Control': 'no-store' } });
   }
 });
