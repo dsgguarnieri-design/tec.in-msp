@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
+import { dueSlot } from '../../shared/localSchedule.ts';
 
 const BRT_OFFSET_MS = 3 * 60 * 60 * 1000;
 const AGENT_ONLINE_MS = 10 * 60 * 1000;
@@ -106,18 +107,19 @@ export default async function(req) {
       if (!job.asset_id) { skipped.push({ job_id: job.id, reason: 'Selecione uma máquina com Sentix Agent' }); continue; }
       if (!isManual) {
         if (job.last_run_status === 'running') { skipped.push({ job_id: job.id, reason: 'Backup já em execução' }); continue; }
-        if (!job.next_run_at) {
-          await base44.asServiceRole.entities.BackupJob.update(job.id, { next_run_at: computeNextRun(job, now) }).catch(() => {});
+        const missed = dueSlot(job, now);
+        if (!job.next_run_at && !missed) {
+          await base44.asServiceRole.entities.BackupJob.update(job.id, { next_run_at: computeNextRun(job, now) });
           skipped.push({ job_id: job.id, reason: 'Próxima execução agendada' });
           continue;
         }
-        if (Date.parse(job.next_run_at) > now) continue;
+        if (!missed && Date.parse(job.next_run_at) > now) continue;
       }
 
       const activeTasks = [
-        ...await base44.asServiceRole.entities.AssetTask.filter({ backup_job_id: job.id, status: 'pending' }, '-created_date', 1).catch(() => []),
-        ...await base44.asServiceRole.entities.AssetTask.filter({ backup_job_id: job.id, status: 'running' }, '-created_date', 1).catch(() => []),
-        ...await base44.asServiceRole.entities.AssetTask.filter({ backup_job_id: job.id, status: 'cancel_requested' }, '-created_date', 1).catch(() => []),
+        ...await base44.asServiceRole.entities.AssetTask.filter({ backup_job_id: job.id, status: 'pending' }, '-created_date', 1),
+        ...await base44.asServiceRole.entities.AssetTask.filter({ backup_job_id: job.id, status: 'running' }, '-created_date', 1),
+        ...await base44.asServiceRole.entities.AssetTask.filter({ backup_job_id: job.id, status: 'cancel_requested' }, '-created_date', 1),
       ];
       if (activeTasks.length) { skipped.push({ job_id: job.id, reason: 'Já existe uma tarefa deste job em andamento' }); continue; }
 
