@@ -8,6 +8,7 @@ export function readAgendaView(user, demo, storage = globalThis.sessionStorage, 
     const name = key(user, demo);
     const item = name && JSON.parse(storage?.getItem(name) || 'null');
     if (!item || now < item.at || now - item.at >= 300000) return null;
+    if (![item.data?.boards, item.data?.columns, item.data?.cards].every(Array.isArray)) return null;
     return item.data;
   } catch { return null; }
 }
