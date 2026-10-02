@@ -46,7 +46,7 @@ test('demo filters preserve identity across equivalent renders and backup refres
  demoMode=true;assert.notStrictEqual(getFilter(),initial);
  assert.strictEqual(getFilter(),getFilter());
  const page=read('src/pages/intranet/BackupService.jsx');
- assert.ok(page.includes('[includeDemo, activeTab]')||page.includes('[includeDemo,activeTab]'));
+ assert.ok(page.includes('[includeDemo, activeTab, user?.id, user?.role]'));
  assert.equal(page.includes('[demoFilter.is_demo, activeTab]'),false);
 });
 function engine(graphGetDelta,upload=async()=>true){
