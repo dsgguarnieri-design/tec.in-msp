@@ -17,7 +17,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { useDemoFilter } from "@/contexts/DemoModeContext";
 import {readBackupView,saveBackupView,lastBackupSection} from "@/components/tecin/backup/backupViewCache";
 
-import {mergeStorageUsage} from "@/components/tecin/backup/storageUsageState";
+import {mergeStorageUsage,rememberStorageUsage} from "@/components/tecin/backup/storageUsageState";
 
 export default function BackupService() {
   const { user } = useAuth();
@@ -56,15 +56,13 @@ export default function BackupService() {
   const usageScope = String(user?.id || '') + ':' + includeDemo;
   if (usageScopeRef.current !== usageScope) { usageScopeRef.current = usageScope; usageUpdatesRef.current.clear(); }
   const onStorageUsage = useCallback((rows) => {
-    for (const row of rows) {
-      const previous = usageUpdatesRef.current.get(row.id);
-      if (!previous || Date.parse(row.storage_usage_updated_at) >= Date.parse(previous.storage_usage_updated_at)) usageUpdatesRef.current.set(row.id, row);
-    }
+    rememberStorageUsage(usageUpdatesRef.current, rows);
     setConnections(previous => mergeStorageUsage(previous, rows));
   }, []);
 
   const restoredViewRef = useRef('');
   const applyCachedView = (data) => {
+    rememberStorageUsage(usageUpdatesRef.current, data.connections || []);
     setConnections(mergeStorageUsage(data.connections || [], [...usageUpdatesRef.current.values()])); setJobs(data.jobs || []); setHistory(data.history || []);
     setActiveTasks(data.active_tasks || []); setClients(data.clients || []); setAssets(data.assets || []);
     if(activeTab === 'saas') setSaasSources(data.sources || []);
@@ -90,6 +88,7 @@ export default function BackupService() {
       const {connections:conns,jobs:jbs,history:hist,clients:clts,assets:asts,partners:prtnrs,sources:saas,audit,active_tasks:active} = response.data;
       setError("");
       setSyncing(false);
+      rememberStorageUsage(usageUpdatesRef.current, conns || []);
       const measuredConnections = mergeStorageUsage(conns || [], [...usageUpdatesRef.current.values()]);
       setConnections(measuredConnections);
       setJobs(jbs || []);
