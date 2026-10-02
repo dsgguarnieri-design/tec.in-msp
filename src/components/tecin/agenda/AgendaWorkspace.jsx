@@ -13,6 +13,8 @@ import { toast } from "@/components/ui/use-toast";
 import { holidayScopeLabel, holidaysForDate } from "@/utils/agendaHolidays";
 import { useDemoFilter, useIsDemoMode } from "@/contexts/DemoModeContext";
 
+import {readAgendaView,saveAgendaView,isAgendaLimited} from "./agendaViewCache";
+
 const PRIORITY = {
   Baixa: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
   "Média": "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
@@ -408,6 +410,8 @@ export default function AgendaWorkspace({
   const [admins, setAdmins] = useState([]);
   const [boardId, setBoardId] = useState(() => window.localStorage.getItem("sentix-agenda-board") || "");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const restoredAgendaScope = useRef("");
   const [saving, setSaving] = useState(false);
   const [modal, setModal] = useState(null);
   const [search, setSearch] = useState("");
@@ -441,12 +445,45 @@ export default function AgendaWorkspace({
     agendaLoadBusy.current = true;
     if (!quiet) setLoading(true);
     try {
+      const scope = String(user?.id || '') + ':' + user?.role + ':' + isDemoMode;
+      if (restoredAgendaScope.current !== scope) {
+        restoredAgendaScope.current = scope;
+        agendaMetadata.current = null; bootstrapped.current = false;
+        setBoards([]); setColumns([]); setCards([]);
+        const snapshot = readAgendaView(user, isDemoMode);
+        if (snapshot) {
+          setBoards(snapshot.boards || []); setColumns(snapshot.columns || []); setCards(snapshot.cards || []);
+          setBoardId(current => snapshot.boards.some(b => b.id === current) ? current : snapshot.boards[0]?.id || '');
+          setLoading(false);
+        }
+      }
       const listRes = await base44.functions.invoke("agendaBoard", { action: "list", demo_filter: demoFilter, is_demo: isDemoMode });
       if (listRes.data?.error) throw new Error(listRes.data.error);
+      if (!listRes.data?.success || !Array.isArray(listRes.data.boards)) throw new Error("Resposta inválida da agenda");
       let boardRows = listRes?.data?.boards || [];
       let columnRows = listRes?.data?.columns || [];
       let cardRows = listRes?.data?.cards || [];
-      const metadataScope = String(user?.id || '') + ':' + isDemoMode;
+      const demoBoardIds = new Set(boardRows.map((board) => board.id));
+      columnRows = columnRows.filter((column) => demoBoardIds.has(column.board_id));
+      boardRows = boardRows.filter((board) => !board.is_archived);
+      if (!boardRows.length && !bootstrapped.current && canEdit) {
+        bootstrapped.current = true;
+        const response = await base44.functions.invoke("agendaBoard", { action: "bootstrap", is_demo: isDemoMode });
+        if (response.data?.error) throw new Error(response.data.error);
+        const refresh = await base44.functions.invoke("agendaBoard", { action: "list", demo_filter: demoFilter, is_demo: isDemoMode });
+        if (!refresh.data?.success) throw new Error(refresh.data?.error || "Não foi possível carregar o quadro criado");
+        boardRows = (refresh?.data?.boards || []).filter((board) => !board.is_archived);
+        columnRows = (refresh?.data?.columns || []).filter((column) => boardRows.some((board) => board.id === column.board_id));
+        cardRows = refresh?.data?.cards || [];
+      }
+      setBoards(boardRows);
+      setColumns(columnRows.filter((column) => !column.is_archived));
+      setCards(cardRows);
+
+      setBoardId((current) => boardRows.some((board) => board.id === current) ? current : boardRows[0]?.id || "");
+      saveAgendaView(user, isDemoMode, {boards: boardRows, columns: columnRows, cards: cardRows});
+      setLoading(false); setLoadError("");
+      const metadataScope = String(user?.id || '') + ':' + user?.role + ':' + isDemoMode;
       const cachedMetadata = agendaMetadata.current;
       const [clientRows, assetRows, ticketRows, userRows] = cachedMetadata?.scope === metadataScope && Date.now() - cachedMetadata.at < 300000 ? cachedMetadata.rows : await Promise.all([
         base44.entities.Client.filter(demoFilter, "name", 500),
@@ -455,28 +492,11 @@ export default function AgendaWorkspace({
         base44.functions.invoke("listUsers", {}).then((res) => { if(res.data?.error) throw new Error(res.data.error); return res.data?.users || []; }),
       ]);
       if(cachedMetadata?.scope !== metadataScope || Date.now() - cachedMetadata.at >= 300000) agendaMetadata.current = {scope:metadataScope, at:Date.now(), rows:[clientRows, assetRows, ticketRows, userRows]};
-      const demoBoardIds = new Set(boardRows.map((board) => board.id));
-      columnRows = columnRows.filter((column) => demoBoardIds.has(column.board_id));
-      boardRows = boardRows.filter((board) => !board.is_archived);
-      if (!boardRows.length && !bootstrapped.current && canEdit) {
-        bootstrapped.current = true;
-        const response = await base44.functions.invoke("agendaBoard", { action: "bootstrap", is_demo: isDemoMode });
-        if (response.data?.error) throw new Error(response.data.error);
-        const refresh = await base44.functions.invoke("agendaBoard", { action: "list", demo_filter: demoFilter, is_demo: isDemoMode }).catch(() => null);
-        boardRows = (refresh?.data?.boards || []).filter((board) => !board.is_archived);
-        columnRows = (refresh?.data?.columns || []).filter((column) => boardRows.some((board) => board.id === column.board_id));
-        cardRows = refresh?.data?.cards || [];
-      }
-      setBoards(boardRows);
-      setColumns(columnRows.filter((column) => !column.is_archived));
-      setCards(cardRows);
-      setClients(clientRows);
-      setAssets(assetRows);
-      setTickets(ticketRows);
+      setClients(clientRows); setAssets(assetRows); setTickets(ticketRows);
       setAdmins(userRows.filter((entry) => ["admin", "tecnico"].includes(entry.role)));
-      setBoardId((current) => boardRows.some((board) => board.id === current) ? current : boardRows[0]?.id || "");
     } catch (error) {
-      const limited = error.response?.status === 429 || /rate limit|too many|429/i.test(error.message);
+      const limited = isAgendaLimited(error);
+      setLoadError(limited ? "Atualização da agenda aguardando liberação de requisições. Nova tentativa automática em 30 segundos." : (error.response?.data?.error || error.message || "Não foi possível carregar a agenda."));
       if (limited) {
         if (!agendaRetryTimer.current) agendaRetryTimer.current = window.setTimeout(() => {agendaRetryTimer.current=null; loadData({quiet:true});}, 30000);
       } else toast({ title: "Erro ao carregar agenda", description: error.message, variant: "destructive" });
@@ -484,7 +504,7 @@ export default function AgendaWorkspace({
       agendaLoadBusy.current = false;
       setLoading(false);
     }
-  }, [demoFilter, isDemoMode, canEdit, user?.id]);
+  }, [demoFilter, isDemoMode, canEdit, user?.id, user?.role]);
 
   useEffect(() => { loadData(); }, [loadData]);
   useEffect(() => { if (boardId) window.localStorage.setItem("sentix-agenda-board", boardId); }, [boardId]);
@@ -802,6 +822,7 @@ export default function AgendaWorkspace({
   };
 
   if (loading) return <div className="flex justify-center py-24"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div>;
+  if (!boards.length && loadError) return <div role="status" className="rounded-lg border border-border p-5 space-y-3"><p>{loadError}</p><button onClick={() => loadData()} className="rounded-md bg-primary px-4 py-2 text-white">Tentar novamente</button></div>;
 
   const board = boards.find((item) => item.id === boardId);
   const rangeStart = startOfWeek(startOfMonth(calendarMonth), { weekStartsOn: 0 });
@@ -819,6 +840,7 @@ export default function AgendaWorkspace({
 
   return (
     <div className="space-y-4">
+      {loadError && <p role="status" className="rounded-md border border-border p-3 text-sm text-foreground/60">{loadError}</p>}
       <div className="rounded-xl border border-border bg-card p-3">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
