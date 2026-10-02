@@ -5,6 +5,22 @@ import {transformSync} from 'esbuild';
 import {originToRestorePath,restorePathLabel,inferLegacyOrigin} from '../src/components/tecin/backup/localOriginPaths.js';
 import {openLocalBackup,safeLocalRestorePath} from '../src/components/tecin/backup/localRestoreDownload.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('changed backend functions and Graph helper have valid TypeScript syntax',()=>{
+ for(const path of ['base44/functions/dispatchSaaSBackup/entry.ts','base44/shared/m365Graph.ts','base44/functions/generateAgentScript/entry.ts','base44/functions/restoreLocalBackup/entry.ts']){
+  assert.doesNotThrow(()=>transformSync(read(path),{loader:'ts'}));
+ }
+});
+test('Graph delta pagination calls heartbeat for every page and respects interrupted callbacks',async()=>{
+ const source=read('base44/shared/m365Graph.ts');
+ const body=source.slice(source.indexOf('export async function graphGetDelta')).replace('export async function','async function');
+ const responses=[{value:[{id:'a'}],'@odata.nextLink':'https://graph.microsoft.com/next'},{value:[{id:'b'}],'@odata.deltaLink':'cursor'}];
+ const delta=new Function('graphFetch',body+';return graphGetDelta;')(async()=>responses.shift());
+ const pages=[];
+ const result=await delta('token','/drive/delta',500,{},async items=>pages.push(items[0].id));
+ assert.deepEqual(pages,['a','b']);assert.equal(result.deltaLink,'cursor');
+ const interrupted=new Function('graphFetch',body+';return graphGetDelta;')(async()=>({value:[],'@odata.deltaLink':'cursor'}));
+ await assert.rejects(()=>interrupted('token','/drive/delta',500,{},async()=>{throw Error('budget');}),/budget/);
+});
 test('restore shows complete drive and UNC hierarchy without flattening identical folder names',async()=>{
  for(const origin of ['C:\\Users\\PH\\OneDrive\\Documentos\\a.pdf','D:\\Documentos\\a.pdf','\\\\server\\share\\Documentos\\a.pdf']){
   const path=originToRestorePath(origin);
