@@ -398,6 +398,7 @@ export default function AgendaWorkspace({
   canEdit = true,
   onExternalEventOpen,
 }) {
+  const { user } = useAuth();
   const [boards, setBoards] = useState([]);
   const [columns, setColumns] = useState([]);
   const [cards, setCards] = useState([]);
