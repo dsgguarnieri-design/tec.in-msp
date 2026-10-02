@@ -91,6 +91,7 @@ export default function RestoreDialog({ open, onOpenChange, backup, job, backups
   const visibleEntries = entries.filter(entry=>{
     const name=entry.filename.replace(/\\/g,"/");
     if(query.trim()) return name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+    if(!folder) return true; // Todos os arquivos: show the complete catalog with origin labels.
     return (name.includes("/") ? name.slice(0,name.lastIndexOf("/")) : "")===folder;
   });
   const toggleFiles = files => setSelected(previous=>{
