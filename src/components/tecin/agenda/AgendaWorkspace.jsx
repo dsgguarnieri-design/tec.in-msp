@@ -423,6 +423,9 @@ export default function AgendaWorkspace({
   const [localCalendarMonth, setLocalCalendarMonth] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState(new Date());
   const bootstrapped = useRef(false);
+  const agendaLoadBusy = useRef(false);
+  const agendaMetadata = useRef(null);
+  const agendaRetryTimer = useRef(null);
   const demoFilter = useDemoFilter();
   const isDemoMode = useIsDemoMode();
   const calendarMonth = controlledCalendarMonth || localCalendarMonth;
@@ -433,18 +436,24 @@ export default function AgendaWorkspace({
   };
 
   const loadData = useCallback(async ({ quiet = false } = {}) => {
+    if (agendaLoadBusy.current) return;
+    agendaLoadBusy.current = true;
     if (!quiet) setLoading(true);
     try {
-      const listRes = await base44.functions.invoke("agendaBoard", { action: "list", demo_filter: demoFilter, is_demo: isDemoMode }).catch(() => null);
+      const listRes = await base44.functions.invoke("agendaBoard", { action: "list", demo_filter: demoFilter, is_demo: isDemoMode });
+      if (listRes.data?.error) throw new Error(listRes.data.error);
       let boardRows = listRes?.data?.boards || [];
       let columnRows = listRes?.data?.columns || [];
       let cardRows = listRes?.data?.cards || [];
-      const [clientRows, assetRows, ticketRows, userRows] = await Promise.all([
-        base44.entities.Client.filter(demoFilter, "name", 500).catch(() => []),
-        base44.entities.Asset.filter(demoFilter, "hostname", 1000).catch(() => []),
-        base44.entities.SupportTicket.filter(demoFilter, "-updated_date", 500).catch(() => []),
-        base44.functions.invoke("listUsers", {}).then((res) => res.data?.users || []).catch(() => []),
+      const metadataScope = String(user?.id || '') + ':' + isDemoMode;
+      const cachedMetadata = agendaMetadata.current;
+      const [clientRows, assetRows, ticketRows, userRows] = cachedMetadata?.scope === metadataScope && Date.now() - cachedMetadata.at < 300000 ? cachedMetadata.rows : await Promise.all([
+        base44.entities.Client.filter(demoFilter, "name", 500),
+        base44.entities.Asset.filter(demoFilter, "hostname", 1000),
+        base44.entities.SupportTicket.filter(demoFilter, "-updated_date", 500),
+        base44.functions.invoke("listUsers", {}).then((res) => { if(res.data?.error) throw new Error(res.data.error); return res.data?.users || []; }),
       ]);
+      agendaMetadata.current = {scope:metadataScope, at:Date.now(), rows:[clientRows, assetRows, ticketRows, userRows]};
       const demoBoardIds = new Set(boardRows.map((board) => board.id));
       columnRows = columnRows.filter((column) => demoBoardIds.has(column.board_id));
       boardRows = boardRows.filter((board) => !board.is_archived);
@@ -466,19 +475,23 @@ export default function AgendaWorkspace({
       setAdmins(userRows.filter((entry) => ["admin", "tecnico"].includes(entry.role)));
       setBoardId((current) => boardRows.some((board) => board.id === current) ? current : boardRows[0]?.id || "");
     } catch (error) {
-      toast({ title: "Erro ao carregar agenda", description: error.message, variant: "destructive" });
+      const limited = error.response?.status === 429 || /rate limit|too many|429/i.test(error.message);
+      if (limited) {
+        if (!agendaRetryTimer.current) agendaRetryTimer.current = window.setTimeout(() => {agendaRetryTimer.current=null; loadData({quiet:true});}, 30000);
+      } else toast({ title: "Erro ao carregar agenda", description: error.message, variant: "destructive" });
     } finally {
+      agendaLoadBusy.current = false;
       setLoading(false);
     }
-  }, [JSON.stringify(demoFilter), isDemoMode]);
+  }, [demoFilter, isDemoMode, canEdit, user?.id]);
 
   useEffect(() => { loadData(); }, [loadData]);
   useEffect(() => { if (boardId) window.localStorage.setItem("sentix-agenda-board", boardId); }, [boardId]);
   useEffect(() => {
     let timer;
-    const reload = () => { window.clearTimeout(timer); timer = window.setTimeout(() => loadData({ quiet: true }), 350); };
+    const reload = () => { if(timer) return; timer = window.setTimeout(() => {timer=null; loadData({ quiet: true });}, 5000); };
     const unsubscribers = [base44.entities.AgendaBoard.subscribe(reload), base44.entities.AgendaColumn.subscribe(reload), base44.entities.AgendaCard.subscribe(reload)];
-    return () => { window.clearTimeout(timer); unsubscribers.forEach((unsubscribe) => unsubscribe?.()); };
+    return () => { window.clearTimeout(timer); window.clearTimeout(agendaRetryTimer.current); agendaRetryTimer.current=null; unsubscribers.forEach((unsubscribe) => unsubscribe?.()); };
   }, [loadData]);
   useEffect(() => {
     const pendingCardId = window.localStorage.getItem("sentix-agenda-open-card");
