@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {transformSync} from 'esbuild';
 import {originToRestorePath,restorePathLabel,inferLegacyOrigin} from '../src/components/tecin/backup/localOriginPaths.js';
 import {openLocalBackup,safeLocalRestorePath} from '../src/components/tecin/backup/localRestoreDownload.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
