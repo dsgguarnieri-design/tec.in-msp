@@ -28,7 +28,7 @@ test('local jobs share the SaaS daily, weekly and monthly scheduling model', () 
   assert.ok(dispatcher.includes("job.schedule === 'monthly'"));
   assert.ok(dispatcher.includes("task_type: 'backup_full'"));
   assert.ok(dispatcher.includes('Sentix Agent offline ou sem comunicação recente'));
-  assert.ok(workflow.includes('"cron_expression": "* * * * *"'));
+  assert.ok(workflow.includes('"cron_expression": "*/5 * * * *"'));
 });
 
 test('storage and job secrets are injected only when the agent polls', () => {
