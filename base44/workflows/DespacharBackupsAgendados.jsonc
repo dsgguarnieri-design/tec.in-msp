@@ -30,7 +30,7 @@
       "trigger_type": "scheduled",
       "events": [],
       "schedule_mode": "recurring",
-      "cron_expression": "*/15 * * * *",
+      "cron_expression": "* * * * *",
       "one_time_date": null,
       "timezone": "America/Sao_Paulo",
       "interval_value": null,
@@ -41,5 +41,5 @@
       "ends_after_count": null
     }
   },
-  "description": "Despacha jobs de pastas locais e compartilhamentos para o agente correto a cada 15 minutos"
+  "description": "Despacha jobs de pastas locais e compartilhamentos para o agente correto a cada minuto, recuperando horarios vencidos sem duplicar tarefas"
 }
