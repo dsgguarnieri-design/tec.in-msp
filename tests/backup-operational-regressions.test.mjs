@@ -52,7 +52,7 @@ test('drive continuation reuses unchanged objects before filling the upload queu
   const source = read('base44/functions/dispatchSaaSBackup/entry.ts');
   assert.ok(source.includes('function reuseUnchangedDriveItem'));
   assert.ok(source.includes('if (reuseUnchangedDriveItem(ctx, driveId, item, objectKey)) continue;'));
-  assert.ok(source.includes('return (ctx.timedOut || ctx.limitReached)'));
+  assert.ok(source.includes('ctx.cancelled || ctx.timedOut || ctx.limitReached || !delta.deltaLink'));
 });
 
 test('Graph pagination refuses a silently truncated collection', () => {
