@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
-import { s3BucketUsageBytes, s3ValidateConnection } from "../../shared/s3Crypto.ts";
+import { s3ValidateConnection } from "../../shared/s3Crypto.ts";
 
+import { measureStorageUsage } from '../../shared/storageUsage.ts';
 Deno.serve(async (req) => {
   try {
     if (req.method !== 'POST') {
@@ -28,6 +29,7 @@ Deno.serve(async (req) => {
     let unhealthy = 0;
     const details = [];
     let singleUsedGb = null;
+    let singleMeasurement = null;
 
     for (const conn of connections) {
       // Conexões e empresas de demonstração são apenas visuais e não participam do health check externo.
@@ -54,24 +56,15 @@ Deno.serve(async (req) => {
 
       if (isHealthy) {
         healthy++;
-        // Uso real do bucket: soma o tamanho de todos os objetos
-        let usedGb = null;
-        try {
-          const bytes = await s3BucketUsageBytes(
-            conn.endpoint || '', conn.region || '', conn.bucket || '',
-            conn.access_key_id || '', conn.secret_access_key || '', '');
-          usedGb = Math.round((bytes / (1024 * 1024 * 1024)) * 100) / 100;
-        } catch (_e) { /* uso é informativo; não falha o teste */ }
-        if (onlyId) singleUsedGb = usedGb;
-
-        const update = {
-          status: 'connected',
-          last_test_at: new Date().toISOString(),
-          last_test_status: 'success',
-          last_error: '',
-        };
-        if (usedGb !== null) update.storage_used_gb = usedGb;
-        await base44.asServiceRole.entities.StorageConnection.update(conn.id, update).catch(() => {});
+        let measurement = null;
+        try { measurement = await measureStorageUsage(base44.asServiceRole.entities, conn); }
+        catch (_e) { /* Connectivity can succeed even if usage cannot be measured. */ }
+        if (onlyId) singleUsedGb = measurement?.storage_used_gb ?? null;
+        if (onlyId) singleMeasurement = measurement;
+        await base44.asServiceRole.entities.StorageConnection.update(conn.id, {
+          status: 'connected', last_test_at: new Date().toISOString(),
+          last_test_status: 'success', last_error: '',
+        });
       } else {
         unhealthy++;
         const errMsg = validationError || `Storage inacessível em ${new Date().toISOString()}`;
@@ -96,7 +89,7 @@ Deno.serve(async (req) => {
       if (unhealthy > 0) {
         return Response.json({ success: false, error: details[0]?.error || 'Bucket inacessível — verifique as credenciais e o endpoint.' }, { status: 200 });
       }
-      return Response.json({ success: true, checked, used_gb: singleUsedGb }, { status: 200 });
+      return Response.json({ success: true, checked, used_gb: singleUsedGb, measurement: singleMeasurement }, { status: 200 });
     }
 
     // Enviar alerta se houver storages com erro (apenas na verificação geral)
