@@ -5,7 +5,7 @@ import { Plus, Cloud, Trash2, RefreshCw, Server, CheckCircle, XCircle, Pencil } 
 import { useToast } from "@/components/ui/use-toast";
 import AddStorageDialog from "./AddStorageDialog";
 
-export default function StorageConnectionPanel({ connections, clients, assets, onDataChange }) {
+export default function StorageConnectionPanel({ connections, clients, assets, onDataChange, onStorageUsage }) {
   const { toast } = useToast();
   const [showAdd, setShowAdd] = useState(false);
   const [editItem, setEditItem] = useState(null);
@@ -28,6 +28,7 @@ export default function StorageConnectionPanel({ connections, clients, assets, o
       const res = await base44.functions.invoke("checkStorageHealth", { connection_id: conn.id });
       const result = res?.data || res;
       if (!result?.success) throw new Error(result?.error || "Bucket inacessível");
+      if (result.measurement) onStorageUsage?.([result.measurement]);
       toast({
         title: "Conexão testada com sucesso",
         description: result?.used_gb != null ? `Uso do bucket: ${result.used_gb.toFixed(1)} GB` : undefined,
@@ -96,6 +97,7 @@ export default function StorageConnectionPanel({ connections, clients, assets, o
                     {conn.storage_quota_gb ? ` / ${conn.storage_quota_gb} GB` : ""}
                   </div>
                 )}
+                {conn.storage_usage_updated_at && <div className="pt-1 text-foreground/40">Uso atualizado em {new Date(conn.storage_usage_updated_at).toLocaleString("pt-BR")}</div>}
               </div>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={() => { setEditItem(conn); setShowAdd(true); }}>
