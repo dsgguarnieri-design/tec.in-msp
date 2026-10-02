@@ -10,6 +10,8 @@ import HolidayManager from "@/components/tecin/agenda/HolidayManager";
 import { buildAgendaHolidays, holidayScopeLabel, holidaysForDate } from "@/utils/agendaHolidays";
 import { useIsDemoMode } from "@/contexts/DemoModeContext";
 
+import {isAgendaLimited} from "@/components/tecin/agenda/agendaViewCache";
+
 const PROVIDERS = {
   outlook: { label: "Outlook", company: "Microsoft 365", color: "#2563eb" },
   google: { label: "Google Agenda", company: "Google Workspace", color: "#16a34a" },
@@ -96,6 +98,9 @@ export default function Agenda() {
   const [holidaysLoading, setHolidaysLoading] = useState(true);
   const [showHolidayManager, setShowHolidayManager] = useState(false);
   const processedStatesRef = React.useRef(new Set());
+  const holidaysRetryRef = React.useRef(null);
+  const holidaysBusyRef = React.useRef(false);
+  const loadHolidaysRef = React.useRef(null);
   const isDemoMode = useIsDemoMode();
 
   const activeConnections = useMemo(() => connections.filter((item) => item.status === "connected" && item.is_enabled !== false), [connections]);
@@ -104,15 +109,21 @@ export default function Agenda() {
 
   const loadHolidays = useCallback(async () => {
     if (!canAgenda) { setHolidaysLoading(false); return; }
+    if (holidaysBusyRef.current) return;
+    holidaysBusyRef.current = true;
     setHolidaysLoading(true);
     try {
       const res = await base44.functions.invoke("agendaBoard", { action: "listHolidays" });
       if (res.data?.error) throw new Error(res.data.error);
       setManualHolidays(res.data?.holidays || []);
     } catch (cause) {
-      toast({ title: "Erro ao carregar feriados locais", description: cause.message, variant: "destructive" });
-    } finally { setHolidaysLoading(false); }
+      if (isAgendaLimited(cause)) {
+        if (!holidaysRetryRef.current) holidaysRetryRef.current = window.setTimeout(() => { holidaysRetryRef.current = null; loadHolidaysRef.current?.(); }, 30000);
+      } else toast({ title: "Erro ao carregar feriados locais", description: cause.response?.data?.error || cause.message, variant: "destructive" });
+    } finally { holidaysBusyRef.current = false; setHolidaysLoading(false); }
   }, [canAgenda]);
+  loadHolidaysRef.current = loadHolidays;
+  useEffect(() => () => { if (holidaysRetryRef.current) clearTimeout(holidaysRetryRef.current); }, []);
 
   const loadConnections = useCallback(async () => {
     if (isDemoMode) {
