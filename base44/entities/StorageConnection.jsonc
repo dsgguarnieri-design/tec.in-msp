@@ -101,6 +101,11 @@
       "type": "number",
       "default": 0
     },
+    "storage_usage_updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "\u00daltima medi\u00e7\u00e3o completa dos objetos atuais do bucket"
+    },
     "storage_quota_gb": {
       "type": "number"
     },
