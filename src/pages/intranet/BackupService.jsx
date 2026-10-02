@@ -15,7 +15,7 @@ import AuditLogPanel from "@/components/tecin/backup/AuditLogPanel";
 import UnderConstruction from "@/components/tecin/UnderConstruction";
 import { useAuth } from "@/lib/AuthContext";
 import { useDemoFilter } from "@/contexts/DemoModeContext";
-import {readBackupView,saveBackupView} from "@/components/tecin/backup/backupViewCache";
+import {readBackupView,saveBackupView,lastBackupSection} from "@/components/tecin/backup/backupViewCache";
 
 export default function BackupService() {
   const { user } = useAuth();
@@ -29,7 +29,7 @@ export default function BackupService() {
   const [partners, setPartners] = useState([]);
   const [saasSources, setSaasSources] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
-  const [activeTab, setActiveTab] = useState("storage");
+  const [activeTab, setActiveTab] = useState(()=>lastBackupSection(user?.id));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const refreshTimerRef = useRef(null);
