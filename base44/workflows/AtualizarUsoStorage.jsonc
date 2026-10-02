@@ -1,0 +1,45 @@
+{
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "refresh_storage_usage",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "dispatch": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "refreshStorageUsage",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Atualizar armazenamento",
+            "description": "Atualiza os cards e o total com o uso dos objetos atuais do bucket"
+          }
+        }
+      }
+    ]
+  },
+  "name": "Atualizar Uso dos Storages",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "recurring",
+      "cron_expression": "*/5 * * * *",
+      "one_time_date": null,
+      "timezone": "America/Sao_Paulo",
+      "interval_value": null,
+      "interval_unit": null,
+      "interval_anchor": null,
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "description": "Mede o uso atual dos buckets S3 a cada 5 minutos sem depender do painel aberto"
+}
