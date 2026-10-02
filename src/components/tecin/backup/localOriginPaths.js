@@ -14,7 +14,9 @@ export function restorePathLabel(path) {
 // Only infer an origin when its basename is unique; never guess between drives.
 export function inferLegacyOrigin(path, sourcePaths = []) {
   const match=path.match(/^origem_(\d+)_([^/\\]+)(.*)$/);
-  if (!match || !Array.isArray(sourcePaths)) return '';
+  if (!match) return '';
+  sourcePaths = typeof sourcePaths === 'string' ? sourcePaths.split(/\r?\n/).map(path=>path.trim()).filter(Boolean) : sourcePaths;
+  if (!Array.isArray(sourcePaths)) return '';
   const name=match[2], suffix=match[3].replace(/\//g,'\\');
   const candidates=sourcePaths.filter(source=>String(source).replace(/[\\/]+$/,'').split(/[\\/]/).at(-1).toLowerCase()===name.toLowerCase());
   if(candidates.length!==1)return '';
