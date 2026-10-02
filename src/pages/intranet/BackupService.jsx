@@ -17,6 +17,8 @@ import { useAuth } from "@/lib/AuthContext";
 import { useDemoFilter } from "@/contexts/DemoModeContext";
 import {readBackupView,saveBackupView,lastBackupSection} from "@/components/tecin/backup/backupViewCache";
 
+import {mergeStorageUsage} from "@/components/tecin/backup/storageUsageState";
+
 export default function BackupService() {
   const { user } = useAuth();
   const isGestor = user?.role === "gestor";
@@ -49,9 +51,21 @@ export default function BackupService() {
   const demoFilter = useDemoFilter();
   const includeDemo = demoFilter.is_demo === true;
 
+  const usageUpdatesRef = useRef(new Map());
+  const usageScopeRef = useRef('');
+  const usageScope = String(user?.id || '') + ':' + includeDemo;
+  if (usageScopeRef.current !== usageScope) { usageScopeRef.current = usageScope; usageUpdatesRef.current.clear(); }
+  const onStorageUsage = useCallback((rows) => {
+    for (const row of rows) {
+      const previous = usageUpdatesRef.current.get(row.id);
+      if (!previous || Date.parse(row.storage_usage_updated_at) >= Date.parse(previous.storage_usage_updated_at)) usageUpdatesRef.current.set(row.id, row);
+    }
+    setConnections(previous => mergeStorageUsage(previous, rows));
+  }, []);
+
   const restoredViewRef = useRef('');
   const applyCachedView = (data) => {
-    setConnections(data.connections || []); setJobs(data.jobs || []); setHistory(data.history || []);
+    setConnections(mergeStorageUsage(data.connections || [], [...usageUpdatesRef.current.values()])); setJobs(data.jobs || []); setHistory(data.history || []);
     setActiveTasks(data.active_tasks || []); setClients(data.clients || []); setAssets(data.assets || []);
     if(activeTab === 'saas') setSaasSources(data.sources || []);
     if(activeTab === 'partners') setPartners(data.partners || []);
@@ -76,7 +90,8 @@ export default function BackupService() {
       const {connections:conns,jobs:jbs,history:hist,clients:clts,assets:asts,partners:prtnrs,sources:saas,audit,active_tasks:active} = response.data;
       setError("");
       setSyncing(false);
-      setConnections(conns || []);
+      const measuredConnections = mergeStorageUsage(conns || [], [...usageUpdatesRef.current.values()]);
+      setConnections(measuredConnections);
       setJobs(jbs || []);
       setHistory(hist || []);
       setActiveTasks(active || []);
@@ -94,7 +109,7 @@ export default function BackupService() {
         }
       }
       if (activeTab === "audit") setAuditLogs(audit || []);
-      saveBackupView(user?.id,user?.role,includeDemo,activeTab,response.data);
+      saveBackupView(user?.id,user?.role,includeDemo,activeTab,{...response.data, connections: measuredConnections});
       hasLoadedDataRef.current = true;
       rateLimitRetryRef.current = 0;
       lastLoadAtRef.current = Date.now();
@@ -153,6 +168,26 @@ export default function BackupService() {
       if (refreshTimerRef.current) { clearTimeout(refreshTimerRef.current); refreshTimerRef.current = null; }
     };
   }, [loadData, scheduleDataRefresh]);
+
+  useEffect(() => {
+    if (!user?.id || includeDemo) return;
+    let disposed = false, busy = false;
+    const refresh = async () => {
+      if (disposed || busy || document.visibilityState === 'hidden') return;
+      busy = true;
+      try {
+        if (user.role === 'admin') {
+          const response = await base44.functions.invoke('refreshStorageUsage', {});
+          if (!disposed && response.data?.success) onStorageUsage(response.data.measurements || []);
+        }
+        if (!disposed) scheduleDataRefresh();
+      } catch (_error) { /* Keep the last measurement; retry on the next cycle. */ }
+      finally { busy = false; }
+    };
+    const initial = setTimeout(refresh, 10000);
+    const interval = setInterval(refresh, 5 * 60 * 1000);
+    return () => { disposed = true; clearTimeout(initial); clearInterval(interval); };
+  }, [user?.id, user?.role, includeDemo, onStorageUsage, scheduleDataRefresh]);
 
   if (isGestor) {
     return (
@@ -221,7 +256,7 @@ export default function BackupService() {
           <TabsTrigger value="partners"><Users className="w-4 h-4 mr-1.5" /> Parceiros</TabsTrigger>
         </TabsList>
         <TabsContent data-tour="backup-content" value="storage">
-          <StorageConnectionPanel connections={connections} clients={clients} assets={assets} onDataChange={scheduleDataRefresh} />
+          <StorageConnectionPanel connections={connections} clients={clients} assets={assets} onDataChange={scheduleDataRefresh} onStorageUsage={onStorageUsage} />
         </TabsContent>
         <TabsContent value="jobs">
           <BackupJobPanel jobs={jobs} clients={clients} connections={connections} assets={assets} history={history} activeTasks={activeTasks} onDataChange={scheduleDataRefresh} />
