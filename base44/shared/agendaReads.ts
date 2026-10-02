@@ -9,7 +9,7 @@ export async function cachedAgendaRead(key, operation) {
   const cached = reads.get(key);
   if (cached) return cached.promise;
   if (reads.size >= 32) reads.delete(reads.keys().next().value);
-  const item = { expires: now + 30000, promise: null };
+  const item = { expires: now + (key === 'holidays' ? 30000 : 5000), promise: null };
   item.promise = (async () => {
     for (let attempt = 0; ; attempt++) {
       try { return await operation(); }
