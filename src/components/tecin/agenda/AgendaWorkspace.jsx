@@ -454,7 +454,7 @@ export default function AgendaWorkspace({
         base44.entities.SupportTicket.filter(demoFilter, "-updated_date", 500),
         base44.functions.invoke("listUsers", {}).then((res) => { if(res.data?.error) throw new Error(res.data.error); return res.data?.users || []; }),
       ]);
-      agendaMetadata.current = {scope:metadataScope, at:Date.now(), rows:[clientRows, assetRows, ticketRows, userRows]};
+      if(cachedMetadata?.scope !== metadataScope || Date.now() - cachedMetadata.at >= 300000) agendaMetadata.current = {scope:metadataScope, at:Date.now(), rows:[clientRows, assetRows, ticketRows, userRows]};
       const demoBoardIds = new Set(boardRows.map((board) => board.id));
       columnRows = columnRows.filter((column) => demoBoardIds.has(column.board_id));
       boardRows = boardRows.filter((board) => !board.is_archived);
