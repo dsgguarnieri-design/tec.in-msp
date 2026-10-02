@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {transformSync} from 'esbuild';
-import {mergeStorageUsage} from '../src/components/tecin/backup/storageUsageState.js';
+import {mergeStorageUsage,rememberStorageUsage} from '../src/components/tecin/backup/storageUsageState.js';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const measuredAt=new Date().toISOString();
 const conn={id:'s',client_id:'c',status:'connected',storage_type:'s3_compatible',bucket:'b',access_key_id:'key',secret_access_key:'secret',storage_used_gb:27.3};
@@ -65,6 +65,13 @@ test('a stale data-cache response cannot roll back fresh card totals; newer/lowe
  assert.equal(mergeStorageUsage([now],[{...now,storage_used_gb:1}])[0].storage_used_gb,1);
  assert.equal(mergeStorageUsage([conn],[{...now,storage_used_gb:NaN}])[0].storage_used_gb,27.3);
  assert.deepEqual(mergeStorageUsage([],[now]),[]);
+});
+test('measurements from live reads survive switching to an older tab snapshot without keeping credentials',()=>{
+ const updates=new Map();
+ rememberStorageUsage(updates,[{id:'s',storage_used_gb:30.5,storage_usage_updated_at:measuredAt,secret_access_key:'secret'}]);
+ rememberStorageUsage(updates,[{id:'s',storage_used_gb:27.3,storage_usage_updated_at:'2026-01-01T00:00:00Z'}]);
+ assert.equal(mergeStorageUsage([conn],[...updates.values()])[0].storage_used_gb,30.5);
+ assert.equal(updates.get('s').secret_access_key,undefined);
 });
 test('S3 bucket measurement visits every page and refuses truncated results without a token',async()=>{
  const source=read('base44/shared/s3Crypto.ts');
