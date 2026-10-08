@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { cachedAgendaRead, isAgendaRateLimit } from '../../shared/agendaReads.ts';
 
 const GRAPH_URL = 'https://graph.microsoft.com/v1.0';
 const GOOGLE_CALENDAR_URL = 'https://www.googleapis.com/calendar/v3';
@@ -57,7 +58,8 @@ async function ownedConnection(base44: any, email: string, connectionId: string)
 }
 
 async function getCredential(base44: any, connection: any) {
-  const rows = await base44.asServiceRole.entities.CalendarCredential.filter({ connection_id: connection.id });
+  if (connection._credential) return connection._credential;
+  const rows = await cachedAgendaRead('calendar-credential:' + connection.id, () => base44.asServiceRole.entities.CalendarCredential.filter({ connection_id: connection.id }));
   if (rows?.[0]) return rows[0];
   if (!connection.access_token && !connection.refresh_token) return null;
   const credential = await base44.asServiceRole.entities.CalendarCredential.create({
@@ -105,12 +107,13 @@ async function refreshCredential(base44: any, connection: any, credential: any) 
   const tokens = await response.json().catch(() => ({}));
   if (!response.ok || tokens.error) throw new Error(tokens.error_description || tokens.error || 'Falha ao renovar a conexao da agenda.');
   const expiresAt = new Date(Date.now() + Math.max(60, Number(tokens.expires_in || 3600) - 120) * 1000).toISOString();
-  const updated = await saveCredential(base44, connection, {
+  const updated = await base44.asServiceRole.entities.CalendarCredential.update(credential.id, {
     access_token: tokens.access_token,
     refresh_token: tokens.refresh_token || credential.refresh_token,
     expires_at: expiresAt,
   });
-  await base44.asServiceRole.entities.CalendarConnection.update(connection.id, { expires_at: expiresAt, status: 'connected', last_error: '' });
+  connection._credential = updated;
+  connection.expires_at = expiresAt;
   return updated;
 }
 
@@ -210,7 +213,7 @@ function safeConnection(connection: any) {
   };
 }
 
-Deno.serve(async (req) => {
+export default async function(req) {
   try {
     if (req.method !== 'POST') return error('Method not allowed', 405);
     const base44 = createClientFromRequest(req);
@@ -331,22 +334,19 @@ Deno.serve(async (req) => {
 
     if (action === 'listEvents') {
       if (!body.start || !body.end) return error('Periodo da agenda e obrigatorio.');
-      const cacheKey = `${user.email}:${body.start}:${body.end}`;
+      const cacheKey = `${user.email}:${body.start}:${body.end}:${body.connection_id || 'all'}`;
       const cached = eventCache.get(cacheKey);
-      if (cached && cached.expiresAt > Date.now()) {
+      if (!body.force && cached && cached.expiresAt > Date.now()) {
         return Response.json({ success: true, events: cached.events, errors: cached.errors, cached: true });
       }
-      const rows = (await connectionsFor(base44, user.email)).filter((item: any) => item.status === 'connected' && item.is_enabled !== false);
+      const allRows = await connectionsFor(base44, user.email);
+      const rows = allRows.filter((item: any) => item.status === 'connected' && item.is_enabled !== false && (!body.connection_id || item.id === body.connection_id));
+      const credentials = rows.length ? await cachedAgendaRead('calendar-credentials:' + user.email, () => base44.asServiceRole.entities.CalendarCredential.filter({ connection_id: { $in: rows.map((item: any) => item.id) } })) : [];
       const events: any[] = [];
       const errors: any[] = [];
-      const nowMs = Date.now();
+      const updates: any[] = [];
       for (const connection of rows) {
-        const lastSyncMs = connection.last_sync_at ? new Date(connection.last_sync_at).getTime() : 0;
-        const rateLimited = /rate limit|too many|429/i.test(connection.last_error || '') && (nowMs - lastSyncMs) < 10 * 60 * 1000;
-        if (rateLimited) {
-          errors.push({ connection_id: connection.id, message: 'Limite de taxa aguardando reset do provedor. Tente novamente em alguns minutos.' });
-          continue;
-        }
+        connection._credential = credentials.find((item: any) => item.connection_id === connection.id);
         try {
           const credential = await activeCredential(base44, connection);
           let result: any;
@@ -359,11 +359,24 @@ Deno.serve(async (req) => {
             result = await apiRequest(connection, credential, `/me/calendarView?${params}`);
             events.push(...(result.value || []).map((item: any) => normalizeEvent(connection, item)));
           }
-          await base44.asServiceRole.entities.CalendarConnection.update(connection.id, { last_sync_at: new Date().toISOString(), last_error: '' });
+          const values = { last_sync_at: new Date().toISOString(), last_error: '', expires_at: connection.expires_at };
+          Object.assign(connection, values);
+          updates.push({ id: connection.id, ...values });
         } catch (cause) {
           const message = cause?.message || 'Falha ao sincronizar.';
           errors.push({ connection_id: connection.id, message });
-          await base44.asServiceRole.entities.CalendarConnection.update(connection.id, { last_error: message }).catch(() => {});
+          // A temporary database throttle must not be saved as a broken account.
+          if (!isAgendaRateLimit(cause)) {
+            connection.last_error = message;
+            updates.push({ id: connection.id, last_error: message });
+          }
+        }
+      }
+      if (updates.length) {
+        try { await base44.asServiceRole.entities.CalendarConnection.bulkUpdate(updates); }
+        catch (cause) {
+          if (!isAgendaRateLimit(cause)) throw cause;
+          console.warn('Calendar sync metadata temporarily limited; fetched events preserved');
         }
       }
       const safeTime = (value: any) => {
@@ -372,8 +385,9 @@ Deno.serve(async (req) => {
       };
       events.sort((a, b) => safeTime(a.start) - safeTime(b.start));
       if (eventCache.size > 50) eventCache.clear();
-      eventCache.set(cacheKey, { events, errors, expiresAt: Date.now() + EVENT_CACHE_TTL_MS });
-      return Response.json({ success: true, events, errors });
+      if (!errors.length) eventCache.set(cacheKey, { events, errors, expiresAt: Date.now() + EVENT_CACHE_TTL_MS });
+      else eventCache.delete(cacheKey);
+      return Response.json({ success: true, events, errors, connections: allRows.map(safeConnection) });
     }
 
     if (['createEvent', 'updateEvent', 'deleteEvent'].includes(action)) {
@@ -401,4 +415,4 @@ Deno.serve(async (req) => {
   } catch (cause) {
     return Response.json({ success: false, error: cause?.message || 'Falha ao processar a central de agendas.' }, { status: 200 });
   }
-});
+}
