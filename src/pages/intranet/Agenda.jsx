@@ -98,6 +98,8 @@ export default function Agenda() {
   const [holidaysLoading, setHolidaysLoading] = useState(true);
   const [showHolidayManager, setShowHolidayManager] = useState(false);
   const processedStatesRef = React.useRef(new Set());
+  const connectionsRetryRef = React.useRef(null);
+  const loadConnectionsRef = React.useRef(null);
   const holidaysRetryRef = React.useRef(null);
   const holidaysBusyRef = React.useRef(false);
   const loadHolidaysRef = React.useRef(null);
@@ -139,9 +141,15 @@ export default function Agenda() {
       if (response.data?.error) throw new Error(response.data.error);
       setConnections(response.data?.connections || []);
     } catch (cause) {
-      toast({ title: "Erro ao carregar agendas", description: cause.message, variant: "destructive" });
+      // Limite de requisições é transitório (rajadas de uso + rotinas de fundo):
+      // tenta de novo em silêncio em 30s em vez de exibir erro para o usuário
+      if (isAgendaLimited(cause)) {
+        if (!connectionsRetryRef.current) connectionsRetryRef.current = window.setTimeout(() => { connectionsRetryRef.current = null; loadConnectionsRef.current?.(); }, 30000);
+      } else toast({ title: "Erro ao carregar agendas", description: cause.message, variant: "destructive" });
     } finally { setConnectionsLoading(false); }
   }, [isAdmin, isDemoMode]);
+  loadConnectionsRef.current = loadConnections;
+  useEffect(() => () => { if (connectionsRetryRef.current) window.clearTimeout(connectionsRetryRef.current); }, []);
 
   const loadingEventsRef = React.useRef(false);
   const eventsRetryRef = React.useRef(null);
