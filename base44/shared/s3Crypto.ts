@@ -97,6 +97,7 @@ export async function s3ValidateConnection(endpoint, region, bucket, accessKey, 
     const body = await putResp.text().catch(() => '');
     const code = s3ErrorCode(body);
     if (code === 'AccessDenied') throw new Error('Credenciais sem permissão para gravar no bucket');
+    if (putResp.status === 507) throw new Error('Cota de armazenamento do provedor excedida (507) — verifique o plano ou a cobrança da conta no provedor S3; a conexão em si está acessível');
     throw new Error(`Falha ao testar a gravação no storage S3 (${putResp.status}${code ? ` - ${code}` : ''})`);
   }
 
@@ -632,4 +633,3 @@ export async function gunzipData(data) {
   const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
   return await new Response(stream).arrayBuffer();
 }
-

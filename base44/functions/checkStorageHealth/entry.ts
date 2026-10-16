@@ -18,11 +18,20 @@ Deno.serve(async (req) => {
     // calcula o uso real do bucket; sem connection_id = verificacao geral
     const onlyId = body?.connection_id || null;
 
-    let connections = await base44.asServiceRole.entities.StorageConnection.list('-created_date', 500);
-    if (onlyId) connections = connections.filter(c => c.id === onlyId);
-
-    const demoClients = await base44.asServiceRole.entities.Client.filter({ is_demo: true }, '-created_date', 500).catch(() => []);
-    const demoClientIds = new Set((demoClients || []).map((client) => client.id));
+    // Teste individual (botao "Testar"): busca apenas a conexao escolhida.
+    // A listagem completa de conexoes + empresas consumia o limite de
+    // requisicoes da plataforma e fazia o proprio teste falhar com 429
+    // antes de sequer alcancar o provedor S3.
+    let connections;
+    let demoClientIds = null;
+    if (onlyId) {
+      const conn = await base44.asServiceRole.entities.StorageConnection.get(onlyId).catch(() => null);
+      connections = conn ? [conn] : [];
+    } else {
+      connections = await base44.asServiceRole.entities.StorageConnection.list('-created_date', 500);
+      const demoClients = await base44.asServiceRole.entities.Client.filter({ is_demo: true }, '-created_date', 500).catch(() => []);
+      demoClientIds = new Set((demoClients || []).map((client) => client.id));
+    }
 
     let checked = 0;
     let healthy = 0;
@@ -33,7 +42,7 @@ Deno.serve(async (req) => {
 
     for (const conn of connections) {
       // Conexões e empresas de demonstração são apenas visuais e não participam do health check externo.
-      if (conn?.is_demo === true || demoClientIds.has(conn?.client_id)) continue;
+      if (conn?.is_demo === true || demoClientIds?.has(conn?.client_id)) continue;
       if (conn.status === 'disconnected') continue;
       if (conn.storage_type !== 's3_compatible' && conn.storage_type !== 'tecin_managed') continue;
       if (!conn.access_key_id || !conn.bucket) continue;
@@ -61,9 +70,13 @@ Deno.serve(async (req) => {
         catch (_e) { /* Connectivity can succeed even if usage cannot be measured. */ }
         if (onlyId) singleUsedGb = measurement?.storage_used_gb ?? null;
         if (onlyId) singleMeasurement = measurement;
+        // Atualizacao de metadados nao pode derrubar um teste que passou:
+        // limite de requisicoes da plataforma e transitorio
         await base44.asServiceRole.entities.StorageConnection.update(conn.id, {
           status: 'connected', last_test_at: new Date().toISOString(),
           last_test_status: 'success', last_error: '',
+        }).catch((updateError) => {
+          if (!/rate limit|too many|429/i.test(String(updateError?.message || ''))) throw updateError;
         });
       } else {
         unhealthy++;

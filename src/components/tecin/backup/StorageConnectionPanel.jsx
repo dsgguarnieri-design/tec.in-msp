@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Plus, Cloud, Trash2, RefreshCw, Server, CheckCircle, XCircle, Pencil } from "lucide-react";
@@ -10,6 +10,8 @@ export default function StorageConnectionPanel({ connections, clients, assets, o
   const [showAdd, setShowAdd] = useState(false);
   const [editItem, setEditItem] = useState(null);
   const [testing, setTesting] = useState(null);
+  const testRetryRef = useRef(null);
+  useEffect(() => () => { if (testRetryRef.current) window.clearTimeout(testRetryRef.current); }, []);
 
   const handleDelete = async (id) => {
     if (!confirm("Remover esta conexão de storage? Os jobs associados serão pausados.")) return;
@@ -23,7 +25,9 @@ export default function StorageConnectionPanel({ connections, clients, assets, o
   };
 
   const handleTest = async (conn) => {
+    if (testing) return;
     setTesting(conn.id);
+    let awaitingLimit = false;
     try {
       const res = await base44.functions.invoke("checkStorageHealth", { connection_id: conn.id });
       const result = res?.data || res;
@@ -35,10 +39,19 @@ export default function StorageConnectionPanel({ connections, clients, assets, o
       });
       onDataChange();
     } catch (err) {
-      toast({ title: "Erro no teste", description: err.message, variant: "destructive" });
-      onDataChange();
+      // Limite de requisicoes da plataforma e transitorio e nao indica falha
+      // do storage: tenta de novo em silencio em vez de acusar "Erro no teste"
+      if (/rate limit|too many|429/i.test(String(err?.message || ""))) {
+        awaitingLimit = true;
+        if (!testRetryRef.current) {
+          testRetryRef.current = window.setTimeout(() => { testRetryRef.current = null; handleTest(conn); }, 30000);
+        }
+      } else {
+        toast({ title: "Erro no teste", description: err.message, variant: "destructive" });
+        onDataChange();
+      }
     } finally {
-      setTesting(null);
+      if (!awaitingLimit) setTesting(null);
     }
   };
 
