@@ -65,12 +65,43 @@ export default async function(req) {
     const sources = section === 'saas' ? await readCached('SaaSSource', () => entities.SaaSSource.list('-created_date', 500)) : null;
     const audit = section === 'audit' ? await readCached('AuditLog:'+cacheScope, () => entities.AuditLog.filter(filter, '-created_date', 300)) : null;
     const visibleJobs = scope(jobs);
-    const activeTasks = visibleJobs.filter(job => job.last_run_status === 'running').map(job => ({ id: 'job:' + job.id, backup_job_id: job.id, status: 'running', task_type: 'backup' }));
+    // Limpeza de execucoes orfas: sem andamento do agente por mais de 24h
+    // (mesmo prazo de expiracao das tarefas de backup no pollAssetTasks),
+    // o registro "running" e um fantasma que deixa o cartao preso em
+    // "EXECUTANDO" e o botao Cancelar sem acao. Encerra automaticamente.
+    const ORPHAN_RUN_MS = 24 * 60 * 60 * 1000;
+    // Consulta direta (nao depende da pagina de 500 da tela): cobre fantasmas
+    // de jobs excluidos e registros fora do escopo visivel
+    const orphanCutoff = new Date(Date.now() - ORPHAN_RUN_MS).toISOString();
+    const orphanRuns = (await entities.BackupHistory
+      .filter({ status: 'running', started_at: { $lt: orphanCutoff } }, '-started_at', 100)
+      .catch(() => []))
+      .filter(run => run.started_at && Date.now() - new Date(run.started_at).getTime() > ORPHAN_RUN_MS);
+    const orphanRunIds = new Set(orphanRuns.map(run => run.id));
+    const orphanJobIds = new Set(orphanRuns.map(run => run.backup_job_id).filter(Boolean));
+    for (const run of orphanRuns) {
+      await entities.BackupHistory.update(run.id, {
+        status: 'cancelled',
+        completed_at: new Date().toISOString(),
+        error_message: run.error_message || 'Execução encerrada automaticamente: o agente não reportou andamento'
+      }).catch(() => null);
+    }
+    for (const job of visibleJobs) {
+      const staleJob = job.last_run_at && Date.now() - new Date(job.last_run_at).getTime() > ORPHAN_RUN_MS;
+      if (job.last_run_status === 'running' && (orphanJobIds.has(job.id) || staleJob)) {
+        await entities.BackupJob.update(job.id, { last_run_status: 'cancelled' }).catch(() => null);
+      }
+    }
+    const uiJobs = visibleJobs.map(job => job.last_run_status === 'running' && (orphanJobIds.has(job.id) || (job.last_run_at && Date.now() - new Date(job.last_run_at).getTime() > ORPHAN_RUN_MS)) ? { ...job, last_run_status: 'cancelled' } : job);
+    const uiHistory = (history || []).map(run => orphanRunIds.has(run.id)
+      ? { ...run, status: 'cancelled', error_message: run.error_message || 'Execução encerrada automaticamente: o agente não reportou andamento' }
+      : run);
+    const activeTasks = uiJobs.filter(job => job.last_run_status === 'running').map(job => ({ id: 'job:' + job.id, backup_job_id: job.id, status: 'running', task_type: 'backup' }));
     return Response.json({
       success: true,
       connections: scope(connections).map(connection => ({ ...sanitize(connection), has_credentials: Boolean(connection.secret_access_key || connection.cloud_access_token || connection.smb_password) })),
-      jobs: visibleJobs.map(job => ({ ...sanitize(job), has_encryption_password: Boolean(job.encryption_password), has_source_password: Boolean(job.source_password) })),
-      history: sanitize(scope(history)),
+      jobs: uiJobs.map(job => ({ ...sanitize(job), has_encryption_password: Boolean(job.encryption_password), has_source_password: Boolean(job.source_password) })),
+      history: sanitize(scope(uiHistory)),
       clients: allowed.map(client => ({ id: client.id, name: client.name })),
       assets: scope(assets).map(asset => ({ id: asset.id, hostname: asset.hostname, client_id: asset.client_id, operating_system: asset.operating_system, status: asset.status, last_seen_at: asset.last_seen_at, registered_by_agent: asset.registered_by_agent, agent_version: asset.agent_version })),
       partners: sanitize(partners || []),
@@ -83,4 +114,3 @@ export default async function(req) {
     return Response.json({ success: false, error: String(error.message || error) }, { status: limited ? 429 : 500, headers: limited ? {'Retry-After':'5','Cache-Control':'no-store'} : {'Cache-Control':'no-store'} });
   }
 }
-

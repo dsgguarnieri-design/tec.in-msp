@@ -27,10 +27,21 @@ export default async function (req) {
       .filter((task, index, all) => CANCELLABLE_TYPES.has(task.task_type) && all.findIndex(item => item.id === task.id) === index);
 
     if (!tasks.length) {
+      // Execucao orfa: o agente nao esta mais rodando a tarefa (expirou,
+      // caiu ou a maquina ficou offline), mas um registro de historico
+      // pode ter ficado preso em "running" — exibe "EXECUTANDO" no cartao.
+      // Encerra o registro em vez de devolver erro, liberando o job.
+      const staleRuns = await base44.asServiceRole.entities.BackupHistory
+        .filter({ backup_job_id: job.id, status: 'running' }, '-started_at', 20).catch(() => []);
+      await Promise.all((staleRuns || []).map(run => base44.asServiceRole.entities.BackupHistory.update(run.id, {
+        status: 'cancelled',
+        completed_at: new Date().toISOString(),
+        error_message: run.error_message || 'Execução encerrada: o agente não está mais executando este backup'
+      }).catch(() => null)));
       if (job.last_run_status === 'running') {
         await base44.asServiceRole.entities.BackupJob.update(job.id, { last_run_status: 'cancelled' }).catch(() => null);
       }
-      return Response.json({ success: false, error: 'Nenhuma execução ativa foi encontrada para este job' }, { status: 200 });
+      return Response.json({ success: true, message: 'Não havia execução ativa do agente. O registro travado em "executando" foi encerrado.' }, { status: 200 });
     }
 
     for (const task of tasks) {
@@ -51,4 +62,3 @@ export default async function (req) {
     return Response.json({ success: false, error: String(error.message || error) }, { status: 200 });
   }
 }
-
