@@ -85,10 +85,21 @@ Deno.serve(async (req) => {
         .filter(h => h.backup_job_id && h.started_at &&
           new Date(h.started_at).getTime() > Date.now() - ACTIVE_RUN_WINDOW_MS)
         .map(h => h.backup_job_id));
-      sources = runningSources.filter(s =>
-        s.status === 'connected' && s.tenant_id &&
-        (s.last_backup_at || '') >= recencyCutoff &&
-        !activeSources.has(s.id));
+      const resumable = [];
+      for (const source of runningSources) {
+        const withinResumeWindow = source.status === 'connected' && source.tenant_id &&
+          (source.last_backup_at || '') >= recencyCutoff;
+        if (withinResumeWindow) { resumable.push(source); continue; }
+        // Execucao presa: a janela de retomada (24h) expirou sem que a cadeia
+        // completasse o volume. Encerra o status para o cartao nao ficar
+        // travado em "executando" para sempre; um novo backup incremental
+        // continua de onde parou pelo manifesto.
+        await base44.asServiceRole.entities.SaaSSource.update(source.id, {
+          last_backup_status: 'partial',
+          last_error: 'Execução pausada por limite de tempo não foi retomada em 24h. Execute um novo backup para continuar de onde parou.'
+        }).catch(() => {});
+      }
+      sources = resumable.filter(s => !activeSources.has(s.id));
       // Retomada sempre incremental: pula pelo manifesto o que ja foi gravado
       forcedMode = 'incremental';
     } else {
@@ -1664,4 +1675,3 @@ async function backupTeams(base44, accessToken, storage, source, secondaryStorag
     cancelled: !!ctx.cancelled
   };
 }
-
