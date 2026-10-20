@@ -8,7 +8,7 @@ import { getM365Token, graphFetch, graphGet, graphGetAll, graphGetBatch, graphDo
 const MAX_USERS = 200;                    // usuários por tenant
 const MAX_DEPTH = 50;                     // profundidade de subpastas (SharePoint permite árvores extensas)
 const MAX_ITEMS_PER_SOURCE = 5000;        // total de itens por fonte SaaS
-const RUN_BUDGET_MS = 4 * 60 * 1000;       // margem antes do limite de 5 min: pausa e persiste para retomar
+const RUN_BUDGET_MS = 150 * 1000;          // margem antes do limite da plataforma: pausa e persiste para retomar
 const ACTIVE_RUN_WINDOW_MS = 6 * 60 * 1000; // após o limite da plataforma, histórico running é órfão
 
 // Aceleração de cópia: uploads simultâneos (a latência Graph->S3 domina
@@ -291,7 +291,10 @@ Deno.serve(async (req) => {
             // Merge com o bucket: preserva entradas gravadas por retomadas
             // concluídas em paralelo durante esta execução
             const current = await loadManifest(storage, source, 'manifest-latest').catch(() => null);
-            const files = { ...(baseline || {}), ...((current?.files) || {}), ...(backupResult.manifest || {}) };
+            // Base do merge e o manifesto atual do bucket (que ja contem a
+            // baseline): dispensa a terceira copia em memoria e reduz o pico
+            // de RAM da finalizacao em manifestos grandes
+            const files = { ...((current?.files) || baseline || {}), ...(backupResult.manifest || {}) };
             // Itens removidos no tenant (delta): saem do manifesto para a
             // cadeia incremental nao carregar fantasmas para sempre
             (backupResult.removed || []).forEach(k => { delete files[k]; });
@@ -682,7 +685,7 @@ async function maybeUpdateProgress(ctx) {
   // crashes e deixa a retomada incremental consistente
   if (ctx.progress.saveManifest && !ctx.scanOnly &&
       Object.keys(ctx.manifest || {}).length > 0 &&
-      now - (ctx.progress.lastManifestSave || 0) >= 120000) {
+      now - (ctx.progress.lastManifestSave || 0) >= 90000) {
     ctx.progress.lastManifestSave = now;
     const files = { ...(ctx.baseline || {}), ...(ctx.manifest || {}) };
     (ctx.removed || []).forEach(k => { delete files[k]; });
@@ -1395,9 +1398,9 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
           return;
         }
 
-        // Mensagem com anexos gigantes derruba o worker (excecao/OOM) ao carregar
-        // o MIME inteiro em RAM. O Content-Length declarado permite pular antes
-        // de baixar; a mensagem entra na lista de pendencias visivel do painel.
+        // Mensagem com anexos gigantes derrubava o worker (OOM) ao carregar o
+        // MIME inteiro em RAM. Baixa em stream com teto: ao passar do limite o
+        // download aborta e a mensagem entra na lista de pendencias do painel.
         const declaredBytes = Number(mimeResp.headers.get('content-length') || 0);
         if (declaredBytes > MAIL_MAX_MESSAGE_BYTES) {
           if (ctx.skipped.length < 20) {
@@ -1405,12 +1408,30 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
           }
           return;
         }
-        const mimeData = await mimeResp.arrayBuffer();
-        if (mimeData.byteLength > MAIL_MAX_MESSAGE_BYTES) {
-          if (ctx.skipped.length < 20) {
-            ctx.skipped.push(`${currentFolderPrefix}/${safeSubject} (${Math.round(mimeData.byteLength / (1024 * 1024))} MB)`);
+        let mimeData;
+        {
+          const reader = mimeResp.body.getReader();
+          const chunks = [];
+          let total = 0;
+          let tooBig = false;
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            total += value.byteLength;
+            if (total > MAIL_MAX_MESSAGE_BYTES) { tooBig = true; break; }
+            chunks.push(value);
           }
-          return;
+          if (tooBig) {
+            await reader.cancel().catch(() => {});
+            if (ctx.skipped.length < 20) {
+              ctx.skipped.push(`${currentFolderPrefix}/${safeSubject} (>100 MB)`);
+            }
+            return;
+          }
+          const buf = new Uint8Array(total);
+          let off = 0;
+          for (const c of chunks) { buf.set(c, off); off += c.byteLength; }
+          mimeData = buf.buffer;
         }
 
         // .eml e texto puro: gzip antes do S3 corta ~70% do trafego; a
