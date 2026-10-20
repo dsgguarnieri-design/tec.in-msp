@@ -16,6 +16,7 @@ const ACTIVE_RUN_WINDOW_MS = 6 * 60 * 1000; // após o limite da plataforma, his
 const PARALLEL_UPLOADS = 6;               // arquivos de drive copiados simultaneamente
 const MAIL_PARALLEL_UPLOADS = 6;          // Exchange: 6 workers; Retry-After compartilhado desacelera todos em caso de 429
 const MAIL_RETRY_ATTEMPTS = 8;            // respeita Retry-After antes de pausar para retomada
+const MAIL_MAX_MESSAGE_BYTES = 100 * 1024 * 1024; // MIME maior que isso estoura a memoria do worker ao carregar em RAM
 const OUTLOOK_IMMUTABLE_HEADERS = { 'Prefer': 'IdType="ImmutableId"' };
 
 Deno.serve(async (req) => {
@@ -681,7 +682,7 @@ async function maybeUpdateProgress(ctx) {
   // crashes e deixa a retomada incremental consistente
   if (ctx.progress.saveManifest && !ctx.scanOnly &&
       Object.keys(ctx.manifest || {}).length > 0 &&
-      now - (ctx.progress.lastManifestSave || 0) >= 60000) {
+      now - (ctx.progress.lastManifestSave || 0) >= 120000) {
     ctx.progress.lastManifestSave = now;
     const files = { ...(ctx.baseline || {}), ...(ctx.manifest || {}) };
     (ctx.removed || []).forEach(k => { delete files[k]; });
@@ -1394,8 +1395,18 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
           return;
         }
 
+        // Mensagem com anexos gigantes derruba o worker (excecao/OOM) ao carregar
+        // o MIME inteiro em RAM. O Content-Length declarado permite pular antes
+        // de baixar; a mensagem entra na lista de pendencias visivel do painel.
+        const declaredBytes = Number(mimeResp.headers.get('content-length') || 0);
+        if (declaredBytes > MAIL_MAX_MESSAGE_BYTES) {
+          if (ctx.skipped.length < 20) {
+            ctx.skipped.push(`${currentFolderPrefix}/${safeSubject} (${Math.round(declaredBytes / (1024 * 1024))} MB)`);
+          }
+          return;
+        }
         const mimeData = await mimeResp.arrayBuffer();
-        if (mimeData.byteLength > MAX_FILE_BYTES) {
+        if (mimeData.byteLength > MAIL_MAX_MESSAGE_BYTES) {
           if (ctx.skipped.length < 20) {
             ctx.skipped.push(`${currentFolderPrefix}/${safeSubject} (${Math.round(mimeData.byteLength / (1024 * 1024))} MB)`);
           }
