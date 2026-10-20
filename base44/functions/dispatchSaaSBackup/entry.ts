@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 import { s3Upload, gzipCompress } from "../../shared/s3Crypto.ts";
-import { MAX_FILE_BYTES, saveManifest, loadManifest, safeSegment, immutableObjectKey, snapshotManifestName, uploadWithOptionalEncryption, uploadDriveItem, uploadLargeFileResumable } from "../../shared/saasUpload.ts";
+import { MAX_FILE_BYTES, saveManifest, loadManifest, safeSegment, immutableObjectKey, snapshotManifestName, uploadWithOptionalEncryption, uploadDriveItem, uploadLargeFileResumable, manifestExists } from "../../shared/saasUpload.ts";
 import { getM365Token, graphFetch, graphGet, graphGetAll, graphGetBatch, graphDownloadRange, graphGetDelta } from "../../shared/m365Graph.ts";
 
 // Limites operacionais — evita estourar tempo/memória da função em tenants grandes
@@ -181,21 +181,38 @@ Deno.serve(async (req) => {
         let deltaBaseline = null;
         let mailStateBaseline = null;
         if (isDriveProvider || isExchange) {
-          const latest = await loadManifest(storage, source, 'manifest-latest');
-          hadManifest = !!latest?.files;
-          // Baseline COMPACTA de deduplicacao (so etag/tamanho): reter o
-          // manifesto completo (33+ MB, dezenas de milhares de objetos) durante
-          // toda a execucao mantinha o heap no limite e derrubava o worker
-          // (OOM) na finalizacao
-          for (const k of Object.keys(latest?.files || {})) {
-            const e = latest.files[k];
-            baseline[k] = { etag: e?.etag || '', size: Number(e?.size || 0) };
-          }
+          // Baseline COMPACTA de deduplicacao: no inicio de TODA passada o
+          // manifesto cheio era parseado duas vezes (latest para dedup +
+          // lastfull inteiro so para um booleano) — o pico de RAM derrubava o
+          // worker (OOM) logo no comeco da copia. O estado compacto vive no
+          // proprio bucket (manifest-dedup); o manifesto cheio so e parseado
+          // na finalizacao e na migracao unica abaixo.
           const scope = JSON.stringify((source.folder_selection || []).map(s => [s.user_id, s.folder_id, s.path || '']).sort());
-          deltaBaseline = latest?.delta_scope === scope ? (latest?.delta || {}) : {};
-          mailStateBaseline = isExchange ? (latest?.mail_state || null) : null;
-          const lastFull = await loadManifest(storage, source, 'manifest-lastfull');
-          hadLastfull = !!lastFull;
+          let dedup = await loadManifest(storage, source, 'manifest-dedup').catch(() => null);
+          if (!dedup?.files) {
+            const latest = await loadManifest(storage, source, 'manifest-latest').catch(() => null);
+            hadManifest = !!latest?.files;
+            const compact = {};
+            for (const k of Object.keys(latest?.files || {})) {
+              const e = latest.files[k];
+              compact[k] = { etag: e?.etag || '', size: Number(e?.size || 0) };
+            }
+            await saveManifest(storage, source, secondaryStorage, 'manifest-dedup', {
+              version: 1,
+              updated_at: new Date().toISOString(),
+              delta_scope: latest?.delta_scope || scope,
+              delta: latest?.delta || {},
+              mail_state: latest?.mail_state || null,
+              files: compact
+            }).catch(() => {});
+            dedup = { delta: latest?.delta || {}, delta_scope: latest?.delta_scope, mail_state: latest?.mail_state || null, files: compact };
+          } else {
+            hadManifest = true;
+          }
+          baseline = dedup?.files || {};
+          deltaBaseline = dedup?.delta_scope === scope ? (dedup?.delta || {}) : {};
+          mailStateBaseline = isExchange ? (dedup?.mail_state || null) : null;
+          hadLastfull = await manifestExists(storage, source, 'manifest-lastfull');
         }
         // Delta do Graph reduz a enumeração, mas o snapshot final continua
         // completo porque herda todas as entradas inalteradas do latest.
@@ -246,20 +263,29 @@ Deno.serve(async (req) => {
               // proxima execucao pula o que ja foi gravado em vez de recopiar
               saveManifest: (data) => {
                 if (driveDeltaMap) { data.delta = { ...driveDeltaMap }; data.delta_scope = deltaScope; }
-                // Merge com o bucket: conclusões de retomada em paralelo gravam
-                // entradas durante a execução e o checkpoint não pode
-                // sobrescrevê-las com a base antiga carregada no início
-                const cur = loadManifest(storage, source, 'manifest-latest').catch(() => null).then(c => {
+                // Checkpoint do estado COMPACTO de deduplicacao: parsear e
+                // gravar o manifesto cheio (dezenas de MB) a cada 90 s
+                // derrubava o worker (OOM) no meio da copia. As entradas
+                // completas (com chaves fisicas) so sao reconstruidas na
+                // finalizacao, a partir do manifesto atual do bucket.
+                const incoming = data.files || {};
+                data.files = {};
+                const cur = loadManifest(storage, source, 'manifest-dedup').catch(() => null).then(c => {
                   if (c?.files) {
-                    data.files = { ...c.files, ...(data.files || {}) };
-                    data.mode = data.mode || c.mode;
-                    data.folder = data.folder || c.folder;
+                    data.files = { ...c.files };
+                    data.mail_state = data.mail_state || c.mail_state || null;
+                    data.delta = { ...(c.delta || {}), ...(data.delta || {}) };
+                    data.delta_scope = data.delta_scope || c.delta_scope;
                   } else if (hadManifest) {
                     // Nunca persistir um checkpoint que perderia as entradas
                     // antigas (a baseline em memoria e compacta)
-                    throw new Error('manifesto atual indisponível — checkpoint ignorado');
+                    throw new Error('dedup indisponível — checkpoint ignorado');
                   }
-                  return saveManifest(storage, source, secondaryStorage, 'manifest-latest', data);
+                  for (const k of Object.keys(incoming)) {
+                    const e = incoming[k];
+                    data.files[k] = { etag: e?.etag || '', size: Number(e?.size || 0) };
+                  }
+                  return saveManifest(storage, source, secondaryStorage, 'manifest-dedup', data);
                 });
                 return cur;
               }
@@ -308,9 +334,11 @@ Deno.serve(async (req) => {
               throw new Error('manifesto atual indisponível — salvamento cancelado para não perder entradas antigas');
             }
             // Base do merge e o manifesto atual do bucket (entradas completas):
-            // apenas as entradas NOVAS desta execucao vem do resultado — o pico
-            // de RAM da finalizacao fica estavel em manifestos grandes
-            const files = { ...((current?.files) || {}), ...(backupResult.manifest || {}) };
+            // apenas as entradas NOVAS desta execucao vem do resultado. O merge
+            // e feito NO PROPRIO objeto parseado (sem copia integral) para o
+            // pico de RAM da finalizacao caber em manifestos grandes
+            const files = current?.files || {};
+            Object.assign(files, backupResult.manifest || {});
             // Itens removidos no tenant (delta): saem do manifesto para a
             // cadeia incremental nao carregar fantasmas para sempre
             (backupResult.removed || []).forEach(k => { delete files[k]; });
@@ -335,6 +363,21 @@ Deno.serve(async (req) => {
             }
             await saveManifest(storage, source, secondaryStorage, 'manifest-latest', manifestData);
             finalManifestData = manifestData;
+            // Estado COMPACTO de deduplicacao para a proxima passada: sem este
+            // arquivo ela voltaria a parsear o manifesto cheio (OOM no inicio)
+            const dedupFiles = {};
+            for (const k of Object.keys(files)) {
+              const e = files[k];
+              dedupFiles[k] = { etag: e?.etag || '', size: Number(e?.size || 0) };
+            }
+            await saveManifest(storage, source, secondaryStorage, 'manifest-dedup', {
+              version: 1,
+              updated_at: new Date().toISOString(),
+              delta_scope: deltaScope,
+              delta: manifestData.delta || {},
+              mail_state: manifestData.mail_state || null,
+              files: dedupFiles
+            });
             if ((mode === 'full' || !hadLastfull) && !backupResult.timed_out && !backupResult.cancelled) {
               // A base diferencial nunca herda tokens da cadeia incremental
               await saveManifest(storage, source, secondaryStorage, 'manifest-lastfull', { ...manifestData, delta: undefined });
@@ -703,6 +746,7 @@ async function maybeUpdateProgress(ctx) {
       Object.keys(ctx.manifest || {}).length > 0 &&
       now - (ctx.progress.lastManifestSave || 0) >= 90000) {
     ctx.progress.lastManifestSave = now;
+    console.log('[checkpoint] iniciando merge+gravação do manifesto incremental | entradas novas:', Object.keys(ctx.manifest || {}).length);
     // Somente entradas NOVAS entram no checkpoint: o closure mescla com o
     // manifesto atual do bucket, que ja contem as entradas completas
     const files = { ...(ctx.manifest || {}) };
@@ -713,6 +757,7 @@ async function maybeUpdateProgress(ctx) {
       files,
       ...(ctx.mailState ? { mail_state: ctx.mailState } : {})
     }).catch(() => {});
+    console.log('[checkpoint] manifesto gravado no bucket');
   }
 }
 
@@ -1424,6 +1469,7 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
         // DIRETO no gzip — o original nunca fica inteiro em memoria — e o teto
         // de 100 MB conta os bytes baixados em tempo real: acima disso o
         // download aborta e a mensagem entra na lista de pendencias do painel.
+        console.log('[mail] baixando:', (msg.subject || '').slice(0, 40), '| msg:', String(msg.id).slice(-10), '| decl:', mimeResp.headers.get('content-length'));
         const declaredBytes = Number(mimeResp.headers.get('content-length') || 0);
         if (declaredBytes > MAIL_MAX_MESSAGE_BYTES) {
           if (ctx.skipped.length < 20) {
@@ -1473,6 +1519,7 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
           await writer.close().catch(() => {});
           compressed = new Uint8Array(await outputPromise);
         }
+        console.log('[mail] gzip ok:', String(msg.id).slice(-10), '| bytes:', mimeBytes, '->', compressed.byteLength);
 
         // .eml comprimido em stream: gzip corta ~70% do trafego; a
         // descompressao acontece na leitura (verificacao/scan ransomware)
@@ -1484,6 +1531,7 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
           ctx.manifest[mKey] = { etag: msg.receivedDateTime || '', size: mimeBytes, key: physicalKey, logical_key: logicalKey, mtime: msg.receivedDateTime || '', folder_id: folderId, internet_message_id: msg.internetMessageId || '' };
           await maybeUpdateProgress(ctx);
         }
+        console.log('[mail] upload ok:', String(msg.id).slice(-10), '| itens:', ctx.items);
       } catch (e) {
         // Falha de copia e PENDENCIA, nao sucesso silencioso
         ctx.failed = (ctx.failed || 0) + 1;

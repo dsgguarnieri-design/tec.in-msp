@@ -1,4 +1,4 @@
-import { s3Upload, s3Download, encryptData, decryptData, s3UploadEncryptedMultipart, s3MultipartInitiate, s3PartUpload, s3MultipartComplete, s3MultipartAbort, bufToHex } from "./s3Crypto.ts";
+import { s3Upload, s3Download, encryptData, decryptData, s3UploadEncryptedMultipart, s3MultipartInitiate, s3PartUpload, s3MultipartComplete, s3MultipartAbort, bufToHex, s3ListObjects } from "./s3Crypto.ts";
 import { graphDownloadRange } from "./m365Graph.ts";
 
 // Limites operacionais compartilhados entre o despachante e os helpers
@@ -80,6 +80,19 @@ export async function loadManifest(storage, source, name) {
       : new TextDecoder().decode(data);
     return JSON.parse(json);
   } catch (_e) { return null; }
+}
+
+// Sonda de existencia de manifesto SEM baixar/parsear: carregar o
+// manifest-lastfull inteiro (dezenas de MB) apenas para saber se ele existe
+// derrubava o worker (OOM) no inicio de toda passada de backup.
+export async function manifestExists(storage, source, name) {
+  const enc = !!(source.encryption_enabled && source.encryption_password);
+  const key = `${manifestDir(source)}/${name}.json${enc ? '.enc' : ''}`;
+  try {
+    const keys = await s3ListObjects(storage.endpoint, storage.region, storage.bucket,
+      storage.access_key_id, storage.secret_access_key, key);
+    return keys.includes(key);
+  } catch (_e) { return false; }
 }
 
 export function safeSegment(segment) {
