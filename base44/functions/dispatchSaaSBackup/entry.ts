@@ -8,7 +8,7 @@ import { getM365Token, graphFetch, graphGet, graphGetAll, graphGetBatch, graphDo
 const MAX_USERS = 200;                    // usuários por tenant
 const MAX_DEPTH = 50;                     // profundidade de subpastas (SharePoint permite árvores extensas)
 const MAX_ITEMS_PER_SOURCE = 5000;        // total de itens por fonte SaaS
-const RUN_BUDGET_MS = 150 * 1000;          // margem antes do limite da plataforma: pausa e persiste para retomar
+const RUN_BUDGET_MS = 75 * 1000;           // margem antes do teto de CPU/memoria da plataforma: pausa, persiste e a cadeia retoma
 const ACTIVE_RUN_WINDOW_MS = 6 * 60 * 1000; // após o limite da plataforma, histórico running é órfão
 
 // Aceleração de cópia: uploads simultâneos (a latência Graph->S3 domina
