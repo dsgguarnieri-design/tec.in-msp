@@ -14,7 +14,7 @@ const ACTIVE_RUN_WINDOW_MS = 6 * 60 * 1000; // após o limite da plataforma, his
 // Aceleração de cópia: uploads simultâneos (a latência Graph->S3 domina
 // o tempo total; paralelismo multiplica a vazão sem multiplicar o custo)
 const PARALLEL_UPLOADS = 6;               // arquivos de drive copiados simultaneamente
-const MAIL_PARALLEL_UPLOADS = 6;          // Exchange: 6 workers; Retry-After compartilhado desacelera todos em caso de 429
+const MAIL_PARALLEL_UPLOADS = 3;          // Exchange: 3 workers paralelos — mais que isso multiplica os buffers gzip/cripto na RAM e derruba o worker
 const MAIL_RETRY_ATTEMPTS = 8;            // respeita Retry-After antes de pausar para retomada
 const MAIL_MAX_MESSAGE_BYTES = 100 * 1024 * 1024; // MIME maior que isso estoura a memoria do worker ao carregar em RAM
 const OUTLOOK_IMMUTABLE_HEADERS = { 'Prefer': 'IdType="ImmutableId"' };
@@ -1419,8 +1419,10 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
           return;
         }
 
-        // Mensagem com anexos gigantes derrubava o worker (OOM) ao carregar o
-        // MIME inteiro em RAM. Baixa em stream com teto: ao passar do limite o
+        // Mensagem com anexos gigantes derrubava o worker (OOM): o MIME era
+        // carregado inteiro (e duplicado) na RAM. Agora o download e canalizado
+        // DIRETO no gzip — o original nunca fica inteiro em memoria — e o teto
+        // de 100 MB conta os bytes baixados em tempo real: acima disso o
         // download aborta e a mensagem entra na lista de pendencias do painel.
         const declaredBytes = Number(mimeResp.headers.get('content-length') || 0);
         if (declaredBytes > MAIL_MAX_MESSAGE_BYTES) {
@@ -1429,41 +1431,57 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
           }
           return;
         }
-        let mimeData;
+        let mimeBytes = 0;
+        let compressed;
         {
+          const gz = new CompressionStream('gzip');
+          const writer = gz.writable.getWriter();
           const reader = mimeResp.body.getReader();
-          const chunks = [];
-          let total = 0;
+          // Consome a saida do gzip CONCURRENTEMENTE com o download: sem isso
+          // o writer bloqueia por contrapressao e o fluxo travaria
+          const outputPromise = new Response(gz.readable).arrayBuffer();
           let tooBig = false;
-          for (;;) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            total += value.byteLength;
-            if (total > MAIL_MAX_MESSAGE_BYTES) { tooBig = true; break; }
-            chunks.push(value);
+          try {
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              mimeBytes += value.byteLength;
+              if (mimeBytes > MAIL_MAX_MESSAGE_BYTES) {
+                tooBig = true;
+                await reader.cancel().catch(() => {});
+                break;
+              }
+              await writer.write(value);
+            }
+          } catch (_e) {
+            ctx.failed = (ctx.failed || 0) + 1;
+            if (ctx.errors && ctx.errors.length < 5) {
+              ctx.errors.push(`Mensagem não copiada (download): ${msg.subject || String(msg.id).slice(-8)}`);
+            }
+            await writer.abort().catch(() => {});
+            await outputPromise.catch(() => {});
+            return;
           }
           if (tooBig) {
-            await reader.cancel().catch(() => {});
+            await writer.abort('limite').catch(() => {});
+            await outputPromise.catch(() => {});
             if (ctx.skipped.length < 20) {
               ctx.skipped.push(`${currentFolderPrefix}/${safeSubject} (>100 MB)`);
             }
             return;
           }
-          const buf = new Uint8Array(total);
-          let off = 0;
-          for (const c of chunks) { buf.set(c, off); off += c.byteLength; }
-          mimeData = buf.buffer;
+          await writer.close().catch(() => {});
+          compressed = new Uint8Array(await outputPromise);
         }
 
-        // .eml e texto puro: gzip antes do S3 corta ~70% do trafego; a
+        // .eml comprimido em stream: gzip corta ~70% do trafego; a
         // descompressao acontece na leitura (verificacao/scan ransomware)
-        const compressed = await gzipCompress(mimeData);
-        const physicalKey = await immutableObjectKey(source, logicalKey, mKey, msg.receivedDateTime || `${mimeData.byteLength}`);
+        const physicalKey = await immutableObjectKey(source, logicalKey, mKey, msg.receivedDateTime || `${mimeBytes}`);
         const uploaded = await uploadWithOptionalEncryption(storage, physicalKey, compressed, source, secondaryStorage);
         if (uploaded) {
           ctx.items++;
-          ctx.sizeBytes += mimeData.byteLength;
-          ctx.manifest[mKey] = { etag: msg.receivedDateTime || '', size: mimeData.byteLength, key: physicalKey, logical_key: logicalKey, mtime: msg.receivedDateTime || '', folder_id: folderId, internet_message_id: msg.internetMessageId || '' };
+          ctx.sizeBytes += mimeBytes;
+          ctx.manifest[mKey] = { etag: msg.receivedDateTime || '', size: mimeBytes, key: physicalKey, logical_key: logicalKey, mtime: msg.receivedDateTime || '', folder_id: folderId, internet_message_id: msg.internetMessageId || '' };
           await maybeUpdateProgress(ctx);
         }
       } catch (e) {
