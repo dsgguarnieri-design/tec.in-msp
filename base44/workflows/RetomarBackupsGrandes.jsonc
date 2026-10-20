@@ -33,10 +33,26 @@
               "continue_paused": true
             }
           },
-          "then": "end",
+          "then": "continuar_fontes_pausadas_2",
           "x-base44": {
             "title": "Continuar backups pausados",
             "description": "Retoma fontes pausadas por limite de tempo"
+          }
+        }
+      },
+      {
+        "continuar_fontes_pausadas_2": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "dispatchSaaSBackup",
+            "args": {
+              "continue_paused": true
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Continuar backups pausados (2\u00aa passada)",
+            "description": "Segunda retomada consecutiva na mesma execu\u00e7\u00e3o: elimina a espera entre lotes e reduz o tempo total"
           }
         }
       }
