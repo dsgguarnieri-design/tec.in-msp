@@ -174,6 +174,7 @@ Deno.serve(async (req) => {
         const isExchange = source.provider === 'exchange_mail';
         let baseline = {};
         let hadLastfull = false;
+        let hadManifest = false;
         // Toda execução produz uma visão lógica completa. O manifesto latest é
         // sempre a base de deduplicação, independentemente do rótulo full/
         // incremental/differential; somente conteúdo novo ou alterado é enviado.
@@ -181,7 +182,15 @@ Deno.serve(async (req) => {
         let mailStateBaseline = null;
         if (isDriveProvider || isExchange) {
           const latest = await loadManifest(storage, source, 'manifest-latest');
-          baseline = latest?.files || {};
+          hadManifest = !!latest?.files;
+          // Baseline COMPACTA de deduplicacao (so etag/tamanho): reter o
+          // manifesto completo (33+ MB, dezenas de milhares de objetos) durante
+          // toda a execucao mantinha o heap no limite e derrubava o worker
+          // (OOM) na finalizacao
+          for (const k of Object.keys(latest?.files || {})) {
+            const e = latest.files[k];
+            baseline[k] = { etag: e?.etag || '', size: Number(e?.size || 0) };
+          }
           const scope = JSON.stringify((source.folder_selection || []).map(s => [s.user_id, s.folder_id, s.path || '']).sort());
           deltaBaseline = latest?.delta_scope === scope ? (latest?.delta || {}) : {};
           mailStateBaseline = isExchange ? (latest?.mail_state || null) : null;
@@ -245,6 +254,10 @@ Deno.serve(async (req) => {
                     data.files = { ...c.files, ...(data.files || {}) };
                     data.mode = data.mode || c.mode;
                     data.folder = data.folder || c.folder;
+                  } else if (hadManifest) {
+                    // Nunca persistir um checkpoint que perderia as entradas
+                    // antigas (a baseline em memoria e compacta)
+                    throw new Error('manifesto atual indisponível — checkpoint ignorado');
                   }
                   return saveManifest(storage, source, secondaryStorage, 'manifest-latest', data);
                 });
@@ -291,10 +304,13 @@ Deno.serve(async (req) => {
             // Merge com o bucket: preserva entradas gravadas por retomadas
             // concluídas em paralelo durante esta execução
             const current = await loadManifest(storage, source, 'manifest-latest').catch(() => null);
-            // Base do merge e o manifesto atual do bucket (que ja contem a
-            // baseline): dispensa a terceira copia em memoria e reduz o pico
-            // de RAM da finalizacao em manifestos grandes
-            const files = { ...((current?.files) || baseline || {}), ...(backupResult.manifest || {}) };
+            if (!current?.files && hadManifest) {
+              throw new Error('manifesto atual indisponível — salvamento cancelado para não perder entradas antigas');
+            }
+            // Base do merge e o manifesto atual do bucket (entradas completas):
+            // apenas as entradas NOVAS desta execucao vem do resultado — o pico
+            // de RAM da finalizacao fica estavel em manifestos grandes
+            const files = { ...((current?.files) || {}), ...(backupResult.manifest || {}) };
             // Itens removidos no tenant (delta): saem do manifesto para a
             // cadeia incremental nao carregar fantasmas para sempre
             (backupResult.removed || []).forEach(k => { delete files[k]; });
@@ -687,7 +703,9 @@ async function maybeUpdateProgress(ctx) {
       Object.keys(ctx.manifest || {}).length > 0 &&
       now - (ctx.progress.lastManifestSave || 0) >= 90000) {
     ctx.progress.lastManifestSave = now;
-    const files = { ...(ctx.baseline || {}), ...(ctx.manifest || {}) };
+    // Somente entradas NOVAS entram no checkpoint: o closure mescla com o
+    // manifesto atual do bucket, que ja contem as entradas completas
+    const files = { ...(ctx.manifest || {}) };
     (ctx.removed || []).forEach(k => { delete files[k]; });
     await ctx.progress.saveManifest({
       version: 1,
@@ -706,7 +724,9 @@ function reuseUnchangedDriveItem(ctx, driveId, item, objectKey) {
   const itemEtag = item.eTag || item.etag || '';
   const base = (ctx.baseline || {})[mKey];
   if (!base || !base.etag || !itemEtag || base.etag !== itemEtag || base.size !== item.size) return false;
-  ctx.manifest[mKey] = { ...base, logical_key: objectKey };
+  // Itens inalterados NAO entram em ctx.manifest: a entrada completa segue no
+  // manifesto do bucket (merge na finalizacao) — reescrever dezenas de
+  // milhares de entradas por execucao duplicava o heap e derrubava o worker
   ctx.unchanged++;
   return true;
 }
@@ -1376,7 +1396,8 @@ async function walkMailFolder(base44, accessToken, storage, source, secondarySto
     const logicalKey = `${currentFolderPrefix}/${fileName}.gz`;
     const base = (ctx.baseline || {})[mKey];
     if (base && base.etag && msg.receivedDateTime && base.etag === msg.receivedDateTime) {
-      ctx.manifest[mKey] = { ...base, logical_key: logicalKey, folder_id: folderId, internet_message_id: msg.internetMessageId || base.internet_message_id || '' };
+      // Mensagem inalterada: a entrada completa (folder_id, internet_message_id)
+      // permanece no manifesto do bucket; aqui so conta o dedup
       ctx.unchanged++;
       continue;
     }
