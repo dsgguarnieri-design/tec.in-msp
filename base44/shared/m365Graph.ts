@@ -12,25 +12,51 @@ export async function getM365Token(tenantId, clientId, clientSecret) {
     grant_type: 'client_credentials'
   });
 
-  const resp = await fetch(tokenUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: params
-  });
+  // O endpoint de login responde ocasionalmente com erros transitórios de
+  // infraestrutura (520 do CDN, texto puro "error code: 520") que não são
+  // JSON. Sem retry/validação o parse quebrava a execução inteira do backup
+  // antes de copiar qualquer item. 3 tentativas com backoff cobrem a falha.
+  const ATTEMPTS = 3;
+  let lastError = null;
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    if (attempt > 0) {
+      await new Promise(r => setTimeout(r, 1500 * attempt));
+    }
+    const resp = await fetch(tokenUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params
+    }).catch(e => { lastError = e; return null; });
+    if (!resp) continue;
 
-  const data = await resp.json();
-  if (!data.access_token) {
-    throw new Error(`Falha ao obter token M365: ${data.error_description || data.error || 'erro desconhecido'}`);
+    const text = await resp.text().catch(() => '');
+    if (!resp.ok) {
+      lastError = new Error(`Token M365 ${resp.status}: ${text.slice(0, 120) || 'sem corpo de resposta'}`);
+      // Somente falhas transitórias justificam nova tentativa
+      if (resp.status === 429 || resp.status >= 500) continue;
+      throw lastError;
+    }
+
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (_e) {
+      lastError = new Error(`Token M365: resposta não-JSON do endpoint de autenticação: ${text.slice(0, 120)}`);
+      continue;
+    }
+    if (data.access_token) return data.access_token;
+    lastError = new Error(`Falha ao obter token M365: ${data.error_description || data.error || 'erro desconhecido'}`);
+    throw lastError;
   }
-  return data.access_token;
+  throw lastError || new Error('Falha ao obter token M365: erro desconhecido');
 }
 
 export async function graphFetch(accessToken, url, extraHeaders = {}) {
   const headers = { 'Authorization': `Bearer ${accessToken}`, ...extraHeaders };
   let resp = await fetch(url, { headers });
-  // falha transitória do Graph (401/429/503 em pastas especiais, throttling):
-  // uma nova tentativa antes de propagar o erro
-  if (resp.status === 401 || resp.status === 429 || resp.status === 503) {
+  // falha transitória do Graph (401/429/5xx em pastas especiais, throttling,
+  // erros de infraestrutura do CDN): uma nova tentativa antes de propagar
+  if (resp.status === 401 || resp.status === 429 || resp.status >= 500) {
     await new Promise(r => setTimeout(r, 1500));
     resp = await fetch(url, { headers });
   }
@@ -39,7 +65,12 @@ export async function graphFetch(accessToken, url, extraHeaders = {}) {
     throw new Error(`Graph API ${resp.status}: ${errText.slice(0, 200)}`);
   }
   const text = await resp.text();
-  return text ? JSON.parse(text) : null;
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch (_e) {
+    throw new Error(`Graph API ${resp.status}: resposta não-JSON: ${text.slice(0, 120)}`);
+  }
 }
 
 export async function graphGet(accessToken, path, extraHeaders = {}) {
