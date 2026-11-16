@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
-import { History, Loader2, ChevronDown, ChevronUp, Plus, RotateCcw, Star, Wrench, MessageSquarePlus } from "lucide-react";
+import { History, Loader2, ChevronDown, ChevronUp, Plus, RotateCcw, Star, Wrench, MessageSquarePlus, Timer } from "lucide-react";
 import { formatDateTime } from "@/utils/formatDate";
 
 const ACTION_CONFIG = {
@@ -9,6 +9,7 @@ const ACTION_CONFIG = {
   service_type_changed: { label: "Atendimento", icon: Wrench, className: "bg-orange-100 text-orange-700" },
   rating_submitted: { label: "Avaliação", icon: Star, className: "bg-yellow-100 text-yellow-700" },
   reopened: { label: "Reabertura", icon: RotateCcw, className: "bg-purple-100 text-purple-700" },
+  time_adjusted: { label: "Tempo", icon: Timer, className: "bg-slate-100 text-slate-700" },
 };
 
 

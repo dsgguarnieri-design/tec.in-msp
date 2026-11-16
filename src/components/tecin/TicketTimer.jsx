@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { toast } from "@/components/ui/use-toast";
-import { Play, Pause, CheckCircle, Timer as TimerIcon, Loader2 } from "lucide-react";
+import { Play, Pause, CheckCircle, Timer as TimerIcon, Loader2, Pencil } from "lucide-react";
 import { toUTCTime } from "@/utils/formatDate";
+import { useAuth } from "@/lib/AuthContext";
+import TicketTimerEditDialog from "@/components/tecin/TicketTimerEditDialog";
 
 function formatDuration(ms) {
   if (!ms || ms < 0) ms = 0;
@@ -34,6 +36,10 @@ export default function TicketTimer({ ticket }) {
   const billableTime = ticket.billable_time_ms || 0;
 
   const isRunning = timerStatus === "running";
+
+  const { user } = useAuth();
+  const canEditTime = user?.role === "admin";
+  const [editOpen, setEditOpen] = useState(false);
 
   useEffect(() => {
     if (isRunning) {
@@ -67,6 +73,7 @@ export default function TicketTimer({ ticket }) {
   };
 
   return (
+    <>
     <div className="flex items-center gap-2 shrink-0">
       <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md font-mono-tech text-sm font-bold tabular-nums ${
         timerStatus === "completed" ? "bg-green-100 text-green-700" :
@@ -136,6 +143,24 @@ export default function TicketTimer({ ticket }) {
           </>
         )}
       </div>
+
+      {canEditTime && !actionLoading && (
+        <button
+          onClick={() => setEditOpen(true)}
+          title="Editar horas do atendimento"
+          className="p-1.5 rounded-md bg-secondary text-foreground/60 hover:text-foreground transition-colors"
+        >
+          <Pencil className="w-3.5 h-3.5" />
+        </button>
+      )}
     </div>
+
+    <TicketTimerEditDialog
+      open={editOpen}
+      onOpenChange={setEditOpen}
+      ticket={ticket}
+      baseMs={timerStatus === "completed" ? totalTime : currentElapsed}
+    />
+    </>
   );
 }
