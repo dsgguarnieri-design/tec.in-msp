@@ -1115,7 +1115,7 @@ export default function SentixIA() {
           </div>
           <div className="mt-9 flex flex-col gap-3 border-t border-border pt-5 text-xs text-foreground/40 sm:flex-row sm:items-center sm:justify-between">
             <span>© 2026 TEC.IN MSP · CNPJ 28.696.171/0001-16 · Todos os direitos reservados</span>
-            <span>Sentix AI · Exclusivo TEC.IN MSP</span>
+            <span>Sentix AI · Inteligência em Gestão de TI · Exclusivo TEC.IN MSP</span>
           </div>
         </div>
       </footer>

@@ -18,8 +18,11 @@ export default function LeadershipSection() {
           <h2 className="text-2xl font-heading font-bold text-foreground">
             Douglas Guarnieri
           </h2>
-          <div className="font-mono-tech text-xs text-primary/70 tracking-wider mt-1 mb-4">
-            Fundador e responsável técnico
+          <div className="font-mono-tech text-xs text-primary/70 tracking-wider mt-1">
+            Founder | Cloud &amp; Infrastructure Solutions
+          </div>
+          <div className="text-xs text-foreground/50 tracking-wide mt-1 mb-4">
+            Microsoft Azure | Microsoft 365 | Cloud Infrastructure | IT Management
           </div>
 
           <p className="text-sm text-foreground/60 leading-relaxed mb-6">

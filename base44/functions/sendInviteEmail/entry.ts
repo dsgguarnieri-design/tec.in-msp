@@ -50,8 +50,9 @@ Qualquer dúvida, responda este e-mail ou fale com a gente pelo WhatsApp: https:
 
 Atenciosamente,
 Douglas Guarnieri
-TEC.IN MSP · Cloud, IA e Backup Gerenciável
-contato@tecinmsp.com.br`;
+Founder | Cloud & Infrastructure Solutions
+TEC.IN MSP
+douglas.guarnieri@tecinmsp.com.br`;
 
     const resendResponse = await fetch('https://api.resend.com/emails', {
       method: 'POST',
