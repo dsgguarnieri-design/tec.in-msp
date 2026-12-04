@@ -48,7 +48,7 @@ const PARTNER_ROLE = [
   { icon: CreditCard, title: "Compra e ativação", desc: "Licenças adquiridas diretamente por mim como parceiro CSP — sem burocracia para sua empresa." },
   { icon: RefreshCcw, title: "Gestão e renovação", desc: "Acompanho vencimentos, adiciono e removo licenças conforme sua equipe muda." },
   { icon: Headset, title: "Suporte de faturamento", desc: "Cobrança mensal em reais, nota fiscal e um único ponto de contato para dúvidas." },
-  { icon: Rocket, title: "Implantação completa", desc: "Configuro o tenant, migro e-mails e treino sua equipe para começar a usar no dia 1." },
+  { icon: Rocket, title: "Implantação completa", desc: "Configuramos o tenant, migramos e-mails e treinamos sua equipe para começar a usar no dia 1." },
 ];
 
 const scrollToQuote = () => {
@@ -74,7 +74,7 @@ export default function Microsoft365Tab() {
               A licença certa, <span className="text-primary">sem pagar a mais</span>.
             </h2>
             <p className="mt-4 text-lg text-foreground/60">
-              Eu analiso como sua equipe trabalha e indico o plano que entrega exatamente
+              Analisamos como sua equipe trabalha e indicamos o plano que entrega exatamente
               o que você precisa — nada de licenças ociosas encarecendo a mensalidade.
             </p>
           </div>
@@ -134,14 +134,14 @@ export default function Microsoft365Tab() {
         <div className="relative z-10 max-w-7xl mx-auto px-6">
           <div className="text-center max-w-2xl mx-auto mb-16">
             <div className="font-mono-tech text-xs text-primary tracking-widest mb-4">
-              // REVENDA CSP · POR QUE COMPRAR COMIGO
+              // REVENDA CSP · POR QUE COMPRAR CONOSCO
             </div>
             <h2 className="text-4xl sm:text-5xl font-heading font-bold tracking-tight text-foreground">
               Sua empresa compra da Microsoft, <span className="text-primary">com um especialista do lado</span>.
             </h2>
             <p className="mt-4 text-lg text-foreground/60">
-              Como parceiro revendedor no programa CSP da Microsoft, eu intermedeio suas
-              licenças — e assumo a gestão completa depois da venda.
+              Como parceiro revendedor no programa CSP da Microsoft, intermediamos suas
+              licenças — e assumimos a gestão completa depois da venda.
             </p>
           </div>
 
@@ -173,7 +173,7 @@ export default function Microsoft365Tab() {
             Pronto para licenciar seu Microsoft 365?
           </h2>
           <p className="text-white/60 mb-8 max-w-xl mx-auto">
-            Eu levanto a necessidade da sua equipe e monto a proposta de licenciamento
+            Levantamos a necessidade da sua equipe e montamos a proposta de licenciamento
             ideal — sem custo, sem compromisso.
           </p>
           <a

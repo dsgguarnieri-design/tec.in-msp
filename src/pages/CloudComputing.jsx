@@ -41,8 +41,8 @@ export default function CloudComputing() {
             <span className="text-primary text-glow-orange">PARA SUA EMPRESA</span>
           </h1>
           <p className="mt-6 text-lg text-foreground/60 max-w-2xl mx-auto leading-relaxed">
-            Licenciamento Microsoft 365 e infraestrutura Microsoft Azure: eu cuido da
-            licença, da migração e da gestão de ponta a ponta pela TEC.IN MSP.
+            Licenciamento Microsoft 365 e infraestrutura Microsoft Azure: a TEC.IN MSP
+            cuida da licença, da migração e da gestão de ponta a ponta.
           </p>
           <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
             <a
