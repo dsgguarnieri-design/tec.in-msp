@@ -37,7 +37,7 @@ export default function HeroClean() {
             <p className="mt-4 text-base sm:text-lg text-foreground/60 max-w-xl leading-relaxed">
               A TEC.IN MSP ajuda sua empresa a reduzir o custo e o risco da TI: migração e gestão
               completa no Azure, operação monitorada 24/7 pelo Sentix AI, nossa tecnologia exclusiva,
-              e backup imutável que garante a recuperação dos seus dados —
+              e backup imutável para recuperar seus dados com segurança —
               para você focar no negócio, não na infraestrutura.
             </p>
 

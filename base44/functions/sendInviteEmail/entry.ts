@@ -46,10 +46,10 @@ ${registerUrl}
 
 Importante: utilize exatamente este e-mail (${email}) no cadastro — o convite está vinculado a ele. Após criar a conta, você receberá um código de verificação por e-mail para concluir o acesso.
 
-Qualquer dúvida, responda este e-mail ou fale comigo pelo WhatsApp: https://wa.me/551931991671
+Qualquer dúvida, responda este e-mail ou fale com a gente pelo WhatsApp: https://wa.me/551931991671
 
 Atenciosamente,
-Douglas de Souza Guarnieri
+Douglas Guarnieri
 TEC.IN MSP · Cloud, IA e Backup Gerenciável
 contato@tecinmsp.com.br`;
 

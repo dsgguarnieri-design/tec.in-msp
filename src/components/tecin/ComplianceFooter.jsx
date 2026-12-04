@@ -149,7 +149,7 @@ export default function ComplianceFooter() {
                 className="h-28 w-auto"
               />
               <div className="font-mono-tech text-xs text-foreground/50">
-                © 2026 TEC.IN MSP · Todos os direitos reservados
+                © 2026 TEC.IN MSP · CNPJ 28.696.171/0001-16 · Todos os direitos reservados
               </div>
             </div>
             <div className="flex items-center gap-6">

@@ -22,7 +22,7 @@ export default function ConsultantProfile() {
             <div className="rounded-2xl border border-border overflow-hidden shadow-sm bg-white">
               <img
                 src={PHOTO_URL}
-                alt="Douglas de Souza Guarnieri, consultor especialista em TI"
+                alt="Douglas Guarnieri, consultor especialista em TI"
                 className="w-full aspect-square object-cover"
                 loading="lazy"
               />
@@ -38,7 +38,7 @@ export default function ConsultantProfile() {
               Você fala direto com quem resolve.
             </h2>
             <p className="text-base sm:text-lg text-foreground/60 leading-relaxed mb-4">
-              Sou <strong className="text-foreground font-semibold">Douglas de Souza Guarnieri</strong>,
+              Sou <strong className="text-foreground font-semibold">Douglas Guarnieri</strong>,
               consultor especialista com <strong className="text-foreground font-semibold">18 anos de
               experiência em TI</strong>. Aqui não existe time anônimo ou intermediário: quem analisa,
               desenha e entrega sua solução sou eu — do primeiro diagnóstico à manutenção diária.

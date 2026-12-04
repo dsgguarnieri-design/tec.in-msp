@@ -16,7 +16,7 @@ export default function LeadershipSection() {
 
         <div className="bg-card rounded-xl border border-border p-8 hover:border-primary/30 hover:shadow-md transition-all">
           <h2 className="text-2xl font-heading font-bold text-foreground">
-            Douglas de Souza Guarnieri
+            Douglas Guarnieri
           </h2>
           <div className="font-mono-tech text-xs text-primary/70 tracking-wider mt-1 mb-4">
             Fundador e responsável técnico
