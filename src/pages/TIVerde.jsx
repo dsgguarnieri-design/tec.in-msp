@@ -28,7 +28,7 @@ export default function TIVerde() {
             <p className="font-mono-tech text-xs uppercase tracking-[0.24em] text-emerald-600">TI Verde com gestão prática</p>
             <h1 className="mt-4 font-heading text-4xl font-bold tracking-tight sm:text-6xl">Mais controle, mais vida útil, menos desperdício.</h1>
             <p className="mt-6 max-w-3xl text-lg leading-8 text-foreground/70">O Sentix AI, exclusivo da TEC.IN MSP, reúne informações técnicas, manutenção, segurança e patrimônio para apoiar decisões que prolonguem a vida dos equipamentos e reduzam desperdícios operacionais.</p>
-            <Link to="/sentix-ia" className="mt-7 inline-flex min-h-11 items-center rounded-md bg-emerald-700 px-6 py-3 font-semibold text-white hover:bg-emerald-800">Conhecer o SENTIX AI</Link>
+            <Link to="/sentix-ia" className="mt-7 inline-flex min-h-11 items-center rounded-md bg-emerald-700 px-6 py-3 font-semibold text-white hover:bg-emerald-800">Conhecer o Sentix AI</Link>
           </div>
           <div className="rounded-3xl border border-emerald-500/20 bg-emerald-500/5 p-8">
             <Leaf className="h-12 w-12 text-emerald-600" aria-hidden="true" />

@@ -61,6 +61,18 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://tecinmsp.com.br/artigos/seguranca-microsoft-365-empresas</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://tecinmsp.com.br/artigos/migrar-para-azure-por-onde-comecar</loc>
+    <lastmod>2026-12-04</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://tecinmsp.com.br/sobre</loc>
     <lastmod>2026-09-16</lastmod>
     <changefreq>monthly</changefreq>

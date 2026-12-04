@@ -94,7 +94,7 @@ export default function AzureTab() {
               Tudo o que o Azure <span className="text-primary">tem a oferecer</span>.
             </h2>
             <p className="mt-4 text-lg text-foreground/60">
-              Da computação à segurança: cada serviço entregue, configurado e gerenciado por mim, do início ao fim.
+              Da computação à segurança: cada serviço entregue, configurado e gerenciado pela TEC.IN, do início ao fim.
             </p>
           </div>
 

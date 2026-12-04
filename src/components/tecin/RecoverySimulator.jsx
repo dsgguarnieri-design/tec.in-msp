@@ -1,14 +1,12 @@
 import React, { useState, useMemo } from "react";
-import { Gauge, Clock, Zap, TrendingDown, HardDrive } from "lucide-react";
+import { Gauge, Clock, Zap, HardDrive } from "lucide-react";
 
 export default function RecoverySimulator() {
   const [dataVolume, setDataVolume] = useState(5);
 
   const cloudSpeedTBh = 0.45;
-  const tradSpeedTBh = 0.05;
 
   const cloudHours = useMemo(() => dataVolume / cloudSpeedTBh, [dataVolume]);
-  const tradHours = useMemo(() => dataVolume / tradSpeedTBh, [dataVolume]);
 
   const formatTime = (hours) => {
     if (hours < 1) return `${Math.round(hours * 60)} min`;
@@ -17,8 +15,7 @@ export default function RecoverySimulator() {
     return `${days.toFixed(1)} dias`;
   };
 
-  const cloudBarPct = Math.min((cloudHours / tradHours) * 100, 100);
-  const tradBarPct = 100;
+  const cloudBarPct = Math.min((dataVolume / 50) * 100, 100);
   const sliderPct = (dataVolume / 50) * 100;
 
   return (
@@ -78,62 +75,31 @@ export default function RecoverySimulator() {
             </div>
           </div>
 
-          {/* Recovery comparison */}
-          <div className="space-y-6">
-            {/* TEC.IN MSP Recovery */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <Zap className="w-4 h-4 text-primary" />
-                  <span className="text-sm font-semibold text-foreground">TEC.IN MSP · Point-in-Time Restore</span>
-                </div>
-                <span className="font-mono-tech text-lg font-bold text-primary">
-                  {formatTime(cloudHours)}
-                </span>
+          {/* Recovery estimate */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <Zap className="w-4 h-4 text-primary" />
+                <span className="text-sm font-semibold text-foreground">TEC.IN MSP · Point-in-Time Restore</span>
               </div>
-              <div className="h-6 rounded-full bg-secondary border border-border overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-primary/60 to-primary transition-all duration-500 ease-out flex items-center justify-end pr-3"
-                  style={{ width: `${cloudBarPct}%` }}
-                >
-                  <span className="font-mono-tech text-xs text-white font-bold">
-                    {dataVolume > 3 ? "ATIVO" : ""}
-                  </span>
-                </div>
-              </div>
+              <span className="font-mono-tech text-lg font-bold text-primary">
+                {formatTime(cloudHours)}
+              </span>
             </div>
-
-            {/* Traditional Recovery */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-foreground/50" />
-                  <span className="text-sm font-semibold text-foreground/50">
-                    Método tradicional · Hardware físico
-                  </span>
-                </div>
-                <span className="font-mono-tech text-lg font-bold text-foreground/50">
-                  {formatTime(tradHours)}
+            <div className="h-6 rounded-full bg-secondary border border-border overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-primary/60 to-primary transition-all duration-500 ease-out flex items-center justify-end pr-3"
+                style={{ width: `${cloudBarPct}%` }}
+              >
+                <span className="font-mono-tech text-xs text-white font-bold">
+                  {dataVolume > 3 ? "ATIVO" : ""}
                 </span>
-              </div>
-              <div className="h-6 rounded-full bg-secondary border border-border overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-foreground/30 to-foreground/50 transition-all duration-500 ease-out"
-                  style={{ width: `${tradBarPct}%` }}
-                />
               </div>
             </div>
           </div>
 
           {/* Stats summary */}
-          <div className="grid grid-cols-3 gap-4 mt-6 pt-6 border-t border-border">
-            <div className="text-center">
-              <TrendingDown className="w-5 h-5 text-primary mx-auto mb-2" />
-              <div className="font-mono-tech text-2xl font-bold text-foreground">
-                {Math.round(tradHours / cloudHours)}x
-              </div>
-              <div className="text-xs text-foreground/50 mt-1">mais rápido</div>
-            </div>
+          <div className="grid grid-cols-2 gap-4 mt-6 pt-6 border-t border-border">
             <div className="text-center">
               <Gauge className="w-5 h-5 text-primary mx-auto mb-2" />
               <div className="font-mono-tech text-2xl font-bold text-foreground">Sob contrato</div>

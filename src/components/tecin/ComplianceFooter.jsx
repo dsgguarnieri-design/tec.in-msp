@@ -1,9 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ShieldCheck, FileCheck, Lock, Globe, Mail, MessageCircle, MapPin, ArrowRight, Instagram, Linkedin, MonitorDown, Database } from "lucide-react";
+import { ShieldCheck, FileCheck, Lock, Globe, Mail, MessageCircle, MapPin, ArrowRight, Instagram, Linkedin, MonitorDown, Database, Activity, BadgeCheck, MessagesSquare } from "lucide-react";
 import QuoteForm from "@/components/tecin/QuoteForm";
-
-const SHIELD_IMG = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/d8c24d6fc_generated_004e7231.png";
 
 const COMPLIANCE = [
   { icon: FileCheck, label: "LGPD", desc: "Controles alinhados à Lei Geral de Proteção de Dados" },
@@ -12,10 +10,12 @@ const COMPLIANCE = [
   { icon: Lock, label: "Imutável", desc: "Cópias de backup protegidas contra ransomware" },
 ];
 
-const INFRA_LOCATIONS = [
-  { region: "Brazil South", detail: "São Paulo · Brasil", status: "operational" },
-  { region: "East US", detail: "Virgínia · EUA", status: "operational" },
-  { region: "West Europe", detail: "Países Baixos · UE", status: "operational" },
+const COMPANY_INFO = [
+  { icon: MapPin, label: "Sede em Indaiatuba, SP" },
+  { icon: Globe, label: "Atendimento em todo o território nacional" },
+  { icon: Activity, label: "Monitoramento 24/7 com o Sentix AI" },
+  { icon: BadgeCheck, label: "Parceira revendedora Microsoft (CSP)" },
+  { icon: MessagesSquare, label: "Atendimento direto com especialistas, sem call center" },
 ];
 
 export default function ComplianceFooter() {
@@ -55,15 +55,15 @@ export default function ComplianceFooter() {
           <QuoteForm />
         </div>
 
-        {/* Command Center: Contact + Infrastructure */}
+        {/* Command Center: Contact + Company */}
         <div id="contato" className="grid lg:grid-cols-2 gap-8">
           {/* Contact Terminal */}
           <div className="bg-card rounded-2xl border border-border p-8 shadow-sm">
             <div className="font-mono-tech text-xs text-primary tracking-widest mb-2">
-              // TERMINAL DE CONTATO
+              // FALE COM A TEC.IN
             </div>
             <h3 className="text-2xl font-heading font-bold mb-2 text-foreground">
-              Inicie sua auditoria de conectividade.
+              Solicite seu diagnóstico gratuito.
             </h3>
             <p className="text-sm text-foreground/60 mb-6">
               Atendimento direto com nossos especialistas, do diagnóstico à entrega:
@@ -105,53 +105,36 @@ export default function ComplianceFooter() {
             </a>
           </div>
 
-          {/* Infrastructure Map */}
+          {/* A TEC.IN MSP */}
           <div className="bg-card rounded-2xl border border-border p-8 shadow-sm">
             <div className="font-mono-tech text-xs text-primary tracking-widest mb-2">
-              // INFRAESTRUTURA GLOBAL AZURE
+              // A TEC.IN MSP
             </div>
             <h3 className="text-2xl font-heading font-bold mb-2 text-foreground">
-              Regiões do Azure ao redor do mundo.
+              Gestão de TI para empresas que não podem parar.
             </h3>
-            <p className="text-sm text-foreground/60 mb-6">
-              Mais de 60 regiões oficiais da Microsoft — a maior infraestrutura global
-              entre todos os provedores de nuvem.
-            </p>
 
-            <div className="space-y-3">
-              {INFRA_LOCATIONS.map((loc) => (
+            <div className="space-y-3 mt-6">
+              {COMPANY_INFO.map((item) => (
                 <div
-                  key={loc.region}
-                  className="flex items-center justify-between rounded-lg border border-border bg-secondary/30 p-4"
+                  key={item.label}
+                  className="flex items-center gap-3 rounded-lg border border-border bg-secondary/30 p-4"
                 >
-                  <div className="flex items-center gap-3">
-                    <Globe className="w-5 h-5 text-primary" />
-                    <div>
-                      <div className="text-sm font-semibold text-foreground">{loc.region}</div>
-                      <div className="font-mono-tech text-xs text-foreground/50">{loc.detail}</div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="relative flex h-2 w-2">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
-                    </span>
-                    <span className="font-mono-tech text-xs text-primary uppercase">Região Azure</span>
-                  </div>
+                  <item.icon className="w-5 h-5 text-primary shrink-0" />
+                  <span className="text-sm font-semibold text-foreground">{item.label}</span>
                 </div>
               ))}
             </div>
 
-            <div className="mt-6 pt-6 border-t border-border">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-foreground/50">Regiões oficiais da Microsoft</span>
-                <span className="font-mono-tech text-primary">60+</span>
-              </div>
-              <div className="flex items-center justify-between text-xs mt-2">
-                <span className="text-foreground/50">SLA</span>
-                <span className="font-mono-tech text-primary">Conforme serviço contratado</span>
-              </div>
-            </div>
+            <a
+              href="https://www.linkedin.com/company/tecinmsp"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-6 w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-md border border-border text-foreground text-sm font-semibold hover:border-primary hover:text-primary transition-colors"
+            >
+              <Linkedin className="w-4 h-4" />
+              LinkedIn da TEC.IN
+            </a>
           </div>
         </div>
 

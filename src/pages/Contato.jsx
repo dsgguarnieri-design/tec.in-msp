@@ -1,6 +1,6 @@
 import React from "react";
 import usePageMeta from "@/hooks/usePageMeta";
-import { Mail, MessageCircle, MapPin, Instagram, Clock, ArrowRight } from "lucide-react";
+import { Mail, MessageCircle, MapPin, Instagram, Linkedin, Clock, ArrowRight } from "lucide-react";
 import Navbar from "@/components/tecin/Navbar";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
 import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
@@ -26,6 +26,13 @@ const CONTACT_METHODS = [
     value: "@tecinmsp",
     href: "https://instagram.com/tecinmsp",
     desc: "Acompanhe dicas e novidades sobre segurança de dados",
+  },
+  {
+    icon: Linkedin,
+    label: "LinkedIn",
+    value: "TEC.IN MSP",
+    href: "https://www.linkedin.com/company/tecinmsp",
+    desc: "Acompanhe novidades, conteúdos e cases",
   },
   {
     icon: MapPin,
@@ -58,7 +65,7 @@ export default function Contato() {
           </div>
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-heading font-extrabold tracking-tight leading-[1.05] text-foreground">
             Vamos conversar sobre
-            <span className="text-primary text-glow-orange"> proteger seus dados</span>.
+            <span className="text-primary text-glow-orange"> a TI da sua empresa</span>.
           </h1>
           <p className="mt-5 text-base sm:text-lg text-foreground/60 max-w-2xl mx-auto leading-relaxed">
             Escolha o canal de sua preferência. Respondemos em até 1 dia útil.
@@ -117,8 +124,8 @@ export default function Contato() {
               Prefere que a gente entre em contato?
             </h3>
             <p className="text-sm text-foreground/60 mb-6 max-w-md mx-auto">
-              Solicite uma auditoria de conectividade gratuita. Avaliamos sua
-              infraestrutura e desenhamos uma política de backup sob medida — sem custo, sem compromisso.
+              Solicite um diagnóstico gratuito. Avaliamos sua infraestrutura, licenças e backups
+              e indicamos o que priorizar — sem custo, sem compromisso.
             </p>
             <a
               href="https://wa.me/551931991671"
@@ -126,7 +133,7 @@ export default function Contato() {
               rel="noopener noreferrer"
               className="liquid-fill relative inline-flex items-center gap-2 px-6 py-3 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors orange-pulse"
             >
-              Solicitar Auditoria Gratuita
+              Solicitar Diagnóstico Gratuito
               <ArrowRight className="w-4 h-4" />
             </a>
           </div>

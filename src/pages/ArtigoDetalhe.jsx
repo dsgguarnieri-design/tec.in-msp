@@ -161,7 +161,7 @@ export default function ArtigoDetalhe() {
               Pronto para proteger seus dados?
             </h3>
             <p className="text-sm text-foreground/60 mb-6 max-w-md mx-auto">
-              Solicite uma auditoria de conectividade gratuita com a TEC.IN MSP e
+              Solicite um diagnóstico gratuito com a TEC.IN MSP e
               descubra como proteger sua infraestrutura de backup.
             </p>
             <a
@@ -170,7 +170,7 @@ export default function ArtigoDetalhe() {
               rel="noopener noreferrer"
               className="liquid-fill relative inline-flex items-center gap-2 px-6 py-3 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors orange-pulse"
             >
-              Solicitar Auditoria Gratuita
+              Solicitar Diagnóstico Gratuito
               <ArrowRight className="w-4 h-4" />
             </a>
           </div>

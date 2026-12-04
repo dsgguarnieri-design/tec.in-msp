@@ -45,8 +45,8 @@ const WORKLOADS = [
 ];
 
 const PARTNER_ROLE = [
-  { icon: CreditCard, title: "Compra e ativação", desc: "Licenças adquiridas diretamente por mim como parceiro CSP — sem burocracia para sua empresa." },
-  { icon: RefreshCcw, title: "Gestão e renovação", desc: "Acompanho vencimentos, adiciono e removo licenças conforme sua equipe muda." },
+  { icon: CreditCard, title: "Compra e ativação", desc: "Licenças adquiridas diretamente pela TEC.IN como parceira CSP — sem burocracia para sua empresa." },
+  { icon: RefreshCcw, title: "Gestão e renovação", desc: "Acompanhamos vencimentos, adicionamos e removemos licenças conforme sua equipe muda." },
   { icon: Headset, title: "Suporte de faturamento", desc: "Cobrança mensal em reais, nota fiscal e um único ponto de contato para dúvidas." },
   { icon: Rocket, title: "Implantação completa", desc: "Configuramos o tenant, migramos e-mails e treinamos sua equipe para começar a usar no dia 1." },
 ];

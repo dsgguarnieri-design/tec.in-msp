@@ -24,6 +24,7 @@ import {
   KeyRound,
   Laptop,
   Leaf,
+  Lock,
   LockKeyhole,
   MessageCircle,
   Monitor,
@@ -60,22 +61,22 @@ const BACKUP_STANDARDS = [
     text: "Recursos e práticas que apoiam o tratamento responsável, a segurança e a governança de dados pessoais.",
   },
   {
-    icon: Eye,
-    label: "SOC 2",
-    subtitle: "Controles auditados",
-    text: "Provedores selecionados possuem relatórios de controles relacionados à segurança, disponibilidade e confidencialidade.",
-  },
-  {
-    icon: LockKeyhole,
-    label: "HIPAA",
-    subtitle: "Dados de saúde",
-    text: "Plataformas compatíveis podem oferecer recursos adequados a cargas reguladas de saúde, quando aplicável ao serviço.",
-  },
-  {
     icon: Shield,
     label: "ISO 27001",
     subtitle: "Gestão de segurança",
     text: "Provedores com sistemas de gestão de segurança da informação certificados dentro de seus respectivos escopos.",
+  },
+  {
+    icon: LockKeyhole,
+    label: "AES-256",
+    subtitle: "Criptografia",
+    text: "Backups protegidos com criptografia em trânsito e em repouso, conforme a solução contratada.",
+  },
+  {
+    icon: Lock,
+    label: "Imutabilidade",
+    subtitle: "Anti-ransomware",
+    text: "Cópias protegidas contra alteração e exclusão quando o destino contratado oferece esse recurso.",
   },
 ];
 
@@ -215,7 +216,7 @@ const FAQS = [
     answer: "Não. O Sentix é exclusivo da TEC.IN MSP e faz parte da forma como gerenciamos o ambiente dos nossos clientes. Ao contratar a TEC.IN, sua empresa passa a ser acompanhada por ele.",
   },
   {
-    question: "O SENTIX AI substitui o suporte técnico?",
+    question: "O Sentix AI substitui o suporte técnico?",
     answer: "Não. O Sentix dá à nossa equipe informação e velocidade para agir, mas quem cuida do seu ambiente são os especialistas da TEC.IN.",
   },
   {
@@ -235,7 +236,7 @@ const FAQS = [
     answer: "Sim. Definimos com você os equipamentos piloto e as janelas de manutenção. Cada execução fica registrada no histórico, e você acompanha o resultado.",
   },
   {
-    question: "O SENTIX AI pode abrir chamados automaticamente?",
+    question: "O Sentix AI pode abrir chamados automaticamente?",
     answer: "Sim. Nossas regras acompanham condições como uso elevado de CPU ou memória, pouco espaço em disco, agente offline, falhas de backup e riscos de proteção. Quando a condição permanece ativa pelo período definido, o sistema notifica nossa equipe e abre um chamado sem duplicar ocorrências do mesmo ativo.",
   },
   {
@@ -378,7 +379,7 @@ export default function SentixIA() {
         "Automação de patches",
         "Central de chamados",
         "Agenda administrativa com quadros e cartões",
-        "Calendário unificado do SENTIX, Microsoft Outlook e Google Agenda",
+        "Calendário unificado do Sentix, Microsoft Outlook e Google Agenda",
         "Gestão de patrimônio e ciclo de vida",
         "Indicadores de TI Verde",
         "Segurança de endpoints",
@@ -463,7 +464,7 @@ export default function SentixIA() {
                 <div className="relative rounded-3xl border border-border bg-card/95 p-4 shadow-2xl shadow-foreground/10 backdrop-blur sm:p-6">
                   <div className="mb-5 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
-                      <img src={SENTIX_LOGO} alt="SENTIX AI" className="h-12 w-auto rounded-lg bg-white p-1.5" />
+                      <img src={SENTIX_LOGO} alt="Sentix AI" className="h-12 w-auto rounded-lg bg-white p-1.5" />
                       <div>
                         <p className="font-heading font-bold text-foreground">Painel executivo</p>
                         <p className="text-xs text-foreground/45">Exemplo ilustrativo do painel</p>
@@ -674,7 +675,7 @@ export default function SentixIA() {
                 <span className="font-mono-tech text-[11px] font-semibold tracking-[0.18em] text-primary">AGENDA INTEGRADA</span>
               </div>
               <h2 className="mt-5 font-heading text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">
-                Planejamento do SENTIX, Outlook e Google <span className="text-primary">no mesmo calendário.</span>
+                Planejamento do Sentix, Outlook e Google <span className="text-primary">no mesmo calendário.</span>
               </h2>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-foreground/60 sm:text-lg">
                 A agenda combina quadros visuais, cartões e compromissos sincronizados. Cada item mantém sua origem identificada, para que nossa equipe planeje as atividades com você sem alternar entre várias agendas.
@@ -1085,7 +1086,7 @@ export default function SentixIA() {
           <div className="grid gap-8 md:grid-cols-[1.2fr_0.8fr_0.8fr]">
             <div>
               <div className="flex items-center gap-4">
-                <img src={SENTIX_LOGO} alt="SENTIX AI" loading="lazy" decoding="async" className="h-14 w-auto rounded-lg bg-white p-1.5" />
+                <img src={SENTIX_LOGO} alt="Sentix AI" loading="lazy" decoding="async" className="h-14 w-auto rounded-lg bg-white p-1.5" />
                 <span className="h-8 w-px bg-border" />
                 <img src={TECIN_LOGO} alt="TEC.IN MSP" loading="lazy" decoding="async" className="h-14 w-auto" />
               </div>
@@ -1114,7 +1115,7 @@ export default function SentixIA() {
           </div>
           <div className="mt-9 flex flex-col gap-3 border-t border-border pt-5 text-xs text-foreground/40 sm:flex-row sm:items-center sm:justify-between">
             <span>© 2026 TEC.IN MSP · Todos os direitos reservados</span>
-            <span>SENTIX AI · Exclusivo TEC.IN MSP</span>
+            <span>Sentix AI · Exclusivo TEC.IN MSP</span>
           </div>
         </div>
       </footer>

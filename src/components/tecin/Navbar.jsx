@@ -124,7 +124,7 @@ export default function Navbar({ overlay = true }) {
             className="liquid-fill relative inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
           >
             <Lock className="w-3.5 h-3.5" />
-            Login Sentix AI
+            Área do cliente
           </Link>
         </nav>
 
@@ -206,7 +206,7 @@ export default function Navbar({ overlay = true }) {
             className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
           >
             <Lock className="w-3.5 h-3.5" />
-            Login Sentix AI
+            Área do cliente
           </Link>
         </div>
       )}

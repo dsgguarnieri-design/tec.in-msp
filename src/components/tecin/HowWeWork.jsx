@@ -20,7 +20,7 @@ const STEPS = [
   {
     num: "04",
     title: "Operação monitorada",
-    desc: "A Sentix AI acompanha seu ambiente 24/7, com chamados, atualizações e relatórios periódicos.",
+    desc: "O Sentix AI acompanha seu ambiente 24/7, com chamados, atualizações e relatórios periódicos.",
   },
 ];
 

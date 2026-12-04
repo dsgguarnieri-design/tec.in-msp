@@ -23,7 +23,7 @@ const PILLARS = [
     icon: ShieldCheck,
     tag: "BACKUP GERENCIÁVEL",
     title: "Proteção imutável de dados",
-    desc: "Criptografia AES-256, cópias imutáveis anti-ransomware e recuperação em menos de 1 hora.",
+    desc: "Criptografia AES-256, cópias imutáveis anti-ransomware e plano de recuperação definido após diagnóstico.",
     href: "/backup",
     cta: "Conhecer Backup",
   },

@@ -33,13 +33,13 @@ const VALUES = [
 const STATS = [
   { value: "17+ anos", label: "de experiência da liderança técnica" },
   { value: "12", label: "plataformas suportadas" },
-  { value: "24/7", label: "monitoramento pela Sentix AI" },
+  { value: "24/7", label: "monitoramento pelo Sentix AI" },
 ];
 
 export default function Sobre() {
   usePageMeta({
     title: "Sobre a TEC.IN MSP | Consultoria de TI, Cloud Microsoft e Backup",
-    description: "Conheça a TEC.IN MSP: consultoria de gestão de TI para pequenas e médias empresas, com especialistas certificados Microsoft, backup gerenciado e monitoramento 24/7 pela Sentix AI.",
+    description: "Conheça a TEC.IN MSP: consultoria de gestão de TI para pequenas e médias empresas, com especialistas certificados Microsoft, backup gerenciado e monitoramento 24/7 pelo Sentix AI.",
   });
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -155,7 +155,7 @@ export default function Sobre() {
               to="/contato"
               className="liquid-fill relative inline-flex items-center gap-2 px-6 py-3 rounded-md bg-primary text-white font-semibold hover:bg-primary/90 transition-colors orange-pulse"
             >
-              Solicitar Auditoria
+              Solicitar Diagnóstico Gratuito
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>

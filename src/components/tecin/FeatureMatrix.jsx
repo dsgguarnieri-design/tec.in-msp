@@ -55,8 +55,8 @@ const FEATURES = [
     title: "Loop de Criptografia",
     benefit: "AES-256 ponta a ponta",
     description:
-      "Criptografia de nível militar em trânsito e em repouso. Suas chaves nunca saem do seu controle. Cada arquivo é protegido antes de deixar sua infraestrutura.",
-    specs: ["AES-256 em repouso", "SSL/TLS em trânsito", "Chaves gerenciadas pelo cliente", "Compliance ready"],
+      "Criptografia AES-256 em repouso e TLS em trânsito, com os dados protegidos antes de deixar a sua infraestrutura, conforme a solução contratada.",
+    specs: ["AES-256 em repouso", "SSL/TLS em trânsito", "Gestão de chaves conforme a solução", "Apoio à LGPD"],
   },
 ];
 

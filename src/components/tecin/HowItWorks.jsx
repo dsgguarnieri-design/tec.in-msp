@@ -2,7 +2,7 @@ import React from "react";
 import { Search, FileText, Rocket, Activity } from "lucide-react";
 
 const STEPS = [
-  { num: "01", icon: Search, title: "Auditoria Gratuita", desc: "Avaliamos sua infraestrutura atual, identificamos vulnerabilidades e mapeamos o volume de dados a ser protegido." },
+  { num: "01", icon: Search, title: "Diagnóstico Gratuito", desc: "Avaliamos sua infraestrutura atual, identificamos vulnerabilidades e mapeamos o volume de dados a ser protegido." },
   { num: "02", icon: FileText, title: "Proposta Personalizada", desc: "Desenhamos uma política de backup sob medida, com retenção, frequência e plataformas adequadas ao seu cenário." },
   { num: "03", icon: Rocket, title: "Implementação", desc: "Configuramos e integramos o backup em toda sua infraestrutura sem interromper sua operação, com acompanhamento direto de um especialista." },
   { num: "04", icon: Activity, title: "Monitoramento 24/7", desc: "Monitoramos continuamente, enviamos relatórios automáticos e garantimos que seus backups funcionem quando precisar." },

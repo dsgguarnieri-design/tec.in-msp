@@ -25,7 +25,7 @@ export default function LeadershipSection() {
           <p className="text-sm text-foreground/60 leading-relaxed mb-6">
             Mais de 17 anos em infraestrutura Microsoft, com atuação em redes, servidores,
             Microsoft 365, backup corporativo e continuidade de negócio. Coordena os projetos da
-            TEC.IN e a evolução da Sentix AI.
+            TEC.IN e a evolução do Sentix AI.
           </p>
 
           <ul className="space-y-2 mb-7">

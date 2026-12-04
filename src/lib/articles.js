@@ -56,7 +56,7 @@ export const ARTICLES = [
       },
       {
         type: "paragraph",
-        text: "O backup em nuvem corporativo é uma camada essencial da continuidade. Criptografia, imutabilidade e metas de recuperação precisam ser configuradas e testadas conforme o ambiente. Solicite uma auditoria gratuita com a TEC.IN MSP para dimensionar a estratégia adequada."
+        text: "O backup em nuvem corporativo é uma camada essencial da continuidade. Criptografia, imutabilidade e metas de recuperação precisam ser configuradas e testadas conforme o ambiente. Solicite um diagnóstico gratuito com a TEC.IN MSP para dimensionar a estratégia adequada."
       }
     ]
   },
@@ -129,7 +129,7 @@ export const ARTICLES = [
       },
       {
         type: "paragraph",
-        text: "Ransomware é uma ameaça real e crescente, mas com backup imutável, antivírus corporativo e boas práticas de segurança, sua empresa pode resistir a qualquer ataque. A TEC.IN MSP implementa todas essas camadas de proteção de forma gerenciada. Solicite uma auditoria de conectividade gratuita."
+        text: "Ransomware é uma ameaça real e crescente, mas com backup imutável, antivírus corporativo e boas práticas de segurança, sua empresa pode resistir a qualquer ataque. A TEC.IN MSP implementa todas essas camadas de proteção de forma gerenciada. Solicite um diagnóstico gratuito."
       }
     ]
   },
@@ -196,7 +196,7 @@ export const ARTICLES = [
       },
       {
         type: "paragraph",
-        text: "Assumir que o Microsoft 365 já tem backup é um risco que nenhuma empresa deveria correr. Com uma solução de backup cloud-to-cloud dedicada, você protege e-mails, documentos e comunicações contra qualquer cenário. A TEC.IN MSP implementa backup gerenciado para M365 com recuperação granular. Solicite uma auditoria gratuita."
+        text: "Assumir que o Microsoft 365 já tem backup é um risco que nenhuma empresa deveria correr. Com uma solução de backup cloud-to-cloud dedicada, você protege e-mails, documentos e comunicações contra qualquer cenário. A TEC.IN MSP implementa backup gerenciado para M365 com recuperação granular. Solicite um diagnóstico gratuito."
       }
     ]
   },
@@ -264,7 +264,133 @@ export const ARTICLES = [
       },
       {
         type: "paragraph",
-        text: "Definir RTO e RPO é o primeiro passo de qualquer estratégia de recuperação de desastre. Sem essas metas, você não sabe se seu backup é suficiente. A TEC.IN MSP ajuda sua empresa a definir e implementar metas de recuperação adequadas ao seu negócio. Solicite uma auditoria de conectividade gratuita."
+        text: "Definir RTO e RPO é o primeiro passo de qualquer estratégia de recuperação de desastre. Sem essas metas, você não sabe se seu backup é suficiente. A TEC.IN MSP ajuda sua empresa a definir e implementar metas de recuperação adequadas ao seu negócio. Solicite um diagnóstico gratuito."
+      }
+    ]
+  },
+  {
+    slug: "seguranca-microsoft-365-empresas",
+    title: "Microsoft 365: 5 configurações de segurança que toda empresa deveria revisar",
+    excerpt: "A maior parte dos incidentes em Microsoft 365 começa em configurações simples deixadas no padrão. Veja os cinco pontos que revisamos primeiro no ambiente dos nossos clientes.",
+    category: "Cloud",
+    readTime: "7 min de leitura",
+    date: "2026-12-04",
+    keywords: "segurança microsoft 365, mfa, contas administrativas, protocolos legados, backup microsoft 365",
+    content: [
+      {
+        type: "paragraph",
+        text: "O Microsoft 365 é a base de trabalho de boa parte das empresas que atendemos. Ele já vem com recursos de segurança relevantes, mas muitos deles só protegem de fato quando são configurados. O que vemos com frequência é um tenant recém-criado, com as opções padrão ativas e sem ninguém revisando quem tem acesso ao quê. A maior parte dos incidentes que encontramos começa exatamente aí, em ajustes simples que ficaram no padrão. Estes são os cinco pontos que a TEC.IN revisa primeiro no ambiente dos nossos clientes."
+      },
+      {
+        type: "heading",
+        text: "1) MFA para todos os usuários"
+      },
+      {
+        type: "paragraph",
+        text: "A autenticação multifator é a barreira mais eficiente contra o uso indevido de credenciais vazadas ou adivinhadas. Não faz sentido aplicá-la apenas à diretoria: qualquer conta comprometida abre caminho para e-mails fraudulentos, acesso a arquivos e movimentação lateral dentro do tenant. Recomendamos habilitar MFA para toda a base de usuários, com métodos adequados ao perfil de cada pessoa e um processo claro para novos colaboradores desde o primeiro acesso."
+      },
+      {
+        type: "heading",
+        text: "2) Contas administrativas separadas e com o mínimo de privilégio"
+      },
+      {
+        type: "paragraph",
+        text: "Uma prática comum e arriscada é usar a mesma conta para o dia a dia e para administrar o ambiente. Quando essa conta é comprometida, o atacante herda todos os privilégios de uma vez. O caminho é separar contas administrativas das contas de uso diário, atribuir apenas as funções realmente necessárias para cada responsabilidade e revisar periodicamente quem ocupa cada função administrativa."
+      },
+      {
+        type: "heading",
+        text: "3) Bloqueio de protocolos de autenticação legados"
+      },
+      {
+        type: "paragraph",
+        text: "Protocolos antigos de e-mail e autenticação, mantidos por compatibilidade com sistemas muito antigos, não suportam os controles modernos de segurança. Em muitos ambientes eles continuam ativos sem que ninguém saiba quais aplicações ainda dependem deles. Antes de bloquear, é necessário identificar o que usa cada protocolo, ajustar o que for possível e só então desativar o que não é mais necessário, com acompanhamento nos dias seguintes."
+      },
+      {
+        type: "heading",
+        text: "4) Retenção e backup dos dados"
+      },
+      {
+        type: "paragraph",
+        text: "O Microsoft 365 mantém o serviço disponível, mas isso não é a mesma coisa que ter backup dos seus dados. Lixeiras, retenção nativa e versionamento têm limites de tempo e não cobrem todos os cenários de exclusão, erro humano ou comprometimento de conta. Uma solução de backup dedicada, com retenção definida em conjunto com a empresa e testes de restauração, é o que permite recuperar um e-mail, uma biblioteca do SharePoint ou um canal do Teams quando necessário."
+      },
+      {
+        type: "heading",
+        text: "5) Alertas e revisão periódica de acessos"
+      },
+      {
+        type: "paragraph",
+        text: "Configuração sem acompanhamento volta a ficar desatualizada. Vale revisar periodicamente quem tem acesso ao ambiente, quais contas estão inativas, quais aplicações estão autorizadas e quais alertas fazem sentido para o seu contexto. Um conjunto pequeno de alertas bem escolhido, revisado com regularidade, informa mais do que dezenas de avisos que ninguém lê."
+      },
+      {
+        type: "heading",
+        text: "Conclusão"
+      },
+      {
+        type: "paragraph",
+        text: "Nenhum desses cinco pontos exige um projeto complexo, mas todos exigem decisão e acompanhamento. A TEC.IN MSP revisa essas configurações no ambiente dos clientes e ajusta o que faz sentido para cada operação. Solicite um diagnóstico gratuito para avaliar como está o seu Microsoft 365 hoje."
+      }
+    ]
+  },
+  {
+    slug: "migrar-para-azure-por-onde-comecar",
+    title: "Migrar para o Azure: por onde começar sem parar a operação",
+    excerpt: "Migrar para a nuvem não precisa ser um salto no escuro. Entenda as etapas que seguimos para levar servidores e dados para o Azure com segurança e custo sob controle.",
+    category: "Cloud",
+    readTime: "8 min de leitura",
+    date: "2026-12-04",
+    keywords: "migrar para azure, migração para nuvem, ambiente híbrido, entra id, custos azure",
+    content: [
+      {
+        type: "paragraph",
+        text: "Migrar para o Azure é uma decisão de negócio antes de ser uma decisão técnica. O objetivo não é apenas trocar servidores de lugar, e sim reduzir risco, ganhar flexibilidade e manter a operação funcionando durante a transição. O que costuma dar errado não é a nuvem em si, mas a falta de planejamento: migrar sem inventário, sem rede preparada ou sem plano de retorno. Estas são as etapas que seguimos para levar servidores e dados para o Azure com segurança e custo sob controle."
+      },
+      {
+        type: "heading",
+        text: "1) Inventário e avaliação do ambiente atual"
+      },
+      {
+        type: "paragraph",
+        text: "Antes de mover qualquer coisa, é preciso saber o que existe. Levantamos servidores, sistemas operacionais, aplicações, bancos de dados, volumes, dependências entre serviços, licenças e o consumo real de recursos. Essa avaliação mostra o que está saudável, o que já deveria ter sido atualizado e o que pode ser desligado sem impacto. Sem esse retrato, qualquer estimativa de custo é apenas suposição."
+      },
+      {
+        type: "heading",
+        text: "2) Definir o que migrar, o que modernizar e o que manter local"
+      },
+      {
+        type: "paragraph",
+        text: "Nem tudo precisa ir para a nuvem no mesmo formato em que está hoje. Parte dos sistemas ganha em migrar como está, parte se beneficia de uma atualização durante a mudança e parte faz sentido continuar local, por custo, latência ou dependência de equipamentos. O ambiente híbrido é uma opção legítima: o Azure e a infraestrutura local podem trabalhar juntos, com gestão unificada e regras claras de onde cada dado pode ficar."
+      },
+      {
+        type: "heading",
+        text: "3) Preparar rede, identidade e segurança antes das máquinas"
+      },
+      {
+        type: "paragraph",
+        text: "Máquinas migradas para uma rede mal desenhada apenas transferem o problema de lugar. Por isso a base vem primeiro: rede virtual segmentada, faixas de endereçamento definidas, conectividade com a sua estrutura atual quando necessário, identidade no Microsoft Entra ID e regras de acesso controlado. Com essa estrutura pronta, cada servidor migrado já nasce dentro de um padrão de segurança, e não precisa ser corrigido depois."
+      },
+      {
+        type: "heading",
+        text: "4) Migrar em janelas planejadas, com plano de retorno"
+      },
+      {
+        type: "paragraph",
+        text: "A migração é organizada em ondas, com janelas combinadas com a empresa e comunicação prévia às pessoas afetadas. Antes de cada virada, definimos o que precisa estar validado, quem acompanha a janela e como voltar atrás caso algo não se comporte como esperado. Ter um plano de retorno testado é o que permite migrar com tranquilidade: a equipe sabe exatamente o que fazer se for necessário interromper a mudança."
+      },
+      {
+        type: "heading",
+        text: "5) Backup, monitoramento e otimização de custos depois da migração"
+      },
+      {
+        type: "paragraph",
+        text: "A migração termina, mas a gestão continua. Depois da virada, configuramos backup das cargas migradas, monitoramento com alertas e revisão periódica de dimensionamento. É nessa etapa que os custos se estabilizam: recursos superdimensionados são ajustados, ambientes de teste são desligados quando não estão em uso e o consumo passa a ser acompanhado com critério, em vez de descoberto na fatura."
+      },
+      {
+        type: "heading",
+        text: "Conclusão"
+      },
+      {
+        type: "paragraph",
+        text: "Migrar para o Azure com previsibilidade depende menos de pressa e mais de sequência: inventário, decisão sobre o que migrar, base de rede e identidade, janelas planejadas e gestão contínua. A TEC.IN MSP conduz esse processo no ritmo de cada empresa. Solicite um diagnóstico gratuito para avaliar o seu ambiente e o que faz sentido migrar primeiro."
       }
     ]
   },

@@ -4,7 +4,7 @@ const STATS = [
   { value: "Por contrato", label: "Disponibilidade definida por serviço" },
   { value: "Sob medida", label: "Objetivo de recuperação" },
   { value: "12+", label: "Plataformas suportadas" },
-  { value: "3x", label: "Cópias redundantes" },
+  { value: "Redundante", label: "Cópias conforme a política contratada" },
 ];
 
 export default function TrustBand() {

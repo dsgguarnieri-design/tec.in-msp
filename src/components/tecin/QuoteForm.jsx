@@ -21,7 +21,7 @@ const PLATFORMS = [
   "MariaDB",
 ];
 
-const SERVICES = ["Cloud Computing", "Sentix AI", "Backup e DR"];
+const SERVICES = ["Gestão de TI e suporte", "Cloud Computing", "Backup e DR"];
 
 const DATA_RANGES = [
   "Até 100 GB",
@@ -42,7 +42,7 @@ const SERVICE_FIELDS = {
     showHosts: true,
     hostsLabel: "Número de hosts/dispositivos",
     hostsPlaceholder: "Ex: 15",
-    detailsPlaceholder: "Me conte sobre sua infraestrutura, requisitos especiais, retenção desejada, etc.",
+    detailsPlaceholder: "Conte-nos sobre sua infraestrutura, requisitos especiais, retenção desejada, etc.",
   },
   "Cloud Computing": {
     platforms: [
@@ -67,16 +67,16 @@ const SERVICE_FIELDS = {
     hostsPlaceholder: "Ex: 10 servidores ou 80 usuários",
     detailsPlaceholder: "Conte-nos sobre seu ambiente atual, metas de migração e objetivos de custo.",
   },
-  "Sentix AI": {
+  "Gestão de TI e suporte": {
     platforms: [],
     platformLabel: "",
     platformPlaceholder: "",
     showVolume: false,
     volumeLabel: "",
     showHosts: true,
-    hostsLabel: "Número de ativos / máquinas a gerenciar",
+    hostsLabel: "Número de computadores e servidores",
     hostsPlaceholder: "Ex: 20",
-    detailsPlaceholder: "Conte-nos sobre sua operação, sua equipe de TI e o que você deseja acompanhar com o Sentix AI.",
+    detailsPlaceholder: "Conte-nos sobre sua empresa, quantas pessoas usam a TI e os principais problemas que vocês enfrentam hoje.",
   },
 };
 
@@ -174,7 +174,7 @@ ${form.details || "—"}`;
           Solicitação enviada com sucesso!
         </h3>
         <p className="text-sm text-foreground/60 max-w-sm mb-6">
-          Recebi suas informações. Vou analisar seus requisitos pessoalmente e enviar
+          Recebemos suas informações. Nossa equipe vai analisar seus requisitos e enviar
           uma proposta personalizada em até 1 dia útil.
         </p>
         <button
@@ -372,7 +372,7 @@ ${form.details || "—"}`;
             onChange={handleChange}
             rows={3}
             className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors resize-none"
-            placeholder={fields?.detailsPlaceholder || "Me conte sobre sua infraestrutura, requisitos especiais, retenção desejada, etc."}
+            placeholder={fields?.detailsPlaceholder || "Conte-nos sobre sua infraestrutura, requisitos especiais, retenção desejada, etc."}
           />
         </div>
 
@@ -392,7 +392,7 @@ ${form.details || "—"}`;
         </button>
 
         <p className="text-center text-xs text-foreground/40">
-          Seus dados estão protegidos. Não compartilho suas informações.
+          Seus dados estão protegidos. Não compartilhamos suas informações.
         </p>
       </form>
     </div>
