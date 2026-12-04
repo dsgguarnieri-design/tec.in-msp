@@ -35,7 +35,7 @@ export default function HeroClean() {
             </h1>
 
             <p className="mt-4 text-base sm:text-lg text-foreground/60 max-w-xl leading-relaxed">
-              Eu ajudo sua empresa a reduzir o custo e o risco da TI: migração e gestão
+              A TEC.IN MSP ajuda sua empresa a reduzir o custo e o risco da TI: migração e gestão
               completa no Azure, operação monitorada 24/7 pela plataforma própria
               Sentix AI e backup imutável que garante a recuperação dos seus dados —
               para você focar no negócio, não na infraestrutura.

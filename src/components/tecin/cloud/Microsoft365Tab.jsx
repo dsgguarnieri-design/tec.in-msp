@@ -74,7 +74,7 @@ export default function Microsoft365Tab() {
               A licença certa, <span className="text-primary">sem pagar a mais</span>.
             </h2>
             <p className="mt-4 text-lg text-foreground/60">
-              Eu analiso como sua equipe trabalha e indico o plano que entrega exatamente
+              Analisamos como sua equipe trabalha e indicamos o plano que entrega exatamente
               o que você precisa — nada de licenças ociosas encarecendo a mensalidade.
             </p>
           </div>
@@ -140,8 +140,8 @@ export default function Microsoft365Tab() {
               Sua empresa compra da Microsoft, <span className="text-primary">com um especialista do lado</span>.
             </h2>
             <p className="mt-4 text-lg text-foreground/60">
-              Como parceiro revendedor no programa CSP da Microsoft, eu intermedeio suas
-              licenças — e assumo a gestão completa depois da venda.
+              Como parceiro revendedor no programa CSP da Microsoft, intermediamos suas
+              licenças — e assumimos a gestão completa depois da venda.
             </p>
           </div>
 
@@ -173,7 +173,7 @@ export default function Microsoft365Tab() {
             Pronto para licenciar seu Microsoft 365?
           </h2>
           <p className="text-white/60 mb-8 max-w-xl mx-auto">
-            Eu levanto a necessidade da sua equipe e monto a proposta de licenciamento
+            Levantamos a necessidade da sua equipe e montamos a proposta de licenciamento
             ideal — sem custo, sem compromisso.
           </p>
           <a

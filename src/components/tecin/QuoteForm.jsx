@@ -212,8 +212,8 @@ ${form.details || "—"}`;
         Receba uma proposta personalizada.
       </h3>
       <p className="text-sm text-foreground/60 mb-6">
-        Preencha os dados abaixo e eu preparo um orçamento sob medida para o seu
-        projeto — você fala direto com o especialista.
+        Preencha os dados abaixo e preparamos um orçamento sob medida para o seu
+        projeto — com atendimento direto de um especialista.
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-4">
