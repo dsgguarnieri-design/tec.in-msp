@@ -6,10 +6,10 @@ import QuoteForm from "@/components/tecin/QuoteForm";
 const SHIELD_IMG = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/d8c24d6fc_generated_004e7231.png";
 
 const COMPLIANCE = [
-  { icon: FileCheck, label: "LGPD", desc: "Lei Geral de Proteção de Dados" },
-  { icon: ShieldCheck, label: "SOC 2", desc: "Service Organization Control" },
-  { icon: Lock, label: "HIPAA", desc: "Health Insurance Portability" },
-  { icon: FileCheck, label: "ISO 27001", desc: "Gestão de Segurança da Informação" },
+  { icon: FileCheck, label: "LGPD", desc: "Controles alinhados à Lei Geral de Proteção de Dados" },
+  { icon: ShieldCheck, label: "ISO 27001", desc: "Boas práticas de segurança da informação" },
+  { icon: Lock, label: "AES-256", desc: "Criptografia nos backups gerenciados" },
+  { icon: ShieldCheck, label: "Imutável", desc: "Cópias de backup protegidas contra ransomware" },
 ];
 
 const INFRA_LOCATIONS = [
@@ -33,7 +33,7 @@ export default function ComplianceFooter() {
             Padrões que protegem <span className="text-primary">sua operação</span>.
           </h2>
           <p className="text-lg text-foreground/60 max-w-2xl mx-auto">
-            Referências de segurança e privacidade aplicadas conforme o serviço, o provedor e o escopo contratados.
+            Práticas de segurança e privacidade aplicadas conforme o serviço, o provedor e o escopo contratados.
           </p>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-8 max-w-4xl mx-auto">
@@ -66,9 +66,9 @@ export default function ComplianceFooter() {
               Inicie sua auditoria de conectividade.
             </h3>
             <p className="text-sm text-foreground/60 mb-6">
-              Falo direto com você, do diagnóstico à entrega: avalio sua infraestrutura
-              e desenho sua estratégia de cloud e backup sob medida — sem custo, sem
-              compromisso.
+              Atendimento direto com nossos especialistas, do diagnóstico à entrega:
+              avaliamos sua infraestrutura e desenhamos sua estratégia de cloud e backup
+              sob medida — sem custo, sem compromisso.
             </p>
 
             <div className="space-y-3 mb-6">
@@ -83,10 +83,6 @@ export default function ComplianceFooter() {
               <a href="https://instagram.com/tecinmsp" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-sm hover:text-primary transition-colors">
                 <Instagram className="w-4 h-4 text-primary" />
                 <span className="font-mono-tech">@tecinmsp</span>
-              </a>
-              <a href="https://www.linkedin.com/in/douglas-guarnieri/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-sm hover:text-primary transition-colors">
-                <Linkedin className="w-4 h-4 text-primary" />
-                <span className="font-mono-tech">in/douglas-guarnieri</span>
               </a>
               <a href="https://www.linkedin.com/company/tecinmsp" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-sm hover:text-primary transition-colors">
                 <Linkedin className="w-4 h-4 text-primary" />

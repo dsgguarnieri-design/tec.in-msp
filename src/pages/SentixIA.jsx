@@ -255,7 +255,7 @@ const FAQS = [
   },
   {
     question: "Como começar?",
-    answer: "Solicite uma demonstração. Eu entendo o cenário, apresento os módulos relevantes e defino uma implantação compatível com a operação da sua empresa.",
+    answer: "Solicite uma demonstração. Entendemos o cenário, apresentamos os módulos relevantes e definimos uma implantação compatível com a operação da sua empresa.",
   },
 ];
 

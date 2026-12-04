@@ -9,7 +9,7 @@ const FAQS = [
   { q: "Por quanto tempo meus backups são mantidos?", a: "O período de retenção é configurável conforme sua política — dias, semanas, meses ou anos. Recomendamos no mínimo 30 dias com retenção GFS (Grandfather-Father-Son) para conformidade." },
   { q: "Vocês oferecem monitoramento 24/7?", a: "Sim. Monitoramos todos os backups em tempo real, 24 horas por dia, 7 dias por semana. Você recebe relatórios automatizados e alertas proativos caso algum backup apresente falha." },
   { q: "O serviço apoia requisitos da LGPD?", a: "O serviço é desenhado para apoiar controles de privacidade e segurança aplicáveis à LGPD. Certificações e frameworks como SOC 2, ISO 27001 ou HIPAA pertencem aos provedores e aos escopos contratados; não representam certificação automática da TEC.IN MSP nem do cliente." },
-  { q: "Como faço para começar?", a: "Simples: solicite uma auditoria gratuita. Eu avalio sua infraestrutura, desenho uma política de backup sob medida e envio uma proposta personalizada — sem custo e sem compromisso." },
+  { q: "Como faço para começar?", a: "Simples: solicite uma auditoria gratuita. Avaliamos sua infraestrutura, desenhamos uma política de backup sob medida e enviamos uma proposta personalizada — sem custo e sem compromisso." },
 ];
 
 export default function FAQ() {

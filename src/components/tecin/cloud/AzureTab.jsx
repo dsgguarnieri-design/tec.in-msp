@@ -191,7 +191,7 @@ export default function AzureTab() {
             Pronto para migrar para o Azure?
           </h2>
           <p className="text-white/60 mb-8 max-w-xl mx-auto">
-            Eu avalio seu ambiente atual e desenho o plano de migração ideal —
+            Avaliamos seu ambiente atual e desenhamos o plano de migração ideal —
             sem custo, sem compromisso.
           </p>
           <a

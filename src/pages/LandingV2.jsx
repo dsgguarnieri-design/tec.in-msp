@@ -3,6 +3,7 @@ import usePageMeta from "@/hooks/usePageMeta";
 import Navbar from "@/components/tecin/Navbar";
 import HeroClean from "@/components/tecin/HeroClean";
 import PillarsSection from "@/components/tecin/PillarsSection";
+import HowWeWorkSection from "@/components/tecin/HowWeWorkSection";
 import ComplianceFooter from "@/components/tecin/ComplianceFooter";
 import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
 
@@ -18,6 +19,7 @@ export default function LandingV2() {
       <main id="main-content" tabIndex={-1}>
         <HeroClean />
         <PillarsSection />
+        <HowWeWorkSection />
         <ComplianceFooter />
       </main>
       <FloatingWhatsApp />
