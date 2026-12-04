@@ -27,7 +27,7 @@ export default function TIVerde() {
           <div>
             <p className="font-mono-tech text-xs uppercase tracking-[0.24em] text-emerald-600">TI Verde com gestão prática</p>
             <h1 className="mt-4 font-heading text-4xl font-bold tracking-tight sm:text-6xl">Mais controle, mais vida útil, menos desperdício.</h1>
-            <p className="mt-6 max-w-3xl text-lg leading-8 text-foreground/70">O SENTIX AI reúne informações técnicas, manutenção, segurança e patrimônio para apoiar decisões que prolonguem a vida dos equipamentos e reduzam desperdícios operacionais.</p>
+            <p className="mt-6 max-w-3xl text-lg leading-8 text-foreground/70">O Sentix AI, exclusivo da TEC.IN MSP, reúne informações técnicas, manutenção, segurança e patrimônio para apoiar decisões que prolonguem a vida dos equipamentos e reduzam desperdícios operacionais.</p>
             <Link to="/sentix-ia" className="mt-7 inline-flex min-h-11 items-center rounded-md bg-emerald-700 px-6 py-3 font-semibold text-white hover:bg-emerald-800">Conhecer o SENTIX AI</Link>
           </div>
           <div className="rounded-3xl border border-emerald-500/20 bg-emerald-500/5 p-8">
@@ -38,7 +38,7 @@ export default function TIVerde() {
         </section>
 
         <section aria-labelledby="praticas-ti-verde" className="mt-20">
-          <h2 id="praticas-ti-verde" className="text-3xl font-bold">Como o SENTIX apoia a TI sustentável</h2>
+          <h2 id="praticas-ti-verde" className="text-3xl font-bold">Como o Sentix apoia a TI sustentável</h2>
           <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {practices.map(({ icon: Icon, title, text }) => (
               <article key={title} className="rounded-2xl border border-border bg-card p-6">

@@ -37,8 +37,8 @@ const DIFFERENTIALS = [
   },
   {
     icon: LayoutDashboard,
-    title: "Plataforma própria",
-    desc: "A Sentix AI centraliza ativos, chamados, monitoramento e backup de cada cliente.",
+    title: "Tecnologia exclusiva",
+    desc: "O Sentix AI, desenvolvido pela TEC.IN, acompanha o ambiente de cada cliente 24/7. Ele não é vendido separadamente.",
   },
 ];
 

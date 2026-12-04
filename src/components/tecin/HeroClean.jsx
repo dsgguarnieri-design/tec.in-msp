@@ -68,7 +68,7 @@ export default function HeroClean() {
               </div>
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-primary" />
-                <span>Sentix AI · Gestão de TI própria</span>
+                <span>Sentix AI · Exclusivo TEC.IN</span>
               </div>
             </div>
           </div>

@@ -13,11 +13,11 @@ const PILLARS = [
   },
   {
     icon: Sparkles,
-    tag: "SENTIX AI",
-    title: "Gestão de TI inteligente",
-    desc: "Plataforma própria com ativos, monitoramento, chamados, patches, patrimônio e cofre por empresa e perfil.",
+    tag: "SENTIX AI · EXCLUSIVO",
+    title: "Gestão de TI exclusiva TEC.IN",
+    desc: "Tecnologia própria que monitora seu ambiente 24/7 e dá visibilidade sobre ativos, chamados e atualizações. Só para clientes TEC.IN.",
     href: "/sentix-ia",
-    cta: "Conhecer a plataforma",
+    cta: "Conhecer o Sentix",
   },
   {
     icon: ShieldCheck,

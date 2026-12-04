@@ -39,16 +39,17 @@ import {
 } from "lucide-react";
 import Navbar from "@/components/tecin/Navbar";
 import FloatingWhatsApp from "@/components/tecin/FloatingWhatsApp";
+import SentixExclusive from "@/components/tecin/sentix/SentixExclusive";
 
 const SENTIX_LOGO = sentixLogo;
 const TECIN_LOGO = "https://media.base44.com/images/public/6a4bce411a4d574894ff6f46/40d7a096c_logo2.png";
 const WHATSAPP_URL = "https://wa.me/551931991671";
 
 const OUTCOMES = [
-  { icon: Eye, title: "Visibilidade contínua", text: "Inventário, status e histórico em uma visão centralizada." },
-  { icon: Bot, title: "Atuação proativa", text: "O agente identifica sinais de risco e pode iniciar o atendimento automaticamente." },
-  { icon: Clock3, title: "Atendimento rastreável", text: "Chamados, SLA, cronômetro e histórico em um único fluxo." },
-  { icon: ShieldCheck, title: "Controle por empresa", text: "Usuários e gestores acessam somente o que lhes pertence." },
+  { icon: Eye, title: "Visibilidade contínua", text: "Inventário, status e histórico do seu ambiente em uma visão centralizada." },
+  { icon: Bot, title: "Atuação proativa", text: "Nossa equipe identifica sinais de risco e inicia o atendimento antes da parada." },
+  { icon: Clock3, title: "Atendimento rastreável", text: "Chamados, prazo de atendimento, cronômetro e histórico em um único fluxo." },
+  { icon: ShieldCheck, title: "Acesso controlado", text: "Você e sua equipe acessam apenas o ambiente da sua empresa." },
 ];
 
 const BACKUP_STANDARDS = [
@@ -85,7 +86,7 @@ const PRODUCT_TABS = [
     icon: Cpu,
     eyebrow: "Inventário automático",
     title: "Cada equipamento com contexto, histórico e responsável.",
-    description: "O agente coleta informações técnicas e mantém o inventário organizado para facilitar suporte, planejamento e auditoria.",
+    description: "Nosso agente coleta as informações técnicas e mantém o inventário do seu ambiente organizado, o que agiliza suporte, planejamento e auditoria.",
     bullets: ["Hardware e softwares instalados", "Máquinas físicas e virtualizadas", "Garantias e manutenções", "Vinculação do ativo ao usuário"],
     stats: [["Ativos", "24"], ["Online", "21"], ["Com agente", "23"]],
     rows: [
@@ -99,8 +100,8 @@ const PRODUCT_TABS = [
     label: "Monitoramento",
     icon: Activity,
     eyebrow: "Visão operacional",
-    title: "Identifique sinais de risco e transforme alertas em ação.",
-    description: "O SENTIX acompanha condições técnicas, aplica regras configuráveis e pode abrir um chamado automaticamente quando algo exige atenção.",
+    title: "Identificamos sinais de risco e transformamos alertas em ação.",
+    description: "Acompanhamos as condições técnicas do seu ambiente, aplicamos regras e abrimos um chamado automaticamente quando algo exige atenção.",
     bullets: ["CPU, memória, disco e disponibilidade do agente", "Alertas de proteção, backup e falhas remotas", "Chamados automáticos sem duplicidade", "Normalização e resolução automática configurável"],
     stats: [["Regras ativas", "8"], ["Em observação", "2"], ["Alertas", "3"]],
     rows: [
@@ -114,9 +115,9 @@ const PRODUCT_TABS = [
     label: "Patches",
     icon: RefreshCcw,
     eyebrow: "Atualizações gerenciadas",
-    title: "Padronize atualizações sem perder o controle da operação.",
-    description: "Crie políticas por empresa, defina janelas de manutenção e acompanhe o histórico de cada execução.",
-    bullets: ["Políticas por empresa", "Janelas de manutenção", "Implantação piloto", "Histórico e status de execução"],
+    title: "Padronizamos as atualizações dos seus equipamentos.",
+    description: "Definimos as janelas de manutenção com você, validamos em equipamentos piloto e registramos o histórico de cada execução.",
+    bullets: ["Janelas combinadas com você", "Validação em equipamentos piloto", "Aplicação pela nossa equipe", "Histórico de cada execução"],
     stats: [["Políticas", "4"], ["Piloto", "1"], ["Concluídas", "32"]],
     rows: [
       { name: "Estações administrativas", detail: "Seg–Sex · 20:00–05:00", status: "Ativa", tone: "green" },
@@ -130,8 +131,8 @@ const PRODUCT_TABS = [
     icon: TicketCheck,
     eyebrow: "Central de atendimento",
     title: "Do pedido do usuário ao histórico final do atendimento.",
-    description: "Organize prioridades, acompanhe o tempo investido e mantenha cliente e equipe atualizados durante todo o chamado.",
-    bullets: ["Fila por prioridade", "Atendimento remoto ou presencial", "SLA e cronômetro", "Notificações segmentadas"],
+    description: "Do seu pedido ao histórico final: prioridade, prazo de atendimento e atualizações durante todo o chamado.",
+    bullets: ["Fila por prioridade", "Atendimento remoto ou presencial", "Prazo de atendimento e cronômetro", "Você acompanha cada atualização"],
     stats: [["Abertos", "5"], ["Em atendimento", "2"], ["No prazo", "96%"]],
     rows: [
       { name: "Acesso ao sistema", detail: "Prioridade alta · Remoto", status: "Em atendimento", tone: "blue" },
@@ -145,12 +146,12 @@ const PRODUCT_TABS = [
     icon: CalendarClock,
     eyebrow: "Planejamento integrado",
     title: "Quadros, cartões e compromissos em um único calendário.",
-    description: "Organize a rotina administrativa em quadros visuais e reúna compromissos do SENTIX, Microsoft Outlook e Google Agenda na mesma visão.",
+    description: "Visitas técnicas, manutenções e renovações planejadas pela nossa equipe e visíveis para você, com os compromissos do Sentix, Outlook e Google na mesma visão.",
     bullets: ["Quadros, colunas, cartões e anexos", "Calendário unificado com identificação por origem", "Sincronização com múltiplas contas Outlook e Google", "Recorrências, lembretes e avisos de feriados"],
     stats: [["Quadros", "4"], ["Agendas", "3"], ["Próximas 24h", "6"]],
     rows: [
       { name: "Reunião de alinhamento", detail: "Outlook · Hoje, 14:00", status: "Sincronizado", tone: "blue" },
-      { name: "Visita técnica", detail: "SENTIX · Cliente Delta", status: "Planejado", tone: "amber" },
+      { name: "Visita técnica", detail: "SENTIX · Visita agendada", status: "Planejado", tone: "amber" },
       { name: "Renovação de contrato", detail: "Google Agenda · Recorrência anual", status: "Confirmado", tone: "green" },
     ],
   },
@@ -159,10 +160,10 @@ const PRODUCT_TABS = [
     label: "Cofre",
     icon: KeyRound,
     eyebrow: "Acesso controlado",
-    title: "Credenciais organizadas por empresa e por usuário.",
-    description: "Centralize acessos operacionais com separação de dados, controle por perfil e registro de visualizações.",
-    bullets: ["Cofre individual por usuário", "Organização por empresa", "Histórico de visualizações", "Recuperação administrativa controlada"],
-    stats: [["Empresas", "8"], ["Usuários", "36"], ["Acessos", "Controlados"]],
+    title: "As credenciais do seu ambiente ficam guardadas com controle.",
+    description: "As credenciais do seu ambiente ficam guardadas com acesso individual, controle por perfil e registro de cada visualização.",
+    bullets: ["Acesso individual por usuário", "Controle por perfil", "Registro de cada visualização", "Recuperação administrativa controlada"],
+    stats: [["Credenciais", "48"], ["Usuários", "12"], ["Acessos", "Controlados"]],
     rows: [
       { name: "Portal corporativo", detail: "Financeiro · acesso individual", status: "Protegido", tone: "green" },
       { name: "Servidor de arquivos", detail: "TI · acesso administrativo", status: "Protegido", tone: "green" },
@@ -172,90 +173,94 @@ const PRODUCT_TABS = [
 ];
 
 const MODULES = [
-  { icon: Cpu, title: "Gestão de ativos", text: "Inventário automático de hardware, software, rede, garantias, manutenções e responsáveis." },
-  { icon: Activity, title: "Monitoramento proativo", text: "Telemetria, regras configuráveis e indicadores que ajudam a agir antes que o problema cause uma parada." },
-  { icon: RefreshCcw, title: "Automação de patches", text: "Políticas por empresa, janelas de manutenção, pilotos e histórico de implantação." },
-  { icon: TicketCheck, title: "Chamados, SLA e WhatsApp", text: "Fila priorizada, atendimento remoto ou local, cronômetro, anexos, notificações e abertura pelo Agente de IA." },
-  { icon: CalendarClock, title: "Agenda e calendário", text: "Quadros, cartões, anexos, recorrências e compromissos do SENTIX, Outlook e Google em uma visão unificada." },
-  { icon: Wrench, title: "Operações remotas", text: "Diagnósticos e ações administrativas controladas, com contexto do equipamento." },
-  { icon: KeyRound, title: "Cofre de acessos", text: "Credenciais organizadas por usuário e empresa, com controle e rastreabilidade." },
-  { icon: FileBarChart, title: "Relatórios gerenciais", text: "Exportações e visões consolidadas para apoiar planejamento e tomada de decisão." },
-  { icon: BellRing, title: "Alertas e chamados automáticos", text: "Eventos relevantes podem notificar a equipe administrativa e abrir atendimentos sem gerar duplicidade." },
+  { icon: Cpu, title: "Gestão de ativos", text: "Inventário automático de hardware, software, rede, garantias, manutenções e responsáveis do seu ambiente." },
+  { icon: Activity, title: "Monitoramento proativo", text: "Telemetria e indicadores que fazem nossa equipe agir antes que o problema cause uma parada." },
+  { icon: RefreshCcw, title: "Atualizações gerenciadas", text: "Janelas combinadas com você, validação em equipamentos piloto e histórico de cada implantação." },
+  { icon: TicketCheck, title: "Chamados e prazos de atendimento", text: "Fila priorizada, atendimento remoto ou local, cronômetro, anexos e abertura pelo nosso agente de IA." },
+  { icon: CalendarClock, title: "Agenda e calendário", text: "Visitas, manutenções e recorrências do Sentix, Outlook e Google em uma visão unificada." },
+  { icon: Wrench, title: "Operações remotas", text: "Diagnósticos e ações administrativas controladas pela nossa equipe, com contexto do equipamento." },
+  { icon: KeyRound, title: "Cofre de acessos", text: "Credenciais do seu ambiente organizadas por usuário, com controle e rastreabilidade." },
+  { icon: FileBarChart, title: "Relatórios gerenciais", text: "Exportações e visões consolidadas para apoiar o seu planejamento e a tomada de decisão." },
+  { icon: BellRing, title: "Alertas e chamados automáticos", text: "Eventos relevantes notificam nossa equipe e abrem atendimentos sem gerar duplicidade." },
 ];
 
 const PROFILES = [
   {
     icon: Shield,
-    title: "Administrador",
-    text: "Visão consolidada da operação, empresas, ativos, automações, chamados e recursos administrativos.",
+    title: "Equipe TEC.IN",
+    text: "Gerencia e monitora o ambiente: ativos, automações, chamados e recursos administrativos.",
   },
   {
     icon: Users,
-    title: "Gestor",
-    text: "Acompanha chamados, patrimônio, TI Verde e demais módulos autorizados somente nas empresas sob sua responsabilidade.",
+    title: "Gestor da empresa",
+    text: "Acompanha chamados, patrimônio, indicadores e relatórios da sua empresa.",
   },
   {
     icon: UserRound,
     title: "Usuário",
-    text: "Acessa seus próprios chamados, notificações, cofre e outros recursos liberados para seu perfil.",
+    text: "Abre e acompanha os próprios chamados e acessa os recursos liberados para o seu perfil.",
   },
 ];
 
 const STEPS = [
-  { number: "01", icon: Bot, title: "Conectar", text: "O agente é instalado nos equipamentos autorizados e passa a atualizar o inventário." },
-  { number: "02", icon: Eye, title: "Visualizar", text: "Dados técnicos, alertas e atendimentos são organizados em painéis por empresa." },
-  { number: "03", icon: Gauge, title: "Analisar", text: "Regras avaliam persistência, gravidade e repetição antes de disparar um alerta." },
-  { number: "04", icon: TicketCheck, title: "Atender", text: "O SENTIX pode abrir o chamado automaticamente e direcionar a equipe para a ação necessária." },
+  { number: "01", icon: Bot, title: "Conectar", text: "Instalamos o agente nos equipamentos autorizados e, a partir daí, o inventário se atualiza sozinho." },
+  { number: "02", icon: Eye, title: "Acompanhar", text: "Organizamos dados técnicos, alertas e atendimentos em painéis do seu ambiente." },
+  { number: "03", icon: Gauge, title: "Analisar", text: "Nossas regras avaliam persistência, gravidade e repetição antes de abrir um alerta." },
+  { number: "04", icon: TicketCheck, title: "Atender", text: "Quando o caso exige, o Sentix abre o chamado automaticamente e nossa equipe assume a ação." },
 ];
 
 const FAQS = [
   {
+    question: "Posso contratar o Sentix separadamente?",
+    answer: "Não. O Sentix é exclusivo da TEC.IN MSP e faz parte da forma como gerenciamos o ambiente dos nossos clientes. Ao contratar a TEC.IN, sua empresa passa a ser acompanhada por ele.",
+  },
+  {
     question: "O SENTIX AI substitui o suporte técnico?",
-    answer: "Não. A plataforma organiza informações, automações e atendimentos para que a equipe técnica trabalhe com mais velocidade e contexto. O suporte humano da TEC.IN MSP continua disponível quando necessário.",
+    answer: "Não. O Sentix dá à nossa equipe informação e velocidade para agir, mas quem cuida do seu ambiente são os especialistas da TEC.IN.",
   },
   {
     question: "Quais informações o agente coleta?",
-    answer: "O agente pode coletar inventário de hardware, software, rede, status e dados operacionais autorizados pela empresa. O escopo é definido conforme a política de cada cliente e os recursos contratados.",
+    answer: "O agente coleta inventário de hardware, software, rede, status e dados operacionais autorizados pela sua empresa. Definimos o escopo junto com você, conforme a política da empresa e os recursos contratados.",
   },
   {
     question: "Os usuários de uma empresa conseguem ver dados de outra?",
-    answer: "Não. O acesso é segmentado por empresa, perfil e vínculo do usuário. Gestores visualizam apenas suas empresas e usuários comuns acessam apenas os próprios dados autorizados.",
+    answer: "Não. Cada cliente acessa apenas o próprio ambiente. O acesso é separado por empresa, perfil e vínculo do usuário: gestores acompanham a própria empresa e usuários comuns acessam apenas os próprios dados autorizados.",
   },
   {
     question: "O monitoramento é feito sem conhecimento da empresa?",
-    answer: "Não. Recursos de monitoramento devem ser utilizados com autorização, política interna e finalidade legítima de suporte, segurança ou gestão. A TEC.IN MSP orienta a configuração adequada para cada ambiente.",
+    answer: "Não. O monitoramento é sempre autorizado por você, com política interna e finalidade legítima de suporte, segurança ou gestão. Nossa equipe orienta a configuração adequada para cada ambiente.",
   },
   {
     question: "É possível controlar quando as atualizações acontecem?",
-    answer: "Sim. As políticas permitem organizar empresas, equipamentos piloto e janelas de manutenção. A implantação pode ser acompanhada pelo histórico de cada execução.",
+    answer: "Sim. Definimos com você os equipamentos piloto e as janelas de manutenção. Cada execução fica registrada no histórico, e você acompanha o resultado.",
   },
   {
     question: "O SENTIX AI pode abrir chamados automaticamente?",
-    answer: "Sim. Regras configuráveis podem acompanhar condições como uso elevado de CPU ou memória, pouco espaço em disco, agente offline, falhas de backup e riscos de proteção. Quando a condição permanece ativa pelo período definido, o sistema pode notificar a equipe administrativa e abrir um chamado sem duplicar ocorrências do mesmo ativo.",
+    answer: "Sim. Nossas regras acompanham condições como uso elevado de CPU ou memória, pouco espaço em disco, agente offline, falhas de backup e riscos de proteção. Quando a condição permanece ativa pelo período definido, o sistema notifica nossa equipe e abre um chamado sem duplicar ocorrências do mesmo ativo.",
   },
   {
     question: "A agenda sincroniza com Outlook e Google Agenda?",
-    answer: "Sim. Administradores podem conectar contas Microsoft 365 e Google Agenda autorizadas. Os compromissos externos e as atividades do SENTIX aparecem no mesmo calendário, identificados pela origem. A disponibilidade da sincronização depende da autorização e configuração das contas conectadas.",
+    answer: "Sim. Conectamos as contas Microsoft 365 e Google Agenda autorizadas por você. Os compromissos externos e as atividades do Sentix aparecem no mesmo calendário, identificados pela origem. A disponibilidade depende da autorização e configuração das contas conectadas.",
   },
   {
     question: "O painel funciona no celular?",
-    answer: "Sim. O SENTIX AI possui experiência responsiva e uma navegação mobile dedicada para os recursos adequados a cada perfil.",
+    answer: "Sim. O Sentix possui experiência responsiva e uma navegação mobile dedicada aos recursos adequados a cada perfil.",
   },
   {
-    question: "Todos os perfis visualizam os mesmos módulos?",
-    answer: "Não. O administrador possui a visão global. O gestor acessa somente as empresas sob sua responsabilidade e recebe, por padrão, os recursos adequados à gestão. O usuário comum vê os próprios chamados e os módulos que foram autorizados. As permissões podem ser ajustadas conforme o contrato e a necessidade da empresa.",
+    question: "Todos os perfis veem as mesmas informações?",
+    answer: "Não. Nossa equipe tem a visão completa do ambiente para gerenciar e monitorar. O gestor da empresa acompanha chamados, patrimônio, indicadores e relatórios. O usuário vê os próprios chamados e os recursos liberados para o seu perfil.",
   },
   {
-    question: "A plataforma possui recursos de acessibilidade e orientação de uso?",
+    question: "O Sentix possui recursos de acessibilidade e orientação de uso?",
     answer: "Sim. O site e o painel oferecem contraste reforçado, ajuste do tamanho do texto, redução de movimentos, navegação por teclado e tutoriais contextuais que apresentam os recursos disponíveis para cada perfil.",
   },
   {
-    question: "É possível conhecer a plataforma sem expor dados reais?",
-    answer: "Sim. O modo demonstração utiliza informações fictícias isoladas da produção para apresentar os principais fluxos com segurança, sem misturar ativos, notificações ou dados reais dos clientes.",
+    question: "Como posso ver o Sentix na prática?",
+    answer: "No diagnóstico gratuito, apresentamos o Sentix com dados fictícios e mostramos como sua empresa seria acompanhada.",
   },
   {
-    question: "Como começar?",
-    answer: "Solicite uma demonstração. Entendemos o cenário, apresentamos os módulos relevantes e definimos uma implantação compatível com a operação da sua empresa.",
+    question: "Como minha empresa passa a ter o Sentix?",
+    answer: "Solicite um diagnóstico gratuito. Avaliamos seu ambiente, apresentamos a proposta e, a partir da contratação, instalamos o Sentix nos equipamentos autorizados.",
   },
 ];
 
@@ -276,10 +281,10 @@ function ProductPreview({ tab }) {
             <span className="h-2.5 w-2.5 rounded-full bg-amber-400/70" />
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/70" />
           </div>
-          <span className="hidden sm:inline text-[11px] font-mono-tech text-foreground/40">prévia ilustrativa da plataforma</span>
+          <span className="hidden sm:inline text-[11px] font-mono-tech text-foreground/40">prévia ilustrativa do painel</span>
         </div>
         <div className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-300">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Plataforma ativa
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Ambiente monitorado
         </div>
       </div>
 
@@ -334,8 +339,8 @@ function ProductPreview({ tab }) {
 
 export default function SentixIA() {
   usePageMeta({
-    title: "Sentix AI | Plataforma de Gestão de TI com IA | TEC.IN MSP",
-    description: "Inventário automático de ativos, monitoramento preditivo com IA e resiliência operacional para empresas. Conheça a plataforma Sentix AI da TEC.IN MSP.",
+    title: "Sentix AI | Gestão de TI exclusiva para clientes TEC.IN MSP",
+    description: "O Sentix AI é a tecnologia exclusiva da TEC.IN MSP para monitorar, organizar e proteger o ambiente de TI dos nossos clientes 24/7, com transparência total sobre ativos, chamados e atualizações.",
   });
   const [activeTabId, setActiveTabId] = useState(PRODUCT_TABS[0].id);
   const [openFaq, setOpenFaq] = useState(0);
@@ -343,8 +348,8 @@ export default function SentixIA() {
 
   useEffect(() => {
     const previousTitle = document.title;
-    const description = "SENTIX AI: gestão de ativos, monitoramento proativo, chamados, patches, agenda integrada, patrimônio, TI Verde, segurança, backup e cofre com acesso por perfil.";
-    document.title = "Sentix AI | Plataforma de Gestão de TI com IA | TEC.IN MSP";
+    const description = "O Sentix AI é a tecnologia exclusiva da TEC.IN MSP para monitorar, organizar e proteger o ambiente de TI dos nossos clientes 24/7, com transparência total sobre ativos, chamados e atualizações.";
+    document.title = "Sentix AI | Gestão de TI exclusiva para clientes TEC.IN MSP";
 
     let metaDescription = document.querySelector('meta[name="description"]');
     const createdMetaDescription = !metaDescription;
@@ -361,12 +366,11 @@ export default function SentixIA() {
     schema.dataset.sentixSchema = "true";
     schema.textContent = JSON.stringify({
       "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      name: "SENTIX AI",
-      applicationCategory: "BusinessApplication",
-      operatingSystem: "Web, Windows",
+      "@type": "Service",
+      name: "Gestão de TI com Sentix AI",
       description,
       provider: { "@type": "Organization", name: "TEC.IN MSP" },
+      areaServed: "BR",
       featureList: [
         "Gestão de ativos",
         "Monitoramento operacional",
@@ -382,7 +386,6 @@ export default function SentixIA() {
         "Cofre de credenciais por usuário e empresa",
         "Agente de IA no WhatsApp",
         "Acessibilidade e tutoriais por perfil",
-        "Modo demonstração isolado da produção",
         "Operações remotas",
         "Relatórios gerenciais",
       ],
@@ -415,15 +418,15 @@ export default function SentixIA() {
               <div>
                 <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5">
                   <Sparkles className="h-3.5 w-3.5 text-primary" />
-                  <span className="font-mono-tech text-[11px] font-semibold tracking-[0.18em] text-primary">GESTÃO OPERACIONAL DE TI</span>
+                  <span className="font-mono-tech text-[11px] font-semibold tracking-[0.18em] text-primary">EXCLUSIVO PARA CLIENTES TEC.IN</span>
                 </div>
 
                 <h1 className="max-w-3xl font-heading text-4xl font-bold leading-[1.06] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-                  Sua TI visível, organizada e <span className="text-primary">pronta para agir</span>.
+                  Sua TI acompanhada 24/7 por <span className="text-primary">quem cuida dela</span>.
                 </h1>
 
                 <p className="mt-6 max-w-2xl text-base leading-relaxed text-foreground/60 sm:text-lg">
-                  O SENTIX AI reúne ativos, monitoramento, chamados, patches, agenda, patrimônio, TI Verde, segurança, backup e cofre em uma plataforma com controle por empresa e perfil.
+                  O Sentix AI é a tecnologia que a TEC.IN desenvolveu para gerenciar o ambiente dos nossos clientes. Ele monitora seus equipamentos, antecipa problemas e organiza chamados, atualizações e patrimônio. Você acompanha tudo com transparência, e nossa equipe age antes que algo pare a sua operação.
                 </p>
 
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -437,7 +440,7 @@ export default function SentixIA() {
                     href="#visao-da-plataforma"
                     className="inline-flex items-center justify-center gap-2 rounded-md border border-border bg-background/70 px-6 py-3.5 font-semibold text-foreground transition-colors hover:border-primary hover:text-primary"
                   >
-                    Conhecer a plataforma <Eye className="h-4 w-4" />
+                    Como funciona na prática <Eye className="h-4 w-4" />
                   </a>
                 </div>
 
@@ -512,6 +515,8 @@ export default function SentixIA() {
           </div>
         </section>
 
+        <SentixExclusive />
+
         <section className="border-y border-border bg-card">
           <div className="mx-auto grid max-w-7xl sm:grid-cols-2 lg:grid-cols-4">
             {OUTCOMES.map((item, index) => (
@@ -528,16 +533,16 @@ export default function SentixIA() {
           <div className="absolute inset-0 grid-bg-light opacity-30" />
           <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-6">
             <div className="mx-auto max-w-3xl text-center">
-              <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// VISÃO DA PLATAFORMA</div>
+              <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// NA PRÁTICA</div>
               <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
-                Informação técnica transformada em <span className="text-primary">ação</span>.
+                O que o Sentix faz pela <span className="text-primary">sua empresa</span>.
               </h2>
               <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-foreground/60 sm:text-lg">
-                Navegue pelos principais módulos e veja como o SENTIX AI organiza a rotina da equipe de TI.
+                Veja como nossa equipe usa o Sentix para manter a sua operação funcionando.
               </p>
             </div>
 
-            <div className="mt-10 flex overflow-x-auto rounded-xl border border-border bg-card p-1.5" role="tablist" aria-label="Módulos da plataforma">
+            <div className="mt-10 flex overflow-x-auto rounded-xl border border-border bg-card p-1.5" role="tablist" aria-label="Recursos do Sentix">
               {PRODUCT_TABS.map((tab) => (
                 <button
                   key={tab.id}
@@ -577,17 +582,17 @@ export default function SentixIA() {
             <div>
               <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
                 <div className="max-w-3xl">
-                <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// MÓDULOS INTEGRADOS</div>
+                <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// RECURSOS INTEGRADOS</div>
                 <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-                  Uma plataforma para acompanhar a operação de ponta a ponta.
+                  Tudo o que usamos para cuidar do seu ambiente.
                 </h2>
                 <p className="mt-5 text-base leading-relaxed text-foreground/60">
-                  Cada módulo compartilha contexto com os demais, reduzindo planilhas, cadastros duplicados e buscas manuais.
+                  Cada recurso compartilha contexto com os demais, o que reduz planilhas, cadastros duplicados e buscas manuais na gestão da sua TI.
                 </p>
                 </div>
-                <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-2 text-sm font-bold text-primary hover:text-primary/80">
-                  Ver uma demonstração <ArrowRight className="h-4 w-4" />
-                </a>
+                <Link to="/contato" className="inline-flex shrink-0 items-center gap-2 text-sm font-bold text-primary hover:text-primary/80">
+                  Quero a TEC.IN cuidando da minha TI <ArrowRight className="h-4 w-4" />
+                </Link>
               </div>
 
               <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -614,16 +619,16 @@ export default function SentixIA() {
                 Tecnologia acompanhada durante todo o <span className="text-primary">ciclo de vida</span>.
               </h2>
               <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-foreground/60 sm:text-lg">
-                O SENTIX conecta operação, segurança, continuidade, patrimônio e sustentabilidade para que a empresa tome decisões com contexto, histórico e responsabilidade.
+                O Sentix conecta operação, segurança, continuidade, patrimônio e sustentabilidade para que você decida com contexto, histórico e responsabilidade.
               </p>
             </div>
 
             <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
               {[
-                [Archive, "Patrimônio", "Cadastre bens, responsáveis, valores, garantias, documentos, manutenções e movimentações com etiquetas e relatórios."],
-                [Leaf, "TI Verde", "Filtre indicadores por empresa e tipo de ativo para acompanhar manutenção, vida útil, reaproveitamento, doação e descarte."],
-                [HardDrive, "Backup e continuidade", "Acompanhe rotinas, integridade, histórico, evidências, restauração e eventos relevantes das soluções conectadas."],
-                [ShieldCheck, "Segurança", "Visualize proteção dos endpoints, riscos e incidentes conforme a empresa e as permissões do usuário."],
+                [Archive, "Patrimônio", "Cadastramos bens, responsáveis, valores, garantias, documentos e movimentações, com etiquetas e relatórios prontos para você."],
+                [Leaf, "TI Verde", "Acompanhamos manutenção, vida útil, reaproveitamento, doação e descarte por tipo de ativo."],
+                [HardDrive, "Backup e continuidade", "Acompanhamos rotinas, integridade, histórico, evidências e restauração das soluções conectadas ao seu ambiente."],
+                [ShieldCheck, "Segurança", "Você visualiza a proteção dos endpoints, riscos e incidentes da sua empresa conforme as permissões do seu perfil."],
               ].map(([Icon, title, text]) => (
                 <article key={title} className="rounded-2xl border border-border bg-card p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg">
                   <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10">
@@ -635,11 +640,10 @@ export default function SentixIA() {
               ))}
             </div>
 
-            <div className="mt-8 grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-3 sm:p-6">
+            <div className="mt-8 grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2 sm:p-6">
               {[
                 [Accessibility, "Acessibilidade e ajuda", "Contraste, texto ajustável, redução de movimentos, navegação por teclado e tutoriais pelo perfil."],
                 [Smartphone, "Experiência mobile", "Recursos essenciais adaptados ao celular conforme o perfil de acesso."],
-                [Eye, "Demonstração segura", "Dados fictícios isolados da produção para conhecer os fluxos sem expor clientes."],
               ].map(([Icon, title, text]) => (
                 <div key={title} className="flex items-start gap-3">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10"><Icon className="h-4 w-4 text-primary" /></span>
@@ -673,15 +677,15 @@ export default function SentixIA() {
                 Planejamento do SENTIX, Outlook e Google <span className="text-primary">no mesmo calendário.</span>
               </h2>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-foreground/60 sm:text-lg">
-                A área administrativa combina quadros visuais, cartões e compromissos sincronizados. Cada item mantém sua origem identificada para sua equipe planejar atividades sem alternar entre várias agendas.
+                A agenda combina quadros visuais, cartões e compromissos sincronizados. Cada item mantém sua origem identificada, para que nossa equipe planeje as atividades com você sem alternar entre várias agendas.
               </p>
 
               <div className="mt-8 grid gap-3 sm:grid-cols-2">
                 {[
-                  [CalendarClock, "Quadros e cartões", "Organize atividades em colunas, mova cartões e acompanhe prazos."],
-                  [RefreshCcw, "Sincronização", "Conecte contas autorizadas do Microsoft 365 e Google Agenda."],
-                  [BellRing, "Lembretes inteligentes", "Visualize os próximos compromissos e receba avisos antecipados."],
-                  [Building2, "Contexto operacional", "Relacione atividades a clientes, técnicos e chamados quando necessário."],
+                  [CalendarClock, "Quadros e cartões", "Organizamos as atividades em colunas e acompanhamos os prazos com você."],
+                  [RefreshCcw, "Sincronização", "Conectamos as contas autorizadas do Microsoft 365 e Google Agenda."],
+                  [BellRing, "Lembretes inteligentes", "Você visualiza os próximos compromissos e recebe avisos antecipados."],
+                  [Building2, "Contexto operacional", "Relacionamos atividades a chamados e equipamentos do seu ambiente quando necessário."],
                 ].map(([Icon, title, text]) => (
                   <div key={title} className="rounded-2xl border border-border bg-card p-4">
                     <Icon className="h-5 w-5 text-primary" />
@@ -720,7 +724,7 @@ export default function SentixIA() {
                 <div className="mt-4 space-y-3">
                   {[
                     ["08 AGO", "Reunião de alinhamento", "Outlook · 14:00", "border-blue-500/30 bg-blue-500/5", "text-blue-700 dark:text-blue-300"],
-                    ["09 AGO", "Visita técnica — Cliente Delta", "SENTIX · 09:30", "border-primary/30 bg-primary/5", "text-primary"],
+                    ["09 AGO", "Visita técnica — Unidade Centro", "SENTIX · 09:30", "border-primary/30 bg-primary/5", "text-primary"],
                     ["12 AGO", "Revisão mensal de indicadores", "Google Agenda · 16:00", "border-emerald-500/30 bg-emerald-500/5", "text-emerald-700 dark:text-emerald-300"],
                   ].map(([date, title, source, boxTone, textTone]) => (
                     <div key={title} className={`flex items-center gap-3 rounded-xl border p-3.5 ${boxTone}`}>
@@ -756,18 +760,18 @@ export default function SentixIA() {
                 <span className="font-mono-tech text-[11px] font-semibold tracking-[0.18em] text-primary">AUTOMAÇÃO PROATIVA</span>
               </div>
               <h2 className="mt-5 font-heading text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">
-                O agente identifica. O SENTIX prioriza. <span className="text-primary">Sua equipe age.</span>
+                O agente identifica. O Sentix prioriza. <span className="text-primary">Nossa equipe age.</span>
               </h2>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-foreground/60 sm:text-lg">
-                Condições técnicas deixam de ser apenas números no painel. O SENTIX aplica limites, tempo de persistência e antirrepetição para transformar sinais relevantes em atendimentos rastreáveis.
+                Condições técnicas deixam de ser apenas números no painel. O Sentix aplica limites, tempo de persistência e antirrepetição para que nossa equipe transforme sinais relevantes em atendimentos rastreáveis.
               </p>
 
               <div className="mt-8 grid gap-3 sm:grid-cols-2">
                 {[
-                  [Gauge, "Limites configuráveis", "Defina quando cada condição realmente exige atenção."],
-                  [Clock3, "Validação por tempo", "Evita chamados causados por picos rápidos e passageiros."],
-                  [TicketCheck, "Chamado automático", "O atendimento já nasce vinculado ao ativo e à empresa."],
-                  [BellRing, "Alerta direcionado", "A equipe administrativa recebe o aviso para começar a agir."],
+                  [Gauge, "Limites definidos com você", "Combinamos quando cada condição realmente exige atenção."],
+                  [Clock3, "Validação por tempo", "Evitamos chamados causados por picos rápidos e passageiros."],
+                  [TicketCheck, "Chamado automático", "O atendimento já nasce vinculado ao ativo e ao seu ambiente."],
+                  [BellRing, "Alerta direcionado", "Nossa equipe recebe o aviso e já começa a agir."],
                 ].map(([Icon, title, text]) => (
                   <div key={title} className="rounded-2xl border border-border bg-card p-4">
                     <Icon className="h-5 w-5 text-primary" />
@@ -842,17 +846,17 @@ export default function SentixIA() {
             <div>
               <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// AUTOMAÇÃO DE PATCHES</div>
               <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-                Atualize com método, não no improviso.
+                Atualizações com método, não no improviso.
               </h2>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-white/60 sm:text-lg">
-                Organize o ciclo de atualizações por empresa, valide primeiro em equipamentos piloto e acompanhe o resultado de cada execução.
+                Validamos em equipamentos piloto, aplicamos nas janelas combinadas e registramos o resultado de cada execução.
               </p>
               <div className="mt-8 grid gap-3 sm:grid-cols-2">
                 {[
-                  [Building2, "Políticas por empresa"],
-                  [CalendarClock, "Janelas de manutenção"],
-                  [Laptop, "Grupos piloto"],
+                  [CalendarClock, "Janelas combinadas com você"],
+                  [Laptop, "Validação em equipamentos piloto"],
                   [BarChart3, "Histórico de execução"],
+                  [Building2, "Plano por ambiente"],
                 ].map(([Icon, label]) => (
                   <div key={label} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4">
                     <Icon className="h-5 w-5 text-primary" />
@@ -866,7 +870,7 @@ export default function SentixIA() {
               <div className="mb-5 flex items-center justify-between gap-3">
                 <div>
                   <div className="text-sm font-bold">Política de atualização</div>
-                  <div className="mt-0.5 text-xs text-white/40">Implantação gradual por empresa</div>
+                  <div className="mt-0.5 text-xs text-white/40">Implantação gradual no seu ambiente</div>
                 </div>
                 <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold text-emerald-300">Ativa</span>
               </div>
@@ -930,10 +934,10 @@ export default function SentixIA() {
             <div className="mx-auto max-w-3xl text-center">
               <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// CONTROLE & PRIVACIDADE</div>
               <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-                Cada pessoa vê o que precisa. Cada empresa mantém seu contexto.
+                Acesso controlado ao ambiente da sua empresa.
               </h2>
               <p className="mt-5 text-base leading-relaxed text-foreground/60">
-                A plataforma organiza o acesso por perfil, empresa e vínculo do usuário, apoiando uma operação responsável e rastreável.
+                O Sentix organiza o acesso por perfil e por vínculo do usuário, para que sua equipe veja o que precisa e nada além disso.
               </p>
             </div>
 
@@ -941,10 +945,10 @@ export default function SentixIA() {
               <div className="rounded-3xl border border-border bg-card p-6 sm:p-8">
                 <div className="grid gap-4 sm:grid-cols-2">
                   {[
-                    [Building2, "Separação por empresa", "Chamados, ativos e notificações são apresentados conforme os vínculos autorizados."],
-                    [LockKeyhole, "Controle por perfil", "Administrador, gestor e usuário possuem visões compatíveis com suas responsabilidades."],
-                    [Eye, "Rastreabilidade", "Históricos ajudam a acompanhar atendimentos, ações e visualizações relevantes."],
-                    [ShieldCheck, "Uso responsável", "Recursos de monitoramento devem seguir autorização, finalidade legítima e política interna."],
+                    [Building2, "Seus dados isolados", "Cada cliente acessa apenas o próprio ambiente."],
+                    [LockKeyhole, "Controle por perfil", "Equipe TEC.IN, gestor e usuário têm visões compatíveis com suas responsabilidades."],
+                    [Eye, "Rastreabilidade", "Históricos mostram atendimentos, ações e visualizações relevantes do seu ambiente."],
+                    [ShieldCheck, "Uso responsável", "O monitoramento segue autorização, finalidade legítima e a política interna da sua empresa."],
                   ].map(([Icon, title, text]) => (
                     <div key={title} className="rounded-2xl bg-secondary/35 p-5">
                       <Icon className="h-5 w-5 text-primary" />
@@ -961,10 +965,10 @@ export default function SentixIA() {
                 </div>
                 <h3 className="mt-6 font-heading text-2xl font-bold text-foreground">Cofre de acessos organizado.</h3>
                 <p className="mt-3 text-sm leading-relaxed text-foreground/60">
-                  Credenciais podem ser distribuídas por empresa e usuário, com acesso controlado e histórico de visualizações para apoiar a rotina operacional.
+                  Guardamos as credenciais do seu ambiente com acesso individual, controle por perfil e histórico de visualizações.
                 </p>
                 <ul className="mt-6 space-y-3">
-                  {["Organização por empresa", "Cofre individual por usuário", "Registro de visualizações", "Recuperação administrativa controlada"].map((item) => (
+                  {["Acesso individual por usuário", "Controle por perfil", "Registro de visualizações", "Recuperação administrativa controlada"].map((item) => (
                     <li key={item} className="flex items-center gap-2 text-sm text-foreground/65"><CheckCircle2 className="h-4 w-4 text-primary" /> {item}</li>
                   ))}
                 </ul>
@@ -977,12 +981,12 @@ export default function SentixIA() {
           <div className="mx-auto max-w-7xl px-5 sm:px-6">
             <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
               <div>
-                <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// EXPERIÊNCIA POR PERFIL</div>
+                <div className="font-mono-tech text-xs tracking-[0.22em] text-primary">// ACESSO DO CLIENTE</div>
                 <h2 className="mt-4 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-                  A informação certa para cada responsabilidade.
+                  Você e sua equipe veem o que precisam.
                 </h2>
               <p className="mt-5 text-base leading-relaxed text-foreground/60">
-                  A navegação se adapta ao perfil para simplificar o uso sem misturar responsabilidades ou empresas. Recursos adicionais podem ser liberados individualmente conforme a necessidade.
+                  Cada pessoa acessa apenas o que faz sentido para o seu papel. Recursos adicionais podem ser liberados individualmente conforme a sua necessidade.
                 </p>
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
@@ -1057,17 +1061,17 @@ export default function SentixIA() {
               <div className="relative z-10">
                 <Monitor className="mx-auto h-10 w-10 text-primary" />
                 <h2 className="mx-auto mt-5 max-w-2xl font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-                  Veja o SENTIX AI aplicado à realidade da sua empresa.
+                  Tenha o Sentix acompanhando a sua empresa.
                 </h2>
                 <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-white/60 sm:text-base">
-                  Agende uma demonstração com a TEC.IN MSP e conheça os módulos mais relevantes para sua operação.
+                  O Sentix vem com a TEC.IN. Solicite um diagnóstico gratuito e veja como sua TI seria acompanhada.
                 </p>
                 <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
                   <Link to="/contato" className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-7 py-3.5 font-semibold text-white transition-colors hover:bg-primary/90">
                     <MessageCircle className="h-4 w-4" /> Solicitar Diagnóstico Gratuito
                   </Link>
                   <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-2 rounded-md border border-white/20 px-7 py-3.5 font-semibold text-white/80 transition-colors hover:border-primary hover:text-white">
-                    Agendar demonstração <ArrowRight className="h-4 w-4" />
+                    Falar pelo WhatsApp <ArrowRight className="h-4 w-4" />
                   </a>
                 </div>
               </div>
@@ -1086,14 +1090,14 @@ export default function SentixIA() {
                 <img src={TECIN_LOGO} alt="TEC.IN MSP" loading="lazy" decoding="async" className="h-14 w-auto" />
               </div>
               <p className="mt-4 max-w-md text-sm leading-relaxed text-foreground/55">
-                Tecnologia desenvolvida pela TEC.IN MSP para transformar inventário, monitoramento, atendimento e planejamento em uma operação de TI mais organizada.
+                Tecnologia exclusiva desenvolvida pela TEC.IN MSP para cuidar do ambiente de TI dos nossos clientes.
               </p>
             </div>
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-foreground">Plataforma</h3>
+              <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-foreground">Nesta página</h3>
               <div className="mt-4 space-y-2.5 text-sm text-foreground/55">
-                <a href="#visao-da-plataforma" className="block hover:text-primary">Visão geral</a>
-                <a href="#modulos" className="block hover:text-primary">Módulos</a>
+                <a href="#visao-da-plataforma" className="block hover:text-primary">Como funciona</a>
+                <a href="#modulos" className="block hover:text-primary">Recursos</a>
                 <a href="#ecossistema" className="block hover:text-primary">Patrimônio, TI Verde e segurança</a>
                 <a href="#agenda-integrada" className="block hover:text-primary">Agenda integrada</a>
                 <a href="#privacidade" className="block hover:text-primary">Controle e privacidade</a>
@@ -1110,7 +1114,7 @@ export default function SentixIA() {
           </div>
           <div className="mt-9 flex flex-col gap-3 border-t border-border pt-5 text-xs text-foreground/40 sm:flex-row sm:items-center sm:justify-between">
             <span>© 2026 TEC.IN MSP · Todos os direitos reservados</span>
-            <span>SENTIX AI · Inteligência em Gestão de TI</span>
+            <span>SENTIX AI · Exclusivo TEC.IN MSP</span>
           </div>
         </div>
       </footer>

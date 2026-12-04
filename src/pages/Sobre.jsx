@@ -91,7 +91,7 @@ export default function Sobre() {
 
             <p className="text-lg text-foreground/70 leading-relaxed mb-6">
               Nossa operação combina uma liderança técnica certificada Microsoft, parceiros
-              especializados em Microsoft 365 e Azure e a Sentix AI, plataforma própria que monitora,
+              especializados em Microsoft 365 e Azure e o Sentix AI, tecnologia exclusiva da TEC.IN que monitora,
               automatiza e documenta a infraestrutura dos clientes 24 horas por dia.
             </p>
 
