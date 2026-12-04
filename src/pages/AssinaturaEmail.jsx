@@ -65,13 +65,13 @@ export default function AssinaturaEmail() {
                           <td style={{ paddingRight: "10px", verticalAlign: "middle" }}>
                             <img src={LOGO_URL} alt="TEC.IN MSP" width="70" style={{ display: "block", border: "0" }} crossOrigin="anonymous" />
                           </td>
-                          <td style={{ borderLeft: "2px solid #1a365d", paddingLeft: "8px", verticalAlign: "middle", width: "170px" }}>
-                            <div style={{ color: "#1a365d", fontSize: "9px", fontWeight: 700, letterSpacing: "0.3px", textTransform: "uppercase", lineHeight: "11px", margin: 0 }}>Douglas Guarnieri</div>
-                            <div style={{ color: "#f96f3c", fontSize: "7px", fontWeight: 600, lineHeight: "10px", margin: "0 0 1px 0" }}>Founder | Cloud &amp; Infrastructure Solutions</div>
-                            <div style={{ color: "#7f8c8d", fontSize: "6px", lineHeight: "8px", margin: "0 0 2px 0" }}>Microsoft Azure | Microsoft 365 | Cloud Infrastructure | IT Management</div>
+                          <td style={{ borderLeft: "2px solid #1a365d", paddingLeft: "8px", verticalAlign: "middle" }}>
+                            <div style={{ color: "#1a365d", fontSize: "9px", fontWeight: 700, letterSpacing: "0.3px", textTransform: "uppercase", lineHeight: "11px", margin: 0, whiteSpace: "nowrap" }}>Douglas Guarnieri</div>
+                            <div style={{ color: "#f96f3c", fontSize: "7px", fontWeight: 600, lineHeight: "10px", margin: "0 0 1px 0", whiteSpace: "nowrap" }}>Founder | Cloud &amp; Infrastructure Solutions</div>
+                            <div style={{ color: "#7f8c8d", fontSize: "6px", lineHeight: "8px", margin: "0 0 2px 0", whiteSpace: "nowrap" }}>Microsoft Azure | Microsoft 365 | Cloud Infrastructure | IT Management</div>
                             <div style={{ color: "#7f8c8d", fontSize: "7px", lineHeight: "10px", margin: 0 }}><a href="https://wa.me/551931991671" style={{ color: "#7f8c8d", textDecoration: "none" }}>(19) 3199-1671</a></div>
                             <div style={{ color: "#7f8c8d", fontSize: "7px", lineHeight: "10px", margin: 0 }}><a href="mailto:douglas.guarnieri@tecinmsp.com.br" style={{ color: "#7f8c8d", textDecoration: "none" }}>douglas.guarnieri@tecinmsp.com.br</a></div>
-                            <div style={{ color: "#95a5a6", fontSize: "7px", lineHeight: "10px", margin: 0 }}>
+                            <div style={{ color: "#95a5a6", fontSize: "7px", lineHeight: "10px", margin: 0, whiteSpace: "nowrap" }}>
                               <a href="https://www.tecinmsp.com.br" style={{ color: "#95a5a6", textDecoration: "none" }}>www.tecinmsp.com.br</a>
                               <span> | </span>
                               <a href="https://www.linkedin.com/in/douglas-guarnieri/" style={{ color: "#95a5a6", textDecoration: "none" }}>linkedin.com/in/douglas-guarnieri</a>
@@ -88,23 +88,6 @@ export default function AssinaturaEmail() {
                     <a href="https://tecinmsp.com.br/sentix-ia" style={{ display: "block", lineHeight: 0, margin: 0, padding: 0 }}>
                       <img src={BANNER_URL} alt="Sentix AI" width="260" style={{ display: "block", borderRadius: "0", margin: 0, padding: 0 }} crossOrigin="anonymous" />
                     </a>
-                  </td>
-                </tr>
-                {/* 2b. Faixa Sentix AI */}
-                <tr>
-                  <td style={{ padding: "3px 0 0 0", margin: 0 }}>
-                    <table cellPadding="0" cellSpacing="0" border="0" style={{ borderCollapse: "collapse", width: "260px", margin: 0 }}>
-                      <tbody>
-                        <tr>
-                          <td style={{ verticalAlign: "middle", fontFamily: "Inter,Arial,sans-serif" }}>
-                            <span style={{ color: "#1a365d", fontSize: "6px", fontWeight: 600, lineHeight: "8px" }}>Sentix AI — Inteligência em Gestão de TI</span>
-                          </td>
-                          <td style={{ verticalAlign: "middle", textAlign: "right", paddingLeft: "6px" }}>
-                            <a href="https://www.tecinmsp.com.br/sentix-ia" style={{ display: "inline-block", backgroundColor: "#f96f3c", color: "#ffffff", fontSize: "6px", fontWeight: 700, lineHeight: "8px", padding: "3px 6px", borderRadius: "3px", textDecoration: "none", whiteSpace: "nowrap", fontFamily: "Inter,Arial,sans-serif" }}>Conheça →</a>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
                   </td>
                 </tr>
                 {/* 3. Compliance (LGPD) */}
